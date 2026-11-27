@@ -6,33 +6,31 @@ RowLayout {
     id: root
     required property QtObject pluginApi
     spacing: Theme.cardGap
-    PetSession { id: session; pluginApi: root.pluginApi }
+    PetSession { id: petSession; pluginApi: root.pluginApi }
     PetSkin {
-        id: skin
+        id: catalog
         requestedId: root.pluginApi.settings.followFaction === true ? root.pluginApi.theme.factionId : root.pluginApi.settings.skinId || "cangjian"
     }
     PetSprite {
         id: character
         Layout.preferredWidth: 96
         Layout.preferredHeight: 96
-        skin: skin.current
-        action: session.action
-        interactionId: session.interactionId
-        active: session.running && root.visible && Window.window !== null && Window.window.visible && Window.window.visibility !== Window.Minimized
+        skin: catalog
+        action: petSession.action
+        interactionId: petSession.interactionId
+        active: petSession.running && root.visible
+            && Window.window !== null && Window.window.visible && Window.window.visibility !== Window.Minimized
         motionEnabled: Theme.motionEnabled
-        onAnimationFinished: function(name, interactionId) {
-            if (session.running) root.pluginApi.request("interact", {
-                action: "finished", name: name, interactionId: interactionId
-            })
-        }
+        onAnimationFinished: (name, serial) => { if (!petSession.desktopVisible) petSession.finish(name, serial) }
     }
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
-        QuietHeading { text: qsTr("%1小叽").arg(skin.current.name); Layout.fillWidth: true }
+        QuietHeading { text: qsTr("%1小叽").arg(catalog.current.name); Layout.fillWidth: true }
         QuietLabel {
             Layout.fillWidth: true
-            text: session.running ? session.statusText || qsTr("陪你待着") : qsTr("准备好陪你闯江湖了")
+            text: petSession.running ? petSession.statusText || qsTr("陪你待着") : qsTr("准备好陪你闯江湖了")
+            wrapMode: Text.WordWrap
         }
         QuietLabel {
             Layout.fillWidth: true
@@ -44,14 +42,14 @@ RowLayout {
         RowLayout {
             Layout.fillWidth: true
             ActionButton {
-                text: session.running ? qsTr("关闭桌宠") : qsTr("开启桌宠")
+                text: petSession.running ? qsTr("关闭桌宠") : qsTr("开启桌宠")
                 enabled: root.pluginApi.runtime.status !== "starting" && root.pluginApi.runtime.status !== "stopping"
-                onClicked: root.pluginApi.setBackgroundRunning(!session.running)
+                onClicked: root.pluginApi.setBackgroundRunning(!petSession.running)
             }
             ActionButton {
                 text: qsTr("摸摸头")
                 quiet: true
-                enabled: session.running
+                enabled: petSession.running
                 onClicked: root.pluginApi.request("interact")
             }
         }

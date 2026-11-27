@@ -8,12 +8,23 @@ QtObject {
     property string gesture: ""
     property int interactionId: 0
     property bool initialized: false
-    property bool observedRun: false
+    property bool finishPending: false
     property double idleSince: Date.now()
-    property int idleStage: 0
+    property double nextAmbient: 0
+    property string lastAmbient: ""
+    readonly property var ambientActions: ["listen", "ruffle", "hop", "look", "stretch", "blink", "sword"]
+    property var remainingAmbient: []
+    property bool yawned: false
     readonly property bool linked: root.pluginApi.settings.linkRunning !== false
-    readonly property bool engineRunning: root.pluginApi.state.repeatRunning === true || root.pluginApi.state.macroRunning === true
-    readonly property bool engineActive: root.pluginApi.state.repeatActive === true || root.pluginApi.state.macroActive === true
+    readonly property string engineMode: {
+        const state = root.pluginApi.state
+        if (!state.repeatRunning && !state.macroRunning) return "idle"
+        if (state.repeatActive && state.macroActive) return "duet"
+        if (state.repeatActive) return "repeat"
+        if (state.macroActive) return "macro"
+        return state.gameGatePaused ? "waiting" : "rest"
+    }
+    readonly property string workMode: root.linked ? root.engineMode : "idle"
     readonly property bool live: root.pluginApi.runtime.backgroundRunning === true
     readonly property bool windowVisible: {
         const windows = root.pluginApi.runtime.windows || []
@@ -22,19 +33,29 @@ QtObject {
         return false
     }
     readonly property string action: root.dragging ? "drag" : root.gesture.length ? root.gesture
-        : root.linked && root.engineRunning ? (root.engineActive ? "practice" : "rest") : root.sleeping ? "sleep" : "idle"
+        : root.workMode === "waiting" || root.workMode === "rest" ? "rest"
+        : root.workMode !== "idle" ? "practice" : root.sleeping ? "sleep" : "idle"
     readonly property string statusText: root.dragging ? qsTr("被拎起来啦")
         : root.gesture === "pet" ? qsTr("摸摸头，开心叽")
         : root.gesture === "land" ? qsTr("站稳啦")
-        : root.gesture === "finish" ? qsTr("收剑，收工！")
+        : root.gesture === "finish" ? qsTr("今天也辛苦啦，收工！")
         : root.gesture === "look" ? qsTr("看看你在忙什么")
+        : root.gesture === "listen" ? qsTr("侧耳听一听")
+        : root.gesture === "ruffle" ? qsTr("抖抖羽毛")
+        : root.gesture === "hop" ? qsTr("收起翅膀，轻轻一跳")
+        : root.gesture === "blink" ? qsTr("眨眨眼，陪你待着")
+        : root.gesture === "sword" ? qsTr("闲来练一招")
         : root.gesture === "stretch" ? qsTr("伸个懒腰")
         : root.gesture === "yawn" ? qsTr("有点困了")
         : root.gesture === "wake" ? qsTr("醒来陪你啦")
-        : root.action === "practice" ? qsTr("认真练剑中")
-        : root.action === "rest" ? (root.pluginApi.state.gameGatePaused ? qsTr("等你回到游戏") : qsTr("暂停，驻剑等候"))
+        : root.workMode === "waiting" ? qsTr("等你切回游戏")
+        : root.workMode === "rest" ? qsTr("已暂停，陪你歇一会儿")
+        : root.workMode === "duet" ? (root.pluginApi.state.repeatPaused ? qsTr("连发部分暂停，循环继续") : qsTr("连发和循环一起进行中"))
+        : root.workMode === "repeat" ? (root.pluginApi.state.macroPaused ? qsTr("连发中，循环已暂停")
+            : root.pluginApi.state.repeatPaused ? qsTr("连发部分暂停，仍有长按项活动") : qsTr("连发中，陪你练剑"))
+        : root.workMode === "macro" ? (root.pluginApi.state.repeatPaused ? qsTr("循环中，连发已暂停") : qsTr("循环中，陪你练剑"))
         : root.sleeping ? qsTr("小憩一会儿") : qsTr("陪你待着")
-    readonly property bool resting: root.live && !(root.linked && root.engineRunning)
+    readonly property bool resting: root.live && root.workMode === "idle"
         && !root.dragging && !root.sleeping
     signal changed()
 
@@ -43,7 +64,8 @@ QtObject {
     }
     function resetIdle() {
         root.idleSince = Date.now()
-        root.idleStage = 0
+        root.nextAmbient = root.idleSince + 18000 + Math.random() * 12000
+        root.yawned = false
     }
     function play(name, interaction = true) {
         if (interaction) root.resetIdle()
@@ -52,13 +74,19 @@ QtObject {
         root.gesture = name
     }
     function finish(name, interactionId) {
-        if (name === root.gesture && interactionId === root.interactionId) root.gesture = ""
+        if (name !== root.gesture || interactionId !== root.interactionId) return
+        if (root.finishPending) {
+            root.finishPending = false
+            root.play("finish")
+        } else root.gesture = ""
     }
     function pet() {
         if (!root.dragging) root.play(root.sleeping ? "wake" : "pet")
     }
     function drag(active) {
+        if (root.dragging === active) return
         root.dragging = active
+        root.finishPending = false
         root.resetIdle()
         root.sleeping = false
         root.gesture = ""
@@ -68,50 +96,44 @@ QtObject {
             root.play("land")
         }
     }
+    function pickAmbient() {
+        const pool = root.remainingAmbient.length ? root.remainingAmbient : root.ambientActions
+        const choices = pool.filter(name => name !== root.lastAmbient)
+        const chosen = choices[Math.floor(Math.random() * choices.length)]
+        root.remainingAmbient = pool.filter(name => name !== chosen)
+        root.lastAmbient = chosen
+        return chosen
+    }
     function idleTick() {
         if (root.gesture.length) return
-        const elapsed = Date.now() - root.idleSince
+        const now = Date.now()
+        const elapsed = now - root.idleSince
         if (elapsed >= 120000) root.sleeping = true
-        else if (elapsed >= 95000 && root.idleStage < 3) {
-            root.idleStage = 3
+        else if (elapsed >= 95000 && !root.yawned) {
+            root.yawned = true
             root.play("yawn", false)
-        } else if (elapsed >= 60000 && root.idleStage < 2) {
-            root.idleStage = 2
-            root.play("stretch", false)
-        } else if (elapsed >= 25000 && root.idleStage < 1) {
-            root.idleStage = 1
-            root.play("look", false)
+        } else if (!root.yawned && now >= root.nextAmbient) {
+            root.nextAmbient = now + 18000 + Math.random() * 16000
+            root.play(root.pickAmbient(), false)
         }
     }
-    onActionChanged: root.changed()
+    onActionChanged: Qt.callLater(root.changed)
     onInteractionIdChanged: Qt.callLater(root.changed)
-    onStatusTextChanged: root.changed()
-    onEngineRunningChanged: {
+    onStatusTextChanged: Qt.callLater(root.changed)
+    onEngineModeChanged: {
         if (!root.initialized || !root.linked) return
         const wasSleeping = root.sleeping
         root.sleeping = false
         root.resetIdle()
-        if (root.engineRunning) {
-            root.observedRun = true
-            if (wasSleeping) root.play("wake")
-            else if (root.gesture !== "wake") root.gesture = ""
-        } else if (root.observedRun) {
-            root.observedRun = false
-            root.play("finish")
-        }
-    }
-    onEngineActiveChanged: {
-        if (root.initialized && root.linked && root.engineActive) {
-            const wasSleeping = root.sleeping
-            root.sleeping = false
-            root.resetIdle()
-            if (wasSleeping) root.play("wake")
-            else if (root.gesture !== "wake") root.gesture = ""
-        }
+        root.finishPending = false
+        if (root.engineMode === "idle" && root.windowVisible && !root.dragging) {
+            if (!root.gesture.length) root.play("finish")
+            else root.finishPending = root.gesture !== "finish"
+        } else if (wasSleeping && root.windowVisible) root.play("wake")
     }
     onLinkedChanged: {
         if (!root.initialized) return
-        root.observedRun = root.linked && root.engineRunning
+        root.finishPending = false
         root.resetIdle()
         root.sleeping = false
         root.gesture = ""
@@ -121,6 +143,7 @@ QtObject {
         root.resetIdle()
         if (!root.live) {
             root.dragGuard.stop()
+            root.finishPending = false
             root.dragging = false
             root.sleeping = false
             root.gesture = ""
@@ -128,11 +151,14 @@ QtObject {
     }
     onWindowVisibleChanged: {
         if (!root.initialized) return
-        if (!root.windowVisible && ["look", "stretch", "yawn", "wake"].indexOf(root.gesture) >= 0) root.gesture = ""
-        else if (root.windowVisible && root.resting) root.idleTick()
+        if (!root.windowVisible) {
+            root.dragGuard.stop()
+            root.finishPending = false
+            root.dragging = false
+            root.gesture = ""
+        } else if (root.resting) root.idleTick()
     }
     Component.onCompleted: {
-        root.observedRun = root.linked && root.engineRunning
         root.resetIdle()
         root.initialized = true
     }

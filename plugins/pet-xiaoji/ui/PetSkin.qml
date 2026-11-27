@@ -5,12 +5,16 @@ QtObject {
     property string requestedId: "cangjian"
     readonly property var available: [
         { id: "cangjian", name: qsTr("藏剑"), source: Qt.resolvedUrl("../skins/cangjian/atlas.png"),
-            columns: 4, rows: 6, frameWidth: 256, frameHeight: 256,
+            columns: 4, rows: 6, frameWidth: 256, frameHeight: 256, groundY: 242,
             sheets: {
                 practice: { source: Qt.resolvedUrl("../skins/cangjian/practice-pixel.png"),
-                    columns: 6, rows: 4, frameWidth: 256, frameHeight: 256 },
+                    columns: 6, rows: 4, frameWidth: 256, frameHeight: 256, offsetX: -5,
+                    footlines: [232,232,232,232,232,232, 232,232,232,231,229,229,
+                                228,228,230,230,230,230, 231,232,232,232,232,232] },
                 ambient: { source: Qt.resolvedUrl("../skins/cangjian/ambient-pixel.png"),
-                    columns: 4, rows: 6, frameWidth: 256, frameHeight: 256 }
+                    columns: 4, rows: 6, frameWidth: 256, frameHeight: 256,
+                    footlines: [241,241,241,241, 240,240,240,240, 236,238,238,240,
+                                241,241,240,241, 212,212,212,224, 238,236,239,241] }
             },
             actions: {
                 "idle": { "loopFrom": 0, "frames": [
@@ -114,4 +118,38 @@ QtObject {
         return root.available[0]
     }
     readonly property bool fallback: root.current.id !== root.requestedId
+    readonly property var clips: {
+        const art = root.current.actions
+        return Object.assign({}, art, {
+            sword: Object.assign({}, art.practice, { loopFrom: -1 }),
+            blink: { loopFrom: -1, still: 1, frames: art.idle.frames.slice(1) },
+            listen: { sheet: "ambient", loopFrom: -1, still: 3, posed: true, frames: [
+                { row: 0, column: 0, duration: 140 },
+                { row: 0, column: 1, duration: 170, tilt: -2 },
+                { row: 0, column: 2, duration: 100, tilt: -5 },
+                { row: 0, column: 3, duration: 480, tilt: -6 },
+                { row: 0, column: 2, duration: 200, tilt: -6 },
+                { row: 0, column: 1, duration: 150, tilt: -2 },
+                { row: 0, column: 0, duration: 90 }
+            ] },
+            ruffle: { sheet: "ambient", loopFrom: -1, still: 3, posed: true, frames: [
+                { row: 2, column: 3, duration: 130 },
+                { row: 2, column: 0, duration: 95, squash: 0.035 },
+                { row: 2, column: 1, duration: 70, tilt: -3 },
+                { row: 2, column: 2, duration: 85, tilt: 3.5 },
+                { row: 5, column: 1, duration: 85, tilt: -2.5 },
+                { row: 2, column: 2, duration: 105, tilt: 1.5 },
+                { row: 2, column: 1, duration: 160, squash: 0.015 },
+                { row: 2, column: 3, duration: 100 }
+            ] },
+            hop: { loopFrom: -1, still: 2, posed: true, frames: [
+                { row: 0, column: 0, duration: 140 },
+                { row: 0, column: 1, duration: 85, squash: 0.055 },
+                { row: 1, column: 1, duration: 250, arc: 18 },
+                { row: 0, column: 1, duration: 85 },
+                { row: 0, column: 2, duration: 145, squash: 0.045 },
+                { row: 0, column: 0, duration: 90 }
+            ] }
+        })
+    }
 }

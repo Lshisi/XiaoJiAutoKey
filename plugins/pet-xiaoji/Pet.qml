@@ -12,51 +12,47 @@ Item {
         if (root.windowVisible) root.pluginApi.configureWindow(root.windowId, { width: root.petSize, height: root.petSize })
     }
     Pet.PetSizing { id: sizing; storedSize: root.pluginApi.settings.size }
-    Pet.PetSession { id: session; pluginApi: root.pluginApi }
+    Pet.PetSession { id: petSession; pluginApi: root.pluginApi }
     Pet.PetSkin {
-        id: skin
+        id: catalog
         requestedId: root.pluginApi.settings.followFaction === true ? root.pluginApi.theme.factionId : root.pluginApi.settings.skinId || "cangjian"
     }
     onPetSizeChanged: root.applySize()
     onWindowVisibleChanged: {
         if (root.windowVisible) {
-            session.refresh()
+            petSession.refresh()
             root.applySize()
         }
     }
     Pet.PetSprite {
         id: character
         anchors.fill: parent
-        skin: skin.current
-        action: move.active ? "drag" : session.action
-        interactionId: session.interactionId
-        active: root.windowVisible && session.running
+        skin: catalog
+        action: move.active ? "drag" : petSession.action
+        interactionId: petSession.interactionId
+        active: root.windowVisible && petSession.running
         motionEnabled: root.pluginApi.theme.motionEnabled !== false
-        onAnimationFinished: function(name, interactionId) {
-            if (session.running) root.pluginApi.request("interact", {
-                action: "finished", name: name, interactionId: interactionId
-            })
-        }
+        onAnimationFinished: (name, serial) => petSession.finish(name, serial)
     }
     Item {
         anchors.fill: parent
         anchors.margins: parent.width * 0.12
         Accessible.role: Accessible.Button
-        Accessible.name: qsTr("%1小叽，点击摸头，拖动移动").arg(skin.current.name)
-        Accessible.description: session.statusText
+        Accessible.name: qsTr("%1小叽，点击摸头，拖动移动").arg(catalog.current.name)
+        Accessible.description: petSession.statusText
         DragHandler {
             id: move
             target: null
             acceptedButtons: Qt.LeftButton
             onActiveChanged: {
-                if (!session.running) return
+                if (!petSession.running) return
                 root.pluginApi.request("interact", { action: "drag", active: active })
                 if (active) root.pluginApi.startWindowMove(root.windowId)
             }
         }
         TapHandler {
             acceptedButtons: Qt.LeftButton
-            onTapped: if (session.running) root.pluginApi.request("interact")
+            onTapped: if (petSession.running) root.pluginApi.request("interact")
         }
         TapHandler {
             acceptedButtons: Qt.RightButton

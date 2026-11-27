@@ -50,7 +50,7 @@ ColumnLayout {
     }
     QuietLabel {
         Layout.fillWidth: true
-        text: qsTr("连发或循环运行时挥剑，暂停时驻剑，全部停止后收工。闲下来会张望、伸懒腰和打哈欠，两分钟后打盹；摸摸头就会醒来。")
+        text: qsTr("连发或循环运行时练剑，暂停时驻剑，全部停止后收工。关闭联动不影响闲时的小动作和打盹。")
         color: Theme.muted
         wrapMode: Text.WordWrap
     }

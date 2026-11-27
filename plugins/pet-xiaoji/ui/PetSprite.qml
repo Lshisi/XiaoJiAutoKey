@@ -1,8 +1,9 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 Item {
     id: root
-    required property var skin
+    required property PetSkin skin
     property string action: "idle"
     property int interactionId: 0
     property bool active: true
@@ -10,94 +11,118 @@ Item {
     property int frameIndex: 0
     property bool finished: false
     property bool initialized: false
+    property real elapsed: 0
+    property Image front: null
+    property int displayedRow: 0
+    property int displayedColumn: 0
+    property point registration: Qt.point(0, 0)
     property real breath: 0
-    property real sway: 0
-    readonly property var actionData: root.skin.actions[root.action] || root.skin.actions.idle
-    readonly property var sheet: root.actionData.sheet ? root.skin.sheets[root.actionData.sheet] : root.skin
-    readonly property var frame: root.actionData.frames[Math.min(root.frameIndex, root.actionData.frames.length - 1)]
-    readonly property bool failed: atlas.status === Image.Error
-    readonly property bool ready: atlas.status === Image.Ready
-    readonly property bool playing: root.ready && root.active && root.visible && root.motionEnabled
-        && !root.finished && root.actionData.frames.length > 1
+    readonly property var actionData: root.skin.clips[root.action]
+    readonly property var sheet: root.actionData.sheet ? root.skin.current.sheets[root.actionData.sheet] : root.skin.current
+    readonly property Image requestedAtlas: root.actionData.sheet === "practice" ? practice
+        : root.actionData.sheet === "ambient" ? ambient : base
+    readonly property var frameEnds: {
+        let end = 0
+        return root.actionData.frames.map(frame => end += frame.duration)
+    }
+    readonly property int duration: root.frameEnds[root.frameEnds.length - 1]
+    readonly property int loopStart: root.actionData.loopFrom > 0 ? root.frameEnds[root.actionData.loopFrom - 1] : 0
+    readonly property int shownIndex: root.motionEnabled ? Math.min(root.frameIndex, root.frameEnds.length - 1) : (root.actionData.still || 0)
+    readonly property var frame: root.actionData.frames[root.shownIndex]
+    readonly property var nextFrame: root.actionData.frames[Math.min(root.shownIndex + 1, root.frameEnds.length - 1)]
+    readonly property real phase: root.actionData.posed && root.motionEnabled
+        ? Math.max(0, Math.min(1, 1 - (root.frameEnds[root.shownIndex] - root.elapsed) / root.frame.duration)) : 0
+    readonly property real blend: root.phase * root.phase * (3 - 2 * root.phase)
+    readonly property real tilt: (root.frame.tilt || 0) * (1 - root.blend) + (root.nextFrame.tilt || 0) * root.blend
+    readonly property real squash: root.breath + (root.frame.squash || 0) * (1 - root.blend) + (root.nextFrame.squash || 0) * root.blend
+    readonly property real lift: (root.frame.arc || 0) * 4 * root.phase * (1 - root.phase)
+    readonly property bool failed: root.requestedAtlas.status === Image.Error
+    readonly property bool ready: root.requestedAtlas.status === Image.Ready
+    readonly property bool playing: root.ready && root.active && root.visible && !root.finished && root.actionData.frames.length > 1
     signal animationFinished(string action, int interactionId)
     implicitWidth: 96
     implicitHeight: 96
     Accessible.ignored: true
 
-    function reset() {
-        frameClock.stop()
+    function selectClip() {
         root.frameIndex = 0
+        root.elapsed = 0
         root.finished = false
-        Qt.callLater(root.schedule)
+        root.present()
+        if (reducedHold.running) reducedHold.restart()
     }
-    function schedule() {
-        frameClock.stop()
-        if (root.playing) {
-            frameClock.interval = root.frame.duration
-            frameClock.start()
-        } else if (!root.motionEnabled && root.ready && root.active && root.visible
-                   && !root.finished && root.actionData.loopFrom < 0 && root.actionData.frames.length > 1) {
-            root.complete()
-        }
+    function present() {
+        if (!root.ready) return
+        root.displayedRow = root.frame.row
+        root.displayedColumn = root.frame.column
+        const index = root.displayedRow * root.sheet.columns + root.displayedColumn
+        const shiftY = root.sheet.footlines ? root.skin.current.groundY - root.sheet.footlines[index] : 0
+        root.registration = Qt.point((root.sheet.offsetX || 0) / root.sheet.frameWidth, shiftY / root.sheet.frameHeight)
+        root.front = root.requestedAtlas
     }
     function complete() {
         root.finished = true
         root.animationFinished(root.action, root.interactionId)
     }
-    function advance() {
-        if (root.frameIndex + 1 < root.actionData.frames.length) root.frameIndex += 1
-        else if (root.actionData.loopFrom >= 0) root.frameIndex = root.actionData.loopFrom
-        else root.complete()
-        root.schedule()
+    function advance(delta) {
+        let next = root.elapsed + delta
+        if (next >= root.duration) {
+            if (root.actionData.loopFrom < 0) {
+                root.frameIndex = root.frameEnds.length - 1
+                root.elapsed = root.duration
+                root.complete()
+                return
+            }
+            next = root.loopStart + (next - root.duration) % (root.duration - root.loopStart)
+        }
+        if (next >= root.frameEnds[root.frameIndex] || next < root.elapsed)
+            root.frameIndex = root.frameEnds.findIndex(end => next < end)
+        root.elapsed = next
     }
-    onActionDataChanged: if (root.initialized) root.reset()
-    onInteractionIdChanged: if (root.initialized) root.reset()
-    onMotionEnabledChanged: if (root.initialized) root.reset()
-    onPlayingChanged: Qt.callLater(root.schedule)
-    onReadyChanged: Qt.callLater(root.schedule)
-    onActiveChanged: Qt.callLater(root.schedule)
-    onVisibleChanged: Qt.callLater(root.schedule)
+    onActionDataChanged: if (root.initialized) root.selectClip()
+    onInteractionIdChanged: if (root.initialized) root.selectClip()
+    onMotionEnabledChanged: if (root.initialized) root.selectClip()
+    onFrameChanged: if (root.initialized) root.present()
+    onReadyChanged: if (root.initialized) root.present()
     Component.onCompleted: {
         root.initialized = true
-        root.reset()
+        root.selectClip()
     }
-
+    component Atlas: Image {
+        id: layer
+        required property var sheet
+        x: -root.displayedColumn * root.width
+        y: -root.displayedRow * root.height
+        width: root.width * sheet.columns
+        height: root.height * sheet.rows
+        visible: root.front === layer
+        source: root.active || root.requestedAtlas === layer || root.front === layer ? sheet.source : ""
+        sourceSize: Qt.size(sheet.frameWidth * sheet.columns, sheet.frameHeight * sheet.rows)
+        asynchronous: true
+        smooth: true
+        mipmap: true
+    }
     Item {
         anchors.fill: parent
         clip: true
         transform: [
+            Translate { x: root.registration.x * root.width; y: root.registration.y * root.height },
             Scale {
                 origin.x: root.width * 0.5; origin.y: root.height * 0.94
-                xScale: 1 + root.breath * 0.3; yScale: 1 - root.breath
+                xScale: 1 + root.squash * 0.3; yScale: 1 - root.squash
             },
-            Rotation { origin.x: root.width * 0.5; origin.y: root.height * 0.94; angle: root.sway }
+            Rotation { origin.x: root.width * 0.5; origin.y: root.height * 0.94; angle: root.tilt },
+            Translate { y: -root.height * root.lift / root.sheet.frameHeight }
         ]
-        Image {
-            id: atlas
-            x: -root.frame.column * root.width
-            y: -root.frame.row * root.height
-            width: root.width * root.sheet.columns
-            height: root.height * root.sheet.rows
-            source: root.sheet.source
-            sourceSize: Qt.size(root.sheet.frameWidth * root.sheet.columns, root.sheet.frameHeight * root.sheet.rows)
-            asynchronous: true
-            smooth: true
-            mipmap: true
-        }
+        Atlas { id: base; sheet: root.skin.current }
+        Atlas { id: practice; sheet: root.skin.current.sheets.practice }
+        Atlas { id: ambient; sheet: root.skin.current.sheets.ambient }
     }
     PetSleepMarks {
         anchors.fill: parent
         sleeping: root.action === "sleep"
         active: root.active && root.visible
         motionEnabled: root.motionEnabled
-    }
-    SequentialAnimation {
-        running: root.ready && root.active && root.visible && root.motionEnabled && root.action === "practice"
-        loops: Animation.Infinite
-        onRunningChanged: if (!running) root.sway = 0
-        NumberAnimation { target: root; property: "sway"; from: 0; to: -1.5; duration: 360; easing.type: Easing.InOutSine }
-        NumberAnimation { target: root; property: "sway"; to: 1.5; duration: 360; easing.type: Easing.InOutSine }
-        NumberAnimation { target: root; property: "sway"; to: 0; duration: 360; easing.type: Easing.InOutSine }
     }
     SequentialAnimation {
         running: root.ready && root.active && root.visible && root.motionEnabled
@@ -107,9 +132,11 @@ Item {
         NumberAnimation { target: root; property: "breath"; from: 0; to: root.action === "sleep" ? 0.035 : 0.015; duration: 1500; easing.type: Easing.InOutSine }
         NumberAnimation { target: root; property: "breath"; to: 0; duration: 1500; easing.type: Easing.InOutSine }
     }
+    FrameAnimation { running: root.playing && root.motionEnabled; onTriggered: root.advance(frameTime * 1000) }
     Timer {
-        id: frameClock
-        repeat: false
-        onTriggered: root.advance()
+        id: reducedHold
+        interval: root.duration
+        running: root.playing && !root.motionEnabled && root.actionData.loopFrom < 0
+        onTriggered: root.complete()
     }
 }

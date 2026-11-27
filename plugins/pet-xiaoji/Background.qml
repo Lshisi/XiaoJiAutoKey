@@ -7,7 +7,7 @@ QtObject {
     property Pet.PetController controller: Pet.PetController {
         id: controller
         pluginApi: root.pluginApi
-        onChanged: root.pluginApi.publish("pet.state", controller.snapshot())
+        onChanged: if (controller.live) root.pluginApi.publish("pet.state", controller.snapshot())
     }
     property Connections bridge: Connections {
         target: root.pluginApi
@@ -31,7 +31,6 @@ QtObject {
                 return
             }
             root.pluginApi.reply(requestId, true, root.controller.snapshot())
-            root.pluginApi.publish("pet.state", root.controller.snapshot())
         }
     }
 }

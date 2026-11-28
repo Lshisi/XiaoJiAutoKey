@@ -4,6 +4,8 @@
 
 下方示例命令供开发者自行执行。构建、打包和运行遵循 [项目入口](../AGENTS.md) 的授权约定，线上目录配置见 [插件发布](plugin-release.md#线上配置与首次初始化)。
 
+第三方开发者可以不克隆本仓库：把 [xiaoji-plugin 技能](../.agents/skills/xiaoji-plugin/SKILL.md) 整个文件夹交给 AI 助手，即可按本页与运行时文档的同一套规则生成清单、QML 或原生模块，用技能自带的 `scripts/package-plugin.ps1` 打包，再从插件中心导入。技能内的 SDK 头文件、清单 schema、CMake 函数和打包逻辑分别复制自 `sdk/`、`scripts/plugin-files.ps1` 与 `scripts/package-plugin.ps1`，协议或打包规则变更时同步更新。
+
 ## 包目录与清单
 
 zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规范入口为 [SDK 清单 schema](../sdk/plugin.schema.json)，实际文件存在、路径包含、身份和兼容性校验由宿主完成。

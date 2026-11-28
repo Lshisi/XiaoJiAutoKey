@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "yourname.my-plugin",
+  "name": "我的插件",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "minHostVersion": "1.1.8",
+  "author": "你的名字",
+  "description": "读取引擎运行状态，保存自己的显示标题，并能跳转到按键连发页。",
+  "platforms": ["windows-x64"],
+  "permissions": ["ui.page", "engine.read", "settings.own"],
+  "pages": [{"id": "main", "title": "我的插件", "file": "Main.qml", "icon": "puzzle"}]
+}

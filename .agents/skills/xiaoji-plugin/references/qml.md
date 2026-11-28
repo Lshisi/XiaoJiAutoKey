@@ -1,0 +1,315 @@
+# QML 插件：页面、嵌入控件、后台、窗口
+
+纯 QML 插件不需要编译，包里只有 `plugin.json`、QML 和资源。页面、嵌入控件、后台、窗口的每一项入口都由宿主用独立的 QML 引擎加载：它们共用同一个 `pluginApi` 对象，但 JS 单例、属性和 `Loader` 内容互相看不见。跨入口共享状态走设置、数据文件、命令和事件。入口只能是包内本地文件；`import "ui"` 这样的相对目录导入可用。
+
+## 入口根对象契约
+
+| 入口 | 清单字段 | 根对象 | 必需属性 |
+| --- | --- | --- | --- |
+| 页面 | `pages[].file` | `Item` 或派生组件，通常用 `QuietCard` | `required property QtObject pluginApi` |
+| 嵌入控件 | `panels[].file` | `Item` 或派生组件，通常用 `RowLayout` | `pluginApi`，`required property var panelContext` |
+| 后台 | `background.file` | `QtObject` | `pluginApi` |
+| 窗口 | `windows[].file` | `Item` 或派生组件 | `pluginApi`，`required property string windowId` |
+
+根对象不能是 `Window`，窗口由框架创建，插件只提供内容。宿主用 `createWithInitialProperties` 注入这些必需属性，缺少声明会加载失败，错误文本显示在页面下方或控件原位置。
+
+## 页面
+
+页面和宿主页面同级显示在左侧导航，首次出现时追加到最下方，用户可以拖动排序。宿主已经留好左右 `Theme.pageMargin` 和上下 `Theme.cardGap` 的边距，根对象填满剩余区域即可：用 `QuietCard` 作根，里面放一个 `anchors.fill: parent` 的 `ColumnLayout`。
+
+页面只声明 `ui.page` 就能存在，不需要后台。页面在各自的引擎里运行，停用、卸载或升级时销毁，不影响后台和窗口。
+
+## 嵌入控件
+
+`panels` 把一行控件加到宿主卡片的公开插槽里，本版只有两个：
+
+| 插槽 | 位置 | `panelContext` |
+| --- | --- | --- |
+| `keys.hotkey` | 按键页“启动触发”卡片，提示音行之后 | `{slot, running}` |
+| `macro.hotkey` | 循环页“启动触发”卡片，提示音行之后 | `{slot, running}` |
+
+`panelContext` 由宿主传入并更新，是只读的状态快照，用它区分插槽和在运行时禁用会改变引擎状态的控件。宿主决定宽度，控件用 `implicitHeight` 报告高度，`RowLayout`、`ColumnLayout` 这类布局会自动给出。同一插槽允许多个插件追加，按 `order` 再按完整 ID 升序排列；单个控件加载失败只在原位置显示错误。本版不提供任意布局替换或菜单扩展。
+
+## pluginApi 速查
+
+### 属性
+
+| 属性 | 内容 |
+| --- | --- |
+| `pluginId` | 插件 ID |
+| `active` | API 是否有效。停用、撤销、退出后为 `false`，宿主随后销毁界面；异步回调里先判断它 |
+| `theme` | 框架主题令牌，与 `Theme` 单例同源；自绘颜色在 `themeChanged` 时刷新 |
+| `state` | 引擎汇总状态，需要 `engine.read` 或 `engine.control` |
+| `engineDetails` | 连发配置与所选循环的只读详情，需要 `engine.inspect` |
+| `settings` | 本插件设置对象 |
+| `runtime` | 后台、窗口、命令的状态 |
+
+### 方法
+
+| 方法 | 权限 | 说明 |
+| --- | --- | --- |
+| `saveSetting(key, value)` 返回 bool | `settings.own` | 键最多 64 字符；最多 128 项、总计 64 KB |
+| `saveSettings({key: value})` 返回 bool | `settings.own` | 多项全部校验后一次提交，任一项无效整体拒绝 |
+| `readData(name)` | `storage.own` | 返回 `{ok, exists, data, revision}`，失败为 `{ok: false, error, code}` |
+| `writeData(name, data, expectedRevision)` | `storage.own` | 成功返回 `{ok: true, revision}`；修订号不匹配返回 `code: "conflict"` |
+| `clock()` | 无 | 返回 `{monotonicMs, wallTimeMs, suspended}`，宿主 1.1.9 起 |
+| `navigate(pageId)` | 无 | 公开页面 `keys`、`macro`、`plugins`、`driver`、`settings`、`about`，或本插件页面路由 `plugin:插件ID/页面ID`；不能跳到其他插件的页面 |
+| `requestEngine(macro, running)` | `engine.control` | 请求启动或停止连发（`macro` 为 `false`）或循环（`true`）；宿主先向用户确认，结果看 `state` |
+| `log(message)` | `log.write` | 带插件 ID 的宿主日志，最多 2000 字符 |
+| `showMessage(title, message)` | `ui.page` 或 `ui.panel` | 框架消息界面；标题非空且不超过 80 字符，正文不超过 2000 字符；已有插件操作进行时不弹出 |
+| `requestConfirmation(requestId, title, message)` | `ui.page` 或 `ui.panel` | 框架确认界面，结果经 `confirmationFinished(requestId, accepted)` 返回；`requestId` 1–64 字符；宿主忙时按拒绝返回 |
+| `request(command, payload)` 返回 string | `messaging.own` | 调用清单命令，返回请求 ID；无权限、参数无效或超速时返回空字符串 |
+| `reply(requestId, ok, result, error)` | `messaging.own` | 后台 QML 回复命令 |
+| `publish(topic, payload)` | `messaging.own` | 发布本插件事件 |
+| `setBackgroundRunning(running)` 返回 bool | `runtime.background` | 后台启停请求；`background.mode` 为 `enabled` 时恒返回 `false` |
+| `showWindow(windowId)`、`hideWindow(windowId)`、`closeWindow(windowId)` 返回 bool | `ui.window` | 显示、隐藏并保留内容、销毁内容 |
+| `configureWindow(windowId, options)` 返回 bool | `ui.window` | 调整已打开窗口的位置、尺寸、置顶、穿透、材质和锚点 |
+| `startWindowMove(windowId)` 返回 bool | `ui.window` | 在拖动手势里请求系统移动窗口 |
+
+返回的 bool 或 string 只说明请求是否通过了权限和参数检查，最终结果看 `runtime`、`settings` 和对应信号。
+
+### 信号
+
+| 信号 | 触发 |
+| --- | --- |
+| `activeChanged` | `active` 变化 |
+| `stateChanged` | 引擎汇总状态更新 |
+| `engineDetailsChanged` | 连发配置或当前循环变化 |
+| `settingsChanged` | 设置被宿主更新 |
+| `dataChanged(name)` | 本插件通过 API 成功保存了数据 |
+| `powerStateChanged(suspended)` | 系统休眠或恢复 |
+| `runtimeChanged` | 后台、窗口、命令状态变化 |
+| `lifecycleEvent(phase, reason)` | 后台 `starting`、`started`、`stopping`、`stopped` |
+| `requestFinished(requestId, ok, result, error)` | 命令有了结果或超时 |
+| `commandReceived(requestId, command, payload)` | 后台收到发给它的命令 |
+| `eventReceived(topic, payload)` | 本插件发布了事件 |
+| `confirmationFinished(requestId, accepted)` | 用户回应了确认界面 |
+
+在 QML 里用 `Connections { target: root.pluginApi; function onRequestFinished(requestId, ok, result, error) { ... } }` 接收。
+
+### `state` 字段
+
+| 字段 | 含义 |
+| --- | --- |
+| `version`、`driver` | 宿主版本、当前驱动名称 |
+| `repeatRunning`、`macroRunning` | 连发任务、任一循环已开启；`macroRunning` 不随所选循环变化 |
+| `repeatActive`、`macroActive` | 未被完全暂停或前台限制挂起的逻辑活动状态，不代表每一刻都有按键输出 |
+| `repeatPaused` | 连发已暂停或被前台限制挂起；可与 `repeatActive` 同时为真，表示部分暂停 |
+| `macroPaused` | 运行中的循环全部暂停 |
+| `gameGatePaused` | 有已开启任务受游戏前台限制 |
+
+只拿这些字段做展示，不要据此推断具体键位、输出次数或宏步骤，也不要自己改引擎状态。
+
+### `engineDetails` 字段
+
+`repeat`：`available`、`enabled`、`running`、`paused`、`holdPriorityActive`、`bindings`（已启用绑定，每项含 `id`、`keyId`、`keyText`、`label`、`mode`）、`holdKeys`、`pauseKeys`、`hotkey`、`sequenceHotkey`、`sequenceTaskId`、`independentKey`。
+
+`macro`：`available`、`enabled`、`running`、`paused`、`currentStep`、`currentStepLabel`、`hotkey`、`triggerMode`、`loopCount`、`pauseKeys`。
+
+这是只读快照，没有配置写入、原始输入流或按键输出接口。
+
+### `runtime` 字段
+
+| 字段 | 内容 |
+| --- | --- |
+| `status` | `stopped`、`starting`、`running`、`stopping`、`error` |
+| `backgroundRunning` | 是否已进入 `running` |
+| `backgroundMode` | `manual` 或 `enabled` |
+| `error` | 后台或窗口操作的最近错误 |
+| `windows` | 清单里每个窗口一行：`id`、`title`、`open`、`visible`、`clickThrough`、`topmost`、`focusable`、`modal`、`x`、`y`、`width`、`height`、`blurActive`；未打开时为清单默认值 |
+| `commands` | 清单命令的 `id`、`title`、`target` |
+
+## 设置
+
+`pluginApi.settings` 是 JSON 对象，没保存过的键是 `undefined`，读取时给默认值：`settings.title || ""`。编辑框绑定草稿属性，点击保存时再调用 `saveSetting` 或 `saveSettings`，不要让输入框直接写设置。设置项随停用、卸载和更新保留，记录在用户 `config.json` 里。
+
+## 数据文件
+
+统计数据、历史、缓存这类超过 64 KB 的长期数据用 `storage.own`，不要塞进设置。
+
+| 规则 | 内容 |
+| --- | --- |
+| 数据名 | 1–48 位小写字母、数字、`_`、`-`，首位是字母或数字，不能是 Windows 保留名 |
+| 位置与上限 | 宿主写到 `plugin-data/<插件ID>/<name>.json`；单文件 8 MB，每插件 32 个文件；顶层必须是 JSON 对象 |
+| 修订号 | 保存时带上读取到的 `revision`，首次创建传空字符串。`code: "conflict"` 表示文件已被别处修改，重新读取后按业务规则合并，不要拿旧快照重试覆盖；`busy` 表示正在被其他实例写入 |
+| 结构 | 业务结构由插件自己维护，格式变了就在数据里放 `schemaVersion` 并迁移 |
+| 保留 | 停用、卸载、更新都保留数据目录；包里不能携带用户数据 |
+
+## 计时与休眠
+
+`clock()` 的 `monotonicMs` 只用于同一上下文内的间隔计算，不持久化，也不跨重启比较；`wallTimeMs` 用于日期分配。收到 `powerStateChanged(true)` 后重置计时基点，恢复时不要把休眠间隔累计进去。页面里普通的倒计时用 `Timer` 即可。
+
+## 后台生命周期
+
+| 模式 | 行为 |
+| --- | --- |
+| `manual`（默认） | 首次安装时停止。用户在插件详情或你的页面启动后，宿主记住选择，下次启动小叽、重新启用插件或完成纯 QML 更新时恢复；点击“停止后台”取消恢复并关闭托管窗口 |
+| `enabled` | 随插件启用自动运行，禁用、卸载、退出时停止。适合使用统计、状态悬浮窗这类“插件开着就该跑”的能力；详情页不显示启停按钮，`setBackgroundRunning` 返回 `false` |
+
+后台 QML 在 GUI 线程运行，适合状态、短任务和普通定时器，不能阻塞事件循环。高精度调度、连发、循环和输入仲裁仍由框架负责，后台启动不代表可以自动启动按键引擎。
+
+事件顺序：创建后依次收到 `lifecycleEvent("starting", reason)` 和 `"started"`，可以在 `started` 里 `showWindow`。停止时先收到 `"stopping"`，随后宿主取消请求、关闭窗口、销毁后台 QML，最后 `"stopped"` 由仍在的页面收到。`reason` 常见值：`user`、`enabled`、`restore`、`disabled`、`blocked`、`integrity`、`repair`、`updated`、`removed`、`management`、`exit`。
+
+`stopping` 回调是同步的：这时临时允许读写自有数据文件和写日志，用来结算最后一段数据；回调返回后入口全部关闭，不能靠 `Qt.callLater` 或定时器延续工作。启动失败会保留 `runtime.error`，宿主不在同一会话里反复重试。
+
+后台启动失败不影响页面；可以只开设置页不开后台，这是两个独立状态。
+
+## 命令、回复与事件
+
+通信只在本插件的页面、后台、窗口之间路由，不能指定其他插件。
+
+```qml
+// 页面：发出请求并记住 ID
+property string pending: ""
+ActionButton {
+    text: qsTr("查询")
+    enabled: root.pluginApi.runtime.backgroundRunning === true && !root.pending.length
+    onClicked: root.pending = root.pluginApi.request("snapshot", { limit: 10 })
+}
+Connections {
+    target: root.pluginApi
+    function onRequestFinished(requestId, ok, result, error) {
+        if (requestId !== root.pending) return
+        root.pending = ""
+        root.feedback = ok ? qsTr("已更新") : error
+    }
+}
+```
+
+```qml
+// 后台：接收并回复，向所有入口发布事件
+property Connections bridge: Connections {
+    target: root.pluginApi
+    function onCommandReceived(requestId, command, payload) {
+        if (command !== "snapshot") { root.pluginApi.reply(requestId, false, {}, "unknown command"); return }
+        root.pluginApi.reply(requestId, true, { seconds: root.seconds })
+        root.pluginApi.publish("widget.state", { seconds: root.seconds })
+    }
+}
+```
+
+| 约束 | 数值 |
+| --- | --- |
+| 命令、主题名 | 1–80 位小写字母、数字、`.`、`_`、`-`，首位是字母或数字 |
+| 负载与结果 | 必须是 JSON 对象，每份不超过 64 KB |
+| 在途请求 | 每个运行实例最多 32 个，10 秒超时后以失败结束 |
+| 频率 | 每插件每秒 128 次，`request`、`reply`、`publish` 共用计数 |
+| 运行条件 | `target: "background"` 的命令需要后台已运行；声明了 `background.native` 时所有命令都需要后台运行 |
+
+请求异步分派，调用方先拿到 ID 再收结果；晚到或重复的回复被忽略；后台停止会取消对应请求。不要为每帧动画或每次按键发消息。
+
+## 独立窗口
+
+窗口由插件页面打开，或由后台在 `started` 里显示；宿主不会因为上次打开过就自动弹出，详情页也不列出窗口按钮。窗口在页面关闭后继续存在，切页和最小化主窗口不影响它。
+
+| 操作 | 行为 |
+| --- | --- |
+| `showWindow(id)` | 创建或显示窗口 |
+| `hideWindow(id)` | 隐藏并保留内容；动画要按可见状态暂停 |
+| `closeWindow(id)` | 销毁内容，下次 `showWindow` 重新创建 |
+| `configureWindow(id, options)` | 见下表；除拖动外的窗口操作延迟到当前 QML 回调结束后执行 |
+| `startWindowMove(id)` | 在 `DragHandler` 的拖动手势里调用 |
+
+`configureWindow` 的选项：
+
+| 选项 | 规则 |
+| --- | --- |
+| `x`、`y`、`width`、`height` | 整数；宽高 32–2048；实际位置和尺寸受屏幕工作区约束 |
+| `topmost`、`clickThrough` | 布尔开关 |
+| `nativeBlur`、`cornerRadius`（0–64） | 仅透明且无边框的窗口；系统模糊不可用时回退到主题背景 |
+| `anchorWindow`、`anchorX`、`anchorY` | 跟随同插件一个已打开窗口的左上角，空字符串解除；不能跨插件，不能成环 |
+| `resetPosition: true` | 找回到主屏工作区右下方 |
+
+窗口被鼠标穿透后无法点击，设置页要留恢复入口：`configureWindow(id, {clickThrough: false})`。窗口找不到了先 `showWindow` 再 `configureWindow(id, {resetPosition: true, clickThrough: false})`。
+
+清单选项：`focusable: false` 用于桌宠这类陪伴窗口，显示和鼠标交互都不接受键盘焦点；`modal: true` 的窗口必须可获焦点，显示时应用模态并接入宿主热键保护，不能开鼠标穿透。位置、尺寸、置顶和穿透由宿主单独保存，不占设置额度。
+
+窗口内容的根对象宽高等于窗口大小。透明无边框窗口自己画圆角底板和关闭按钮，系统关闭（如 `Alt+F4`）等同 `closeWindow`。动画按窗口可见状态、后台运行状态和 `pluginApi.theme.motionEnabled` 控制；`Theme.motionEnabled` 额外带有“主程序处于前台”的条件，会让桌面窗口在切回游戏时停住。
+
+## 设置弹窗
+
+独立窗口里用 `DialogShell` 复用正式弹窗外观。它需要一个提供 `dialogState`、`startWindowMove()`、`dispatch(action)` 的 `model`，内容通过 `contentComponent` 传入。下面的写法取自官方悬浮窗的设置窗口，可直接使用：
+
+```qml
+Item {
+    id: root
+    required property QtObject pluginApi
+    required property string windowId
+    focus: true
+    property var draft: ({ enabled: root.pluginApi.settings.enabled === true })
+    property QtObject adapter: QtObject {
+        readonly property var dialogState: ({
+            page: "", title: qsTr("我的插件设置"), closeAllowed: true,
+            actions: [{id: "accept", text: qsTr("保存"), primary: true, danger: false, enabled: true},
+                {id: "cancel", text: qsTr("取消"), primary: false, danger: false, enabled: true}]
+        })
+        function startWindowMove() { root.pluginApi.startWindowMove(root.windowId) }
+        function dispatch(action) {
+            if (action === "cancel") root.pluginApi.closeWindow(root.windowId)
+            else if (action === "accept" && root.pluginApi.saveSettings(root.draft)) root.pluginApi.closeWindow(root.windowId)
+        }
+    }
+    function resizeToContent() {
+        pluginApi.configureWindow(windowId, {height: Math.max(32, Math.min(2048, Math.ceil(shell.preferredHeight)))})
+    }
+    Component.onCompleted: Qt.callLater(resizeToContent)
+    Keys.onEscapePressed: pluginApi.closeWindow(windowId)
+    DialogShell {
+        id: shell
+        anchors.fill: parent
+        model: root.adapter
+        onPreferredHeightChanged: Qt.callLater(root.resizeToContent)
+        contentComponent: Component {
+            ColumnLayout {
+                spacing: Theme.formGap
+                QuietSwitch {
+                    text: qsTr("启用")
+                    checked: root.draft.enabled
+                    onToggled: root.draft = Object.assign({}, root.draft, {enabled: checked})
+                }
+            }
+        }
+    }
+}
+```
+
+底部按钮从右往左排列，所以第一个 action 显示在最右；标题栏关闭按钮会触发 `dispatch("cancel")`，`Esc` 要自己处理。
+
+## 界面与主题
+
+`import XiaoJi.UI` 复用宿主控件，页面会自动跟随深浅色、门派主题和 DPI。文档明确承诺公开的入口是 `Theme`、`QuietCard`、`QuietLabel`、`ActionButton`、输入框、滚动条和 `DialogShell`；下表其余组件当前可用，但跨版本不保证不变。
+
+| 组件 | 用法 |
+| --- | --- |
+| `Theme` | 单例。颜色（`background`、`surface`、`field`、`border`、`text`、`bodyText`、`muted`、`accent`、`accentSoft`、`accentBorder`、`primaryFill`、`primaryForeground`、`danger`、`warning`、`success`、`divider`、`hover`），间距（`pageMargin`、`cardGap`、`cardPadding`、`formGap`），圆角（`cardRadius`、`buttonRadius`、`inputRadius`、`dialogRadius`），字号（`bodyFontSize`、`captionFontSize`、`pageTitleFontSize`），`dark`、`motionEnabled`、`fontFamily` |
+| `Typography` | 单例。字体与文字渲染参数 |
+| `QuietCard` | `Pane`，内边距为 `Theme.cardPadding`；`glass: true` 用玻璃底 |
+| `QuietLabel` | 自动换行的纯文本 `Label`，次要用 `color: Theme.muted` |
+| `QuietHeading` | `QuietLabel`，`pageTitle: true` 用页面标题字号 |
+| `ActionButton` | `primary`、`quiet`、`accented`、`compact`、`destructive`、`leadingIcon`、`hint` |
+| `IconButton` | 必填 `iconName`；`hint` 同时作为无障碍名称和悬浮提示 |
+| `QuietIcon` | 必填 `name`、`color`、`pixelSize`，按颜色为 SVG 着色 |
+| `QuietTextField` | 单行输入 |
+| `QuietTextArea` | 多行输入，`text`、`placeholderText`、`readOnly`、`edited(value)` |
+| `QuietSwitch`、`QuietCheck`、`QuietRadio` | `checked`、`text` |
+| `QuietCombo` | 下拉选择 |
+| `QuietSlider`、`QuietNumber`、`QuietProgress` | 滑块、数值框、进度条 |
+| `QuietScrollView`、`QuietScrollBar` | 滚动区域与滚动条 |
+| `QuietMenuItem`、`QuietToolTip`、`ShortcutTag`、`GuideHint`、`CaptionButton` | 菜单项、提示、快捷键标签、引导条、标题栏按钮 |
+
+宿主内置图标名：`add`、`bar-chart`、`check`、`chevron-down`、`close`、`copy`、`delete`、`drag-handle`、`drumstick`、`edit`、`export`、`import`、`info`、`keyboard`、`lock`、`minimize`、`monitor`、`more`、`music`、`play`、`puzzle`、`refresh`、`rename`、`repeat`、`resize`、`settings`、`sparkles`、`stop`、`unlock`。
+
+写法约定：Qt 6 的 import 不带版本号；用户可见文字用 `qsTr()`；纯图标控件给 `Accessible.name`；布局里的子项用 `Layout.fillWidth`、`Layout.preferredWidth` 等属性定尺寸，不要同时写 `anchors`；`Loader.item` 只在 `status === Loader.Ready` 后访问；不要改写内置控件的 `background`、`contentItem`，需要不同外观就自己组合。
+
+页面 QML 可以用异步 `XMLHttpRequest` 访问网络，官方活动日历就是这样做的；宿主不提供联网代理，也没有跨域或域名白名单 API。
+
+## 常见错误
+
+- 根对象漏写 `required property QtObject pluginApi`，或窗口漏写 `windowId`，页面空白并提示加载失败。
+- 指望页面和后台共享一个 JS 单例或属性。它们在不同引擎里，改用 `publish`、`request` 或数据文件。
+- `request()` 返回空字符串仍然保存为待处理 ID。先判断非空。
+- 后台没运行就发命令，得到“请先启动插件后台”。
+- 把 `setBackgroundRunning` 返回 `true` 当成后台已经启动。它只表示请求被接收，读 `runtime.backgroundRunning`。
+- 停用后仍调用 API。先判断 `pluginApi.active`。
+- 用 `Theme.motionEnabled` 控制桌面窗口动画，切回游戏后动画停住。
+- 自绘颜色只在创建时取一次主题值，切换深浅色后不更新。监听 `pluginApi.themeChanged`。

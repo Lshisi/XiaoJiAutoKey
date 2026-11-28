@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "yourname.my-panel",
+  "name": "我的面板控件",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "minHostVersion": "1.1.9",
+  "author": "你的名字",
+  "description": "在按键页和循环页的“启动触发”卡片里各加一行控件。",
+  "platforms": ["windows-x64"],
+  "permissions": ["ui.panel", "settings.own"],
+  "panels": [
+    {"id": "repeat-row", "slot": "keys.hotkey", "file": "Panel.qml", "order": 0},
+    {"id": "macro-row", "slot": "macro.hotkey", "file": "Panel.qml", "order": 0}
+  ]
+}

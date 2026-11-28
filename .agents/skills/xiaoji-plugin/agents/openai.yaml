@@ -1,0 +1,4 @@
+interface:
+  display_name: "小叽按键插件开发"
+  short_description: "按小叽插件协议开发 QML 页面、后台、窗口与原生驱动"
+  default_prompt: "用 $xiaoji-plugin 帮我开发一个小叽按键插件：先确认我要的能力组合，再从模板生成清单和入口文件。"

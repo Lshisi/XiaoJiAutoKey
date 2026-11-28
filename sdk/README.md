@@ -37,3 +37,7 @@ ABI 1.0 保持原结构前缀；新增 `handle_request` 与宿主 `reply` / `pub
 固定版本 zip 根目录放置清单、DLL、QML 与必要资源，不含用户配置和缓存。用户可直接本地安装；在 GitHub 添加 `xiaoji-plugin` topic，或在 Gitee 简介添加同名标记，公开仓库声明并发布 Release ZIP 后，目录任务自动发现并收录为未审核插件，无需首次登记。单插件声明使用根 `plugin.json`，多插件使用 `xiaoji-plugins.json`，详见发布文档。包安装与 Windows 系统驱动安装是不同动作。
 
 构建和运行由开发者按各自工程确认。官方插件的独立发行、镜像补传和签名目录配置见 [插件发布](../docs/plugin-release.md)，不要覆盖已发布的同版本包。
+
+## AI 助手技能
+
+仓库内的 [`.agents/skills/xiaoji-plugin/`](../.agents/skills/xiaoji-plugin/SKILL.md) 可以单独分发：把整个文件夹放进 Codex 的 `~/.codex/skills/`、Claude Code 的 `~/.claude/skills/` 或项目的 `.agents/skills/`，AI 就能按插件协议开发页面、嵌入控件、后台、窗口和原生驱动，并用技能自带的脚本打包出可导入的 ZIP，不需要克隆本仓库。技能附带的 `api.h`、CMake 函数和清单 schema 复制自本目录，协议变更时同步更新。

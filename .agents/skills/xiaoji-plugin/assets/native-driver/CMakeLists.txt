@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.20)
+project(MyNativeDriver VERSION 0.1.0 LANGUAGES CXX)
+set(XIAOJI_PLUGIN_SDK "${CMAKE_CURRENT_SOURCE_DIR}/sdk" CACHE PATH "XiaoJi Plugin SDK directory")
+if(NOT TARGET XiaoJi::PluginSDK)
+    if(EXISTS "${XIAOJI_PLUGIN_SDK}/CMakeLists.txt")
+        add_subdirectory("${XIAOJI_PLUGIN_SDK}" "${CMAKE_CURRENT_BINARY_DIR}/sdk")
+    else()
+        find_package(XiaoJiPluginSDK 1 CONFIG REQUIRED)
+    endif()
+endif()
+xiaoji_add_plugin(MyNativeDriver MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json"
+    OUTPUT_NAME my-native-driver SOURCES Plugin.cpp LIBRARIES user32)

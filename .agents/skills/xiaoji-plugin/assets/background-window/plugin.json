@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "yourname.my-widget",
+  "name": "我的悬浮件",
+  "version": "0.1.0",
+  "apiVersion": 1,
+  "minHostVersion": "1.1.8",
+  "author": "你的名字",
+  "description": "设置页、常驻后台和透明悬浮窗口，演示命令、回复与事件。",
+  "platforms": ["windows-x64"],
+  "permissions": ["ui.page", "ui.window", "runtime.background", "messaging.own", "settings.own"],
+  "background": {"file": "Background.qml"},
+  "pages": [{"id": "settings", "title": "我的悬浮件", "file": "Main.qml", "icon": "monitor"}],
+  "windows": [{"id": "widget", "title": "我的悬浮件", "file": "Widget.qml", "width": 220, "height": 120, "transparent": true, "frameless": true, "topmost": true}],
+  "commands": [
+    {"id": "snapshot", "title": "查询后台状态"},
+    {"id": "ping", "title": "通知后台"}
+  ]
+}

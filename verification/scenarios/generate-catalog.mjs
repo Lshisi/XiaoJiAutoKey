@@ -50,6 +50,26 @@ for (const prevent of [false, true]) {
       input('K:65'), state({ independent: prevent ? 'K:65' : null }), input('K:66'),
       state({ independent: 'K:66' }), observe(quiet('K:65'), active('independent', 'K:66'))]);
 }
+// A combo press selects the bare independent item by primary key; exact matches win and it never toggles off.
+add('S-independent-combo-select', 'single', 'Combo press selects the bare independent item and never toggles it off',
+  profile([binding('independent', 'K:65')]),
+  [op('start'), state({ independent: null }), ...press('K:65+Shift'), state({ independent: 'K:65' }),
+    observe(active('independent', 'K:65')), ...release('K:65+Shift'), state({ independent: 'K:65' }),
+    observe(active('independent', 'K:65')), ...press('K:65+Shift'), state({ independent: 'K:65' }),
+    ...release('K:65+Shift'), observe(active('independent', 'K:65')), input('K:65'),
+    state({ independent: null }), observe(quiet('K:65'))]);
+add('S-independent-combo-exact', 'single', 'Exact independent combo wins over the bare primary; other combos fall back to it',
+  profile([binding('independent', 'K:65'), binding('independent', 'K:65+Shift', 2)]),
+  [op('start'), ...press('K:65+Shift'), state({ independent: 'K:65+Shift' }), ...release('K:65+Shift'),
+    state({ independent: 'K:65+Shift' }), input('K:162', 'down'), input('K:65+Ctrl', 'down'),
+    state({ independent: 'K:65' }), input('K:65', 'up'), input('K:162', 'up'),
+    observe(active('independent', 'K:65'), quiet('K:162'), quiet('K:160')), op('stop'), observe(quiet('K:65'))]);
+add('S-independent-combo-switch', 'single', 'Combo press switches the selection from another independent item to its bare primary',
+  profile([binding('independent', 'K:65'), binding('independent', 'K:66', 2)]),
+  [op('start'), input('K:66'), state({ independent: 'K:66' }), ...press('K:65+Shift'), state({ independent: 'K:65' }),
+    observe(quiet('K:66'), active('independent', 'K:65')), ...release('K:65+Shift'),
+    state({ independent: 'K:65' }), observe(quiet('K:66'), active('independent', 'K:65')),
+    op('stop'), observe(quiet('K:65'), quiet('K:66'))]);
 for (const remember of [false, true]) {
   add(`S-sequence-memory-${remember}`, 'single', 'Sequence skips disabled segments and honors restart memory',
     profile([binding('sequence', 'K:65'), binding('sequence', 'K:66', 2, { enabled: false }), binding('sequence', 'K:67', 3)],
@@ -126,6 +146,14 @@ for (const a of ['toggle', 'longPress']) for (const b of ['toggle', 'longPress']
 add('P-held-modifier-with-pulse', 'composite', 'Standalone held Ctrl supplies a stable layer to pulsed A',
   profile([binding('longPress', 'K:162'), binding('toggle', 'K:65', 2)]),
   [op('start'), observe({ key: 'K:162', held: true, maxUp: 0 }, active('toggle', 'K:65'))]);
+// Independent and a priority hold share one primary: the combo selects, the hold preempts, the loop resumes.
+add('P-independent-combo-hold-priority', 'composite', 'Independent + hold on the same primary with hold priority: combo selects, hold preempts, loop resumes',
+  profile([binding('independent', 'K:65'), binding('hold', 'K:65+Shift', 2)], { mixedMode: true }),
+  [op('start'), state({ independent: null }), ...press('K:65+Shift'), state({ independent: 'K:65', priority: true, holds: 1 }),
+    observe(active('hold', 'K:65')), ...release('K:65+Shift'), state({ independent: 'K:65', priority: false, holds: 0 }),
+    observe(active('independent', 'K:65')), ...press('K:65+Shift'), state({ independent: 'K:65', priority: true }),
+    ...release('K:65+Shift'), state({ independent: 'K:65' }), observe(active('independent', 'K:65')),
+    op('stop'), observe(quiet('K:65'), quiet('K:160'))]);
 
 // Same/different keys across the repeater and macro, with both start orders and trigger modes.
 for (const mode of modes) for (const triggerMode of ['toggle', 'hold']) for (const shared of [false, true]) for (const first of ['repeat', 'macro']) {

@@ -35,6 +35,7 @@ add_executable(engine-checks
     "${REPO}/src/core/plugins/NativePluginDriver.cpp"
     "${REPO}/src/core/plugins/NativePluginModule.cpp"
     "${REPO}/src/core/plugins/PluginManifest.cpp"
+    "${REPO}/src/core/plugins/PluginIntegrity.cpp"
     "${REPO}/src/core/DiagLog.cpp"
     "${REPO}/src/core/InputDriverRouter.cpp"
     "${REPO}/src/core/PauseModifierGate.cpp"

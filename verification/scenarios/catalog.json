@@ -12850,6 +12850,411 @@
       ]
     },
     {
+      "id": "S-independent-combo-select",
+      "group": "single",
+      "description": "Combo press selects the bare independent item and never toggles it off",
+      "modes": [
+        "independent"
+      ],
+      "tags": [
+        "single",
+        "independent"
+      ],
+      "profile": {
+        "id": 10000,
+        "pauseKeys": [
+          "K:80"
+        ],
+        "bindings": [
+          {
+            "id": 1,
+            "mode": "independent",
+            "key": "K:65",
+            "delayMs": 90
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "start"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": null
+          }
+        },
+        {
+          "op": "down",
+          "key": "K:160",
+          "target": "repeat"
+        },
+        {
+          "op": "down",
+          "key": "K:65+Shift",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65"
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "up",
+          "key": "K:65",
+          "target": "repeat"
+        },
+        {
+          "op": "up",
+          "key": "K:160",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65"
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "down",
+          "key": "K:160",
+          "target": "repeat"
+        },
+        {
+          "op": "down",
+          "key": "K:65+Shift",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65"
+          }
+        },
+        {
+          "op": "up",
+          "key": "K:65",
+          "target": "repeat"
+        },
+        {
+          "op": "up",
+          "key": "K:160",
+          "target": "repeat"
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "tap",
+          "key": "K:65",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": null
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S-independent-combo-exact",
+      "group": "single",
+      "description": "Exact independent combo wins over the bare primary; other combos fall back to it",
+      "modes": [
+        "independent"
+      ],
+      "tags": [
+        "single",
+        "independent"
+      ],
+      "profile": {
+        "id": 10000,
+        "pauseKeys": [
+          "K:80"
+        ],
+        "bindings": [
+          {
+            "id": 1,
+            "mode": "independent",
+            "key": "K:65",
+            "delayMs": 90
+          },
+          {
+            "id": 2,
+            "mode": "independent",
+            "key": "K:65+Shift",
+            "delayMs": 90
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "start"
+        },
+        {
+          "op": "down",
+          "key": "K:160",
+          "target": "repeat"
+        },
+        {
+          "op": "down",
+          "key": "K:65+Shift",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65+Shift"
+          }
+        },
+        {
+          "op": "up",
+          "key": "K:65",
+          "target": "repeat"
+        },
+        {
+          "op": "up",
+          "key": "K:160",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65+Shift"
+          }
+        },
+        {
+          "op": "down",
+          "key": "K:162",
+          "target": "repeat"
+        },
+        {
+          "op": "down",
+          "key": "K:65+Ctrl",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65"
+          }
+        },
+        {
+          "op": "up",
+          "key": "K:65",
+          "target": "repeat"
+        },
+        {
+          "op": "up",
+          "key": "K:162",
+          "target": "repeat"
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "minDown": 2
+            },
+            {
+              "key": "K:162",
+              "maxDown": 0,
+              "held": false
+            },
+            {
+              "key": "K:160",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        },
+        {
+          "op": "stop"
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S-independent-combo-switch",
+      "group": "single",
+      "description": "Combo press switches the selection from another independent item to its bare primary",
+      "modes": [
+        "independent"
+      ],
+      "tags": [
+        "single",
+        "independent"
+      ],
+      "profile": {
+        "id": 10000,
+        "pauseKeys": [
+          "K:80"
+        ],
+        "bindings": [
+          {
+            "id": 1,
+            "mode": "independent",
+            "key": "K:65",
+            "delayMs": 90
+          },
+          {
+            "id": 2,
+            "mode": "independent",
+            "key": "K:66",
+            "delayMs": 90
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "start"
+        },
+        {
+          "op": "tap",
+          "key": "K:66",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:66"
+          }
+        },
+        {
+          "op": "down",
+          "key": "K:160",
+          "target": "repeat"
+        },
+        {
+          "op": "down",
+          "key": "K:65+Shift",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65"
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:66",
+              "maxDown": 0,
+              "held": false
+            },
+            {
+              "key": "K:65",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "up",
+          "key": "K:65",
+          "target": "repeat"
+        },
+        {
+          "op": "up",
+          "key": "K:160",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65"
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:66",
+              "maxDown": 0,
+              "held": false
+            },
+            {
+              "key": "K:65",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "stop"
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "maxDown": 0,
+              "held": false
+            },
+            {
+              "key": "K:66",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "S-sequence-memory-false",
       "group": "single",
       "description": "Sequence skips disabled segments and honors restart memory",
@@ -21198,6 +21603,170 @@
             {
               "key": "K:65",
               "minDown": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "P-independent-combo-hold-priority",
+      "group": "composite",
+      "description": "Independent + hold on the same primary with hold priority: combo selects, hold preempts, loop resumes",
+      "modes": [
+        "independent",
+        "hold"
+      ],
+      "tags": [
+        "composite",
+        "independent",
+        "hold"
+      ],
+      "profile": {
+        "id": 10000,
+        "pauseKeys": [
+          "K:80"
+        ],
+        "bindings": [
+          {
+            "id": 1,
+            "mode": "independent",
+            "key": "K:65",
+            "delayMs": 90
+          },
+          {
+            "id": 2,
+            "mode": "hold",
+            "key": "K:65+Shift",
+            "delayMs": 90
+          }
+        ],
+        "mixedMode": true
+      },
+      "steps": [
+        {
+          "op": "start"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": null
+          }
+        },
+        {
+          "op": "down",
+          "key": "K:160",
+          "target": "repeat"
+        },
+        {
+          "op": "down",
+          "key": "K:65+Shift",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65",
+            "priority": true,
+            "holds": 1
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "up",
+          "key": "K:65",
+          "target": "repeat"
+        },
+        {
+          "op": "up",
+          "key": "K:160",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65",
+            "priority": false,
+            "holds": 0
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "down",
+          "key": "K:160",
+          "target": "repeat"
+        },
+        {
+          "op": "down",
+          "key": "K:65+Shift",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65",
+            "priority": true
+          }
+        },
+        {
+          "op": "up",
+          "key": "K:65",
+          "target": "repeat"
+        },
+        {
+          "op": "up",
+          "key": "K:160",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65"
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "stop"
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "maxDown": 0,
+              "held": false
+            },
+            {
+              "key": "K:160",
+              "maxDown": 0,
+              "held": false
             }
           ]
         }

@@ -228,7 +228,7 @@ ColumnLayout {
                 }
                 switch (editor.fields.mode) {
                 case 1: return qsTr("例如添加按键 1：先启动工具，用手按住 1 就会连续按 1，松开就停。\n如果这项参与“按压优先”，按住时会先暂停其他连发，松开后再继续。")
-                case 2: return qsTr("例如添加 1、2 两个独立模式按键。启动后按 1 就连点 1，按 2 就改为连点 2。\n%1").arg(editor.fields.preventAccidentalStop === true
+                case 2: return qsTr("例如添加 1、2 两个独立模式按键。启动后按 1 就连点 1，按 2 就改为连点 2。带修饰键按下，例如 Shift+1，同样会选中 1，但不会把它关闭。\n%1").arg(editor.fields.preventAccidentalStop === true
                     ? qsTr("“防误停”已开启，重复按同一个键不会停止；请用右侧“停止”或启停快捷键结束。")
                     : qsTr("再按一下正在连点的键，就会停止；右侧“停止”也能结束连发。"))
                 case 3: return qsTr("例如把 1、2、3 都设为切换模式，再到列表下方设置“切换键”。启动后会连点其中一个，每按一次切换键，就按 1 → 2 → 3 的顺序更换，再回到 1。")

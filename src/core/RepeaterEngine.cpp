@@ -281,6 +281,16 @@ void RepeaterEngine::OnPhysicalDown(const KeyDescriptor& key) {
         return;
     }
     physicalDown_.insert(key);
+    // A combo press selects the bare independent item by primary key, never toggling it off.
+    if (key.modifiers != 0) {
+        KeyDescriptor bare = key;
+        bare.modifiers = 0;
+        if (FindIndependentBinding(bare)
+            && (!independentActiveKey_ || *independentActiveKey_ != bare)) {
+            independentActiveKey_ = bare;
+            ResetIndependentTaskTimingLocked(bare);
+        }
+    }
     const auto now = Now();
     for (auto& task : tasks_) {
         auto& assist = task.martialAssist;

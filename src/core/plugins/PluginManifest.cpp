@@ -110,9 +110,9 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     if (!strings(object.value(QStringLiteral("permissions")), &manifest.permissions, 32))
         return fail(error, QStringLiteral("插件能力声明无效。"));
     static const QSet<QString> supported{QStringLiteral("driver.provide"), QStringLiteral("device.identify"),
-        QStringLiteral("device.serial"), QStringLiteral("ui.page"), QStringLiteral("engine.read"),
+        QStringLiteral("device.serial"), QStringLiteral("ui.page"), QStringLiteral("ui.panel"), QStringLiteral("engine.read"),
         QStringLiteral("engine.control"), QStringLiteral("settings.own"), QStringLiteral("log.write"), QStringLiteral("system.driver.manage"),
-        QStringLiteral("runtime.background"), QStringLiteral("ui.window"), QStringLiteral("messaging.own")};
+        QStringLiteral("runtime.background"), QStringLiteral("ui.window"), QStringLiteral("messaging.own"), QStringLiteral("storage.own"), QStringLiteral("engine.inspect")};
     for (const auto& permission : manifest.permissions)
         if (!supported.contains(permission)) return fail(error, QStringLiteral("框架不支持插件申请的能力：%1").arg(permission));
     if (!strings(object.value(QStringLiteral("resources")), &manifest.resources, 32))
@@ -186,6 +186,28 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     }
     if (!manifest.pages.isEmpty() && !manifest.permissions.contains(QStringLiteral("ui.page")))
         return fail(error, QStringLiteral("页面插件缺少 ui.page 声明。"));
+    ids.clear();
+    const auto panels = object.value(QStringLiteral("panels"));
+    if (!panels.isUndefined() && (!panels.isArray() || panels.toArray().size() > 16))
+        return fail(error, QStringLiteral("插件界面扩展清单无效。"));
+    static const QSet<QString> panelSlots{QStringLiteral("keys.hotkey"), QStringLiteral("macro.hotkey")};
+    for (const auto value : panels.toArray()) {
+        const auto row = value.toObject();
+        PanelContribution panel;
+        panel.id = row.value(QStringLiteral("id")).toString();
+        panel.slot = row.value(QStringLiteral("slot")).toString();
+        panel.file = row.value(QStringLiteral("file")).toString();
+        const auto order = row.value(QStringLiteral("order"));
+        panel.order = order.toInt();
+        if (!value.isObject() || !localId(panel.id) || ids.contains(panel.id) || !panelSlots.contains(panel.slot)
+            || !panel.file.endsWith(QStringLiteral(".qml"), Qt::CaseInsensitive) || containedFile(directory, panel.file).isEmpty()
+            || (!order.isUndefined() && (!order.isDouble() || order.toDouble() != panel.order || panel.order < -1000 || panel.order > 1000)))
+            return fail(error, QStringLiteral("插件界面扩展标识、插槽、文件或排序无效。"));
+        ids.insert(panel.id);
+        manifest.panels.push_back(panel);
+    }
+    if (!manifest.panels.isEmpty() && !manifest.permissions.contains(QStringLiteral("ui.panel")))
+        return fail(error, QStringLiteral("插件界面扩展需要 ui.panel 能力声明。"));
     const auto background = object.value(QStringLiteral("background"));
     if (!background.isUndefined()) {
         if (!background.isObject()) return fail(error, QStringLiteral("插件后台声明无效。"));
@@ -196,6 +218,10 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
             return fail(error, QStringLiteral("插件后台入口格式无效。"));
         manifest.backgroundFile = file.toString();
         manifest.backgroundNative = native.toBool();
+        const auto mode = row.value(QStringLiteral("mode"));
+        if (!mode.isUndefined() && (!mode.isString() || (mode.toString() != QStringLiteral("manual") && mode.toString() != QStringLiteral("enabled"))))
+            return fail(error, QStringLiteral("插件后台模式无效。"));
+        manifest.backgroundFollowsEnabled = mode.toString() == QStringLiteral("enabled");
         if (!manifest.hasBackground() || !manifest.permissions.contains(QStringLiteral("runtime.background"))
             || (manifest.backgroundNative && manifest.native.isEmpty())
             || (!manifest.backgroundFile.isEmpty() && (!manifest.backgroundFile.endsWith(QStringLiteral(".qml"), Qt::CaseInsensitive)
@@ -212,7 +238,7 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
         window.id = row.value(QStringLiteral("id")).toString();
         window.title = row.value(QStringLiteral("title")).toString().trimmed();
         window.file = row.value(QStringLiteral("file")).toString();
-        for (const auto& key : {QStringLiteral("transparent"), QStringLiteral("frameless"), QStringLiteral("topmost"), QStringLiteral("focusable")})
+        for (const auto& key : {QStringLiteral("transparent"), QStringLiteral("frameless"), QStringLiteral("topmost"), QStringLiteral("focusable"), QStringLiteral("modal")})
             if (row.contains(key) && !row.value(key).isBool()) return fail(error, QStringLiteral("插件窗口选项格式无效。"));
         window.width = row.value(QStringLiteral("width")).toInt(320);
         window.height = row.value(QStringLiteral("height")).toInt(240);
@@ -226,6 +252,8 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
         window.frameless = row.value(QStringLiteral("frameless")).toBool();
         window.topmost = row.value(QStringLiteral("topmost")).toBool();
         window.focusable = row.value(QStringLiteral("focusable")).toBool(true);
+        window.modal = row.value(QStringLiteral("modal")).toBool(false);
+        if (window.modal && !window.focusable) return fail(error, QStringLiteral("模态插件窗口必须允许获得焦点。"));
         ids.insert(window.id);
         manifest.windows.push_back(window);
     }
@@ -252,8 +280,8 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     }
     if (!manifest.commands.isEmpty() && !manifest.permissions.contains(QStringLiteral("messaging.own")))
         return fail(error, QStringLiteral("插件命令需要 messaging.own 能力声明。"));
-    if (manifest.drivers.isEmpty() && manifest.pages.isEmpty() && !manifest.hasBackground() && manifest.windows.isEmpty())
-        return fail(error, QStringLiteral("插件没有声明驱动、页面、后台或窗口。"));
+    if (manifest.drivers.isEmpty() && manifest.pages.isEmpty() && manifest.panels.isEmpty() && !manifest.hasBackground() && manifest.windows.isEmpty())
+        return fail(error, QStringLiteral("插件没有声明驱动、页面、界面扩展、后台或窗口。"));
     const auto managementValue = object.value(QStringLiteral("management"));
     if (!managementValue.isUndefined() && !managementValue.isObject()) return fail(error, QStringLiteral("插件管理工具声明无效。"));
     const auto management = managementValue.toObject();
@@ -293,7 +321,9 @@ QVariantMap Manifest::presentation() const {
         {QStringLiteral("author"), author}, {QStringLiteral("description"), description},
         {QStringLiteral("minHostVersion"), minHostVersion}, {QStringLiteral("maxHostVersion"), maxHostVersion},
         {QStringLiteral("hasDriver"), !drivers.isEmpty()}, {QStringLiteral("hasPage"), !pages.isEmpty()},
-        {QStringLiteral("hasBackground"), hasBackground()}, {QStringLiteral("hasWindow"), !windows.isEmpty()},
+        {QStringLiteral("hasPanel"), !panels.isEmpty()},
+        {QStringLiteral("hasBackground"), hasBackground()}, {QStringLiteral("backgroundMode"), backgroundFollowsEnabled ? QStringLiteral("enabled") : QStringLiteral("manual")},
+        {QStringLiteral("hasWindow"), !windows.isEmpty()},
         {QStringLiteral("builtin"), builtin}, {QStringLiteral("permissions"), permissions}, {QStringLiteral("hasManagement"), !management.isEmpty()}};
 }
 }

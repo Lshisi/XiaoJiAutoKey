@@ -22,14 +22,17 @@ PluginRuntime::PluginRuntime(Manifest manifest, PluginPageContext* api, const QV
     connect(windows_, &PluginWindows::stateSaved, this, &PluginRuntime::windowStateSaved);
     connect(api_, &PluginPageContext::requestIssued, this, &PluginRuntime::request, Qt::QueuedConnection);
     connect(api_, &PluginPageContext::replyIssued, this, [this](const QString& id, bool ok, const QVariantMap& result, const QString& error) {
-        finish(id, QStringLiteral("background"), ok, result, error);
+        if (active_) finish(id, QStringLiteral("background"), ok, result, error);
     }, Qt::QueuedConnection);
     connect(api_, &PluginPageContext::eventPublished, this, [this](const QString& topic, const QVariantMap& payload) {
         if (active_ && status_ != QStringLiteral("stopping") && (!manifest_.hasBackground() || status_ == QStringLiteral("running")))
             emit api_->eventReceived(topic, payload);
     }, Qt::QueuedConnection);
-    connect(api_, &PluginPageContext::backgroundRequested, this, &PluginRuntime::backgroundRequested, Qt::QueuedConnection);
+    connect(api_, &PluginPageContext::backgroundRequested, this, [this](bool running) {
+        if (active_) emit backgroundRequested(running);
+    }, Qt::QueuedConnection);
     connect(api_, &PluginPageContext::windowRequested, this, [this](const QString& operation, const QString& id, const QVariantMap& options) {
+        if (!active_) return;
         // startSystemMove needs the current pointer gesture; other operations may destroy QML objects.
         if (operation == QStringLiteral("move")) windowAction(operation, id, options);
         else QTimer::singleShot(0, this, [this, operation, id, options] { windowAction(operation, id, options); });
@@ -59,6 +62,7 @@ QVariantMap PluginRuntime::presentation() const {
     for (const auto& command : manifest_.commands)
         commands.append(QVariantMap{{"id", command.id}, {"title", command.title}, {"target", command.target}});
     return {{"status", status_}, {"backgroundRunning", status_ == QStringLiteral("running")},
+        {"backgroundMode", manifest_.backgroundFollowsEnabled ? QStringLiteral("enabled") : QStringLiteral("manual")},
         {"error", error_}, {"windows", windows_->presentation()}, {"commands", commands}};
 }
 
@@ -117,7 +121,7 @@ void PluginRuntime::stopBackground(const QString& reason) {
     const bool wasActive = status_ == QStringLiteral("running") || status_ == QStringLiteral("starting");
     status_ = QStringLiteral("stopping");
     update();
-    emit api_->lifecycleEvent(QStringLiteral("stopping"), reason);
+    api_->notifyBackgroundStopping(reason);
     cancelRequests(tr("插件后台已停止。"), QStringLiteral("background"));
     if (manifest_.backgroundNative) cancelRequests(tr("插件原生后台已停止。"), QStringLiteral("native"));
     windows_->closeAll();
@@ -134,9 +138,17 @@ void PluginRuntime::nativeStopped() {
     emit api_->lifecycleEvent(QStringLiteral("stopped"), reason_);
 }
 
-void PluginRuntime::shutdown(const QString& reason) {
+void PluginRuntime::beginShutdown() {
     if (!active_) return;
     active_ = false;
+    requestTimer_.stop();
+    emit nativeShutdownRequested();
+}
+
+void PluginRuntime::shutdown(const QString& reason) {
+    if (shuttingDown_) return;
+    shuttingDown_ = true;
+    beginShutdown();
     stopBackground(reason);
     cancelRequests(tr("插件运行实例已关闭。"));
     // Page engines can still refer to the context until their scheduled cleanup.

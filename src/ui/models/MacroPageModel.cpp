@@ -7,7 +7,7 @@
 MacroPageModel::MacroPageModel(QObject* parent) : PageModel(parent) {
     state_ = {{"steps", QVariantList{}}, {"profiles", QVariantList{}}, {"profileIndex", -1},
         {"profileEnabled", false}, {"running", false}, {"hotkey", tr("未设置")},
-        {"beepEnabled", true}, {"overlayEnabled", false}, {"pauseKeys", QVariantList{}},
+        {"beepEnabled", true}, {"pauseKeys", QVariantList{}},
         {"triggerMode", 0}, {"loopCount", 0},
         {"selectedStepIds", QVariantList{}}, {"focusStepIds", QVariantList{}},
         {"timingText", QString()}, {"executionError", QString()}};

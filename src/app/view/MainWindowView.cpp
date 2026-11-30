@@ -13,7 +13,6 @@
 
 #include "ui/models/ShareImportBannerModel.h"
 #include "ui/models/AboutPageModel.h"
-#include "ui/models/UsagePageModel.h"
 #include "ui/models/PluginCenterModel.h"
 #include "ui/models/SidebarModel.h"
 #include "ui/models/DriverPageModel.h"
@@ -247,7 +246,6 @@ bool MainWindowView::setup(QMainWindow* window, QObject* onboarding) {
     driverPage_ = new DriverPageModel(this);
     settingsPage_ = new SettingsPageModel(this);
     aboutPage_ = new AboutPageModel(this);
-    usagePage_ = new UsagePageModel(this);
     pluginCenter_ = new PluginCenterModel(this);
     sidebar_ = new SidebarModel(this);
     connect(pluginCenter_, &PageModel::stateChanged, this, [this] {
@@ -278,7 +276,6 @@ bool MainWindowView::setup(QMainWindow* window, QObject* onboarding) {
     context->setContextProperty("driverPageModel", driverPage_);
     context->setContextProperty("settingsPageModel", settingsPage_);
     context->setContextProperty("aboutPageModel", aboutPage_);
-    context->setContextProperty("usagePageModel", usagePage_);
     context->setContextProperty("pluginCenterModel", pluginCenter_);
     context->setContextProperty("sidebarModel", sidebar_);
     context->setContextProperty("shareBannerModel", shareBanner_);
@@ -334,7 +331,7 @@ void MainWindowView::navigateTo(const QString& pageId) {
 }
 
 void MainWindowView::selectPage(const QString& pageId) {
-    if (pageId != "keys" && pageId != "macro" && pageId != "usage" && pageId != "driver"
+    if (pageId != "keys" && pageId != "macro" && pageId != "driver"
         && pageId != "settings" && pageId != "about" && pageId != "plugins"
         && (!pluginCenter_ || pluginCenter_->page(pageId).isEmpty())) return;
     emit pageSelected(pageId);

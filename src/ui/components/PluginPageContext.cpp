@@ -1,6 +1,9 @@
 #include "PluginPageContext.h"
+#include "core/plugins/PluginDataStore.h"
 #include "ui/styles/QmlTheme.h"
 #include <QJsonDocument>
+#include <QDateTime>
+#include <QScopedValueRollback>
 #include <QRegularExpression>
 #include <QUuid>
 
@@ -15,7 +18,7 @@ bool validPayload(const QVariantMap& payload) {
 }
 
 PluginPageContext::PluginPageContext(QString id, QStringList permissions, QObject* parent)
-    : QObject(parent), id_(std::move(id)), permissions_(std::move(permissions)) {}
+    : QObject(parent), id_(std::move(id)), permissions_(std::move(permissions)) { runtimeClock_.start(); }
 
 QVariantMap PluginPageContext::theme() const { return Fluent::qmlTheme(); }
 
@@ -25,7 +28,7 @@ bool PluginPageContext::verifyFiles(QString* error) const {
 }
 
 void PluginPageContext::setRuntimeState(const QVariantMap& state) {
-    if ((!permissions_.contains(QStringLiteral("engine.read")) && !permissions_.contains(QStringLiteral("engine.control"))) || state_ == state) return;
+    if (!active_ || (!permissions_.contains(QStringLiteral("engine.read")) && !permissions_.contains(QStringLiteral("engine.control"))) || state_ == state) return;
     state_ = state;
     emit stateChanged();
 }
@@ -36,13 +39,33 @@ void PluginPageContext::setSettings(const QVariantMap& settings) {
     emit settingsChanged();
 }
 
+void PluginPageContext::setEngineDetails(const QVariantMap& details) {
+    if (!active_ || !permissions_.contains(QStringLiteral("engine.inspect")) || engineDetails_ == details) return;
+    engineDetails_ = details;
+    emit engineDetailsChanged();
+}
+
 void PluginPageContext::setRuntime(const QVariantMap& runtime) {
     if (runtime_ == runtime) return;
     runtime_ = runtime;
     emit runtimeChanged();
 }
 
-void PluginPageContext::deactivate() { active_ = false; state_.clear(); emit stateChanged(); }
+void PluginPageContext::deactivate() {
+    if (!active_) return;
+    active_ = false;
+    emit activeChanged();
+    state_.clear();
+    engineDetails_.clear();
+    emit engineDetailsChanged();
+    emit stateChanged();
+}
+
+void PluginPageContext::activate() {
+    if (active_) return;
+    active_ = true;
+    emit activeChanged();
+}
 
 bool PluginPageContext::saveSetting(const QString& key, const QVariant& value) {
     if (!active_ || !permissions_.contains(QStringLiteral("settings.own")) || key.isEmpty() || key.size() > 64) return false;
@@ -54,21 +77,107 @@ bool PluginPageContext::saveSetting(const QString& key, const QVariant& value) {
     return true;
 }
 
+bool PluginPageContext::saveSettings(const QVariantMap& updates) {
+    if (!active_ || !permissions_.contains(QStringLiteral("settings.own"))) return false;
+    auto next = settings_;
+    for (auto it = updates.cbegin(); it != updates.cend(); ++it) {
+        if (it.key().isEmpty() || it.key().size() > 64) return false;
+        next.insert(it.key(), it.value());
+    }
+    if (next.size() > 128 || QJsonDocument::fromVariant(next).toJson(QJsonDocument::Compact).size() > 65536) return false;
+    if (next == settings_) return true;
+    setSettings(next);
+    emit settingEdited({}, {});
+    return true;
+}
+
+QString PluginPageContext::dataAccessError() {
+    if ((!active_ && !stoppingData_) || !permissions_.contains(QStringLiteral("storage.own")))
+        return tr("插件未启用或没有数据存储权限。");
+    if (dataInitializer_) {
+        QString error;
+        if (!dataInitializer_(&error)) return error.isEmpty() ? tr("插件历史数据尚未准备完成。") : error;
+        dataInitializer_ = {};
+    }
+    return {};
+}
+
+QVariantMap PluginPageContext::readData(const QString& name) {
+    const auto error = dataAccessError();
+    if (!error.isEmpty()) return {{"ok", false}, {"error", error}};
+    if (!Plugins::validDataName(name)) return {{"ok", false}, {"error", tr("插件数据名称无效。")}};
+    if (memoryStorage_) {
+        const bool exists = memoryData_.contains(name);
+        const auto data = memoryData_.value(name);
+        return {{"ok", true}, {"exists", exists}, {"data", data},
+            {"revision", exists ? Plugins::dataRevision(data) : QString()}};
+    }
+    if (dataHostDirectory_.isEmpty()) return {{"ok", false}, {"error", tr("插件数据存储尚未配置。")}};
+    return Plugins::readPluginData(dataHostDirectory_, id_, name);
+}
+
+QVariantMap PluginPageContext::writeData(const QString& name, const QVariantMap& data, const QString& expectedRevision) {
+    const auto error = dataAccessError();
+    if (!error.isEmpty()) return {{"ok", false}, {"error", error}};
+    QVariantMap result;
+    if (memoryStorage_) {
+        const auto loaded = readData(name);
+        if (!loaded.value("ok").toBool()) return loaded;
+        if (loaded.value("revision").toString() != expectedRevision)
+            return {{"ok", false}, {"code", "conflict"}, {"error", tr("插件数据已变化，请重新读取后保存。")}};
+        if (QJsonDocument::fromVariant(data).toJson(QJsonDocument::Compact).size() > Plugins::maximumDataBytes
+            || (!memoryData_.contains(name) && memoryData_.size() >= 32))
+            return {{"ok", false}, {"error", tr("插件数据超过存储限制。")}};
+        memoryData_.insert(name, data);
+        result = {{"ok", true}, {"revision", Plugins::dataRevision(data)}};
+    } else {
+        if (dataHostDirectory_.isEmpty()) return {{"ok", false}, {"error", tr("插件数据存储尚未配置。")}};
+        result = Plugins::writePluginData(dataHostDirectory_, id_, name, data, expectedRevision);
+    }
+    if (result.value("ok").toBool()) emit dataChanged(name);
+    return result;
+}
+
+void PluginPageContext::setMemoryData(const QString& name, const QVariantMap& data) {
+    memoryStorage_ = true;
+    memoryData_.insert(name, data);
+    emit dataChanged(name);
+}
+
+QVariantMap PluginPageContext::clock() const {
+    return {{"monotonicMs", runtimeClock_.elapsed()}, {"wallTimeMs", QDateTime::currentMSecsSinceEpoch()},
+        {"suspended", systemSuspended_}};
+}
+
+void PluginPageContext::setSystemSuspended(bool suspended) {
+    if (systemSuspended_ == suspended) return;
+    systemSuspended_ = suspended;
+    if (active_) emit powerStateChanged(suspended);
+}
+
+void PluginPageContext::notifyBackgroundStopping(const QString& reason) {
+    // Only the synchronous stopping callback may finish its own data write after API deactivation.
+    const QScopedValueRollback<bool> cleanup(stoppingData_, true);
+    emit lifecycleEvent(QStringLiteral("stopping"), reason);
+}
+
 void PluginPageContext::navigate(const QString& pageId) { if (active_ && pageId.size() <= 180) emit navigationRequested(pageId); }
 void PluginPageContext::requestEngine(bool macro, bool running) {
     if (active_ && permissions_.contains(QStringLiteral("engine.control"))) emit engineRequested(macro, running);
 }
 void PluginPageContext::log(const QString& message) {
-    if (active_ && permissions_.contains(QStringLiteral("log.write"))) emit logRequested(message.left(2000));
+    if ((active_ || stoppingData_) && permissions_.contains(QStringLiteral("log.write"))) emit logRequested(message.left(2000));
 }
 
 void PluginPageContext::showMessage(const QString& title, const QString& message) {
-    if (active_ && permissions_.contains(QStringLiteral("ui.page")) && !title.isEmpty() && title.size() <= 80 && message.size() <= 2000)
+    if (active_ && (permissions_.contains(QStringLiteral("ui.page")) || permissions_.contains(QStringLiteral("ui.panel")))
+        && !title.isEmpty() && title.size() <= 80 && message.size() <= 2000)
         emit messageRequested(title, message);
 }
 
 void PluginPageContext::requestConfirmation(const QString& requestId, const QString& title, const QString& message) {
-    if (!active_ || !permissions_.contains(QStringLiteral("ui.page")) || requestId.isEmpty() || requestId.size() > 64
+    if (!active_ || (!permissions_.contains(QStringLiteral("ui.page")) && !permissions_.contains(QStringLiteral("ui.panel")))
+        || requestId.isEmpty() || requestId.size() > 64
         || title.isEmpty() || title.size() > 80 || message.size() > 2000) return;
     emit confirmationRequested(requestId, title, message);
 }
@@ -96,7 +205,7 @@ bool PluginPageContext::allowMessage() {
 }
 
 bool PluginPageContext::setBackgroundRunning(bool running) {
-    if (!active_ || !permissions_.contains(QStringLiteral("runtime.background"))) return false;
+    if (!active_ || !permissions_.contains(QStringLiteral("runtime.background")) || runtime_.value("backgroundMode").toString() == QStringLiteral("enabled")) return false;
     emit backgroundRequested(running);
     return true;
 }

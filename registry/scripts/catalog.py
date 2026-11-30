@@ -21,8 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_PACKAGE_BYTES = 64 * 1024 * 1024
 MAX_UNPACKED_BYTES = 256 * 1024 * 1024
 MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
-PERMISSIONS = {"driver.provide", "device.identify", "device.serial", "ui.page", "engine.read",
-    "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "messaging.own"}
+PERMISSIONS = {"driver.provide", "device.identify", "device.serial", "ui.page", "ui.panel", "engine.read",
+    "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "messaging.own", "storage.own", "engine.inspect"}
 
 
 def string_list(value, maximum: int) -> bool:
@@ -150,11 +150,30 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str]:
             raise ValueError("原生模块入口不在包内")
         if manifest.get("pages") and "ui.page" not in manifest.get("permissions", []):
             raise ValueError("页面需要 ui.page")
+        panels = manifest.get("panels", [])
+        if not isinstance(panels, list) or len(panels) > 16 or panels and "ui.panel" not in permissions:
+            raise ValueError("界面扩展声明格式或 ui.panel 能力无效")
+        panel_ids = set()
+        for panel in panels:
+            if not isinstance(panel, dict) or not isinstance(panel.get("id"), str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,47}", panel["id"]) or panel["id"] in panel_ids:
+                raise ValueError("界面扩展标识无效")
+            panel_ids.add(panel["id"])
+            if not isinstance(panel.get("slot"), str) or panel["slot"] not in {"keys.hotkey", "macro.hotkey"}:
+                raise ValueError("界面扩展插槽无效")
+            file = relative_path(panel.get("file", ""))
+            if file not in files or not file.lower().endswith(".qml"):
+                raise ValueError("界面扩展 QML 入口不在包内")
+            order = panel.get("order", 0)
+            if type(order) is not int or not -1000 <= order <= 1000:
+                raise ValueError("界面扩展排序无效")
+            contributions += 1
         background = manifest.get("background")
         if background is not None:
             if not isinstance(background, dict) or not isinstance(background.get("file", ""), str) or type(background.get("native", False)) is not bool:
                 raise ValueError("后台声明格式无效")
             background_file = background.get("file", "")
+            if not isinstance(background.get("mode", "manual"), str) or background.get("mode", "manual") not in {"manual", "enabled"}:
+                raise ValueError("后台模式无效")
             background_native = background.get("native", False)
             if "file" in background and not background_file:
                 raise ValueError("后台 QML 路径不能为空")
@@ -183,8 +202,10 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str]:
                 if type(window.get(field, default)) is not int or not 32 <= window.get(field, default) <= 2048:
                     raise ValueError("窗口尺寸无效")
             if any(type(window.get(field, default)) is not bool for field, default in
-                   (("transparent", False), ("frameless", False), ("topmost", False), ("focusable", True))):
+                   (("transparent", False), ("frameless", False), ("topmost", False), ("focusable", True), ("modal", False))):
                 raise ValueError("窗口选项无效")
+            if window.get("modal", False) and not window.get("focusable", True):
+                raise ValueError("模态窗口必须允许获得焦点")
             contributions += 1
         commands = manifest.get("commands", [])
         if not isinstance(commands, list) or len(commands) > 32 or commands and "messaging.own" not in permissions:
@@ -200,7 +221,7 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str]:
             if target == "background" and not background_file or target == "native" and not native:
                 raise ValueError("命令目标没有对应后台入口")
         if not contributions:
-            raise ValueError("插件未提供驱动、页面、后台或窗口")
+            raise ValueError("插件未提供驱动、页面、界面扩展、后台或窗口")
         management = manifest.get("management", {})
         if not isinstance(management, dict) or any(operation not in {"install", "repair", "uninstall"} for operation in management):
             raise ValueError("管理操作声明无效")
@@ -512,6 +533,7 @@ def collect(bootstrap: bool = False):
             row.update({key: manifest.get(key) for key in ("id", "name", "author", "description", "permissions")})
             row["hasDriver"] = bool(manifest.get("drivers"))
             row["hasPage"] = bool(manifest.get("pages"))
+            row["hasPanel"] = bool(manifest.get("panels"))
             row["hasBackground"] = bool(manifest.get("background"))
             row["hasWindow"] = bool(manifest.get("windows"))
         for version in known.values():

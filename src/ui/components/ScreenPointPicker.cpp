@@ -11,6 +11,7 @@
 #include <QQuickWidget>
 #include <QScreen>
 #include <QShowEvent>
+#include <QWindow>
 #include <QSurfaceFormat>
 #include <QStringList>
 #include <QUrl>
@@ -19,9 +20,6 @@
 #include <vector>
 
 namespace {
-bool isStatusOverlay(const QWidget* widget) {
-    return widget && qstrcmp(widget->metaObject()->className(), "StatusOverlayWindow") == 0;
-}
 std::vector<std::pair<QPointer<QWidget>, qreal>> fadeAppWindows(QWidget* host) {
     std::vector<std::pair<QPointer<QWidget>, qreal>> faded;
     const auto fade = [&faded](QWidget* widget) {
@@ -32,8 +30,6 @@ std::vector<std::pair<QPointer<QWidget>, qreal>> fadeAppWindows(QWidget* host) {
     };
     fade(host);
     if (host && host->parentWidget()) fade(host->parentWidget()->window());
-    for (auto* top : QApplication::topLevelWidgets())
-        if (isStatusOverlay(top) || (top->parentWidget() && isStatusOverlay(top->parentWidget()->window()))) fade(top);
     return faded;
 }
 }
@@ -67,10 +63,17 @@ ScreenPointPicker::ScreenPointPicker(QWidget* parent) : QDialog(parent) {
 ScreenPointPicker::~ScreenPointPicker() { delete quick_; }
 std::optional<QPoint> ScreenPointPicker::pick(QWidget* host) {
     auto faded = fadeAppWindows(host);
+    std::vector<std::pair<QPointer<QWindow>, qreal>> pluginWindows;
+    for (auto* window : QGuiApplication::topLevelWindows()) {
+        if (!window->property("xiaojiPluginWindow").toBool() || !window->isVisible()) continue;
+        pluginWindows.emplace_back(window, window->opacity());
+        window->setOpacity(0);
+    }
     ScreenPointPicker picker;
     const bool accepted = picker.exec() == QDialog::Accepted;
     const QPoint point = picker.pickedPos();
     for (auto& [widget, opacity] : faded) if (widget) widget->setWindowOpacity(opacity);
+    for (auto& [window, opacity] : pluginWindows) if (window) window->setOpacity(opacity);
     if (host) host->activateWindow();
     return accepted ? std::optional<QPoint>(point) : std::nullopt;
 }

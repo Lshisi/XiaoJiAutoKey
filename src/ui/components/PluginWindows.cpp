@@ -1,12 +1,15 @@
 #include "PluginWindows.h"
 #include "PluginPageContext.h"
 #include "PluginQml.h"
+#include "PluginWindowSurface.h"
 #include <QEvent>
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QScreen>
 #include <QSurfaceFormat>
+#include <QScopedValueRollback>
+#include <QSet>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -78,16 +81,22 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
             {{"pluginApi", QVariant::fromValue(api_)}, {"windowId", id}}, &error);
         auto* item = qobject_cast<QQuickItem*>(object);
         if (!item) { delete object; error_ = error.isEmpty() ? tr("插件窗口内容根对象必须是 Item。"): error; return false; }
-        auto* window = new QQuickWindow;
+        auto* owner = declaration->modal ? QGuiApplication::focusWindow() : nullptr;
+        auto* window = new PluginWindowSurface;
+        window->setProperty("xiaojiPluginWindow", true);
+        if (declaration->modal) {
+            window->setModality(Qt::ApplicationModal);
+            if (owner) window->setTransientParent(owner);
+        }
         window->setMinimumSize(QSize(32, 32));
         window->setMaximumSize(QSize(2048, 2048));
         QQmlEngine::setObjectOwnership(item, QQmlEngine::CppOwnership);
         window->setTitle(tr("%1 · %2").arg(manifest_.name, declaration->title));
         const auto restored = saved_.value(id).toMap();
         const bool topmost = restored.value("topmost", declaration->topmost).toBool();
-        const bool clickThrough = restored.value("clickThrough", false).toBool();
+        const bool clickThrough = !declaration->modal && restored.value("clickThrough", false).toBool();
         Qt::WindowFlags flags = Qt::Tool;
-        if (declaration->frameless) flags |= Qt::FramelessWindowHint;
+        if (declaration->frameless) flags |= Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint;
         if (topmost) flags |= Qt::WindowStaysOnTopHint;
         if (clickThrough) flags |= Qt::WindowTransparentForInput;
         if (clickThrough || !declaration->focusable) flags |= Qt::WindowDoesNotAcceptFocus;
@@ -97,19 +106,20 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         if (!declaration->transparent) connect(api_, &PluginPageContext::themeChanged, window, [this, window] {
             window->setColor(api_->theme().value("surface").value<QColor>());
         });
-        auto* screen = QGuiApplication::primaryScreen();
+        auto* screen = owner && owner->screen() ? owner->screen() : QGuiApplication::primaryScreen();
         for (auto* candidate : QGuiApplication::screens()) if (candidate->name() == restored.value("screen").toString()) screen = candidate;
         if (screen) window->setScreen(screen);
         const auto area = screen ? screen->availableGeometry() : QRect(0, 0, 800, 600);
         window->resize(std::clamp(restored.value("width", declaration->width).toInt(), 32, 2048),
             std::clamp(restored.value("height", declaration->height).toInt(), 32, 2048));
-        window->setPosition(restored.value("x", area.center().x() - window->width() / 2).toInt(),
-            restored.value("y", area.center().y() - window->height() / 2).toInt());
+        const auto center = owner ? owner->geometry().center() : area.center();
+        window->setPosition(restored.value("x", center.x() - window->width() / 2).toInt(),
+            restored.value("y", center.y() - window->height() / 2).toInt());
         item->setParent(window->contentItem());
         item->setParentItem(window->contentItem());
         item->setSize(window->size());
         const auto resized = [item, window] { item->setSize(window->size()); };
-        const auto moved = [this, id] { remember(id); };
+        const auto moved = [this, id] { updateAnchors(); remember(id); };
         connect(window, &QQuickWindow::widthChanged, this, resized);
         connect(window, &QQuickWindow::heightChanged, this, resized);
         connect(window, &QWindow::xChanged, this, moved);
@@ -131,17 +141,33 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
     else if (operation == QStringLiteral("move")) return window->startSystemMove();
     else if (operation == QStringLiteral("configure")) {
         for (auto it = options.cbegin(); it != options.cend(); ++it) {
-            if (it.key() == QStringLiteral("topmost") || it.key() == QStringLiteral("clickThrough") || it.key() == QStringLiteral("resetPosition")) {
+            if (it.key() == QStringLiteral("anchorWindow")) {
+                if (it.value().metaType().id() != QMetaType::QString) { error_ = tr("窗口锚点无效。"); return false; }
+                QString target = it.value().toString();
+                QSet<QString> visited{id};
+                while (!target.isEmpty()) {
+                    const auto anchor = windows_.find(target);
+                    if (anchor == windows_.end() || visited.contains(target)) { error_ = tr("窗口锚点缺失或形成循环。"); return false; }
+                    visited.insert(target);
+                    target = anchor->second->property("pluginAnchorWindow").toString();
+                }
+            } else if (it.key() == QStringLiteral("topmost") || it.key() == QStringLiteral("clickThrough") || it.key() == QStringLiteral("resetPosition") || it.key() == QStringLiteral("nativeBlur")) {
                 if (it.value().metaType().id() != QMetaType::Bool) { error_ = tr("窗口开关必须是布尔值。"); return false; }
-            } else if (it.key() == QStringLiteral("x") || it.key() == QStringLiteral("y") || it.key() == QStringLiteral("width") || it.key() == QStringLiteral("height")) {
+            } else if (it.key() == QStringLiteral("x") || it.key() == QStringLiteral("y") || it.key() == QStringLiteral("width") || it.key() == QStringLiteral("height")
+                || it.key() == QStringLiteral("anchorX") || it.key() == QStringLiteral("anchorY") || it.key() == QStringLiteral("cornerRadius")) {
                 bool ok = false;
                 const double number = it.value().toDouble(&ok);
                 if (!ok || !std::isfinite(number) || std::abs(number) > 100000 || std::floor(number) != number
-                    || ((it.key() == QStringLiteral("width") || it.key() == QStringLiteral("height")) && (number < 32 || number > 2048))) {
+                    || ((it.key() == QStringLiteral("width") || it.key() == QStringLiteral("height")) && (number < 32 || number > 2048))
+                    || (it.key() == QStringLiteral("cornerRadius") && (number < 0 || number > 64))) {
                     error_ = tr("窗口位置或尺寸无效。"); return false;
                 }
             } else { error_ = tr("不支持此窗口选项。"); return false; }
         }
+        if ((options.value("nativeBlur").toBool() || options.value("cornerRadius").toInt() > 0) && (!declaration->transparent || !declaration->frameless)) {
+            error_ = tr("窗口材质需要透明无边框窗口。"); return false;
+        }
+        if (declaration->modal && options.value("clickThrough").toBool()) { error_ = tr("模态窗口不能开启鼠标穿透。"); return false; }
         const bool visible = window->isVisible();
         auto flags = window->flags();
         if (options.contains("topmost")) flags.setFlag(Qt::WindowStaysOnTopHint, options.value("topmost").toBool());
@@ -161,6 +187,17 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         }
         constrain(window);
         if (visible) window->show();
+        if (options.contains("anchorWindow")) {
+            const auto anchor = options.value("anchorWindow").toString();
+            window->setProperty("pluginAnchorWindow", anchor);
+            window->setTransientParent(anchor.isEmpty() ? nullptr : windows_.at(anchor));
+        }
+        for (const auto& key : {QStringLiteral("anchorX"), QStringLiteral("anchorY")})
+            if (options.contains(key)) window->setProperty((QStringLiteral("plugin") + key.left(1).toUpper() + key.mid(1)).toUtf8().constData(), options.value(key));
+        auto* surface = static_cast<PluginWindowSurface*>(window);
+        if (options.contains("nativeBlur") || options.contains("cornerRadius"))
+            surface->configureSurface(options.value("nativeBlur", surface->nativeBlur()).toBool(), options.value("cornerRadius", surface->cornerRadius()).toInt());
+        updateAnchors();
     } else { error_ = tr("不支持此窗口操作。"); return false; }
     remember(id);
     emit changed();
@@ -168,6 +205,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
 }
 
 bool PluginWindows::eventFilter(QObject* watched, QEvent* event) {
+    if (event->type() == QEvent::DynamicPropertyChange) emit changed();
     if (event->type() == QEvent::Close) {
         for (const auto& [id, window] : windows_) if (window == watched) {
             QTimer::singleShot(0, this, [this, id] { close(id); });
@@ -176,6 +214,18 @@ bool PluginWindows::eventFilter(QObject* watched, QEvent* event) {
         }
     }
     return QObject::eventFilter(watched, event);
+}
+
+void PluginWindows::updateAnchors() {
+    if (movingAnchors_ || closing_) return;
+    const QScopedValueRollback<bool> guard(movingAnchors_, true);
+    for (const auto& [id, window] : windows_) {
+        const auto anchor = windows_.find(window->property("pluginAnchorWindow").toString());
+        if (anchor == windows_.end()) continue;
+        window->setScreen(anchor->second->screen());
+        window->setPosition(anchor->second->position() + QPoint(window->property("pluginAnchorX").toInt(), window->property("pluginAnchorY").toInt()));
+        constrain(window);
+    }
 }
 
 void PluginWindows::close(const QString& id) {
@@ -207,7 +257,10 @@ QVariantList PluginWindows::presentation() const {
         rows.append(QVariantMap{{"id", declaration.id}, {"title", declaration.title}, {"open", window != nullptr},
             {"visible", window && window->isVisible()}, {"clickThrough", window && window->flags().testFlag(Qt::WindowTransparentForInput)},
             {"topmost", window ? window->flags().testFlag(Qt::WindowStaysOnTopHint) : declaration.topmost},
-            {"focusable", declaration.focusable}, {"width", window ? window->width() : declaration.width},
+            {"focusable", declaration.focusable}, {"modal", declaration.modal},
+            {"x", window ? window->x() : 0}, {"y", window ? window->y() : 0},
+            {"blurActive", window && window->property("pluginSurfaceBlurActive").toBool()},
+            {"width", window ? window->width() : declaration.width},
             {"height", window ? window->height() : declaration.height}});
     }
     return rows;

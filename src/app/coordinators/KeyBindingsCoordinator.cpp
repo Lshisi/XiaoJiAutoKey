@@ -32,7 +32,6 @@ void KeyBindingsCoordinator::bind(Context context) {
     connect(context_.page, &KeyPageModel::hotkeyEditClicked, this, &KeyBindingsCoordinator::onHotkeyEditClicked);
     connect(context_.page, &KeyPageModel::hotkeyClearClicked, this, &KeyBindingsCoordinator::onHotkeyClearClicked);
     connect(context_.page, &KeyPageModel::beepToggled, this, &KeyBindingsCoordinator::onBeepToggled);
-    connect(context_.page, &KeyPageModel::statusOverlayToggled, this, &KeyBindingsCoordinator::onStatusOverlayToggled);
     connect(context_.page, &KeyPageModel::mixedModeToggled, this, &KeyBindingsCoordinator::onMixedModeToggled);
     connect(context_.page, &KeyPageModel::wasdProtectionToggled, this, &KeyBindingsCoordinator::onWasdProtectionToggled);
     connect(context_.page, &KeyPageModel::rememberSequencePositionChanged, this, &KeyBindingsCoordinator::onRememberSequencePositionChanged);
@@ -199,14 +198,6 @@ void KeyBindingsCoordinator::onBeepToggled(bool enabled) {
     if (context_.setBeepEnabled) context_.setBeepEnabled(enabled);
     context_.page->setBeepEnabled(enabled);
     if (context_.saveConfig) context_.saveConfig();
-}
-
-void KeyBindingsCoordinator::onStatusOverlayToggled(bool enabled) {
-    if (!context_.page) return;
-    if (context_.setStatusOverlayEnabled) context_.setStatusOverlayEnabled(enabled);
-    context_.page->setStatusOverlayEnabled(enabled);
-    if (context_.saveConfig) context_.saveConfig();
-    if (context_.refreshAll) context_.refreshAll();
 }
 
 void KeyBindingsCoordinator::onMixedModeToggled(bool enabled) {

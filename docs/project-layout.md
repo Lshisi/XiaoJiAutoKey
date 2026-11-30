@@ -13,6 +13,8 @@ xiao-ji-auto-key/
 │   ├── driver-dd/              DD 驱动插件、运行库与 INF
 │   ├── driver-usb/             USB 驱动插件与固件资料
 │   ├── page-calendar/          活动日历页面插件，独立分发
+│   ├── page-usage/             使用统计页面与后台插件，独立分发
+│   ├── page-overlay/           状态悬浮窗内置插件，亦可独立分发
 │   └── pet-xiaoji/             小叽桌宠插件、门派皮肤、设计图与待办，独立分发
 ├── registry/                  双平台自动发现、审核、上下架、禁用、签名及镜像发布
 ├── cmake/                     工程共用的 CMake 模块
@@ -47,12 +49,14 @@ xiao-ji-auto-key/
 | `plugins/driver-dd/` | `xiaoji.driver.dd` | `XiaoJiPluginDDPackage` | `xiaoji-plugin-dd.dll` |
 | `plugins/driver-usb/` | `xiaoji.driver.usb` | `XiaoJiPluginUSBPackage` | `xiaoji-plugin-usb.dll` |
 | `plugins/page-calendar/` | `xiaoji.page.calendar` | 无需编译，源码直接打包 | — |
+| `plugins/page-usage/` | `xiaoji.page.usage` | 无需编译，源码直接打包 | — |
+| `plugins/page-overlay/` | `xiaoji.page.overlay` | 纯 QML，随程序部署并支持独立打包 | — |
 
 源码文件夹改名不改变插件 ID、提供方 ID、DLL、zip 附件名或用户配置字段。独立发行 tag 与源码模块一致，例如 `plugins/driver-dd/v1.0.0`；发布与收录配置必须同时修改，规则见 [插件发布](plugin-release.md)。
 
 运行时继续通过稳定 ID 定位：`plugins/builtin/<id>/<version>/`、`plugins/installed/<id>/<version>/`、`plugin-data/<id>/`。这些目录由插件管理器维护，不能用源码目录名替换其中的 ID。
 
-随应用部署的 `plugins/builtin/` 包含小叽驱动和 DD 驱动，两者默认随主程序构建并预装，同时保留独立版本发行入口。USB 和[活动日历](../plugins/page-calendar/README.md)保留同仓库独立模块及发行入口，默认不构建、不预装，用户从插件中心按需下载到 `plugins/installed/`。源码同仓库不代表所有模块随应用分发。
+随应用部署的 `plugins/builtin/` 包含小叽驱动、DD 驱动和[状态悬浮窗](status-overlay.md)，均默认预装，也都保留独立发版和从“发现”安装／更新的入口。USB、[活动日历](../plugins/page-calendar/README.md)、[使用统计](../plugins/page-usage/README.md)和江湖桌宠按需安装到 `plugins/installed/`。随包副本与独立版本使用相同插件 ID 和数据，不提供随包恢复或专用重新安装流程。
 
 小叽驱动依赖维护在 `plugins/driver-xiaoji/third_party/xiaoji/`，安装组件构建脚本维护在该插件的 `scripts/`；DD 运行库与 INF 维护在 `plugins/driver-dd/driver/`。根目录 `third_party/` 当前仅保留 `miniz/`，供宿主的更新解压、插件安装和分享数据使用。
 

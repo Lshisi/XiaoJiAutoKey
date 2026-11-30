@@ -61,7 +61,6 @@ void MacroCoordinator::bind(Context context) {
     connect(context_.page, &MacroPageModel::modeChanged, this, &MacroCoordinator::onMacroModeChanged);
     connect(context_.page, &MacroPageModel::loopCountChanged, this, &MacroCoordinator::onMacroLoopCountChanged);
     connect(context_.page, &MacroPageModel::beepToggled, this, &MacroCoordinator::onMacroBeepToggled);
-    connect(context_.page, &MacroPageModel::statusOverlayToggled, this, &MacroCoordinator::onStatusOverlayToggled);
     connect(context_.page, &MacroPageModel::pauseKeyAddClicked, this, &MacroCoordinator::onPauseKeyAdd);
     connect(context_.page, &MacroPageModel::pauseKeyEditClicked, this, [this](int index) { editPauseKey(index); });
     connect(context_.page, &MacroPageModel::pauseKeyDeleteClicked, this, &MacroCoordinator::onPauseKeyDelete);
@@ -536,14 +535,6 @@ void MacroCoordinator::onMacroBeepToggled(bool enabled) {
     if (!context_.page) return;
     if (context_.setMacroBeepEnabled) context_.setMacroBeepEnabled(enabled);
     context_.page->setBeepEnabled(enabled);
-}
-
-void MacroCoordinator::onStatusOverlayToggled(bool enabled) {
-    if (!context_.page) return;
-    if (context_.setStatusOverlayEnabled) context_.setStatusOverlayEnabled(enabled);
-    context_.page->setStatusOverlayEnabled(enabled);
-    if (context_.saveConfig) context_.saveConfig();
-    if (context_.refreshMacroPage) context_.refreshMacroPage();
 }
 
 void MacroCoordinator::onPauseKeyAdd() {

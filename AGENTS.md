@@ -6,7 +6,9 @@ Windows / C++ / Qt QML 项目。宿主提供框架和输入引擎，插件扩展
 
 - 不编写测试类或测试代码，不运行测试；不自行编译、打包、启动程序或预览服务，由用户自行构建和确认功能。文档中的操作命令不代表执行授权；用户后续明确安排的动作按其指令处理。
 - 保护已有用户改动、配置和数据。`config.json` 是 exe 同级的运行时用户配置，发布包绝不能包含它，更新不能覆盖它。
+- 插件卸载必须保留数据和设置；停用、更新、重装及临时文件清理同样不得删除用户数据，详见[插件数据保留](docs/plugin-development.md#数据保留约定)。
 - 允许异步后台联网检查更新；下载、安装和重启由用户主动触发，不强制更新。
+- 插件后台、窗口和通信由按键工具统一持有，必须随宿主退出一并停止，禁止脱离宿主保活；退出收口见[插件运行时](docs/plugin-runtime.md#后台生命周期)。
 - 界面沿用现有布局、主题、共用控件和资源；正式页面与预览共用实现，相关改动同步预览适配。
 - 处理 QML 源码前读取项目技能 [.agents/skills/qt-qml/SKILL.md](.agents/skills/qt-qml/SKILL.md)，以用户要求和本项目规则为优先。
 - 变更同步相关专题文档。源码完成、静态核对、编译通过和运行验证分别说明，未执行的动作不能标记为通过。
@@ -29,6 +31,8 @@ Windows / C++ / Qt QML 项目。宿主提供框架和输入引擎，插件扩展
 | Git 远端、tag、Gitee / GitHub 同步 | [仓库同步](docs/repository-sync.md) |
 | 插件协议、驱动、页面 API 与生命周期 | [插件开发](docs/plugin-development.md)；让 AI 按插件能力开发时读取技能 [xiaoji-plugin](.agents/skills/xiaoji-plugin/SKILL.md) |
 | 插件常驻后台、独立窗口、页面与后台通信 | [插件运行时](docs/plugin-runtime.md) |
+| 使用统计插件、计时口径与历史迁移 | [使用统计](docs/usage-statistics.md) |
+| 内置悬浮窗、原显示入口与设置迁移 | [悬浮状态插件](docs/status-overlay.md) |
 | 插件发版、收录、审核、签名及策略 | [插件发布](docs/plugin-release.md) |
 | 按键模式、并发、组合键与冲突 | [按键规则](docs/key-mode-rules.md) |
 | 引擎自动化维护契约、场景覆盖与显式验证 | [引擎自动化回归](docs/engine-verification.md) |

@@ -25,6 +25,13 @@ struct PageContribution {
     QString iconFile;
 };
 
+struct PanelContribution {
+    QString id;
+    QString slot;
+    QString file;
+    int order = 0;
+};
+
 struct ManagementCommand {
     QString file;
     QStringList arguments;
@@ -41,6 +48,7 @@ struct WindowContribution {
     bool frameless = false;
     bool topmost = false;
     bool focusable = true;
+    bool modal = false;
 };
 
 struct CommandContribution {
@@ -65,8 +73,10 @@ struct Manifest {
     QStringList resources;
     QVector<DriverContribution> drivers;
     QVector<PageContribution> pages;
+    QVector<PanelContribution> panels;
     QString backgroundFile;
     bool backgroundNative = false;
+    bool backgroundFollowsEnabled = false;
     QVector<WindowContribution> windows;
     QVector<CommandContribution> commands;
     QMap<QString, ManagementCommand> management;

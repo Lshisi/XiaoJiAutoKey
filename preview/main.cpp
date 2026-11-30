@@ -20,7 +20,6 @@ int main(int argc, char* argv[]) {
     engine.rootContext()->setContextProperty(QStringLiteral("appView"), &controller);
     engine.rootContext()->setContextProperty(QStringLiteral("keyPageModel"), controller.keyPage());
     engine.rootContext()->setContextProperty(QStringLiteral("macroPageModel"), controller.macroPage());
-    engine.rootContext()->setContextProperty(QStringLiteral("usagePageModel"), controller.usagePage());
     engine.rootContext()->setContextProperty(QStringLiteral("driverPageModel"), controller.driverPage());
     engine.rootContext()->setContextProperty(QStringLiteral("pluginCenterModel"), controller.pluginCenter());
     engine.rootContext()->setContextProperty(QStringLiteral("sidebarModel"), controller.sidebar());
@@ -30,10 +29,13 @@ int main(int argc, char* argv[]) {
     engine.rootContext()->setContextProperty(QStringLiteral("onboardingModel"), controller.onboarding());
     engine.rootContext()->setContextProperty(QStringLiteral("dialogModel"), controller.dialog());
     engine.rootContext()->setContextProperty(QStringLiteral("overviewDialogModel"), controller.overviewDialog());
-    engine.rootContext()->setContextProperty(QStringLiteral("overlayModel"), &controller);
     engine.rootContext()->setContextProperty(QStringLiteral("pickerModel"), &controller);
     engine.load(QUrl(QStringLiteral("qrc:/qt/qml/XiaoJi/UI/PreviewWindow.qml")));
     if (engine.rootObjects().isEmpty()) return 1;
-    controller.attachWindow(qobject_cast<QWindow*>(engine.rootObjects().first()));
+    auto* window = qobject_cast<QWindow*>(engine.rootObjects().first());
+    controller.attachWindow(window);
+    if (window) QObject::connect(window, &QWindow::visibleChanged, &app, [](bool visible) {
+        if (!visible) QCoreApplication::exit(0);
+    });
     return app.exec();
 }

@@ -30,6 +30,7 @@ public:
     PluginService(AppConfig& config, QString hostDirectory, PluginCenterModel& model, QWidget* window);
     ~PluginService() override;
     void initialize();
+    void beginShutdown();
     void shutdownRuntimes(const QString& reason = QStringLiteral("exit"));
     void reload(bool startup = false);
     void refreshCatalog(bool manual = false);
@@ -42,6 +43,8 @@ public:
     QStringList deviceTokens() const;
     QStringList deviceTokensFor(const QString& pluginId) const;
     void setRuntimeState(const QVariantMap& state);
+    void setEngineDetails(const QVariantMap& details);
+    void setSystemSuspended(bool suspended);
     void refreshTheme();
     void pollActiveDriver();
     void disconnectDrivers();
@@ -89,6 +92,7 @@ private:
     };
     void dispatch(const QString& action, const QString& id, const QVariant& value);
     void updateModel();
+    void refreshDialogState();
     bool verifyRecordContents(const QString& id, QString* error);
     PluginPageContext* contextForPage(const QString& id);
     PluginPageContext* contextForPlugin(const QString& id);
@@ -111,8 +115,6 @@ private:
     void installStaged(const QString& directory, const QString& hash, const Manifest& manifest, const QString& source, bool fromCatalog, bool repair);
     QString disableBlockedReason(const QString& id) const;
     bool hasAvailableBuiltin(const QString& excluded = {}) const;
-    bool bundledManifest(const QString& id, Manifest* manifest) const;
-    void restoreBundled(const QString& id);
     void setEnabled(const QString& id, bool enabled, bool ask = true);
     void stopPlugin(const QString& id, const QString& reason);
     void executeManagement(const QString& providerId, const QString& operation, bool removeAfter = false);
@@ -129,7 +131,6 @@ private:
     PluginCenterModel& model_;
     QWidget* window_ = nullptr;
     std::map<QString, Record> records_;
-    std::map<QString, Manifest> bundledManifests_;
     std::map<QString, std::unique_ptr<NativePluginDriver>> drivers_;
     std::map<QString, PluginPageContext*> contexts_;
     std::map<QString, std::unique_ptr<PluginRuntime>> runtimes_;
@@ -144,12 +145,16 @@ private:
     QPointer<QThread> worker_;
     QTimer refreshTimer_;
     QVariantMap runtimeState_;
+    QVariantMap engineDetails_;
     std::thread healthWorker_;
     std::atomic<bool> healthBusy_{false};
     qint64 lastHeartbeat_ = 0;
     quint64 healthGeneration_ = 0;
     bool shuttingDown_ = false;
+    bool systemSuspended_ = false;
     bool pageDialogOpen_ = false;
+    bool lastDialogOpen_ = false;
+    bool pluginModalOpen_ = false;
     int nativeDialogDepth_ = 0;
     QString healthFailure_;
     bool recoveryMode_ = false;

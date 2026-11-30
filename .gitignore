@@ -97,6 +97,7 @@ config.json
 # Generated plugin payloads and local runtime state
 /plugins/builtin/
 /plugins/installed/
+/plugins/pet-xiaoji/design/v2-actions/atlases/
 plugin-data/
 plugin-cache/
 /registry/.cache/

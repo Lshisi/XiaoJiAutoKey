@@ -17,7 +17,6 @@ public:
     void setControlKey(std::optional<KeyDescriptor> key);
     void setOverviewRuntime(bool paused, int currentStep);
     void setBeepEnabled(bool value) { setValue("beepEnabled", value); }
-    void setStatusOverlayEnabled(bool value) { setValue("overlayEnabled", value); }
     void setPauseKeys(const std::vector<KeyDescriptor>& keys);
     void setMode(MacroTriggerMode value);
     void setLoopCount(int value);
@@ -70,8 +69,6 @@ signals:
     void hotkeyEditClicked();
     void hotkeyClearClicked();
     void beepToggled(bool enabled);
-    void statusOverlayToggled(bool enabled);
-    void statusOverlaySettingsClicked();
     void pauseKeyAddClicked();
     void pauseKeyEditClicked(int index);
     void pauseKeyDeleteClicked(int index);

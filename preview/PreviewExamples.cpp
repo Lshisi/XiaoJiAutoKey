@@ -116,13 +116,6 @@ void PreviewController::showProcesses() {
         }, 480);
 }
 
-void PreviewController::showOverlaySettings(bool macro) {
-    auto fields = overlayOptions_;
-    fields.insert("tab", macro ? 1 : 0);
-    dialog_.present("DialogOverlaySettings.qml", tr("悬浮窗设置"), fields,
-        [this](const QVariantMap& values) { overlayOptions_ = values; emit overlayChanged(); });
-}
-
 void PreviewController::showUpdateProgress() {
     dialog_.present("DialogReport.qml", tr("下载更新"),
         {{"heading", tr("正在下载更新（示例）")}, {"body", tr("更新包下载和安装过程的界面预览。")},
@@ -163,61 +156,6 @@ void PreviewController::showExample(int example) {
     }
 }
 
-bool PreviewController::overlayVisible() const {
-    return keys_.model()->state().value("overlayEnabled").toBool()
-        || macros_.model()->state().value("overlayEnabled").toBool();
-}
-
-QVariantMap PreviewController::overlayState() const {
-    const auto colors = FactionTheme::instance().palette();
-    const bool dark = Fluent::Theme::isDarkMode();
-    const auto repeat = keys_.model()->state();
-    const auto macro = macros_.model()->state();
-    QStringList repeatLines;
-    QStringList macroLines;
-    if (overlayOptions_.value("repeatHotkey").toBool()) repeatLines << tr("启动键：%1").arg(repeat.value("hotkey").toString());
-    for (const auto& value : keys_.model()->rows()) {
-        const auto row = value.toMap();
-        const QString option = QStringList{"repeatToggle", "repeatHold", "repeatIndependent", "repeatSequence", "repeatLongPress"}[row.value("mode").toInt()];
-        if (overlayOptions_.value(option).toBool())
-            repeatLines << tr("%1：%2").arg(row.value("modeText").toString(),
-                row.value("name").toString().isEmpty() ? row.value("keyText").toString()
-                    : tr("%1（%2）").arg(row.value("name").toString(), row.value("keyText").toString()));
-    }
-    if (overlayOptions_.value("repeatSequenceHotkey").toBool() && repeat.value("hasSequenceKey").toBool())
-        repeatLines << tr("切换键：%1").arg(repeat.value("sequenceKey").toString());
-    if (overlayOptions_.value("repeatPauseKeys").toBool() && !repeat.value("pauseKeys").toList().isEmpty())
-        repeatLines << tr("暂停键：%1").arg(repeat.value("pauseKeys").toStringList().join("、"));
-    if (overlayOptions_.value("macroHotkey").toBool()) macroLines << tr("触发键：%1").arg(macro.value("hotkey").toString());
-    if (overlayOptions_.value("macroTriggerMode").toBool()) macroLines << (macro.value("triggerMode").toInt() == 0 ? tr("开关触发") : tr("按压触发"));
-    if (overlayOptions_.value("macroLoopCount").toBool())
-        macroLines << (macro.value("loopCount").toInt() == 0 ? tr("循环次数：无限") : tr("循环次数：%1").arg(macro.value("loopCount").toInt()));
-    if (overlayOptions_.value("macroCurrentStep").toBool()) {
-        for (const auto& value : macros_.model()->rows()) {
-            const auto step = value.toMap();
-            if (!step.value("enabled").toBool()) continue;
-            macroLines << (step.value("name").toString().isEmpty()
-                ? tr("当前：%1").arg(step.value("keyText").toString())
-                : tr("当前：%1（%2）").arg(step.value("name").toString(), step.value("keyText").toString()));
-            break;
-        }
-    }
-    if (overlayOptions_.value("macroPauseKeys").toBool() && !macro.value("pauseKeys").toList().isEmpty())
-        macroLines << tr("暂停键：%1").arg(macro.value("pauseKeys").toStringList().join("、"));
-    return {{"showRepeat", keys_.model()->state().value("overlayEnabled")},
-        {"showMacro", macros_.model()->state().value("overlayEnabled")},
-        {"repeatActive", keys_.model()->state().value("running")},
-        {"macroActive", macros_.model()->state().value("running")}, {"gameGatePaused", false},
-        {"repeatTitle", tr("按键连发")}, {"macroTitle", tr("循环连发")},
-        {"repeatLines", repeatLines}, {"macroLines", macroLines},
-        {"contentPadding", 8}, {"fontFamily", QStringLiteral("Microsoft YaHei UI")}, {"fontPixelSize", 12},
-        {"text", Fluent::Colors::overlayText(dark)}, {"muted", Fluent::Colors::overlayTextSecondary(dark)},
-        {"panelColor", Fluent::Colors::overlayPanel(dark)}, {"accent", colors.accent},
-        {"accentBorder", colors.accentBorder}, {"warning", Fluent::Colors::warning()},
-        {"opacity", overlayOptions_.value("opacity", 70)}, {"locked", overlayLocked_}};
-}
-
-void PreviewController::toggleLock() { overlayLocked_ = !overlayLocked_; emit overlayChanged(); }
 void PreviewController::setPickerPoint(qreal x, qreal y) { pickerPoint_ = QPointF(x, y); emit pickerChanged(); }
 void PreviewController::endPicking() { pickerVisible_ = false; emit pickerChanged(); }
 

@@ -55,7 +55,7 @@ Popup {
             QuietLabel { visible: !!popup.record.removalError; text: popup.record.removalError || ""; color: Theme.warning; Layout.fillWidth: true }
             QuietLabel { visible: !!popup.record.runtimeError; text: popup.record.runtimeError || ""; color: Theme.danger; Layout.fillWidth: true }
             QuietLabel {
-                visible: popup.record.hasBackground === true
+                visible: popup.record.hasBackground === true && popup.record.backgroundMode !== "enabled"
                 text: popup.record.backgroundRunning ? qsTr("后台运行中。关闭设置页后继续运行，下次启动小叽时恢复。")
                     : popup.record.runtimeStatus === "starting" ? qsTr("后台启动中…") : popup.record.runtimeStatus === "stopping" ? qsTr("后台停止中…")
                     : qsTr("后台未运行。首次安装后需主动启动，停止后不再随小叽恢复。")
@@ -77,43 +77,15 @@ Popup {
                 ActionButton { visible: popup.record.integrityError === true && popup.record.canRepair === true; text: qsTr("重新安装此版本"); enabled: !popup.page.state.busy && !popup.record.repairRequiresRestart; hint: popup.record.repairRequiresRestart ? qsTr("此版本的原生模块仍在使用，请先重启应用。") : qsTr("重新下载原版插件并保留现有设置。"); onClicked: popup.perform("repair-plugin") }
                 ActionButton { visible: popup.record.hasPage === true && popup.record.enabled === true; text: qsTr("打开页面"); onClicked: popup.perform("open") }
                 ActionButton {
-                    visible: popup.record.hasBackground === true && popup.record.enabled === true && popup.record.runtimeStatus !== undefined && !popup.record.blocked
+                    visible: popup.record.hasBackground === true && popup.record.backgroundMode !== "enabled" && popup.record.enabled === true && popup.record.runtimeStatus !== undefined && !popup.record.blocked
                     text: popup.record.backgroundRunning ? qsTr("停止后台") : qsTr("启动后台")
                     enabled: !popup.page.state.busy && popup.record.runtimeStatus !== "starting" && popup.record.runtimeStatus !== "stopping"
                     onClicked: popup.perform("background", !popup.record.backgroundRunning)
                 }
                 ActionButton { visible: popup.record.updateAvailable === true; text: qsTr("下载更新"); enabled: !popup.page.state.busy; onClicked: popup.perform("update") }
-                ActionButton { visible: popup.record.builtin === true; text: popup.record.installed === false ? qsTr("安装内置驱动") : qsTr("恢复随包版本"); enabled: !popup.page.state.busy && popup.record.canRestoreBundled === true; onClicked: popup.perform("restore-bundled") }
                 ActionButton { visible: popup.record.hasManagement === true && popup.record.enabled === true; text: qsTr("安装 / 修复系统驱动"); enabled: !popup.page.state.busy; onClicked: popup.perform("manage") }
                 ActionButton { visible: popup.record.hasSystemDriverUninstall === true && popup.record.enabled === true; text: qsTr("卸载系统驱动"); enabled: !popup.page.state.busy; onClicked: popup.perform("uninstall-system") }
                 ActionButton { visible: popup.record.enabled !== undefined && popup.record.installed !== false; text: popup.record.removalPendingRestart ? qsTr("继续卸载") : popup.record.removalError ? qsTr("重试卸载") : qsTr("卸载插件"); enabled: !popup.page.state.busy && popup.record.canRemove !== false; onClicked: popup.perform("remove") }
-            }
-            Repeater {
-                model: popup.record.enabled === true && !popup.record.blocked ? (popup.record.windows || []) : []
-                delegate: RowLayout {
-                    id: windowRow
-                    required property var modelData
-                    Layout.fillWidth: true
-                    QuietLabel { text: windowRow.modelData.title; Layout.fillWidth: true; Layout.minimumWidth: 0; elide: Text.ElideRight }
-                    ActionButton { text: windowRow.modelData.visible ? qsTr("显示") : qsTr("打开窗口"); enabled: !popup.page.state.busy; onClicked: popup.perform("window", windowRow.modelData.id) }
-                    ActionButton { visible: windowRow.modelData.clickThrough === true; text: qsTr("恢复交互"); enabled: !popup.page.state.busy; onClicked: popup.perform("window-interactive", windowRow.modelData.id) }
-                    ActionButton { visible: windowRow.modelData.open === true; text: qsTr("关闭"); enabled: !popup.page.state.busy; onClicked: popup.perform("window-close", windowRow.modelData.id) }
-                }
-            }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 8
-                Repeater {
-                    model: popup.record.enabled === true && !popup.record.blocked ? (popup.record.commands || []) : []
-                    delegate: ActionButton {
-                        required property var modelData
-                        width: Math.min(implicitWidth, popup.availableWidth)
-                        text: modelData.title
-                        hint: modelData.title
-                        enabled: !popup.page.state.busy && (modelData.target === "native" || popup.record.backgroundRunning === true)
-                        onClicked: popup.perform("command", modelData.id)
-                    }
-                }
             }
         }
     }

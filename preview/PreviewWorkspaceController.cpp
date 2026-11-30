@@ -121,8 +121,6 @@ void PreviewWorkspaceController::handle(const QString& action, const QVariant& a
         editShortcut(QStringLiteral("pause"), argument.toInt());
     } else if (action == "sound") {
         emit soundSettingsRequested();
-    } else if (action == "overlay") {
-        emit overlaySettingsRequested();
     } else if (action == "update") {
         emit aboutRequested();
     } else if (action == "share") {

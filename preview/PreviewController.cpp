@@ -12,20 +12,17 @@ PreviewController::PreviewController(QObject* parent)
     : QObject(parent), keys_(false, dialog_, overviewDialog_), macros_(true, dialog_, overviewDialog_) {
     FactionTheme::instance().setCurrent(QStringLiteral("qixiu"));
     setDarkMode(true);
-    overlayOptions_ = {{"tab", 0}, {"nativeBlur", true}, {"opacity", 70},
-        {"repeatHotkey", true}, {"repeatIndependent", true}, {"repeatHold", true},
-        {"repeatToggle", true}, {"repeatLongPress", true}, {"repeatSequence", true},
-        {"repeatSequenceHotkey", true}, {"repeatPauseKeys", true},
-        {"macroHotkey", true}, {"macroTriggerMode", true}, {"macroLoopCount", true},
-        {"macroCurrentStep", true}, {"macroPauseKeys", true}};
     const auto workspaceChanged = [this]() {
-        emit activityIconChanged(); emit overlayChanged();
+        emit activityIconChanged();
         refreshPluginRuntimeState();
     };
     connect(keys_.model(), &PageModel::stateChanged, this, workspaceChanged);
     connect(macros_.model(), &PageModel::stateChanged, this, workspaceChanged);
-    connect(&keys_, &PreviewWorkspaceController::overlaySettingsRequested, this, [this]() { showOverlaySettings(false); });
-    connect(&macros_, &PreviewWorkspaceController::overlaySettingsRequested, this, [this]() { showOverlaySettings(true); });
+    connect(&overlayContext_, &PluginPageContext::navigationRequested, this, [this](const QString& page) {
+        navigate(page);
+        if (window_) { window_->showNormal(); window_->raise(); window_->requestActivate(); }
+    });
+    connect(this, &PreviewController::themeChanged, &overlayContext_, &PluginPageContext::refreshTheme);
     connect(&keys_, &PreviewWorkspaceController::soundSettingsRequested, this, [this] { showSoundSettings(false); });
     connect(&macros_, &PreviewWorkspaceController::soundSettingsRequested, this, [this] { showSoundSettings(true); });
     connect(&keys_, &PreviewWorkspaceController::aboutRequested, this, [this]() { navigate("about"); });
@@ -49,11 +46,17 @@ PreviewController::PreviewController(QObject* parent)
     pluginCenter_.setPageContextProvider([this](const QString& id) -> QObject* {
         const auto descriptor = pluginCenter_.page(id);
         if (descriptor.isEmpty()) return nullptr;
+        if (descriptor.value("pluginId").toString() == QStringLiteral("xiaoji.page.usage")) return &usageContext_;
         if (descriptor.value("pluginId").toString() == QStringLiteral("xiaoji.page.calendar")) return &calendarContext_;
         return descriptor.value("pluginId").toString() == QStringLiteral("xiaoji.pet.xiaoji") ? &petContext_ : &pluginContext_;
     });
+    pluginCenter_.setPanelContextProvider([this](const QString& id) -> QObject* {
+        const auto descriptor = pluginCenter_.panel(id);
+        return descriptor.value("pluginId").toString() == overlayContext_.pluginId() && overlayContext_.active() ? &overlayContext_ : nullptr;
+    });
     connect(&petContext_, &PluginPageContext::navigationRequested, this, &PreviewController::navigate);
     connect(this, &PreviewController::themeChanged, &petContext_, &PluginPageContext::refreshTheme);
+    connect(this, &PreviewController::themeChanged, &usageContext_, &PluginPageContext::refreshTheme);
     connect(&pluginContext_, &PluginPageContext::navigationRequested, this, &PreviewController::navigate);
     connect(&pluginContext_, &PluginPageContext::messageRequested, this, [this](const QString& title, const QString& message) {
         if (!dialog_.visible()) dialog_.message(title, message);
@@ -163,7 +166,6 @@ void PreviewController::setDarkMode(bool dark) {
     Fluent::Theme::darkModeCache() = dark;
     QGuiApplication::setPalette(Fluent::Theme::applicationPalette());
     emit themeChanged();
-    emit overlayChanged();
     emit pickerChanged();
 }
 
@@ -173,17 +175,18 @@ void PreviewController::setDemoData(bool enabled) {
     initializePreviewPlugins(enabled);
     keys_.reset(enabled);
     macros_.reset(enabled);
-    std::map<std::string, std::int64_t> days;
+    QVariantMap days;
     if (enabled) {
         const QDate today = QDate::currentDate();
         for (int offset = 0; offset < 400; ++offset) {
             if (offset % 7 == 2 || offset % 7 == 5) continue;
             const auto milliseconds = static_cast<std::int64_t>((offset * 17 + 12) % 240 + 1) * 60000;
-            days.emplace(today.addDays(-offset).toString(Qt::ISODate).toStdString(), milliseconds);
+            days.insert(today.addDays(-offset).toString(Qt::ISODate), QVariant::fromValue<qint64>(milliseconds));
         }
-        days[today.toString(Qt::ISODate).toStdString()] = 92 * 60000;
+        days[today.toString(Qt::ISODate)] = 92 * 60000;
     }
-    usagePage_.setUsage(days, false);
+    usageContext_.setMemoryData(QStringLiteral("usage"), {{"schemaVersion", 1}, {"legacyImportVersion", 1},
+        {"legacyDailyUsageMs", days}, {"dailyUsageMs", QVariantMap{}}});
     xiaojiInstalled_ = enabled;
     xiaojiTrustEstablished_ = enabled;
     ddInstalled_ = enabled;
@@ -210,7 +213,7 @@ void PreviewController::navigate(const QString& page) {
 
 void PreviewController::selectPage(const QString& page) {
     if (onboarding_.state().value("active").toBool()) return;
-    if (QStringList{"keys", "macro", "usage", "driver", "settings", "about", "plugins"}.contains(page) || !pluginCenter_.page(page).isEmpty()) navigate(page);
+    if (QStringList{"keys", "macro", "driver", "settings", "about", "plugins"}.contains(page) || !pluginCenter_.page(page).isEmpty()) navigate(page);
 }
 
 void PreviewController::selectFaction(const QString& faction) {
@@ -224,7 +227,6 @@ void PreviewController::applyTheme(const QString& faction, bool crispyTheme) {
     settingsPage_.setFaction(faction);
     settingsPage_.setCrispyThemeState(settingsPage_.state().value("crispyThemeUnlocked").toBool(), crispyTheme);
     emit themeChanged();
-    emit overlayChanged();
 }
 
 void PreviewController::startWindowMove() { if (window_) window_->startSystemMove(); }

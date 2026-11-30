@@ -10,11 +10,13 @@ SDK、官方插件和目录服务均在现有主仓库，GitHub 为 `Lshisi/Xiao
 | `plugins/driver-xiaoji` | `XiaoJiPluginXiaojiPackage` | `plugins/driver-xiaoji/vx.y.z` | `XiaoJiPluginXiaoji-vx.y.z.zip` |
 | `plugins/driver-usb` | `XiaoJiPluginUSBPackage` | `plugins/driver-usb/vx.y.z` | `XiaoJiPluginUSB-vx.y.z.zip` |
 | `plugins/page-calendar` | 纯 QML，直接打包源码目录 | `plugins/page-calendar/vx.y.z` | `XiaoJiPluginCalendar-vx.y.z.zip` |
+| `plugins/page-usage` | 纯 QML，直接打包源码目录 | `plugins/page-usage/vx.y.z` | `XiaoJiPluginUsage-vx.y.z.zip` |
+| `plugins/page-overlay` | 纯 QML，随包部署并独立打包 | `plugins/page-overlay/vx.y.z` | `XiaoJiPluginOverlay-vx.y.z.zip` |
 | `plugins/pet-xiaoji` | 纯 QML，直接打包源码目录 | `plugins/pet-xiaoji/vx.y.z` | `XiaoJiPluginPet-vx.y.z.zip` |
 
 修改对应清单 `version` 和代码，提交源文件后再发布对应 tag。协议、宿主和固件版本分开管理。已发布的同一 ID + 版本不能替换包内容，重做包应使用新版本。原生官方入口的版本宏由清单生成。
 
-[plugin-release.yml](../.github/workflows/plugin-release.yml) 在推送上述 tag 后独立构建和打包，无需 Qt；活动日历和桌宠跳过编译，直接收集源码、声明资源和许可证。桌宠的 `design/` 概念图不进入插件，正式皮肤必须按清单资源完整提供。不执行驱动、安装助手或输入操作，向 GitHub Release 上传 zip 及 `.sha256`；配置 Gitee 发布凭据后，将同一份文件上传到 Gitee Release。两端不分别重建 ZIP，确保包哈希一致。先同步源提交到两端，再推插件 tag。
+[plugin-release.yml](../.github/workflows/plugin-release.yml) 在推送上述 tag 后独立构建和打包，无需 Qt；活动日历、使用统计、状态悬浮窗和桌宠跳过编译，直接收集源码、声明资源和许可证。桌宠的 `design/` 概念图不进入插件，正式皮肤必须按清单资源完整提供。不执行驱动、安装助手或输入操作，向 GitHub Release 上传 zip 及 `.sha256`；配置 Gitee 发布凭据后，将同一份文件上传到 Gitee Release。两端不分别重建 ZIP，确保包哈希一致。先同步源提交到两端，再推插件 tag。
 
 已发布插件附件不可覆盖。若 GitHub 发布成功、Gitee 失败，用 [Retry Gitee plugin mirror](../.github/workflows/plugin-mirror.yml) 手动填写同一个 tag，直接下载 GitHub 已发布附件补镜像；不重新构建或重打包。相同内容可幂等补传，不同内容拒绝覆盖。
 
@@ -22,9 +24,9 @@ SDK、官方插件和目录服务均在现有主仓库，GitHub 为 `Lshisi/Xiao
 
 后台和独立窗口仍使用同一套发布与审核流程，不单独建发布平台。清单声明和 SDK 桌宠/原生后台示例见 [插件运行时](plugin-runtime.md)；纯 QML 版本之间一起替换页面、后台和窗口，新旧任一版本包含原生模块或进程仍保留已加载模块时整体等待重启。
 
-完整应用仍由 `scripts/package-release.ps1` 构建和打包，携带小叽和 DD 两种内置驱动的清单版本。USB、活动日历、江湖桌宠默认不安装，通过插件中心按需下载；独立包仍可经“导入”安装，官方身份须匹配可信目录。用户安装版本、`plugin-data`、缓存及 `config.json` 不进入发布包。框架更新只接受 `vx.y.z` 和 `XiaoJiAutoKey.zip` / `XiaoJiAutoKey-vx.y.z.zip`，与插件 tag 及附件分开。
+完整应用仍由 `scripts/package-release.ps1` 构建和打包，携带小叽、DD 和状态悬浮窗的清单版本。USB、活动日历、使用统计、江湖桌宠按需安装。内置和可选插件都能独立发版，从“发现”安装和更新，或经本地导入安装；官方身份须匹配可信目录，不提供额外的随包恢复或内置安装操作。使用统计最低宿主为 `1.1.9`，启用插件后自动统计，旧历史处理见[统计迁移](usage-statistics.md)。用户安装版本、`plugin-data`、缓存及 `config.json` 不进入发布包。框架更新只接受 `vx.y.z` 和 `XiaoJiAutoKey.zip` / `XiaoJiAutoKey-vx.y.z.zip`，与插件 tag 及附件分开。
 
-驱动 DLL、INF/SYS/CAT、安装工具及许可证属于对应插件，小叽和 DD 以完整内置插件随应用发布。用户须保留至少一种可用的内置驱动，其余可停用及卸载，正常启动不会自动装回；内置标签保留离线安装入口。其他插件允许停用及卸载。驱动页的诊断/自检入口由清单声明，专有说明通过原生诊断文本提供；系统驱动卸载可与插件移除联动，也可独立执行，失败及待电脑重启时保留文件和工具。管理工具的退出码、权限及继续卸载约定见 [插件开发](plugin-development.md#安装与恢复)。
+驱动 DLL、INF/SYS/CAT、安装工具及许可证属于对应插件，小叽和 DD 以完整内置插件随应用发布。用户须保留至少一种可用内置驱动，其余可停用及卸载，正常启动不会自动装回；重新安装统一使用发现或导入。悬浮窗不计入驱动数量限制。驱动页的诊断/自检入口由清单声明，专有说明通过原生诊断文本提供；系统驱动卸载可与插件移除联动，也可独立执行，失败及待电脑重启时保留文件和工具。管理工具的退出码、权限及继续卸载约定见 [插件开发](plugin-development.md#安装与恢复)。
 
 ## 社区发布与收录
 
@@ -55,7 +57,7 @@ Gitee 的公开搜索和 GitHub topic API 不同，不能假设 `topic:` 查询�
 }
 ```
 
-单插件仓库也可使用此声明以限定 tag 或附件前缀。`tagPrefix`、`assetPrefix` 可选；不指定时从公开 Release ZIP 中匹配清单 ID。声明不含本机路径和密钥，也不会执行开发者的构建脚本。主仓库的 [xiaoji-plugins.json](../xiaoji-plugins.json) 声明三个驱动、活动日历和江湖桌宠五个官方模块。
+单插件仓库也可使用此声明以限定 tag 或附件前缀。`tagPrefix`、`assetPrefix` 可选；不指定时从公开 Release ZIP 中匹配清单 ID。声明不含本机路径和密钥，也不会执行开发者的构建脚本。主仓库的 [xiaoji-plugins.json](../xiaoji-plugins.json) 声明三个驱动、活动日历、使用统计、状态悬浮窗和江湖桌宠七个官方模块。
 
 搜索有索引延迟和 API 配额，发布后不保证即时出现。搜索故障或达到分页上限时保留此前有效结果；完整搜索确认撤去标记后，自动来源退出公开展示，已有安装和策略记录保留。单仓库读取最近 30 个 Release，每插件最多保留 128 个版本；本版 GitHub 最多搜索 500 个仓库，Gitee 最多 250 个，达到上限会在 `collection-errors.json` 说明。
 
@@ -82,6 +84,10 @@ Gitee 的公开搜索和 GitHub topic API 不同，不能假设 `topic:` 查询�
 主源联网、签名或修订号校验失败时，客户端尝试备用源；两端验证同一把可信公钥，并拒绝回退到已缓存修订号之前。包镜像同样逐个尝试，只有与签名目录 SHA-256 一致的文件才能进入安装流程。全部失败保留本地目录、策略和安装状态。
 
 缺少签名 secret 时，可选补充来源记录仍可保存，工作流跳过线上目录发布。缺少 Gitee token 时明确跳过 Gitee 镜像，GitHub 产物保留；配置后通过镜像补传工作流补齐。未配置可信公钥的客户端不读取未签名目录；已有预装插件和普通本地开发包仍可使用。`xiaoji.` 官方命名空间的独立安装包需要匹配可信目录，不能仅凭包内名称自称官方。
+
+本地试用产物仅用于临时验证，不向正式宿主加入离线信任清单、按包哈希放行的例外或测试插件 ID 的专用权限。正式插件仍按独立 tag、Release 附件及签名目录的原流程发行；官方命名空间的本地导入同样要求匹配签名目录，不能复用测试构建中的额外认证逻辑。临时包放在 `dist/local-tests/`，不作为正式发行附件；打包参数中的 `LocalId` 仅改变纯 QML 暂存副本，不修改正式源码 ID、名称或版本，正式工作流不传此参数。
+
+纯 QML 插件在发布前本地试用，可使用 `scripts/package-plugin.ps1 -SourceDirectory <源码目录> -LocalId local.<插件名> -PackageName <含时间的包名>`。脚本仅改变暂存清单的 ID，沿用源码的名称、作者和版本；不要在显示名称或作者中添加“本地开发”等标记，安装来源由宿主单独展示。已使用过的本地 ID 保持稳定，以继续读取同一份设置和数据；已安装同 ID、同版本的不同内容时，先在插件中心卸载旧包再导入，插件数据和设置继续保留。
 
 签名封装为 `format: 1`、`algorithm: ecdsa-p256-sha256`、Base64 `payload` 和 Base64 `signature`；签名为固定 32 字节 r 与 32 字节 s 拼接。客户端按目录来源及公钥分别缓存，拒绝同一缓存内的修订号倒退；网络失败保留本地有效策略。
 

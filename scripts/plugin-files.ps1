@@ -66,6 +66,7 @@ function Copy-XiaojiPluginFiles([string]$SourceDirectory, [string]$DestinationDi
         }
     }
     if ($pluginManifest.background.file) { Copy-PluginEntry $pluginManifest.background.file }
+    foreach ($panel in $pluginManifest.panels) { Copy-PluginEntry $panel.file }
     foreach ($window in $pluginManifest.windows) { Copy-PluginEntry $window.file }
     foreach ($resource in $pluginManifest.resources) { Copy-PluginEntry $resource }
     if ($pluginManifest.management) {

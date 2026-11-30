@@ -5,6 +5,7 @@ import XiaoJi.UI
 QuietCard {
     id: root
     required property QtObject page
+    required property string panelSlot
     readonly property bool hasHotkey: page.state.hotkey.length > 0 && page.state.hotkey !== qsTr("未设置") && page.state.hotkey !== qsTr("录制中")
     horizontalPadding: Theme.controlCardPadding
     topPadding: 6
@@ -34,12 +35,10 @@ QuietCard {
             Item { Layout.fillWidth: true }
             IconButton { iconName: "music"; hint: qsTr("提示音设置"); enabled: !root.page.state.running; onClicked: root.page.soundSettingsClicked() }
         }
-        RowLayout {
+        PluginPanelSlot {
             Layout.fillWidth: true
-            spacing: 3
-            QuietCheck { text: qsTr("显示到浮窗"); enabled: !root.page.state.running; checked: root.page.state.overlayEnabled; onClicked: root.page.statusOverlayToggled(checked) }
-            Item { Layout.fillWidth: true }
-            IconButton { iconName: "settings"; hint: qsTr("悬浮窗设置"); onClicked: root.page.statusOverlaySettingsClicked() }
+            slot: root.panelSlot
+            running: root.page.state.running
         }
     }
 }

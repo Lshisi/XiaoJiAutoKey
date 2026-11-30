@@ -6,11 +6,13 @@
 
 SDK 位于主仓库 `sdk/`，官方驱动位于 `plugins/driver-xiaoji/`、`plugins/driver-dd/`、`plugins/driver-usb/`。各模块使用同一 SDK，不复制 ABI 头文件。源码同仓库维护，各插件分别构建和分发；外部开发者也可以单独获取 SDK 安装包。
 
-应用默认只随包提供小叽驱动，该插件固定保留、始终启用；DD、USB 是可自由停用和卸载的可选下载。客户端保留插件中心安装和“导入”本地 ZIP，不提供地址安装或目录设置入口。
+应用默认随包提供小叽、DD 驱动和状态悬浮窗，至少保留一种可用内置驱动；USB、活动日历、使用统计和江湖桌宠按需下载。全部插件均可独立发版，通过“发现”安装和更新，也可导入本地 ZIP；不提供随包恢复或专用内置安装操作。
 
 ## 清单
 
-插件包根目录必须有 `plugin.json`。`schemaVersion` 为 1，`id` 唯一，`version` 为正式语义版本，`apiVersion` 为 1，`minHostVersion` 声明最低宿主版本。`native` 是相对包目录的 DLL 路径，`drivers` 声明提供方，`pages` 声明页面；`background` 声明 QML / 原生后台，`windows` 声明托管窗口，`commands` 声明插件内部命令。
+插件包根目录必须有 `plugin.json`。`schemaVersion` 为 1，`id` 唯一，`version` 为正式语义版本，`apiVersion` 为 1，`minHostVersion` 声明最低宿主版本。`native` 是相对包目录的 DLL 路径，`drivers` 声明提供方，`pages` 声明页面，`panels` 声明嵌入宿主公开插槽的控件；`background` 声明 QML / 原生后台，`windows` 声明托管窗口，`commands` 声明插件内部命令。
+
+`ui.panel` 配合 `panels` 向 `keys.hotkey`、`macro.hotkey` 注册控件，宿主决定宽度，控件提供 `implicitHeight`；插件通过 `panelContext` 获取有限状态快照，禁用时统一撤销并销毁。名称、排序、数量及根对象契约见[嵌入式界面扩展](../docs/plugin-development.md#嵌入式界面扩展)，状态悬浮窗的 `Panel.qml` 是正式用例。
 
 仅页面入口支持 `pages[].icon`，可填写宿主共用图标名，或包内 SVG / PNG 相对路径，例如 `icons/status.svg`。宿主按透明度轮廓统一着色，打包脚本自动收集引用文件；声明和素材要求见 [QML 页面](../docs/plugin-development.md#qml-页面)。
 
@@ -24,7 +26,11 @@ SDK 位于主仓库 `sdk/`，官方驱动位于 `plugins/driver-xiaoji/`、`plug
 
 输入调用可能来自工作线程，自注入识别可能来自钩子线程。不得从这些回调访问 UI、执行联网或等待宿主事件循环。所有导出回调不得向宿主抛出异常。
 
-后台默认停止，用户启动后记住恢复选择；切页或最小化不停止，停用、更新或退出统一清理。无驱动的原生后台允许 `create_driver` 为空，使用可选 `start_background` / `stop_background`。
+后台默认使用 `manual` 模式，首次停止，用户启动后记住恢复选择；声明 `background.mode: "enabled"` 时随插件启用自动运行，禁用时停止，不提供额外启停按钮。切页或最小化不停止，停用、更新或退出统一清理。无驱动的原生后台允许 `create_driver` 为空，使用可选 `start_background` / `stop_background`。
+
+`engine.inspect` 提供当前连发与所选循环的只读详情，`saveSettings` 支持设置批量提交；托管窗口可声明 `modal` 并使用同插件锚点、背景模糊与圆角。状态悬浮窗复用原显示与设置入口，窗口和退出清理由宿主统一管理，见[悬浮状态插件](../docs/status-overlay.md)。
+
+宿主 `1.1.9` 起，QML 插件可声明 `storage.own`，通过 `readData(name)` 和带修订号的 `writeData(name, data, expectedRevision)` 原子保存长期 JSON 数据；`clock()` 与 `powerStateChanged` 用于可靠间隔计时和休眠处理。数据、错误和退出结算规则见[插件运行时](../docs/plugin-runtime.md#数据存储与计时)，正式用例见[使用统计](../plugins/page-usage/README.md)。
 
 ABI 1.0 保持原结构前缀；新增 `handle_request` 与宿主 `reply` / `publish_event`，通过 `XJ_HAS_FIELD` 检查后使用。后台和命令在专属工作线程串行调用，不同步等待 UI；输入/钩子回调仍可能并发。详见运行时文档。
 

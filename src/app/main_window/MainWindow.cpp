@@ -7,6 +7,7 @@
 #include "dialogs/ShareImportDialog.h"
 #include "FactionTheme.h"
 #include "services/AgentService.h"
+#include "view/PluginEngineDetails.h"
 #include "services/CodeIntegrityInspector.h"
 #include "ui/models/ShareImportBannerModel.h"
 #include "ui/models/DriverPageModel.h"
@@ -212,7 +213,6 @@ MainWindow::MainWindow(QWidget* parent)
       ddRuntimeService_(std::filesystem::path(appPaths_.exeDir()), appPaths_.logsDir()),
       xiaojiRuntimeService_(std::filesystem::path(appPaths_.exeDir())),
       soundService_(appPaths_.exeDir()),
-      statusOverlay_(nullptr),
       driverSelfCheckCoordinator_(this),
       updateService_(this),
       updateCoordinator_(this) {
@@ -231,6 +231,7 @@ MainWindow::MainWindow(QWidget* parent)
 }
 
 MainWindow::~MainWindow() {
+    if (pluginService_) pluginService_->beginShutdown();
     unregisterUsbDeviceNotifications();
     // 先停前台监视，避免析构期间回调再投递到已销毁的窗口。
     gameWatcher_.SetCallback(nullptr);
@@ -263,6 +264,8 @@ bool MainWindow::Initialize() {
     }
     configCoordinator_.load();
     QStringList sidebarOrder;
+    for (auto& id : config_.sidebarPageOrder)
+        if (id == "usage") id = "plugin:xiaoji.page.usage/main";
     for (const auto& id : config_.sidebarPageOrder) sidebarOrder.append(QString::fromStdString(id));
     view_.sidebar()->restorePageOrder(sidebarOrder);
     connect(view_.sidebar(), &SidebarModel::pageOrderChanged, this, [this] {
@@ -271,7 +274,6 @@ bool MainWindow::Initialize() {
         configCoordinator_.save();
     });
     initializePlugins();
-    usageStatisticsCoordinator_.initialize(config_, *view_.usagePage());
     updateCoordinator_.restoreBadgeFromConfig();
     updateCoordinator_.startBackgroundChecks();
     if (config_.backgroundAutoRun) {
@@ -319,7 +321,7 @@ bool MainWindow::Initialize() {
     applyGameGateSettings();
     gameWatcher_.Start();
     pageRefreshCoordinator_.refreshAll();
-    refreshStatusOverlay();
+    refreshPluginState();
     bindDpiRefreshSignals();
     observedScreenDpi_ = currentScreenDpi();
     QTimer::singleShot(250, this, [this]() {
@@ -380,7 +382,7 @@ void MainWindow::refreshUsbDriverAfterDeviceChange() {
     loadPluginDriver();
     engineHookCoordinator_.refreshState();
     refreshDriverStatusUi();
-    refreshStatusOverlay();
+    refreshPluginState();
 }
 
 bool MainWindow::activeInputDriverReady() const {
@@ -613,7 +615,7 @@ void MainWindow::refreshDriverStatusUi() {
             if (pluginService_) pluginService_->disconnectDrivers();
             driverStatusNote_ = tr("小叽驱动设备或输入配置已发生变化，请重新连接或安装/修复。").toStdWString();
             engineHookCoordinator_.refreshState();
-            refreshStatusOverlay();
+            refreshPluginState();
         }
         applyDriverStatusUi(result->runtime, result->guards, result->detectedUsbPort);
     }, Qt::QueuedConnection);
@@ -803,7 +805,7 @@ void MainWindow::applyStagedUpdateAndRestart(const QString& stagingDir) {
             logDriverUnavailableOnce();
         }
         engineStateCoordinator_.updateRepeatStatus();
-        refreshStatusOverlay();
+        refreshPluginState();
         refreshDriverStatusUi();
         AppMessageDialog::warning(
             this,
@@ -851,9 +853,9 @@ bool MainWindow::restartApplication(const QString& reasonMessage) {
 }
 
 void MainWindow::quitApplication() {
-    exitRequested_ = true;
+    prepareForApplicationExit();
     view_.hideTrayIcon();
-    QCoreApplication::quit();
+    QCoreApplication::exit(0);
 }
 
 bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
@@ -945,9 +947,9 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
         switch (msg->message) {
         case WM_POWERBROADCAST:
             if (msg->wParam == PBT_APMSUSPEND) {
-                usageStatisticsCoordinator_.setSuspended(true);
+                if (pluginService_) pluginService_->setSystemSuspended(true);
             } else if (msg->wParam == PBT_APMRESUMEAUTOMATIC || msg->wParam == PBT_APMRESUMESUSPEND) {
-                usageStatisticsCoordinator_.setSuspended(false);
+                if (pluginService_) pluginService_->setSystemSuspended(false);
             }
             break;
         case WM_QUERYENDSESSION:
@@ -959,7 +961,7 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
             if (msg->wParam != FALSE) {
                 systemShutdownRequested_ = true;
                 prepareForSystemShutdown();
-                QApplication::quit();
+                quitApplication();
             } else {
                 systemShutdownRequested_ = false;
                 systemShutdownSaveAttempted_ = false;
@@ -1086,13 +1088,12 @@ void MainWindow::applyRuntimeVisualRefresh() {
     }
     view_.refreshRuntimeVisuals(this, dpiChanged, themeChanged, dpiChanged ? dpi : 0);
     if (dpiChanged) {
-        statusOverlay_.refreshForDpiChange(dpi);
     }
     if (themeChanged) {
         pageRefreshCoordinator_.refreshAll();
         view_.refreshRuntimeVisuals(this, false, false);
     }
-    refreshStatusOverlay();
+    refreshPluginState();
 
     applyingRuntimeVisualRefresh_ = false;
     if (runtimeVisualRefreshPassesRemaining_ > 0) {
@@ -1296,7 +1297,7 @@ void MainWindow::syncQtGeometryWithNativeWindow() {
     }
 }
 
-void MainWindow::refreshStatusOverlay() {
+void MainWindow::refreshPluginState() {
     auto* profile = profileController_.activeProfile();
     auto* macro = macroController_.activeMacro();
     const auto repeatStatus = engine_.GetStatus();
@@ -1305,7 +1306,6 @@ void MainWindow::refreshStatusOverlay() {
     const bool macroRunning = macroStatus.running;
     const bool gameGatePaused = config_.gameGateEnabled && !gameWatcher_.IsGameForeground();
     const bool repeatActive = repeatRunning && (!repeatStatus.paused || !repeatStatus.holdKeys.empty());
-    const bool macroActive = macroRunning && !macroStatus.paused;
     if (pluginService_) {
         bool anyMacroRunning = false;
         bool anyMacroActive = false;
@@ -1322,16 +1322,7 @@ void MainWindow::refreshStatusOverlay() {
             {"macroPaused", anyMacroRunning && (!anyMacroActive || gameGatePaused)},
             {"gameGatePaused", gameGatePaused && (repeatRunning || anyMacroRunning)}});
     }
-    usageStatisticsCoordinator_.updateRunning(!gameGatePaused
-        && (repeatActive || macroActive));
-    statusOverlay_.setGameGatePaused(gameGatePaused && (repeatRunning || macroRunning));
-    if (config_.statusOverlayShowRepeat || config_.statusOverlayShowMacro) {
-        statusOverlay_.updateStatus(config_, profile, macro,
-            config_.statusOverlayShowRepeat ? repeatStatus : RepeaterStatus{},
-            config_.statusOverlayShowMacro ? macroStatus : MacroStatus{});
-    } else {
-        statusOverlay_.setOverlayEnabled(false);
-    }
+    if (pluginService_) pluginService_->setEngineDetails(pluginEngineDetails(profile, repeatStatus, macro, macroStatus));
     if (auto* keyPage = view_.keyPage()) {
         keyPage->setSequenceSelection(repeatStatus.sequenceTaskId);
         keyPage->setOverviewRuntime(repeatStatus, gameGatePaused);
@@ -1362,7 +1353,7 @@ void MainWindow::onGameForegroundChanged(bool gameForeground) {
     const bool suspended = config_.gameGateEnabled && !gameForeground;
     engine_.SetSuspended(suspended);
     macroEngine_.SetSuspended(suspended);
-    refreshStatusOverlay();
+    refreshPluginState();
 }
 
 void MainWindow::onForegroundWindowChanged(HWND foregroundWindow) {
@@ -1511,7 +1502,7 @@ void MainWindow::applyImportedSharePayload(const SharePayload& payload) {
     engineStateCoordinator_.applyBindings();
     engineStateCoordinator_.applyMacros();
     pageRefreshCoordinator_.refreshAll();
-    refreshStatusOverlay();
+    refreshPluginState();
 }
 
 void MainWindow::showDdUnavailableMessage() {

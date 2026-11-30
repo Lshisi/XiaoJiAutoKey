@@ -1,0 +1,679 @@
+{
+ "designSheets": {
+  "01": {
+   "file": "../factions-01.png",
+   "cols": 3,
+   "rows": 2
+  },
+  "02": {
+   "file": "../factions-02.png",
+   "cols": 3,
+   "rows": 2
+  },
+  "03": {
+   "file": "../factions-03.png",
+   "cols": 3,
+   "rows": 2
+  },
+  "04": {
+   "file": "../factions-04.png",
+   "cols": 3,
+   "rows": 1
+  }
+ },
+ "cangjianSource": "reference/factions-approved.png (user-accepted revision of factions-01 upper-left)",
+ "crop": "lossless pixel crop with paper background; nothing redrawn or resampled",
+ "characters": [
+  {
+   "id": "cangjian",
+   "name": "藏剑",
+   "sheet": "factions-approved.png",
+   "sheetId": "01",
+   "cell": [
+    0,
+    0
+   ],
+   "reference": "reference/cangjian.png",
+   "referenceSize": [
+    364,
+    364
+   ],
+   "sourceBox": [
+    130,
+    82,
+    493,
+    439
+   ],
+   "bodyBox": [
+    144,
+    96,
+    479,
+    433
+   ],
+   "height": 338,
+   "width": 336,
+   "feetY": 351,
+   "centerX": 181
+  },
+  {
+   "id": "chunyang",
+   "name": "纯阳",
+   "sheet": "factions-01.png",
+   "sheetId": "01",
+   "cell": [
+    1,
+    0
+   ],
+   "reference": "reference/chunyang.png",
+   "referenceSize": [
+    377,
+    377
+   ],
+   "sourceBox": [
+    590,
+    85,
+    966,
+    438
+   ],
+   "bodyBox": [
+    604,
+    99,
+    952,
+    432
+   ],
+   "height": 334,
+   "width": 349,
+   "feetY": 347,
+   "centerX": 188
+  },
+  {
+   "id": "tiance",
+   "name": "天策",
+   "sheet": "factions-01.png",
+   "sheetId": "01",
+   "cell": [
+    2,
+    0
+   ],
+   "reference": "reference/tiance.png",
+   "referenceSize": [
+    373,
+    373
+   ],
+   "sourceBox": [
+    1024,
+    81,
+    1396,
+    437
+   ],
+   "bodyBox": [
+    1029,
+    95,
+    1382,
+    431
+   ],
+   "height": 337,
+   "width": 354,
+   "feetY": 350,
+   "centerX": 181
+  },
+  {
+   "id": "qixiu",
+   "name": "七秀",
+   "sheet": "factions-01.png",
+   "sheetId": "01",
+   "cell": [
+    0,
+    1
+   ],
+   "reference": "reference/qixiu.png",
+   "referenceSize": [
+    363,
+    363
+   ],
+   "sourceBox": [
+    149,
+    527,
+    511,
+    886
+   ],
+   "bodyBox": [
+    163,
+    541,
+    511,
+    880
+   ],
+   "height": 340,
+   "width": 349,
+   "feetY": 353,
+   "centerX": 188
+  },
+  {
+   "id": "wanhua",
+   "name": "万花",
+   "sheet": "factions-01.png",
+   "sheetId": "01",
+   "cell": [
+    1,
+    1
+   ],
+   "reference": "reference/wanhua.png",
+   "referenceSize": [
+    359,
+    359
+   ],
+   "sourceBox": [
+    573,
+    526,
+    929,
+    884
+   ],
+   "bodyBox": [
+    587,
+    540,
+    915,
+    878
+   ],
+   "height": 339,
+   "width": 329,
+   "feetY": 352,
+   "centerX": 178
+  },
+  {
+   "id": "changge",
+   "name": "长歌",
+   "sheet": "factions-01.png",
+   "sheetId": "01",
+   "cell": [
+    2,
+    1
+   ],
+   "reference": "reference/changge.png",
+   "referenceSize": [
+    383,
+    383
+   ],
+   "sourceBox": [
+    1042,
+    527,
+    1424,
+    893
+   ],
+   "bodyBox": [
+    1056,
+    541,
+    1410,
+    887
+   ],
+   "height": 347,
+   "width": 355,
+   "feetY": 360,
+   "centerX": 191
+  },
+  {
+   "id": "shaolin",
+   "name": "少林",
+   "sheet": "factions-02.png",
+   "sheetId": "02",
+   "cell": [
+    0,
+    0
+   ],
+   "reference": "reference/shaolin.png",
+   "referenceSize": [
+    359,
+    359
+   ],
+   "sourceBox": [
+    146,
+    80,
+    497,
+    438
+   ],
+   "bodyBox": [
+    160,
+    94,
+    483,
+    432
+   ],
+   "height": 339,
+   "width": 324,
+   "feetY": 352,
+   "centerX": 175
+  },
+  {
+   "id": "wudu",
+   "name": "五毒",
+   "sheet": "factions-02.png",
+   "sheetId": "02",
+   "cell": [
+    1,
+    0
+   ],
+   "reference": "reference/wudu.png",
+   "referenceSize": [
+    357,
+    357
+   ],
+   "sourceBox": [
+    587,
+    82,
+    942,
+    438
+   ],
+   "bodyBox": [
+    601,
+    96,
+    928,
+    432
+   ],
+   "height": 337,
+   "width": 328,
+   "feetY": 350,
+   "centerX": 177
+  },
+  {
+   "id": "tangmen",
+   "name": "唐门",
+   "sheet": "factions-02.png",
+   "sheetId": "02",
+   "cell": [
+    2,
+    0
+   ],
+   "reference": "reference/tangmen.png",
+   "referenceSize": [
+    357,
+    357
+   ],
+   "sourceBox": [
+    1038,
+    81,
+    1392,
+    437
+   ],
+   "bodyBox": [
+    1052,
+    95,
+    1378,
+    431
+   ],
+   "height": 337,
+   "width": 327,
+   "feetY": 350,
+   "centerX": 177
+  },
+  {
+   "id": "mingjiao",
+   "name": "明教",
+   "sheet": "factions-02.png",
+   "sheetId": "02",
+   "cell": [
+    0,
+    1
+   ],
+   "reference": "reference/mingjiao.png",
+   "referenceSize": [
+    358,
+    358
+   ],
+   "sourceBox": [
+    134,
+    527,
+    491,
+    883
+   ],
+   "bodyBox": [
+    148,
+    541,
+    477,
+    877
+   ],
+   "height": 337,
+   "width": 330,
+   "feetY": 350,
+   "centerX": 178
+  },
+  {
+   "id": "gaibang",
+   "name": "丐帮",
+   "sheet": "factions-02.png",
+   "sheetId": "02",
+   "cell": [
+    1,
+    1
+   ],
+   "reference": "reference/gaibang.png",
+   "referenceSize": [
+    356,
+    356
+   ],
+   "sourceBox": [
+    580,
+    528,
+    934,
+    883
+   ],
+   "bodyBox": [
+    594,
+    542,
+    920,
+    877
+   ],
+   "height": 336,
+   "width": 327,
+   "feetY": 349,
+   "centerX": 177
+  },
+  {
+   "id": "cangyun",
+   "name": "苍云",
+   "sheet": "factions-02.png",
+   "sheetId": "02",
+   "cell": [
+    2,
+    1
+   ],
+   "reference": "reference/cangyun.png",
+   "referenceSize": [
+    359,
+    359
+   ],
+   "sourceBox": [
+    1027,
+    529,
+    1385,
+    883
+   ],
+   "bodyBox": [
+    1041,
+    543,
+    1371,
+    877
+   ],
+   "height": 335,
+   "width": 331,
+   "feetY": 348,
+   "centerX": 179
+  },
+  {
+   "id": "badao",
+   "name": "霸刀",
+   "sheet": "factions-03.png",
+   "sheetId": "03",
+   "cell": [
+    0,
+    0
+   ],
+   "reference": "reference/badao.png",
+   "referenceSize": [
+    382,
+    382
+   ],
+   "sourceBox": [
+    127,
+    83,
+    508,
+    438
+   ],
+   "bodyBox": [
+    141,
+    97,
+    494,
+    432
+   ],
+   "height": 336,
+   "width": 354,
+   "feetY": 349,
+   "centerX": 190
+  },
+  {
+   "id": "penglai",
+   "name": "蓬莱",
+   "sheet": "factions-03.png",
+   "sheetId": "03",
+   "cell": [
+    1,
+    0
+   ],
+   "reference": "reference/penglai.png",
+   "referenceSize": [
+    444,
+    444
+   ],
+   "sourceBox": [
+    532,
+    83,
+    975,
+    436
+   ],
+   "bodyBox": [
+    546,
+    97,
+    961,
+    430
+   ],
+   "height": 334,
+   "width": 416,
+   "feetY": 347,
+   "centerX": 221
+  },
+  {
+   "id": "lingxuege",
+   "name": "凌雪阁",
+   "sheet": "factions-03.png",
+   "sheetId": "03",
+   "cell": [
+    2,
+    0
+   ],
+   "reference": "reference/lingxuege.png",
+   "referenceSize": [
+    380,
+    380
+   ],
+   "sourceBox": [
+    1024,
+    81,
+    1403,
+    447
+   ],
+   "bodyBox": [
+    1026,
+    95,
+    1389,
+    441
+   ],
+   "height": 347,
+   "width": 364,
+   "feetY": 360,
+   "centerX": 183
+  },
+  {
+   "id": "yantianzong",
+   "name": "衍天宗",
+   "sheet": "factions-03.png",
+   "sheetId": "03",
+   "cell": [
+    0,
+    1
+   ],
+   "reference": "reference/yantianzong.png",
+   "referenceSize": [
+    396,
+    396
+   ],
+   "sourceBox": [
+    111,
+    525,
+    506,
+    885
+   ],
+   "bodyBox": [
+    125,
+    539,
+    492,
+    879
+   ],
+   "height": 341,
+   "width": 368,
+   "feetY": 354,
+   "centerX": 197
+  },
+  {
+   "id": "yaozong",
+   "name": "北天药宗",
+   "sheet": "factions-03.png",
+   "sheetId": "03",
+   "cell": [
+    1,
+    1
+   ],
+   "reference": "reference/yaozong.png",
+   "referenceSize": [
+    402,
+    402
+   ],
+   "sourceBox": [
+    559,
+    525,
+    960,
+    884
+   ],
+   "bodyBox": [
+    573,
+    539,
+    946,
+    878
+   ],
+   "height": 340,
+   "width": 374,
+   "feetY": 353,
+   "centerX": 200
+  },
+  {
+   "id": "daozong",
+   "name": "刀宗",
+   "sheet": "factions-03.png",
+   "sheetId": "03",
+   "cell": [
+    2,
+    1
+   ],
+   "reference": "reference/daozong.png",
+   "referenceSize": [
+    362,
+    362
+   ],
+   "sourceBox": [
+    1037,
+    525,
+    1398,
+    884
+   ],
+   "bodyBox": [
+    1051,
+    539,
+    1384,
+    878
+   ],
+   "height": 340,
+   "width": 334,
+   "feetY": 353,
+   "centerX": 180
+  },
+  {
+   "id": "wanling",
+   "name": "万灵山庄",
+   "sheet": "factions-04.png",
+   "sheetId": "04",
+   "cell": [
+    0,
+    0
+   ],
+   "reference": "reference/wanling.png",
+   "referenceSize": [
+    528,
+    528
+   ],
+   "sourceBox": [
+    54,
+    158,
+    573,
+    685
+   ],
+   "bodyBox": [
+    68,
+    172,
+    559,
+    679
+   ],
+   "height": 508,
+   "width": 492,
+   "feetY": 521,
+   "centerX": 259
+  },
+  {
+   "id": "duanshi",
+   "name": "段氏",
+   "sheet": "factions-04.png",
+   "sheetId": "04",
+   "cell": [
+    1,
+    0
+   ],
+   "reference": "reference/duanshi.png",
+   "referenceSize": [
+    556,
+    556
+   ],
+   "sourceBox": [
+    591,
+    158,
+    1146,
+    684
+   ],
+   "bodyBox": [
+    595,
+    172,
+    1132,
+    678
+   ],
+   "height": 507,
+   "width": 538,
+   "feetY": 520,
+   "centerX": 272
+  },
+  {
+   "id": "wuxianglou",
+   "name": "无相楼",
+   "sheet": "factions-04.png",
+   "sheetId": "04",
+   "cell": [
+    2,
+    0
+   ],
+   "reference": "reference/wuxianglou.png",
+   "referenceSize": [
+    552,
+    552
+   ],
+   "sourceBox": [
+    1183,
+    161,
+    1734,
+    685
+   ],
+   "bodyBox": [
+    1194,
+    175,
+    1720,
+    679
+   ],
+   "height": 505,
+   "width": 527,
+   "feetY": 518,
+   "centerX": 274
+  }
+ ]
+}

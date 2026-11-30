@@ -85,10 +85,6 @@ Window {
         }
     }
     Loader {
-        active: appView.overlayVisible
-        sourceComponent: PreviewOverlayWindow { ownerWindow: preview }
-    }
-    Loader {
         active: appView.pickerVisible
         sourceComponent: PreviewPickerWindow { ownerWindow: preview }
     }

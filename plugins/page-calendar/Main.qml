@@ -1,15 +1,20 @@
 import QtQuick
+import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
 import XiaoJi.UI
-import "ui" as Calendar
+import "ui" as CalendarUi
 
 QuietCard {
     id: root
     required property QtObject pluginApi
     property bool previewMode: false
     property var previewPayload: null
+    readonly property int calendarWidth: 224
+    readonly property int columnGap: 16
+    readonly property int dividerWidth: 1
+    readonly property bool wideLayout: availableWidth >= calendarWidth + columnGap * 2 + dividerWidth + 300
 
-    Calendar.CalendarModel {
+    CalendarUi.CalendarModel {
         id: calendarModel
         active: root.visible
         previewMode: root.previewMode
@@ -34,6 +39,14 @@ QuietCard {
                 font.pixelSize: Theme.captionFontSize
             }
             ActionButton {
+                visible: !root.wideLayout
+                text: calendarModel.monthLabel
+                hint: qsTr("选择日期")
+                quiet: true
+                compact: true
+                onClicked: monthPopup.open()
+            }
+            ActionButton {
                 text: qsTr("今天")
                 quiet: true
                 compact: true
@@ -46,59 +59,35 @@ QuietCard {
                 onClicked: calendarModel.refresh()
             }
         }
-        QuietScrollView {
-            id: scroll
+        RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 0
-            showScrollBar: false
-            contentWidth: availableWidth
-            contentHeight: workspace.implicitHeight
-            GridLayout {
-                id: workspace
-                width: scroll.availableWidth
-                columns: width >= 540 ? 2 : 1
-                columnSpacing: 24
-                rowSpacing: 20
-                Calendar.MonthNavigator {
-                    Layout.preferredWidth: workspace.columns === 2 ? 224 : -1
-                    Layout.fillWidth: workspace.columns === 1
-                    Layout.alignment: Qt.AlignTop
-                    calendar: calendarModel
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Layout.minimumWidth: 0
-                    Layout.alignment: Qt.AlignTop
-                    spacing: Theme.cardGap
-                    RowLayout {
-                        Layout.fillWidth: true
-                        QuietHeading { Layout.fillWidth: true; text: calendarModel.selectedLabel }
-                        QuietLabel {
-                            visible: calendarModel.selectedDate === calendarModel.today
-                            text: qsTr("今天")
-                            color: Theme.accent
-                            font.pixelSize: Theme.captionFontSize
-                        }
-                    }
-                    Calendar.ActivityGroup {
-                        Layout.fillWidth: true
-                        title: ""
-                        entries: calendarModel.dailyActivities
-                    }
-                    Rectangle {
-                        visible: calendarModel.weeklyActivities.length > 0 && calendarModel.dailyActivities.length > 0
-                        Layout.fillWidth: true
-                        implicitHeight: 1
-                        color: Theme.divider
-                        Accessible.ignored: true
-                    }
-                    Calendar.ActivityGroup {
-                        Layout.fillWidth: true
-                        title: qsTr("当周活动")
-                        entries: calendarModel.weeklyActivities
-                    }
-                }
+            spacing: root.columnGap
+            CalendarUi.MonthNavigator {
+                visible: root.wideLayout
+                Layout.fillWidth: false
+                Layout.minimumWidth: root.calendarWidth
+                Layout.preferredWidth: root.calendarWidth
+                Layout.maximumWidth: root.calendarWidth
+                Layout.alignment: Qt.AlignTop
+                calendar: calendarModel
+            }
+            Rectangle {
+                visible: root.wideLayout
+                Layout.fillHeight: true
+                Layout.preferredWidth: root.dividerWidth
+                Layout.minimumWidth: root.dividerWidth
+                Layout.maximumWidth: root.dividerWidth
+                color: Theme.divider
+                Accessible.ignored: true
+            }
+            CalendarUi.ActivityPanel {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumWidth: 0
+                Layout.minimumHeight: 0
+                calendar: calendarModel
             }
         }
         RowLayout {
@@ -113,6 +102,25 @@ QuietCard {
                 text: qsTr("数据来自 JX3API")
                 color: Theme.muted
                 font.pixelSize: Theme.captionFontSize
+            }
+        }
+    }
+    Controls.Popup {
+        id: monthPopup
+        parent: Controls.Overlay.overlay
+        width: Math.min(300, parent.width - 32)
+        x: (parent.width - width) / 2
+        y: (parent.height - height) / 2
+        padding: Theme.cardPadding
+        modal: true
+        focus: true
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+        background: Rectangle { radius: Theme.dialogRadius; color: Theme.surface; border.color: Theme.border }
+        contentItem: Loader {
+            active: monthPopup.visible
+            sourceComponent: CalendarUi.MonthNavigator {
+                calendar: calendarModel
+                onDateSelected: monthPopup.close()
             }
         }
     }

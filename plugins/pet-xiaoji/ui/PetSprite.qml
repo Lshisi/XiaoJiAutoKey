@@ -17,10 +17,12 @@ Item {
     property int displayedColumn: 0
     property point registration: Qt.point(0, 0)
     property real breath: 0
-    readonly property var actionData: root.skin.clips[root.action]
+    readonly property var actionData: root.skin.clips[root.action] || root.skin.clips.idle
     readonly property var sheet: root.actionData.sheet ? root.skin.current.sheets[root.actionData.sheet] : root.skin.current
-    readonly property Image requestedAtlas: root.actionData.sheet === "practice" ? practice
-        : root.actionData.sheet === "ambient" ? ambient : base
+    readonly property Image requestedAtlas: base
+    readonly property real frameScale: Math.min(root.width / root.sheet.frameWidth, root.height / root.sheet.frameHeight)
+    readonly property real cellWidth: root.sheet.frameWidth * root.frameScale
+    readonly property real cellHeight: root.sheet.frameHeight * root.frameScale
     readonly property var frameEnds: {
         let end = 0
         return root.actionData.frames.map(frame => end += frame.duration)
@@ -35,7 +37,7 @@ Item {
     readonly property real blend: root.phase * root.phase * (3 - 2 * root.phase)
     readonly property real tilt: (root.frame.tilt || 0) * (1 - root.blend) + (root.nextFrame.tilt || 0) * root.blend
     readonly property real squash: root.breath + (root.frame.squash || 0) * (1 - root.blend) + (root.nextFrame.squash || 0) * root.blend
-    readonly property real lift: (root.frame.arc || 0) * 4 * root.phase * (1 - root.phase)
+    readonly property real lift: (root.frame.lift || 0) + (root.frame.arc || 0) * 4 * root.phase * (1 - root.phase)
     readonly property bool failed: root.requestedAtlas.status === Image.Error
     readonly property bool ready: root.requestedAtlas.status === Image.Ready
     readonly property bool playing: root.ready && root.active && root.visible && !root.finished && root.actionData.frames.length > 1
@@ -91,10 +93,10 @@ Item {
     component Atlas: Image {
         id: layer
         required property var sheet
-        x: -root.displayedColumn * root.width
-        y: -root.displayedRow * root.height
-        width: root.width * sheet.columns
-        height: root.height * sheet.rows
+        x: -root.displayedColumn * root.cellWidth
+        y: -root.displayedRow * root.cellHeight
+        width: root.cellWidth * sheet.columns
+        height: root.cellHeight * sheet.rows
         visible: root.front === layer
         source: root.active || root.requestedAtlas === layer || root.front === layer ? sheet.source : ""
         sourceSize: Qt.size(sheet.frameWidth * sheet.columns, sheet.frameHeight * sheet.rows)
@@ -106,17 +108,22 @@ Item {
         anchors.fill: parent
         clip: true
         transform: [
-            Translate { x: root.registration.x * root.width; y: root.registration.y * root.height },
+            Translate { x: root.registration.x * root.cellWidth; y: root.registration.y * root.cellHeight },
             Scale {
                 origin.x: root.width * 0.5; origin.y: root.height * 0.94
                 xScale: 1 + root.squash * 0.3; yScale: 1 - root.squash
             },
             Rotation { origin.x: root.width * 0.5; origin.y: root.height * 0.94; angle: root.tilt },
-            Translate { y: -root.height * root.lift / root.sheet.frameHeight }
+            Translate { y: -root.lift * root.frameScale }
         ]
-        Atlas { id: base; sheet: root.skin.current }
-        Atlas { id: practice; sheet: root.skin.current.sheets.practice }
-        Atlas { id: ambient; sheet: root.skin.current.sheets.ambient }
+        Item {
+            x: (root.width - width) / 2
+            y: (root.height - height) * root.skin.current.groundY / root.sheet.frameHeight
+            width: root.cellWidth
+            height: root.cellHeight
+            clip: true
+            Atlas { id: base; sheet: root.skin.current }
+        }
     }
     PetSleepMarks {
         anchors.fill: parent

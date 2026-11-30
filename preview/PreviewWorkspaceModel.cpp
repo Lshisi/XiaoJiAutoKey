@@ -69,7 +69,7 @@ void PreviewWorkspaceModel::reset(bool demo) {
     state_ = {{"bindings", QVariantList{}}, {"steps", QVariantList{}}, {"profiles", profiles},
         {"profileIndex", 0}, {"profileEnabled", true}, {"running", false},
         {"hotkey", macro_ ? QStringLiteral("F8") : tr("侧键2")}, {"beepEnabled", true},
-        {"overlayEnabled", false}, {"mixedMode", true}, {"wasdProtection", true},
+        {"mixedMode", true}, {"wasdProtection", true},
         {"rememberSequencePosition", true}, {"sequenceKey", tr("未设置")},
         {"hasSequenceKey", false}, {"sequenceSelectionText", tr("未激活")},
         {"pauseKeys", QVariantList{}}, {"hasSequenceBindings", false},

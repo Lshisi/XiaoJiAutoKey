@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "id": "xiaoji.pet.xiaoji",
   "name": "小叽 · 江湖桌宠",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "apiVersion": 1,
   "minHostVersion": "1.1.9",
   "author": "小叽官方",
-  "description": "藏剑小叽闲时侧身听、抖羽、小跳；连发或循环运行时练剑，暂停时驻剑。",
+  "description": "21 个门派的小叽像素桌宠：闲时张望、侧耳、抖羽、小跳、招呼；连发或循环运行时先热身再练功，暂停时驻足，等待游戏时张望，停下来收工。",
   "platforms": ["windows-x64"],
   "permissions": ["ui.page", "ui.window", "runtime.background", "messaging.own", "settings.own", "engine.read"],
   "background": {"file": "Background.qml"},
@@ -15,5 +15,5 @@
   "commands": [
     {"id": "interact", "title": "摸摸头"}
   ],
-  "resources": ["ui", "skins/cangjian/atlas.png", "skins/cangjian/practice-pixel.png", "skins/cangjian/ambient-pixel.png"]
+  "resources": ["ui", "skins"]
 }

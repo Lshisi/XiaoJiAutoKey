@@ -14,7 +14,8 @@
 | --- | --- |
 | `background.file` | 后台 QML 相对路径，根对象使用 `QtObject`，声明 `required property QtObject pluginApi` |
 | `background.native` | 为 `true` 时使用 `native` DLL 的后台启停接口，可和后台 QML 同时声明 |
-| `windows` | 最多 8 项，声明 `id`、`title`、QML `file` 以及可选 `width`、`height`、`transparent`、`frameless`、`topmost`、`focusable` |
+| `background.mode` | `manual`（默认）使用独立启停；`enabled` 随插件启用自动运行，仅由插件启用／禁用控制 |
+| `windows` | 最多 8 项，声明 `id`、`title`、QML `file` 以及可选 `width`、`height`、`transparent`、`frameless`、`topmost`、`focusable`、`modal` |
 | `commands` | 最多 32 项，声明 `id`、`title`、`target`；目标为 `background`（默认，需后台 QML）或 `native`（需 DLL） |
 
 后台至少声明 QML 或原生入口之一，申请 `runtime.background`；窗口申请 `ui.window`；命令和事件申请 `messaging.own`。这些权限用于声明用途和约束公开 API，不提供系统级隔离。
@@ -29,9 +30,19 @@
 
 ## 后台生命周期
 
-首次安装后后台默认停止。用户在插件详情或插件自己的设置页主动启动后，框架保存 `backgroundEnabled`；下次启动小叽、重新启用插件或完成纯 QML 包更新时恢复。点击“停止后台”会取消恢复选择，并关闭该插件的托管窗口。
+页面与嵌入控件使用统一的插件 API 上下文。`pluginApi.active` 变为 `false` 时，宿主同步销毁界面承载内容；停用、卸载、策略封禁及版本切换先撤下相关注册，再清理后台和窗口。嵌入控件的插槽与上下文契约见[嵌入式界面扩展](plugin-development.md#嵌入式界面扩展)，界面销毁不删除设置和数据。
+
+未声明模式或使用 `background.mode: "manual"` 时，首次安装后台默认停止。用户主动启动后，框架保存 `backgroundEnabled`；下次启动小叽、重新启用插件或完成纯 QML 包更新时恢复。点击“停止后台”取消恢复选择并关闭托管窗口。
+
+`background.mode: "enabled"` 用于使用统计、内置状态悬浮窗等随插件工作的能力：安装并启用即自动启动，下次小叽启动时继续运行；禁用、卸载或退出时停止。旧 `backgroundEnabled` 不控制此模式；页面 API 不接受独立后台启停，插件详情隐藏启动／停止后台按钮。启动失败保留错误，不在同一运行实例内反复自动重试；重新启用或下次启动时再尝试。
 
 启用插件与运行后台是两个状态：可以只打开设置页。后台启动失败时保留页面和错误，取消自动恢复，避免启动时反复加载失败后台。恢复模式在加载前停用第三方插件。
+
+插件后台、页面通信和独立窗口只在按键工具的有效生命周期内运行，不得另建脱离小叽的常驻后台、保活服务或进程。主窗口确认“退出程序”、已选择关闭即退出、从托盘退出或确认系统会话结束时，宿主主动进入统一退出流程，不依赖最后一个顶层窗口关闭。
+
+退出清理分两步：先永久关闭本次宿主会话的插件入口，使页面 API 失效，停止插件目录刷新和未完成下载，拒绝新的页面加载、后台启停、窗口操作、消息和自动恢复；再停止输入任务并释放输入，关闭全部插件窗口，取消在途请求、销毁后台与运行实例，并等待原生后台线程结束。后台 `stopping` 的同步回调内，临时允许自有数据文件读写和日志，用于结算最后一段数据；回调返回后立即收口，不允许异步延续，也不恢复引擎、消息、窗口等入口。已排队的启动、恢复和回复不能重新激活插件；原生后台的过期启动任务在工作线程执行前再次检查。清理可重复调用，确认退出后直接结束事件循环，插件窗口不能阻止宿主退出。
+
+选择“最小化到托盘”或取消关闭不触发退出清理，按键工具仍在运行期间后台继续工作。正常退出保留后台自动恢复选择；下一次恢复必须先由新的宿主会话创建运行实例，不能跨越已结束的宿主生命周期。
 
 独立安装版本在启动扫描及创建页面、后台、窗口、首次载入原生模块和运行包内管理工具前校验文件内容。已认证版本以签名目录的内容摘要为依据，本地开发包的内容基线不授予发布者认证；规则见[插件开发](plugin-development.md#包目录与清单)。完整性失败会使旧 API 失效，停止框架调用并保留插件设置，等待用户修复；预览的资源示例没有磁盘插件校验基线。
 
@@ -43,13 +54,13 @@
 | `windows` | 声明的窗口及 `open`、`visible`、`clickThrough` 状态 |
 | `commands` | 公开命令的 ID、标题和目标 |
 
-`runtime.windows` 同时提供窗口的 `topmost`、清单 `focusable`、当前 `width`、`height`，供设置页读取实际托管状态；窗口关闭时尺寸和置顶项为清单默认值。
+`runtime` 同时提供 `backgroundMode`；`runtime.windows` 提供窗口的 `topmost`、清单 `focusable`／`modal`、当前位置、宽高与 `blurActive`，供设置页读取实际状态；窗口关闭时尺寸和置顶项为清单默认值。
 
 通过 `runtimeChanged` 观察变化。`setBackgroundRunning(bool)` 返回值只说明请求是否被能力与参数检查接收，最终结果读取 `runtime`。
 
 后台 QML 创建后依次发送 `lifecycleEvent("starting", reason)` 和 `lifecycleEvent("started", reason)`；后台可在 `started` 中显示窗口。停止时先发送 `stopping`，取消对应请求、关闭窗口、销毁后台 QML，原生后台结束后进入 `stopped`。后台销毁后，`stopped` 事件由仍在的设置页等接收。
 
-常见原因是 `user`、`restore`、`disabled`、`blocked`、`integrity`、`repair`、`updated`、`removed`、`management`、`exit`。停用、禁用、完整性失败、替换和退出关闭整个运行实例并使旧 API 失效；系统驱动管理工具运行前暂停实例，结束后按原选择恢复。
+常见原因是 `user`、`enabled`、`restore`、`disabled`、`blocked`、`integrity`、`repair`、`updated`、`removed`、`management`、`exit`。停用、禁用、完整性失败、替换和退出关闭整个运行实例并使旧 API 失效；系统驱动管理工具运行前暂停实例，结束后按原选择恢复。
 
 QML 后台在 GUI 线程运行，适合状态、短任务和普通定时器，不得阻塞事件循环。高精度调度、连发、循环和输入仲裁仍由框架负责；后台启动不代表授权自动启动按键引擎，原有启动确认继续生效。
 
@@ -60,18 +71,44 @@ QML 后台在 GUI 线程运行，适合状态、短任务和普通定时器，�
 | `showWindow(windowId)` | 创建或显示清单中的窗口，页面关闭后继续存在 |
 | `hideWindow(windowId)` | 隐藏并保留内容，动画应根据窗口可见状态暂停 |
 | `closeWindow(windowId)` | 销毁窗口内容，再打开时重新创建 |
-| `configureWindow(windowId, options)` | 修改已打开窗口的 `x`、`y`、`width`、`height`、`topmost`、`clickThrough`；`resetPosition: true` 找回到主屏工作区右下方 |
+| `configureWindow(windowId, options)` | 修改已打开窗口的位置、尺寸、置顶、穿透、材质或同插件锚点；`resetPosition: true` 找回到主屏工作区右下方 |
 | `startWindowMove(windowId)` | 在拖动手势中请求系统移动窗口，使用逻辑坐标 |
 
 只能操作本插件声明的窗口。除拖动外，窗口操作延迟到当前 QML 回调结束后执行，避免同步销毁发起操作的对象；最终状态与错误通过 `runtime` 返回。
 
+位置与尺寸选项为整数 `x`、`y`、`width`、`height`，开关为 `topmost`、`clickThrough`。透明无边框窗口另支持 `nativeBlur` 和 0–64 的 `cornerRadius`，Windows 模糊不可用时回退主题背景。`anchorWindow` 指定同插件已打开的窗口，配合整数 `anchorX`、`anchorY` 跟随其左上角，空字符串解除附着；宿主拒绝跨插件或循环锚点。
+
+清单 `modal: true` 的窗口须允许焦点，显示时使用应用模态并接入宿主全局热键保护，不能开启鼠标穿透。设置窗口也可由宿主原有按钮通过统一窗口入口打开；状态悬浮窗不注册左侧页面，仍使用原来的显示勾选与设置按钮。
+
+共用 `DialogShell` 可显式传入 `model` 与可选 `contentComponent`，让插件自己的设置内容复用正式弹窗外观；不依赖或暴露宿主私有 `dialogModel`。
+
 框架单独保存位置、尺寸、屏幕、置顶和鼠标穿透设置，不占用插件 JSON 设置额度；显示时恢复，屏幕移除、工作区或 DPI 变化后重新约束。位置保存合并写入。
 
-窗口不会仅因上次打开过就自动出现，由用户再次打开或后台在 `started` 中显示。详情提供打开、关闭和“恢复交互”，鼠标穿透不妨碍从主界面恢复控制。
+窗口不会仅因上次打开过就自动出现，由用户在插件页面打开或后台在 `started` 中显示。宿主详情只保留页面、后台与安装维护操作，不自动列出窗口控制和清单命令；窗口交互由插件自己的页面或窗口提供。支持鼠标穿透的插件应在设置页提供恢复交互的方式，例如关闭穿透开关。
 
 “找回”可先 `showWindow` 再 `configureWindow`，传入 `resetPosition: true, clickThrough: false`；位置仍经工作区约束并由宿主保存。
 
 ## 页面与后台通信
+
+### 数据存储与计时
+
+宿主 `1.1.9` 起，QML 插件可声明 `storage.own` 保存长期数据；无需把统计、历史或缓存塞进 64 KB 的 `settings`。同插件页面与后台共用数据入口。
+
+| API | 行为 |
+| --- | --- |
+| `readData(name)` | 返回 `{ok, exists, data, revision}`，失败时返回 `{ok: false, error, code?}`；缺失与损坏分开，损坏不返回空数据冒充首次使用 |
+| `writeData(name, data, expectedRevision)` | 顶层数据为 JSON 对象；携带读取时的修订号，首次创建传空字符串；成功返回 `{ok: true, revision}`，失败返回错误 |
+| `dataChanged(name)` | 当前插件通过 API 成功保存后发出；其他进程或手工编辑不主动发通知，保存时仍检查修订号 |
+| `clock()` | 返回 `{monotonicMs, wallTimeMs, suspended}`，分别为当前 API 上下文的单调毫秒、本机 Unix 毫秒和系统休眠状态 |
+| `powerStateChanged(suspended)` | Windows 休眠／恢复通知，读 `clock()` 可获得通知时刻；恢复时应重置计时基点，不能累计休眠间隔 |
+
+数据名为 1–48 个小写字母、数字、下划线或连字符，首位为字母或数字，不接受 Windows 保留名称。宿主定位到 `plugin-data/<当前插件ID>/<name>.json`，不接受路径或其他插件 ID。每文件最多 8 MB，每插件最多 32 份 JSON 文件，不允许数据目录或文件为链接；这是框架 API 约束，不是进程沙箱。
+
+保存使用文件锁、内容修订检查与原子替换，失败不直接写坏原文件。`code: "conflict"` 表示修订变化，调用方须重新读取并按业务规则合并，不能重试覆盖旧快照；`busy` 表示文件正由其他实例写入。修改数据格式时由插件维护 `schemaVersion` 等字段，宿主不解释业务结构。停用、卸载、更新和重装须遵守[数据保留约定](plugin-development.md#数据保留约定)，保留用户数据与设置，包内不能携带用户数据。
+
+`monotonicMs` 只用于同一上下文内的间隔计算，不持久化，也不跨重启或上下文比较。`wallTimeMs` 只用于日期分配等墙上时间用途。使用统计的迁移、并发去重和跨日规则见[使用统计](usage-statistics.md)。预览可将相同 API 适配为内存存储，禁止借此读取用户数据目录。
+
+### 命令与事件
 
 页面、后台和窗口共用本插件 API 上下文，使用各自的 QML 对象。通信只在本插件内路由，不接受其他插件 ID。
 
@@ -89,6 +126,10 @@ QML 后台在 GUI 线程运行，适合状态、短任务和普通定时器，�
 负载和结果都是 JSON 对象，每份最多 64 KB；每实例最多 32 个在途请求，超时 10 秒；QML 消息入口和原生回调各限制每秒 128 次。事件主题最长 80 字符，由小写字母、数字、点、下划线或连字符组成。晚到或重复回复被忽略；后台停止取消对应请求，实例关闭取消全部请求。
 
 共享设置继续使用 `settings`、`saveSetting` 和 `settingsChanged`。不要为每帧动画或每次按键发送消息；输入仍走直接 C ABI 调用。
+
+`saveSettings(updates)` 将多项自有设置合并校验后一次提交，沿用 128 项／64 KB 限制；任何无效键或超额会整体拒绝，用于设置弹窗的保存／取消交互。
+
+声明 `engine.inspect` 的 QML 插件可读取 `engineDetails`，通过 `engineDetailsChanged` 观察当前连发配置与当前所选循环的只读快照。`repeat` 包含可用／启用、运行／暂停、按压优先、已启用绑定、活动独立键、按压键、切换项与快捷键；`macro` 包含运行、暂停、触发方式、循环次数和当前步骤文字。它不提供完整配置写入、原始输入流或按键输出接口；基础 `engine.read` 的汇总状态保持不变。
 
 ## 原生后台与命令
 

@@ -36,7 +36,6 @@ void PageRefreshCoordinator::refreshAll() {
     context_.view->keyPage()->setHotkeyText(hotkeyText);
     context_.view->keyPage()->setControlKey(profile->controlHotkey);
     context_.view->keyPage()->setBeepEnabled(context_.config->beepEnabled);
-    context_.view->keyPage()->setStatusOverlayEnabled(context_.config->statusOverlayShowRepeat);
     context_.view->keyPage()->setMixedMode(profile->mixedMode);
     context_.view->keyPage()->setWasdProtection(profile->wasdProtection);
     context_.view->keyPage()->setRememberSequencePosition(profile->rememberSequencePosition);
@@ -48,7 +47,6 @@ void PageRefreshCoordinator::refreshAll() {
     refreshMacro();
 
     context_.view->macroPage()->setBeepEnabled(context_.config->macroBeepEnabled);
-    context_.view->macroPage()->setStatusOverlayEnabled(context_.config->statusOverlayShowMacro);
 
     context_.view->settingsPage()->setConfig(*context_.config);
     context_.view->settingsPage()->setHotkeyText(hotkeyText);

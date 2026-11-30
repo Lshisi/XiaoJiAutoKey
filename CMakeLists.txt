@@ -47,7 +47,6 @@ set(MOC_HEADERS
     include/app/coordinators/CloseCoordinator.h
     include/app/coordinators/ConfigCoordinator.h
     include/app/coordinators/EngineStateCoordinator.h
-    include/app/coordinators/UsageStatisticsCoordinator.h
     include/app/coordinators/DriverSelfCheckCoordinator.h
     include/app/dialogs/DriverDiagnosticDialog.h
     include/app/coordinators/OnboardingCoordinator.h
@@ -64,16 +63,13 @@ set(MOC_HEADERS
     include/app/dialogs/ShareExportDialog.h
     include/app/dialogs/ShareImportDialog.h
     include/app/dialogs/SoundSettingsDialog.h
-    include/app/dialogs/StatusOverlaySettingsDialog.h
     include/app/dialogs/UpdateDialog.h
-    include/app/widgets/StatusOverlayWindow.h
     src/ui/components/ScreenPointPicker.h
     src/ui/models/KeyPageModel.h
     src/ui/models/MacroPageModel.h
     src/ui/models/DriverPageModel.h
     src/ui/models/SettingsPageModel.h
     src/ui/models/AboutPageModel.h
-    src/ui/models/UsagePageModel.h
     src/ui/models/ShareImportBannerModel.h
     include/app/coordinators/UpdateCoordinator.h
     include/app/services/UpdateService.h
@@ -83,6 +79,7 @@ set(AUTOKEY_USAGE_GUIDE "${CMAKE_SOURCE_DIR}/assets/使用说明.mhtml")
 
 set(CORE_SOURCES
     src/core/plugins/PluginManifest.cpp
+    src/core/plugins/PluginDataStore.cpp
     src/core/plugins/PluginIntegrity.cpp
     src/core/plugins/NativePluginDriver.cpp
     src/core/plugins/NativePluginModule.cpp
@@ -114,6 +111,7 @@ set(UI_COMPONENT_SOURCES
     src/ui/components/PluginPageHost.cpp
     src/ui/components/PluginRuntime.cpp
     src/ui/components/PluginWindows.cpp
+    src/ui/components/PluginWindowSurface.cpp
     src/ui/components/QmlIconProvider.cpp
     src/ui/components/ScreenPointPicker.cpp
 )
@@ -128,7 +126,6 @@ set(UI_MODEL_SOURCES
     src/ui/models/DriverPageModel.cpp
     src/ui/models/SettingsPageModel.cpp
     src/ui/models/AboutPageModel.cpp
-    src/ui/models/UsagePageModel.cpp
     src/ui/models/ShareImportBannerModel.cpp
     src/ui/models/SoundSettingsData.cpp
 )
@@ -141,7 +138,6 @@ set(UI_COMPONENT_HEADERS
 set(UI_MODEL_HEADERS
     src/ui/models/GameProcessData.h
     src/ui/models/KeyOverviewData.h
-    src/ui/models/UsagePageModel.h
     src/ui/models/ShareImportBannerModel.h
     src/ui/models/KeyPageModel.h
     src/ui/models/MacroPageModel.h
@@ -173,7 +169,6 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     include/app/coordinators/DriverSelfCheckCoordinator.h
     include/app/coordinators/UpdateCoordinator.h
     include/app/controllers/MacroController.h
-    include/app/widgets/StatusOverlayWindow.h
     include/app/MainWindow.h
     include/app/view/MainWindowView.h
     include/app/controllers/ProfileController.h
@@ -200,7 +195,6 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     include/app/dialogs/ShareExportDialog.h
     include/app/dialogs/ShareImportDialog.h
     include/app/dialogs/SoundSettingsDialog.h
-    include/app/dialogs/StatusOverlaySettingsDialog.h
     include/app/dialogs/UpdateDialog.h
     include/core/ClickPositioning.h
     include/core/DiagLog.h
@@ -226,13 +220,14 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     src/app/coordinators/CloseCoordinator.cpp
     src/app/coordinators/ConfigCoordinator.cpp
     src/app/coordinators/EngineStateCoordinator.cpp
-    src/app/coordinators/UsageStatisticsCoordinator.cpp
+    src/app/config/LegacyUsageMigration.cpp
+    src/app/config/LegacyOverlayMigration.cpp
+    src/app/view/PluginEngineDetails.cpp
     src/app/coordinators/DriverSelfCheckCoordinator.cpp
     src/app/diagnostics/DriverDiagnosticReport.cpp
     src/app/coordinators/OnboardingCoordinator.cpp
     src/app/coordinators/UpdateCoordinator.cpp
     src/app/controllers/MacroController.cpp
-    src/app/widgets/StatusOverlayWindow.cpp
     src/app/widgets/OverlayBackdropCapture.cpp
     include/app/widgets/OverlayBackdropCapture.h
     src/app/main.cpp
@@ -272,7 +267,6 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     src/app/dialogs/ShareExportDialog.cpp
     src/app/dialogs/ShareImportDialog.cpp
     src/app/dialogs/SoundSettingsDialog.cpp
-    src/app/dialogs/StatusOverlaySettingsDialog.cpp
     src/app/dialogs/UpdateDialog.cpp
     ${CORE_SOURCES}
     ${UI_COMPONENT_SOURCES}
@@ -295,6 +289,7 @@ set(QML_FILES
     src/qml/PluginDetails.qml
     src/qml/PluginRow.qml
     src/qml/PluginPage.qml
+    src/qml/PluginPanelSlot.qml
     src/qml/Main.qml
     src/qml/Theme.qml
     src/qml/Typography.qml
@@ -356,16 +351,10 @@ set(QML_FILES
     src/qml/KeyWorkspace.qml
     src/qml/KeyPage.qml
     src/qml/MacroPage.qml
-    src/qml/UsagePage.qml
-    src/qml/UsageHeatmap.qml
-    src/qml/UsageMonthlyTrend.qml
     src/qml/DriverPage.qml
     src/qml/SettingsPage.qml
     src/qml/AboutPage.qml
     src/qml/OverlayGlass.qml
-    src/qml/OverlayWindow.qml
-    src/qml/OverlayStatusBlock.qml
-    src/qml/OverlayLock.qml
     src/qml/DialogShell.qml
     src/qml/DialogKeyOverview.qml
     src/qml/KeyOverviewKeyboard.qml
@@ -379,7 +368,6 @@ set(QML_FILES
     src/qml/DialogMacroParameters.qml
     src/qml/DialogKeyEditor.qml
     src/qml/DialogBatchEdit.qml
-    src/qml/DialogOverlaySettings.qml
     src/qml/DialogSound.qml
     src/qml/SoundEventList.qml
     src/qml/DialogProcesses.qml

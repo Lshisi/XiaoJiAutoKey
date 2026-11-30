@@ -7,7 +7,6 @@
 #include "ui/models/DriverPageModel.h"
 #include "ui/models/SettingsPageModel.h"
 #include "ui/models/ShareImportBannerModel.h"
-#include "ui/models/UsagePageModel.h"
 #include "ui/models/PluginCenterModel.h"
 #include "ui/models/SidebarModel.h"
 #include "ui/components/PluginPageContext.h"
@@ -28,8 +27,6 @@ class PreviewController final : public QObject {
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(QString title READ title CONSTANT)
     Q_PROPERTY(QString activityIcon READ activityIcon NOTIFY activityIconChanged)
-    Q_PROPERTY(bool overlayVisible READ overlayVisible NOTIFY overlayChanged)
-    Q_PROPERTY(QVariantMap overlayState READ overlayState NOTIFY overlayChanged)
     Q_PROPERTY(bool pickerVisible READ pickerVisible NOTIFY pickerChanged)
     Q_PROPERTY(QVariantMap hintState READ hintState NOTIFY pickerChanged)
 
@@ -43,14 +40,11 @@ public:
     QString version() const;
     QString title() const;
     QString activityIcon() const;
-    bool overlayVisible() const;
-    QVariantMap overlayState() const;
     bool pickerVisible() const { return pickerVisible_; }
     QVariantMap hintState() const;
     void attachWindow(QWindow* window);
     PreviewWorkspaceModel* keyPage() { return keys_.model(); }
     PreviewWorkspaceModel* macroPage() { return macros_.model(); }
-    UsagePageModel* usagePage() { return &usagePage_; }
     DriverPageModel* driverPage() { return &driverPage_; }
     SettingsPageModel* settingsPage() { return &settingsPage_; }
     AboutPageModel* aboutPage() { return &aboutPage_; }
@@ -68,7 +62,6 @@ public:
     Q_INVOKABLE void minimizeWindow();
     Q_INVOKABLE void closeWindow();
     Q_INVOKABLE void showExample(int example);
-    Q_INVOKABLE void toggleLock();
     Q_INVOKABLE void setPickerPoint(qreal x, qreal y);
     Q_INVOKABLE void endPicking();
 
@@ -77,7 +70,6 @@ signals:
     void demoDataChanged();
     void currentPageChanged();
     void activityIconChanged();
-    void overlayChanged();
     void pickerChanged();
 
 private:
@@ -87,19 +79,19 @@ private:
     void showDriverReport();
     void showDiagnosticReport();
     void showProcesses();
-    void showOverlaySettings(bool macro);
     void showSoundSettings(bool macro);
     void showUpdateProgress();
     void initializePreviewPlugins(bool enabled);
     void refreshPreviewPlugins();
     void syncPreviewPet();
+    void syncPreviewUsage();
+    void syncPreviewOverlay();
     void refreshPluginRuntimeState();
     void handlePluginAction(const QString& action, const QString& id, const QVariant& value);
     PreviewDialogModel dialog_;
     PreviewDialogModel overviewDialog_;
     PreviewWorkspaceController keys_;
     PreviewWorkspaceController macros_;
-    UsagePageModel usagePage_;
     DriverPageModel driverPage_;
     SettingsPageModel settingsPage_;
     AboutPageModel aboutPage_;
@@ -109,23 +101,28 @@ private:
     SidebarModel sidebar_;
     PluginPageContext pluginContext_{QStringLiteral("example.status-page"), {QStringLiteral("ui.page"), QStringLiteral("engine.read"), QStringLiteral("settings.own")}};
     PluginPageContext calendarContext_{QStringLiteral("xiaoji.page.calendar"), {QStringLiteral("ui.page")}};
+    PluginPageContext overlayContext_{QStringLiteral("xiaoji.page.overlay"), {QStringLiteral("runtime.background"), QStringLiteral("ui.window"),
+        QStringLiteral("ui.panel"), QStringLiteral("engine.read"), QStringLiteral("engine.inspect"), QStringLiteral("settings.own")}};
+    PluginPageContext usageContext_{QStringLiteral("xiaoji.page.usage"), {QStringLiteral("ui.page"), QStringLiteral("runtime.background"),
+        QStringLiteral("engine.read"), QStringLiteral("storage.own"), QStringLiteral("messaging.own"), QStringLiteral("log.write")}};
     PluginPageContext petContext_{QStringLiteral("xiaoji.pet.xiaoji"), {QStringLiteral("ui.page"), QStringLiteral("ui.window"),
         QStringLiteral("runtime.background"), QStringLiteral("messaging.own"), QStringLiteral("settings.own"), QStringLiteral("engine.read")}};
     QVariantList previewPlugins_;
     QVariantMap previewPetWindowState_;
+    QVariantMap previewOverlayWindowState_;
     std::unique_ptr<Plugins::PluginRuntime> petRuntime_;
+    std::unique_ptr<Plugins::PluginRuntime> usageRuntime_;
+    std::unique_ptr<Plugins::PluginRuntime> overlayRuntime_;
     QPointer<QWindow> window_;
     QString currentPage_ = QStringLiteral("keys");
     DriverMode driverMode_ = DriverMode::Xiaoji;
     QStringList processes_{QStringLiteral("mumu*")};
-    QVariantMap overlayOptions_;
     SoundSettings soundSettings_ = DefaultSoundSettings();
     bool demoData_ = false;
     bool xiaojiInstalled_ = true;
     bool xiaojiTrustEstablished_ = true;
     bool ddInstalled_ = true;
     bool hidInstalled_ = true;
-    bool overlayLocked_ = false;
     bool pickerVisible_ = false;
     int diagnosticPreviewRequest_ = 0;
     QPointF pickerPoint_{200, 160};

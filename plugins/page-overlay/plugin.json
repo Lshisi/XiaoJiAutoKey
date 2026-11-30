@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "xiaoji.page.overlay",
+  "name": "状态悬浮窗",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "minHostVersion": "1.1.9",
+  "author": "小叽官方",
+  "description": "在桌面悬浮显示连发与循环状态，支持拖动、锁定穿透、背景模糊和显示选项。沿用按键页、循环页的显示与设置入口，随程序提供并支持独立更新。",
+  "platforms": ["windows-x64"],
+  "permissions": ["runtime.background", "ui.window", "ui.panel", "engine.read", "engine.inspect", "settings.own"],
+  "panels": [
+    {"id": "repeat-controls", "slot": "keys.hotkey", "file": "Panel.qml"},
+    {"id": "macro-controls", "slot": "macro.hotkey", "file": "Panel.qml"}
+  ],
+  "background": {"file": "Background.qml", "mode": "enabled"},
+  "windows": [
+    {"id": "overlay", "title": "状态悬浮窗", "file": "Window.qml", "width": 178, "height": 96, "transparent": true, "frameless": true, "topmost": true, "focusable": false},
+    {"id": "lock", "title": "悬浮窗锁定", "file": "Lock.qml", "width": 32, "height": 32, "transparent": true, "frameless": true, "topmost": true, "focusable": false},
+    {"id": "settings", "title": "悬浮窗设置", "file": "Settings.qml", "width": 400, "height": 400, "transparent": true, "frameless": true, "modal": true}
+  ],
+  "resources": ["ui"]
+}

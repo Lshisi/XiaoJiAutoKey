@@ -141,7 +141,7 @@ Item {
             Layout.fillHeight: true
             spacing: Theme.cardGap
             RunPanel { id: runPanel; Layout.fillWidth: true; Layout.fillHeight: false; Layout.minimumHeight: implicitHeight; page: workspace.page }
-            HotkeyPanel { id: hotkeyPanel; Layout.fillWidth: true; Layout.fillHeight: false; Layout.minimumHeight: implicitHeight; page: workspace.page }
+            HotkeyPanel { id: hotkeyPanel; Layout.fillWidth: true; Layout.fillHeight: false; Layout.minimumHeight: implicitHeight; page: workspace.page; panelSlot: workspace.macroMode ? "macro.hotkey" : "keys.hotkey" }
             Loader {
                 id: optionsLoader
                 Layout.fillWidth: true

@@ -6,9 +6,10 @@ import XiaoJi.UI
 Item {
     id: shell
     property var model: dialogModel
+    property Component contentComponent: null
     readonly property var dialogData: model.dialogState
     readonly property bool overviewPage: dialogData.page === "DialogKeyOverview.qml"
-    readonly property var pageLoader: overviewPage ? overviewContent : content
+    readonly property var pageLoader: contentComponent !== null ? customContent : overviewPage ? overviewContent : content
     readonly property real preferredWidth: (pageLoader.status === Loader.Ready && pageLoader.item
         && pageLoader.item.preferredWidth !== undefined ? pageLoader.item.preferredWidth : pageLoader.implicitWidth)
         + 2 * Theme.dialogPadding
@@ -75,14 +76,20 @@ Item {
                 Loader {
                     id: content
                     anchors.fill: parent
-                    active: !shell.overviewPage
+                    active: !shell.overviewPage && shell.contentComponent === null
                     source: active ? shell.dialogData.page : ""
                 }
                 Loader {
                     id: overviewContent
                     anchors.fill: parent
-                    active: shell.overviewPage
+                    active: shell.overviewPage && shell.contentComponent === null
                     sourceComponent: DialogKeyOverview { model: shell.model }
+                }
+                Loader {
+                    id: customContent
+                    anchors.fill: parent
+                    active: shell.contentComponent !== null
+                    sourceComponent: shell.contentComponent
                 }
             }
         }

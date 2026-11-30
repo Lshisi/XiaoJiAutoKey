@@ -16,12 +16,25 @@
     "platforms": {"type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": {"type": "string", "maxLength": 256}, "contains": {"const": "windows-x64"}},
     "native": {"allOf": [{"$ref": "#/$defs/path"}, {"pattern": "\\.[dD][lL][lL]$"}]},
     "resources": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/path"}},
-    "permissions": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"enum": ["driver.provide", "device.identify", "device.serial", "ui.page", "engine.read", "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "messaging.own"]}},
+    "permissions": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"enum": ["driver.provide", "device.identify", "device.serial", "ui.page", "ui.panel", "engine.read", "engine.inspect", "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "messaging.own", "storage.own"]}},
+    "panels": {
+      "type": "array", "maxItems": 16,
+      "items": {
+        "type": "object", "required": ["id", "slot", "file"],
+        "properties": {
+          "id": {"$ref": "#/$defs/localId"},
+          "slot": {"enum": ["keys.hotkey", "macro.hotkey"]},
+          "file": {"allOf": [{"$ref": "#/$defs/path"}, {"pattern": "\\.[qQ][mM][lL]$"}]},
+          "order": {"type": "integer", "minimum": -1000, "maximum": 1000, "default": 0}
+        }
+      }
+    },
     "background": {
       "type": "object", "additionalProperties": false,
       "properties": {
         "file": {"allOf": [{"$ref": "#/$defs/path"}, {"pattern": "\\.[qQ][mM][lL]$"}]},
-        "native": {"type": "boolean"}
+        "native": {"type": "boolean"},
+        "mode": {"enum": ["manual", "enabled"], "default": "manual"}
       },
       "anyOf": [{"required": ["file"]}, {"required": ["native"], "properties": {"native": {"const": true}}}]
     },
@@ -38,7 +51,8 @@
           "transparent": {"type": "boolean", "default": false},
           "frameless": {"type": "boolean", "default": false},
           "topmost": {"type": "boolean", "default": false},
-          "focusable": {"type": "boolean", "default": true}
+          "focusable": {"type": "boolean", "default": true},
+          "modal": {"type": "boolean", "default": false}
         }
       }
     },
@@ -94,6 +108,7 @@
   "anyOf": [
     {"required": ["drivers"], "properties": {"drivers": {"minItems": 1}}},
     {"required": ["pages"], "properties": {"pages": {"minItems": 1}}},
+    {"required": ["panels"], "properties": {"panels": {"minItems": 1}}},
     {"required": ["background"]},
     {"required": ["windows"], "properties": {"windows": {"minItems": 1}}}
   ],
@@ -105,6 +120,10 @@
     {
       "if": {"required": ["pages"], "properties": {"pages": {"minItems": 1}}},
       "then": {"properties": {"permissions": {"contains": {"const": "ui.page"}}}}
+    },
+    {
+      "if": {"required": ["panels"], "properties": {"panels": {"minItems": 1}}},
+      "then": {"properties": {"permissions": {"contains": {"const": "ui.panel"}}}}
     },
     {
       "if": {"required": ["background"]},

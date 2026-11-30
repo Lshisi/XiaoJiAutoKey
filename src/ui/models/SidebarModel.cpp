@@ -5,7 +5,6 @@ SidebarModel::SidebarModel(QObject* parent) : QAbstractListModel(parent) {
     builtinPages_ = {
         QVariantMap{{"id", "keys"}, {"title", tr("按键连发")}, {"icon", "keyboard"}},
         QVariantMap{{"id", "macro"}, {"title", tr("循环连发")}, {"icon", "repeat"}},
-        QVariantMap{{"id", "usage"}, {"title", tr("使用统计")}, {"icon", "bar-chart"}},
         QVariantMap{{"id", "driver"}, {"title", tr("驱动管理")}, {"icon", "monitor"}},
         QVariantMap{{"id", "plugins"}, {"title", tr("插件中心")}, {"icon", "puzzle"}},
         QVariantMap{{"id", "settings"}, {"title", tr("全局设置")}, {"icon", "settings"}},
@@ -35,6 +34,8 @@ QHash<int, QByteArray> SidebarModel::roleNames() const {
 
 void SidebarModel::restorePageOrder(const QStringList& order) {
     pageOrder_ = order;
+    for (auto& id : pageOrder_)
+        if (id == QStringLiteral("usage")) id = QStringLiteral("plugin:xiaoji.page.usage/main");
     pageOrder_.removeDuplicates();
     pageOrder_.removeAll(QString());
     updateEntries();

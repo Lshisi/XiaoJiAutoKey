@@ -31,7 +31,6 @@ public:
         std::function<void()> saveConfig;
         std::function<void()> refreshAll;
         std::function<void(bool)> setBeepEnabled;
-        std::function<void(bool)> setStatusOverlayEnabled;
         std::function<MacroConfig*()> activeMacro;
         std::function<bool()> canUseDdDriver;
         std::function<void()> showDdUnavailableMessage;
@@ -55,7 +54,6 @@ private:
     void onHotkeyEditClicked();
     void onHotkeyClearClicked();
     void onBeepToggled(bool enabled);
-    void onStatusOverlayToggled(bool enabled);
     void onMixedModeToggled(bool enabled);
     void onWasdProtectionToggled(bool enabled);
     void onRememberSequencePositionChanged(bool enabled);

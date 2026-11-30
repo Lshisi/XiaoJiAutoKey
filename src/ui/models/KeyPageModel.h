@@ -16,7 +16,6 @@ public:
     void setControlKey(std::optional<KeyDescriptor> key);
     void setOverviewRuntime(const RepeaterStatus& status, bool gamePaused);
     void setBeepEnabled(bool value) { setValue("beepEnabled", value); }
-    void setStatusOverlayEnabled(bool value) { setValue("overlayEnabled", value); }
     void setMixedMode(bool value) { setValue("mixedMode", value); }
     void setWasdProtection(bool value) { setValue("wasdProtection", value); }
     void setRememberSequencePosition(bool value) { setValue("rememberSequencePosition", value); }
@@ -57,8 +56,6 @@ signals:
     void hotkeyEditClicked();
     void hotkeyClearClicked();
     void beepToggled(bool enabled);
-    void statusOverlayToggled(bool enabled);
-    void statusOverlaySettingsClicked();
     void mixedModeToggled(bool enabled);
     void wasdProtectionToggled(bool enabled);
     void rememberSequencePositionChanged(bool enabled);

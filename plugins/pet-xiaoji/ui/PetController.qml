@@ -12,7 +12,8 @@ QtObject {
     property double idleSince: Date.now()
     property double nextAmbient: 0
     property string lastAmbient: ""
-    readonly property var ambientActions: ["listen", "ruffle", "hop", "look", "stretch", "blink", "sword"]
+    property string lastMode: "idle"
+    readonly property var ambientActions: ["listen", "ruffle", "hop", "look", "stretch", "blink", "sword", "waving"]
     property var remainingAmbient: []
     property bool yawned: false
     readonly property bool linked: root.pluginApi.settings.linkRunning !== false
@@ -33,10 +34,12 @@ QtObject {
         return false
     }
     readonly property string action: root.dragging ? "drag" : root.gesture.length ? root.gesture
-        : root.workMode === "waiting" || root.workMode === "rest" ? "rest"
+        : root.workMode === "waiting" ? "waiting" : root.workMode === "rest" ? "rest"
         : root.workMode !== "idle" ? "practice" : root.sleeping ? "sleep" : "idle"
     readonly property string statusText: root.dragging ? qsTr("被拎起来啦")
         : root.gesture === "pet" ? qsTr("摸摸头，开心叽")
+        : root.gesture === "ready" ? qsTr("活动一下，准备练功")
+        : root.gesture === "waving" ? qsTr("跟你打个招呼")
         : root.gesture === "land" ? qsTr("站稳啦")
         : root.gesture === "finish" ? qsTr("今天也辛苦啦，收工！")
         : root.gesture === "look" ? qsTr("看看你在忙什么")
@@ -121,15 +124,23 @@ QtObject {
     onInteractionIdChanged: Qt.callLater(root.changed)
     onStatusTextChanged: Qt.callLater(root.changed)
     onEngineModeChanged: {
-        if (!root.initialized || !root.linked) return
+        if (!root.initialized || !root.linked) { root.lastMode = root.engineMode; return }
         const wasSleeping = root.sleeping
+        const wasIdle = root.lastMode === "idle"
+        root.lastMode = root.engineMode
         root.sleeping = false
         root.resetIdle()
         root.finishPending = false
-        if (root.engineMode === "idle" && root.windowVisible && !root.dragging) {
-            if (!root.gesture.length) root.play("finish")
-            else root.finishPending = root.gesture !== "finish"
-        } else if (wasSleeping && root.windowVisible) root.play("wake")
+        if (root.engineMode === "idle") {
+            if (root.gesture === "ready") root.gesture = ""
+            if (root.windowVisible && !root.dragging) {
+                if (!root.gesture.length) root.play("finish")
+                else root.finishPending = root.gesture !== "finish"
+            }
+        } else if (root.windowVisible && !root.dragging) {
+            if (wasSleeping) root.play("wake")
+            else if (wasIdle && root.engineMode !== "rest" && root.engineMode !== "waiting") root.play("ready")
+        }
     }
     onLinkedChanged: {
         if (!root.initialized) return
@@ -160,6 +171,7 @@ QtObject {
     }
     Component.onCompleted: {
         root.resetIdle()
+        root.lastMode = root.engineMode
         root.initialized = true
     }
     property Timer idleClock: Timer {

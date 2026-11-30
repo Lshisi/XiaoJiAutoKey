@@ -1,4 +1,6 @@
 #include "services/PluginService.h"
+#include "config/LegacyUsageMigration.h"
+#include "config/LegacyOverlayMigration.h"
 #include "core/plugins/PluginArchive.h"
 #include "core/plugins/PluginCatalog.h"
 #include "core/plugins/PluginIntegrity.h"
@@ -43,6 +45,9 @@ QString preferenceId(const QString& provider) { return provider.section(QLatin1C
 bool supportedBuiltin(const QString& id) {
     return kBuiltinPluginIds.contains(id);
 }
+bool bundledPlugin(const QString& id) {
+    return supportedBuiltin(id) || id == QStringLiteral("xiaoji.page.overlay");
+}
 QString driverActivation(const QString& provider) { return QStringLiteral("driver/") + provider.section(QLatin1Char('/'), 1); }
 bool activationVerified(const PluginPreferences& preference, const QString& operation) {
     const auto name = operation.toStdString();
@@ -82,8 +87,8 @@ bool safeUrl(const QString& address) {
 
 class PluginService::DialogGuard {
 public:
-    explicit DialogGuard(PluginService& service) : service_(service) { ++service_.nativeDialogDepth_; emit service_.dialogStateChanged(true); }
-    ~DialogGuard() { --service_.nativeDialogDepth_; emit service_.dialogStateChanged(service_.pageDialogOpen_ || service_.nativeDialogDepth_ > 0); }
+    explicit DialogGuard(PluginService& service) : service_(service) { ++service_.nativeDialogDepth_; service_.refreshDialogState(); }
+    ~DialogGuard() { --service_.nativeDialogDepth_; service_.refreshDialogState(); }
 private:
     PluginService& service_;
 };
@@ -102,16 +107,18 @@ PluginService::PluginService(AppConfig& config, QString hostDirectory, PluginCen
     connect(&model_, &PluginCenterModel::actionRequested, this, &PluginService::dispatch);
     connect(&model_, &PluginCenterModel::stateChanged, this, &PluginService::refreshPendingCatalog, Qt::QueuedConnection);
     connect(this, &PluginService::dialogStateChanged, this, &PluginService::refreshPendingCatalog, Qt::QueuedConnection);
+    connect(this, &PluginService::beforePluginDisabled, &model_, &PluginCenterModel::withdrawPluginUi);
     model_.setPageContextProvider([this](const QString& id) { return contextForPage(id); });
+    model_.setPanelContextProvider([this](const QString& id) { return contextForPlugin(model_.panel(id).value("pluginId").toString()); });
     refreshTimer_.setInterval(6 * 60 * 60 * 1000);
     connect(&refreshTimer_, &QTimer::timeout, this, [this] { if (config_.automaticUpdateChecks) refreshCatalog(); });
-    connect(qApp, &QCoreApplication::aboutToQuit, this, [this] { shuttingDown_ = true; });
+    connect(qApp, &QCoreApplication::aboutToQuit, this, &PluginService::beginShutdown);
 }
 
 PluginService::~PluginService() {
-    shuttingDown_ = true;
     shutdownRuntimes();
     model_.setPageContextProvider({});
+    model_.setPanelContextProvider({});
     if (reply_) { reply_->disconnect(this); reply_->abort(); }
     if (catalogReply_) { catalogReply_->disconnect(this); catalogReply_->abort(); }
     if (worker_) worker_->wait();
@@ -123,8 +130,22 @@ PluginService::~PluginService() {
     for (const auto& id : canceled) cancelActivations(id);
 }
 
-void PluginService::shutdownRuntimes(const QString& reason) {
+void PluginService::beginShutdown() {
+    if (shuttingDown_) return;
     shuttingDown_ = true;
+    refreshTimer_.stop();
+    catalogRefreshPending_ = false;
+    model_.setPageContextProvider({});
+    model_.setPanelContextProvider({});
+    for (const auto& [id, record] : records_) model_.withdrawPluginUi(id);
+    for (auto& [id, context] : contexts_) context->deactivate();
+    for (auto& [id, runtime] : runtimes_) runtime->beginShutdown();
+    if (reply_) { reply_->disconnect(this); reply_->abort(); }
+    if (catalogReply_) { catalogReply_->disconnect(this); catalogReply_->abort(); }
+}
+
+void PluginService::shutdownRuntimes(const QString& reason) {
+    beginShutdown();
     QStringList canceled;
     for (auto& [id, runtime] : runtimes_) {
         canceled.append(id);
@@ -133,10 +154,13 @@ void PluginService::shutdownRuntimes(const QString& reason) {
     }
     runtimes_.clear();
     for (const auto& id : canceled) cancelActivations(id, true);
-    for (auto& [id, context] : contexts_) context->deactivate();
 }
 
 void PluginService::initialize() {
+    QString migrationError;
+    if (!migrateLegacyOverlay(config_, &migrationError)) DiagLog::Write("overlay settings migration: " + migrationError.toStdString());
+    if (!migrateLegacyUsage(config_, hostDirectory_, &migrationError))
+        DiagLog::Write("usage history migration: " + migrationError.toStdString());
     recoveryMode_ = QCoreApplication::arguments().contains(QStringLiteral("--disable-third-party-plugins"));
     for (auto& [id, preference] : config_.plugins) {
         if (recoveryMode_ && !supportedBuiltin(QString::fromStdString(id))) preference.enabled = false;
@@ -186,7 +210,7 @@ QString PluginService::catalogCachePath() const {
     return QDir(cacheDirectory_).filePath(QStringLiteral("catalog-") + identity + QStringLiteral(".json"));
 }
 
-bool PluginService::busy() const { return reply_ || worker_ || nativeDialogDepth_ > 0 || hostBusy_; }
+bool PluginService::busy() const { return reply_ || worker_ || nativeDialogDepth_ > 0 || hostBusy_ || pluginModalOpen_; }
 
 void PluginService::setHostBusy(bool busy) {
     if (hostBusy_ == busy) return;
@@ -195,16 +219,16 @@ void PluginService::setHostBusy(bool busy) {
 }
 
 void PluginService::reload(bool startup) {
+    if (shuttingDown_) return;
     QSet<QString> previouslyAvailable;
     for (const auto& [id, record] : records_)
         if (record.enabled && record.error.isEmpty()) previouslyAvailable.insert(id);
-    bundledManifests_.clear();
     std::map<QString, QVector<Record>> candidates;
     for (const auto& kind : {QStringLiteral("builtin"), QStringLiteral("installed")}) {
         const QDir base(QDir(hostDirectory_).filePath(QStringLiteral("plugins/") + kind));
         for (const auto& pluginFolder : base.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
             const QString id = pluginFolder.fileName();
-            if (!validPluginId(id) || (kind == QStringLiteral("builtin") && !supportedBuiltin(id))) continue;
+            if (!validPluginId(id) || (kind == QStringLiteral("builtin") && !bundledPlugin(id))) continue;
             if (recoveryMode_ && kind == QStringLiteral("installed") && supportedBuiltin(id)) continue;
             auto& preference = config_.plugins[id.toStdString()];
             if (preference.removalPendingRestart) preference.enabled = false;
@@ -253,7 +277,7 @@ void PluginService::reload(bool startup) {
                     record.origin = QStringLiteral("local");
                 if (kind == QStringLiteral("builtin")) record.origin = QStringLiteral("bundled");
                 if (kind == QStringLiteral("installed") && record.invalid) record.integrityError = true;
-                record.manifest.builtin = supportedBuiltin(id);
+                record.manifest.builtin = bundledPlugin(id);
                 record.enabled = preference.enabled && !preference.removed;
                 if (record.error.isEmpty() && kind == QStringLiteral("installed")) {
                     const auto plugin = catalogPlugin(catalog_, id);
@@ -285,9 +309,6 @@ void PluginService::reload(bool startup) {
                         || record.hash.isEmpty() || metadata.value(QStringLiteral("sha256")).toString().compare(record.hash, Qt::CaseInsensitive) != 0)
                         record.error = tr("此包不能验证为官方插件，保留停用状态。");
                 }
-                if (kind == QStringLiteral("builtin") && record.error.isEmpty()
-                    && (!bundledManifests_.contains(id) || compareVersions(record.manifest.version, bundledManifests_.at(id).version) > 0))
-                    bundledManifests_[id] = record.manifest;
                 candidates[id].push_back(record);
             }
             if (!candidates.contains(id)) {
@@ -296,7 +317,7 @@ void PluginService::reload(bool startup) {
                 record.manifest.name = id;
                 record.manifest.version = QString::fromStdString(preference.activeVersion);
                 record.manifest.directory = pluginFolder.canonicalFilePath();
-                record.manifest.builtin = supportedBuiltin(id);
+                record.manifest.builtin = bundledPlugin(id);
                 record.origin = kind == QStringLiteral("builtin") ? QStringLiteral("bundled") : QStringLiteral("local");
                 record.source = record.manifest.directory;
                 record.enabled = preference.enabled && !preference.removed;
@@ -314,7 +335,7 @@ void PluginService::reload(bool startup) {
         record.manifest.id = id;
         record.manifest.name = id;
         record.manifest.version = QString::fromStdString(preference.activeVersion.empty() ? preference.pendingVersion : preference.activeVersion);
-        record.manifest.builtin = supportedBuiltin(id);
+        record.manifest.builtin = bundledPlugin(id);
         record.enabled = preference.enabled;
         record.invalid = true;
         record.error = tr("已安装插件的文件缺失，请重新安装或卸载此插件。");
@@ -400,6 +421,7 @@ void PluginService::reload(bool startup) {
         const auto found = records_.find(iterator->first);
         if (found == records_.end() || !found->second.enabled || !found->second.error.isEmpty()
             || iterator->second->version() != found->second.manifest.version || iterator->second->directory() != found->second.manifest.directory) {
+            emit beforePluginDisabled(iterator->first);
             disconnect(iterator->second.get(), &PluginRuntime::changed, this, &PluginService::updateModel);
             iterator->second->shutdown(found == records_.end() ? QStringLiteral("removed") : !found->second.error.isEmpty()
                 ? QStringLiteral("blocked") : !found->second.enabled ? QStringLiteral("disabled") : QStringLiteral("updated"));
@@ -589,8 +611,8 @@ bool PluginService::rollbackActivation(const QString& id, const QString& operati
     if (!hasPrevious && !supportedBuiltin(id)) preference.enabled = false;
     emit saveRequested();
     reload();
-    model_.setStatus(hasPrevious ? tr("插件激活失败，已恢复之前的版本。") : supportedBuiltin(id)
-        ? tr("小叽插件激活失败，已保留内置插件，请恢复随包版本。") : tr("插件激活失败，已停用该插件。"));
+    model_.setStatus(hasPrevious ? tr("插件激活失败，已恢复之前的版本。")
+        : tr("插件激活失败，请在插件中心重新安装或更新该插件。"));
     return hasPrevious;
 }
 
@@ -627,6 +649,7 @@ QVariantMap PluginService::driverUi(const QString& providerId) const {
 }
 
 void PluginService::runManagement(const QString& providerId, const QString& requested) {
+    if (shuttingDown_) return;
     if (busy()) { fail(tr("已有插件操作正在进行。")); return; }
     const auto found = records_.find(preferenceId(providerId));
     if (found == records_.end() || !found->second.enabled || !found->second.error.isEmpty()) return;
@@ -706,12 +729,12 @@ void PluginService::executeManagement(const QString& providerId, const QString& 
         catch (...) { result->message = QStringLiteral("插件管理操作发生异常。"); }
     });
     worker_ = thread;
-    ++nativeDialogDepth_; emit dialogStateChanged(true);
+    ++nativeDialogDepth_; refreshDialogState();
     model_.setStatus(tr("正在执行插件管理操作…"), true);
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     connect(thread, &QThread::finished, this, [this, providerId, id, operation, removeAfter, result] {
         worker_ = nullptr;
-        --nativeDialogDepth_; emit dialogStateChanged(pageDialogOpen_ || nativeDialogDepth_ > 0);
+        --nativeDialogDepth_; refreshDialogState();
         suspendedRuntimes_.remove(id);
         if (removeAfter && result->ok && !result->restartRequired) completeRemoval(id);
         else {
@@ -736,8 +759,23 @@ void PluginService::executeManagement(const QString& providerId, const QString& 
     thread->start();
 }
 
+void PluginService::refreshDialogState() {
+    bool modal = false;
+    for (const auto& [id, runtime] : runtimes_)
+        for (const auto& item : runtime->presentation().value("windows").toList()) {
+            const auto window = item.toMap();
+            modal = modal || (window.value("modal").toBool() && window.value("visible").toBool());
+        }
+    pluginModalOpen_ = modal;
+    const bool open = pageDialogOpen_ || nativeDialogDepth_ > 0 || modal;
+    if (open == lastDialogOpen_) return;
+    lastDialogOpen_ = open;
+    emit dialogStateChanged(open);
+}
+
 void PluginService::updateModel() {
-    QVariantList installed, discover, pages, builtin;
+    refreshDialogState();
+    QVariantList installed, discover, pages, panels, builtin;
     for (const auto& [id, record] : records_) {
         auto row = record.manifest.presentation();
         const auto metadata = catalogPlugin(catalog_, id);
@@ -762,11 +800,6 @@ void PluginService::updateModel() {
         const auto providerId = record.manifest.drivers.isEmpty() ? id : record.manifest.providerId(record.manifest.drivers.front().id);
         row.insert("hasManagement", hasManagement(providerId, QStringLiteral("repair")));
         row.insert("hasSystemDriverUninstall", hasManagement(providerId, QStringLiteral("uninstall")));
-        const auto bundled = bundledManifests_.find(id);
-        const bool hasBundled = bundled != bundledManifests_.end();
-        row.insert("bundledVersion", hasBundled ? bundled->second.version : QString());
-        row.insert("canRestoreBundled", hasBundled && !record.pending && !preference.removalPendingRestart
-            && (preference.removed || record.origin != QStringLiteral("bundled") || record.manifest.version != bundled->second.version));
         row.insert("bundled", bundledPackage);
         row.insert("official", bundledPackage || (verifiedPackage && metadata.value(QStringLiteral("official")).toBool()));
         row.insert("reviewed", verifiedPackage && exact.value(QStringLiteral("reviewed")).toBool());
@@ -802,11 +835,14 @@ void PluginService::updateModel() {
         }
         if (record.manifest.builtin) builtin.append(row);
         if (!preference.removed) installed.append(row);
-        if (record.enabled && record.error.isEmpty() && !suspendedRuntimes_.contains(id)
+        if (!shuttingDown_ && record.enabled && record.error.isEmpty() && !suspendedRuntimes_.contains(id)
             && (!record.pending || !preference.activeVersion.empty()) && (record.manifest.native.isEmpty() || !preference.activeVersion.empty())) {
             for (const auto& page : record.manifest.pages) pages.append(QVariantMap{{"id", record.manifest.pageId(page.id)},
                 {"pluginId", id}, {"title", page.title}, {"icon", page.iconFile.isEmpty() ? page.icon : QmlIconProvider::pageIconName(page.iconFile)},
                 {"source", QUrl::fromLocalFile(containedFile(record.manifest.directory, page.file))}});
+            for (const auto& panel : record.manifest.panels) panels.append(QVariantMap{{"id", record.manifest.providerId(panel.id)},
+                {"pluginId", id}, {"pluginName", record.manifest.name}, {"slot", panel.slot}, {"order", panel.order},
+                {"source", QUrl::fromLocalFile(containedFile(record.manifest.directory, panel.file))}});
         }
     }
     for (const auto value : catalog_.value(QStringLiteral("plugins")).toArray()) {
@@ -821,7 +857,15 @@ void PluginService::updateModel() {
         row.insert("publisherVerified", true);
         row.insert("bundled", false);
         const auto preference = config_.plugins.find(id.toStdString());
-        row.insert("installed", records_.contains(id) && preference != config_.plugins.end() && !preference->second.removed);
+        const auto current = records_.find(id);
+        const bool present = current != records_.end() && preference != config_.plugins.end() && !preference->second.removed;
+        row.insert("installed", present);
+        row.insert("installedVersion", present ? current->second.manifest.version : QString());
+        row.insert("latestVersion", latest.value(QStringLiteral("version")));
+        row.insert("latestReviewed", latest.value(QStringLiteral("reviewed")));
+        row.insert("pending", present && current->second.pending);
+        row.insert("updateAvailable", present && !current->second.pending && !preference->second.removalPendingRestart
+            && compareVersions(latest.value(QStringLiteral("version")).toString(), current->second.manifest.version) > 0);
         row.insert("compatible", !latest.isEmpty() && validSha256(latest.value(QStringLiteral("contentsSha256")).toString()));
         row.insert("minHostVersion", latest.value(QStringLiteral("minHostVersion")).toString());
         row.insert("maxHostVersion", latest.value(QStringLiteral("maxHostVersion")).toString());
@@ -834,13 +878,23 @@ void PluginService::updateModel() {
     std::stable_sort(installed.begin(), installed.end(), [](const QVariant& left, const QVariant& right) { return driverOrder(left) < driverOrder(right); });
     std::stable_sort(builtin.begin(), builtin.end(), [](const QVariant& left, const QVariant& right) { return driverOrder(left) < driverOrder(right); });
     model_.setRegistryConfigured(!config_.pluginRegistryUrl.empty() && !config_.pluginRegistryPublicKey.empty());
-    model_.setSnapshot(installed, discover, pages, builtin);
+    model_.setSnapshot(installed, discover, pages, builtin, panels);
 }
 
 void PluginService::setRuntimeState(const QVariantMap& state) {
-    if (runtimeState_ == state) return;
+    if (shuttingDown_ || runtimeState_ == state) return;
     runtimeState_ = state;
     for (auto& [id, context] : contexts_) context->setRuntimeState(state);
+}
+void PluginService::setSystemSuspended(bool suspended) {
+    if (shuttingDown_ || systemSuspended_ == suspended) return;
+    systemSuspended_ = suspended;
+    for (auto& [id, context] : contexts_) context->setSystemSuspended(suspended);
+}
+void PluginService::setEngineDetails(const QVariantMap& details) {
+    if (shuttingDown_ || engineDetails_ == details) return;
+    engineDetails_ = details;
+    for (auto& [id, context] : contexts_) context->setEngineDetails(details);
 }
 void PluginService::refreshTheme() { for (auto& [id, context] : contexts_) context->refreshTheme(); }
 
@@ -880,12 +934,18 @@ PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {
     if (existing != contexts_.end()) return existing->second;
     if (!verifyRecordContents(pluginId, nullptr)) return nullptr;
     auto* context = new PluginPageContext(pluginId, found->second.manifest.permissions, this);
+    context->setDataHostDirectory(hostDirectory_);
+    context->setSystemSuspended(systemSuspended_);
+    if (pluginId == QStringLiteral("xiaoji.page.usage"))
+        context->setDataInitializer([this](QString* error) { return migrateLegacyUsage(config_, hostDirectory_, error); });
     context->setContentsVerifier([this, pluginId](QString* error) { return verifyRecordContents(pluginId, error); });
     context->setProperty("pluginVersion", found->second.manifest.version);
     context->setProperty("pluginDirectory", found->second.manifest.directory);
     context->setRuntimeState(runtimeState_);
+    context->setEngineDetails(engineDetails_);
     context->setSettings(QJsonDocument::fromJson(QByteArray::fromStdString(config_.plugins[pluginId.toStdString()].settingsJson)).object().toVariantMap());
     connect(context, &PluginPageContext::settingEdited, this, [this, pluginId, context](const QString&, const QVariant&) {
+        if (shuttingDown_) return;
         config_.plugins[pluginId.toStdString()].settingsJson = QJsonDocument::fromVariant(context->settings()).toJson(QJsonDocument::Compact).toStdString();
         emit saveRequested();
     });
@@ -966,6 +1026,7 @@ void PluginService::syncRuntimes() {
                 else backend->start();
             });
             connect(runtime, &PluginRuntime::nativeStopRequested, backend, &PluginNativeBackend::stop);
+            connect(runtime, &PluginRuntime::nativeShutdownRequested, backend, &PluginNativeBackend::beginShutdown);
             connect(runtime, &PluginRuntime::nativeRequestEnded, backend, &PluginNativeBackend::cancelRequest);
             connect(runtime, &PluginRuntime::nativeRequestIssued, this, [this, id, runtime, backend, nativeBackground = record.manifest.backgroundNative](const QString& requestId, const QString& command, const QVariantMap& payload) {
                 QString error;
@@ -986,19 +1047,24 @@ void PluginService::syncRuntimes() {
                 }, Qt::QueuedConnection);
         }
         runtimes_.emplace(id, std::move(instance));
-        if (preference.backgroundEnabled && record.manifest.hasBackground()) resume.append(id);
+        if ((record.manifest.backgroundFollowsEnabled || preference.backgroundEnabled) && record.manifest.hasBackground()) resume.append(id);
     }
     // Start after the inventory is complete; startup code can use its own context and windows.
     for (const auto& id : resume) QTimer::singleShot(0, this, [this, id] {
+        if (shuttingDown_) return;
         const auto runtime = runtimes_.find(id);
-        if (runtime != runtimes_.end() && config_.plugins[id.toStdString()].backgroundEnabled)
-            runtime->second->startBackground(QStringLiteral("restore"));
+        const auto record = records_.find(id);
+        if (runtime != runtimes_.end() && record != records_.end() && record->second.enabled && record->second.error.isEmpty()
+            && (record->second.manifest.backgroundFollowsEnabled || config_.plugins[id.toStdString()].backgroundEnabled))
+            runtime->second->startBackground(record->second.manifest.backgroundFollowsEnabled ? QStringLiteral("enabled") : QStringLiteral("restore"));
     });
 }
 
 void PluginService::setBackgroundRunning(const QString& id, bool running) {
+    if (shuttingDown_) return;
     const auto found = runtimes_.find(id);
     if (found == runtimes_.end() || !records_.at(id).manifest.hasBackground()) return;
+    if (records_.at(id).manifest.backgroundFollowsEnabled) return;
     const auto status = found->second->presentation().value("status").toString();
     if (status == QStringLiteral("starting") || status == QStringLiteral("stopping")) return;
     config_.plugins[id.toStdString()].backgroundEnabled = running;
@@ -1012,6 +1078,7 @@ void PluginService::fail(const QString& message) { model_.setStatus(message, hos
 
 void PluginService::download(Download kind, const QString& url, qsizetype maximum, std::function<void(const QByteArray&)> completed,
     std::function<void(const QString&)> failed) {
+    if (shuttingDown_) return;
     if (kind == Download::Package && (reply_ || worker_)) { fail(tr("已有插件操作正在进行，请稍后重试。")); return; }
     if (!safeUrl(url)) {
         const auto message = tr("插件下载需要无认证信息的 HTTPS 地址。");
@@ -1032,6 +1099,7 @@ void PluginService::download(Download kind, const QString& url, qsizetype maximu
         transfer->append(bytes);
     });
     connect(reply, &QNetworkReply::finished, this, [this, reply, kind, maximum, transfer, completed = std::move(completed), failed = std::move(failed)] {
+        if (shuttingDown_) { reply->deleteLater(); return; }
         const auto final = reply->readAll();
         if (final.size() <= maximum - transfer->size()) transfer->append(final);
         else reply->setProperty("sizeExceeded", true);
@@ -1329,47 +1397,6 @@ bool PluginService::hasAvailableBuiltin(const QString& excluded) const {
     return false;
 }
 
-bool PluginService::bundledManifest(const QString& id, Manifest* manifest) const {
-    if (!manifest || !supportedBuiltin(id)) return false;
-    const QDir base(QDir(hostDirectory_).filePath(QStringLiteral("plugins/builtin/")));
-    const auto root = base.canonicalPath();
-    const QDir directory(base.filePath(id));
-    const auto pluginPath = directory.canonicalPath();
-    if (root.isEmpty() || pluginPath.isEmpty() || !pluginPath.startsWith(root + QLatin1Char('/'), Qt::CaseInsensitive)) return false;
-    bool found = false;
-    int count = 0;
-    for (const auto& folder : directory.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
-        if (++count > 128 || !validVersion(folder.fileName())) continue;
-        Manifest candidate;
-        if (!readManifest(QDir(folder.absoluteFilePath()).filePath(QStringLiteral("plugin.json")), &candidate, nullptr)
-            || candidate.id != id || candidate.version != folder.fileName()
-            || !blockedReason(catalog_, id, candidate.version, {}).isEmpty()) continue;
-        if (!found || compareVersions(candidate.version, manifest->version) > 0) {
-            *manifest = std::move(candidate); found = true;
-        }
-    }
-    return found;
-}
-
-void PluginService::restoreBundled(const QString& id) {
-    const auto current = records_.find(id);
-    Manifest bundled;
-    if (current == records_.end() || !bundledManifest(id, &bundled)) { fail(tr("没有可恢复的内置驱动，请重新获取应用发布包。")); return; }
-    auto& preference = config_.plugins[id.toStdString()];
-    if (preference.removalPendingRestart) { fail(tr("请先重启电脑并继续完成卸载，再安装此驱动。")); return; }
-    if (current->second.pending) { fail(tr("请先重启应用以完成已经准备的版本切换。")); return; }
-    const bool reinstall = preference.removed;
-    if (!confirm(reinstall ? tr("安装内置驱动") : tr("恢复随包版本"),
-        tr("将安装随小叽提供的 %1 v%2，原来的设置会留下，重启小叽后生效。").arg(bundled.name, bundled.version), reinstall ? tr("安装") : tr("恢复"))) return;
-    if (reinstall) preference.enabled = true;
-    preference.removed = false;
-    preference.removalError.clear();
-    preference.pendingVersion = bundled.version.toStdString();
-    emit saveRequested();
-    reload();
-    model_.setStatus(tr("已准备恢复 %1 v%2，重启小叽后生效。").arg(bundled.name, bundled.version));
-}
-
 void PluginService::setEnabled(const QString& id, bool enabled, bool ask) {
     const auto found = records_.find(id);
     if (found == records_.end()) return;
@@ -1483,7 +1510,8 @@ void PluginService::completeRemoval(const QString& id) {
 }
 
 void PluginService::dispatch(const QString& action, const QString& id, const QVariant& value) {
-    if (action == QStringLiteral("dialog")) { pageDialogOpen_ = value.toBool(); emit dialogStateChanged(pageDialogOpen_ || nativeDialogDepth_ > 0); return; }
+    if (shuttingDown_) return;
+    if (action == QStringLiteral("dialog")) { pageDialogOpen_ = value.toBool(); refreshDialogState(); return; }
     if (action == QStringLiteral("refresh")) { refreshCatalog(true); return; }
     if (action != QStringLiteral("open") && busy()) { fail(tr("已有插件操作正在进行，请稍后重试。")); return; }
     if (action == QStringLiteral("repository")) {
@@ -1522,7 +1550,6 @@ void PluginService::dispatch(const QString& action, const QString& id, const QVa
             runManagement(record->second.manifest.providerId(record->second.manifest.drivers.front().id), QStringLiteral("uninstall"));
         return;
     }
-    if (action == QStringLiteral("restore-bundled")) { restoreBundled(id); return; }
     if (action == QStringLiteral("manage")) {
         const auto record = records_.find(id);
         if (record != records_.end() && !record->second.manifest.drivers.isEmpty())

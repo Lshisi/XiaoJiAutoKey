@@ -4,32 +4,47 @@
 #include <QStringList>
 #include <QVariantMap>
 #include <QElapsedTimer>
+#include <QMap>
 #include <functional>
 #include <utility>
 
 class PluginPageContext final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString pluginId READ pluginId CONSTANT)
+    Q_PROPERTY(bool active READ active NOTIFY activeChanged)
     Q_PROPERTY(QVariantMap theme READ theme NOTIFY themeChanged)
     Q_PROPERTY(QVariantMap state READ state NOTIFY stateChanged)
+    Q_PROPERTY(QVariantMap engineDetails READ engineDetails NOTIFY engineDetailsChanged)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap runtime READ runtime NOTIFY runtimeChanged)
 public:
     PluginPageContext(QString id, QStringList permissions, QObject* parent = nullptr);
     QString pluginId() const { return id_; }
+    bool active() const { return active_; }
     QVariantMap theme() const;
     QVariantMap state() const { return state_; }
+    QVariantMap engineDetails() const { return engineDetails_; }
+    void setEngineDetails(const QVariantMap& details);
     QVariantMap settings() const { return settings_; }
     QVariantMap runtime() const { return runtime_; }
     void setRuntimeState(const QVariantMap& state);
     void setSettings(const QVariantMap& settings);
     void setRuntime(const QVariantMap& runtime);
+    void setDataHostDirectory(const QString& directory) { dataHostDirectory_ = directory; }
+    void setDataInitializer(std::function<bool(QString*)> initializer) { dataInitializer_ = std::move(initializer); }
+    void setMemoryData(const QString& name, const QVariantMap& data);
+    void setSystemSuspended(bool suspended);
+    void notifyBackgroundStopping(const QString& reason);
     void refreshTheme() { emit themeChanged(); }
     void setContentsVerifier(std::function<bool(QString*)> verifier) { contentsVerifier_ = std::move(verifier); }
     bool verifyFiles(QString* error) const;
     void deactivate();
-    void activate() { active_ = true; }
+    void activate();
     Q_INVOKABLE bool saveSetting(const QString& key, const QVariant& value);
+    Q_INVOKABLE bool saveSettings(const QVariantMap& updates);
+    Q_INVOKABLE QVariantMap readData(const QString& name);
+    Q_INVOKABLE QVariantMap writeData(const QString& name, const QVariantMap& data, const QString& expectedRevision);
+    Q_INVOKABLE QVariantMap clock() const;
     Q_INVOKABLE void navigate(const QString& pageId);
     Q_INVOKABLE void requestEngine(bool macro, bool running);
     Q_INVOKABLE void log(const QString& message);
@@ -45,9 +60,13 @@ public:
     Q_INVOKABLE bool configureWindow(const QString& windowId, const QVariantMap& options);
     Q_INVOKABLE bool startWindowMove(const QString& windowId);
 signals:
+    void activeChanged();
     void themeChanged();
     void stateChanged();
+    void engineDetailsChanged();
     void settingsChanged();
+    void dataChanged(const QString& name);
+    void powerStateChanged(bool suspended);
     void settingEdited(const QString& key, const QVariant& value);
     void navigationRequested(const QString& pageId);
     void engineRequested(bool macro, bool running);
@@ -67,12 +86,21 @@ signals:
     void windowRequested(const QString& operation, const QString& windowId, const QVariantMap& options);
 private:
     bool allowMessage();
+    QString dataAccessError();
     QString id_;
     QStringList permissions_;
     QVariantMap state_;
+    QVariantMap engineDetails_;
     QVariantMap settings_;
     QVariantMap runtime_;
     bool active_ = true;
+    bool stoppingData_ = false;
+    bool systemSuspended_ = false;
+    bool memoryStorage_ = false;
+    QString dataHostDirectory_;
+    QMap<QString, QVariantMap> memoryData_;
+    QElapsedTimer runtimeClock_;
+    std::function<bool(QString*)> dataInitializer_;
     QElapsedTimer messageClock_;
     int messageCount_ = 0;
     std::function<bool(QString*)> contentsVerifier_;

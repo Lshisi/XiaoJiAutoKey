@@ -68,10 +68,10 @@ Item {
                 Accessible.name: checked ? qsTr("停用 %1").arg(root.record.name) : qsTr("启用 %1").arg(root.record.name)
             }
             ActionButton {
-                visible: root.discovery || root.record.installed === false
+                visible: root.discovery
                 text: root.record.installed ? qsTr("已安装") : qsTr("安装")
-                enabled: !root.busy && !root.record.installed && (root.record.builtin ? root.record.canRestoreBundled === true : root.record.compatible === true)
-                onClicked: root.action(root.record.builtin ? "restore-bundled" : "install", root.record.id, null)
+                enabled: !root.busy && !root.record.installed && root.record.compatible === true
+                onClicked: root.action("install", root.record.id, null)
             }
         }
     }

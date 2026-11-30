@@ -85,7 +85,7 @@ void MainWindow::setupHooks() {
         },
         [this]() {
             macroCoordinator_.pollRunningState();
-            refreshStatusOverlay();
+            refreshPluginState();
         },
         [this]() { return activeInputDriverReady(); },
         [this]() { showDdUnavailableMessage(); },

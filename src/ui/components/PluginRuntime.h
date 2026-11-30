@@ -21,6 +21,7 @@ public:
     QVariantMap presentation() const;
     void startBackground(const QString& reason = QStringLiteral("user"));
     void stopBackground(const QString& reason = QStringLiteral("user"));
+    void beginShutdown();
     void shutdown(const QString& reason);
     void windowAction(const QString& operation, const QString& id, const QVariantMap& options = {});
     void nativeStarted(bool ok, const QString& error);
@@ -36,6 +37,7 @@ signals:
     void backgroundFailed(const QString& error);
     void nativeStartRequested();
     void nativeStopRequested();
+    void nativeShutdownRequested();
     void nativeRequestIssued(const QString& id, const QString& command, const QVariantMap& payload);
     void nativeRequestEnded(const QString& id);
 
@@ -59,5 +61,6 @@ private:
     QString reason_;
     QString error_;
     bool active_ = true;
+    bool shuttingDown_ = false;
 };
 }

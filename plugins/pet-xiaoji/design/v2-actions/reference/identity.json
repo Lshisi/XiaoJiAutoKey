@@ -1,0 +1,20 @@
+{
+  "character": "cangjian",
+  "displayName": "藏剑小叽",
+  "acceptedOn": "2026-11-28",
+  "source": "factions-approved.png",
+  "sourceSha256": "EC9815BC1688A429248BA5ACE8BE71F5279435C049722CD2DF7E815CB71218A3",
+  "sourceRole": "user_accepted_original",
+  "sourceCanvas": { "width": 1536, "height": 1024 },
+  "characterRegion": "upper_left_cangjian",
+  "selectionBounds": { "x": 130, "y": 90, "width": 365, "height": 345 },
+  "selectionBoundsNote": "Visual region identifying the character; no crop, scale, mask, or redraw is applied to the stored source.",
+  "frontAccepted": true,
+  "transparentStandaloneAccepted": false,
+  "directionsAccepted": { "front": true, "left": false, "right": false, "back": false },
+  "weaponCount": 2,
+  "heldWeapon": "one_silver_light_sword_in_viewer_left_wing",
+  "backWeapon": "one_sheathed_heavy_sword_behind_viewer_right_shoulder",
+  "headPin": "small_ginkgo_pin_at_viewer_right_tuft_root",
+  "starClaspCount": 2
+}

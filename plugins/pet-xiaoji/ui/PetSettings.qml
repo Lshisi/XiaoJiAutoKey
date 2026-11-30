@@ -35,7 +35,13 @@ ColumnLayout {
     }
     QuietLabel {
         Layout.fillWidth: true
-        text: qsTr("首版提供藏剑皮肤。跟随其它门派时，暂时由藏剑小叽陪伴。")
+        text: qsTr("21 个门派各有自己的小叽；跟随主界面门派时随主题切换。")
+        color: Theme.muted
+        wrapMode: Text.WordWrap
+    }
+    QuietLabel {
+        Layout.fillWidth: true
+        text: skin.fallback ? qsTr("当前门派没有对应形象，先由藏剑小叽陪伴。") : ""
         color: Theme.muted
         wrapMode: Text.WordWrap
     }

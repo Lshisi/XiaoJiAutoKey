@@ -34,6 +34,7 @@ private:
     void remember(const QString& id);
     void constrain(QQuickWindow* window);
     void watchScreen(QScreen* screen);
+    void updateAnchors();
     Manifest manifest_;
     PluginPageContext* api_;
     QQmlEngine* engine_;
@@ -42,5 +43,6 @@ private:
     QTimer saveTimer_;
     QString error_;
     bool closing_ = false;
+    bool movingAnchors_ = false;
 };
 }

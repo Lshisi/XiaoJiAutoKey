@@ -13,6 +13,7 @@ class PluginNativeBackend final : public QObject {
 public:
     PluginNativeBackend(Manifest manifest, QString hostDirectory, QObject* parent);
     ~PluginNativeBackend() override;
+    void beginShutdown();
     void start();
     void stop();
     void request(const QString& id, const QString& command, const QVariantMap& payload);
@@ -36,6 +37,7 @@ private:
     QThread thread_;
     QObject* worker_;
     std::map<QString, std::shared_ptr<std::atomic<bool>>> requests_;
-    quint64 lifecycleGeneration_ = 0;
+    std::atomic<quint64> lifecycleGeneration_{0};
+    bool accepting_ = true;
 };
 }

@@ -1,6 +1,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$SourceDirectory,
-    [string]$PackageName = ""
+    [string]$PackageName = "",
+    [string]$LocalId = "",
+    [string]$OutputDirectory = ""
 )
 
 $ErrorActionPreference = 'Stop'
@@ -8,9 +10,23 @@ $ErrorActionPreference = 'Stop'
 $repositoryRoot = Split-Path -Parent $PSScriptRoot
 $sourceRoot = (Resolve-Path -LiteralPath $SourceDirectory).Path
 $manifest = Read-XiaojiPluginManifest $sourceRoot
+if ($LocalId) {
+    if ($LocalId -notmatch '^local\.[a-z0-9](?:[a-z0-9.-]{0,88}[a-z0-9])?$' -or $LocalId.Contains('..')) {
+        throw 'A local package ID must be a valid plugin ID starting with local.'
+    }
+    if ($manifest.native) { throw 'Local ID packaging is supported only for QML-only plugins.' }
+    $manifest.id = $LocalId
+}
 if (-not $PackageName) { $PackageName = $manifest.id }
 if ($PackageName -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$') { throw 'Invalid package name.' }
 $distributionRoot = [System.IO.Path]::GetFullPath((Join-Path $repositoryRoot 'dist\plugins'))
+if ($OutputDirectory) {
+    $outputRoot = [System.IO.Path]::GetFullPath((Join-Path $repositoryRoot $OutputDirectory))
+    if (-not $outputRoot.StartsWith($distributionRoot + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw 'The output directory must be inside dist/plugins.'
+    }
+    $distributionRoot = $outputRoot
+}
 $staging = [System.IO.Path]::GetFullPath((Join-Path $distributionRoot ('staging\' + $manifest.id + '\' + $manifest.version)))
 if (-not $staging.StartsWith($distributionRoot + '\', [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid plugin staging path.' }
 if ($sourceRoot.Equals($staging, [System.StringComparison]::OrdinalIgnoreCase) -or $sourceRoot.StartsWith($staging + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
@@ -27,6 +43,10 @@ if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurs
 New-Item -ItemType Directory -Force -Path $staging | Out-Null
 
 Copy-XiaojiPluginFiles $sourceRoot $staging
+if ($LocalId) {
+    $manifestJson = ($manifest | ConvertTo-Json -Depth 32) + "`n"
+    [System.IO.File]::WriteAllText((Join-Path $staging 'plugin.json'), $manifestJson, [System.Text.UTF8Encoding]::new($false))
+}
 $zipPath = Join-Path $distributionRoot ($PackageName + '-v' + $manifest.version + '.zip')
 if (Test-Path -LiteralPath $zipPath) { throw 'A version package already exists. Publish a new version instead of overwriting it.' }
 Add-Type -AssemblyName System.IO.Compression

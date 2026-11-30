@@ -13,6 +13,7 @@ qt_add_executable(XiaoJiPreview MACOSX_BUNDLE WIN32
     PreviewController.cpp
     PreviewExamples.cpp
     PreviewPlugins.cpp
+    PreviewOverlay.cpp
     PreviewWorkspaceModel.h
     PreviewWorkspaceModel.cpp
     PreviewWorkspaceController.h
@@ -35,14 +36,14 @@ qt_add_executable(XiaoJiPreview MACOSX_BUNDLE WIN32
     ${PROJECT_ROOT}/src/ui/components/PluginRuntime.cpp
     ${PROJECT_ROOT}/src/ui/components/PluginWindows.h
     ${PROJECT_ROOT}/src/ui/components/PluginWindows.cpp
+    ${PROJECT_ROOT}/src/ui/components/PluginWindowSurface.cpp
     ${PROJECT_ROOT}/src/core/plugins/PluginManifest.cpp
+    ${PROJECT_ROOT}/src/core/plugins/PluginDataStore.cpp
     ${PROJECT_ROOT}/src/core/plugins/PluginIntegrity.cpp
     ${PROJECT_ROOT}/src/ui/models/GameProcessData.h
     ${PROJECT_ROOT}/src/ui/models/GameProcessData.cpp
     ${PROJECT_ROOT}/src/ui/models/KeyOverviewData.h
     ${PROJECT_ROOT}/src/ui/models/KeyOverviewData.cpp
-    ${PROJECT_ROOT}/src/ui/models/UsagePageModel.h
-    ${PROJECT_ROOT}/src/ui/models/UsagePageModel.cpp
     ${PROJECT_ROOT}/src/ui/models/DriverPageModel.h
     ${PROJECT_ROOT}/src/ui/models/DriverPageModel.cpp
     ${PROJECT_ROOT}/src/ui/models/SettingsPageModel.h
@@ -63,7 +64,7 @@ qt_add_executable(XiaoJiPreview MACOSX_BUNDLE WIN32
 )
 
 file(GLOB PREVIEW_QML_FILES CONFIGURE_DEPENDS "${PROJECT_ROOT}/src/qml/*.qml")
-list(APPEND PREVIEW_QML_FILES PreviewWindow.qml PreviewDialogWindow.qml PreviewOverlayWindow.qml PreviewPickerWindow.qml)
+list(APPEND PREVIEW_QML_FILES PreviewWindow.qml PreviewDialogWindow.qml PreviewPickerWindow.qml)
 foreach(qml_file IN LISTS PREVIEW_QML_FILES)
     get_filename_component(qml_name "${qml_file}" NAME)
     set_source_files_properties("${qml_file}" PROPERTIES QT_RESOURCE_ALIAS "${qml_name}")
@@ -92,7 +93,7 @@ target_link_libraries(XiaoJiPreview PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Svg
 )
 if(WIN32)
-    target_link_libraries(XiaoJiPreview PRIVATE shell32 ole32)
+    target_link_libraries(XiaoJiPreview PRIVATE shell32 ole32 dwmapi gdi32 user32)
 endif()
 file(STRINGS "${PROJECT_ROOT}/CMakeLists.txt" APP_PROJECT_LINE REGEX "^project\\(XiaoJiAutoKey VERSION")
 string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" PREVIEW_APP_VERSION "${APP_PROJECT_LINE}")
@@ -125,8 +126,8 @@ foreach(pet_file IN LISTS PET_PLUGIN_FILES)
     list(APPEND PET_PREVIEW_RESOURCES "${pet_path}")
 endforeach()
 qt_add_resources(XiaoJiPreview preview_pet PREFIX /plugin-examples FILES ${PET_PREVIEW_RESOURCES})
-set(CALENDAR_PLUGIN_FILES Main.qml ui/ActivityGroup.qml ui/CalendarModel.qml ui/CalendarData.js
-    ui/CalendarRequest.qml ui/MonthNavigator.qml icons/calendar.svg)
+set(CALENDAR_PLUGIN_FILES Main.qml ui/ActivityGroup.qml ui/ActivityPanel.qml ui/CalendarModel.qml ui/CalendarData.js
+    ui/CalendarRequest.qml ui/MonthNavigator.qml ui/MonthStepButton.qml icons/calendar.svg)
 set(CALENDAR_PREVIEW_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/CalendarPreview.qml")
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/CalendarPreview.qml" PROPERTIES QT_RESOURCE_ALIAS "CalendarPreview.qml")
 foreach(calendar_file IN LISTS CALENDAR_PLUGIN_FILES)
@@ -135,6 +136,23 @@ foreach(calendar_file IN LISTS CALENDAR_PLUGIN_FILES)
     list(APPEND CALENDAR_PREVIEW_RESOURCES "${calendar_path}")
 endforeach()
 qt_add_resources(XiaoJiPreview preview_calendar PREFIX /plugin-examples FILES ${CALENDAR_PREVIEW_RESOURCES})
+set(USAGE_PLUGIN_FILES plugin.json Main.qml Background.qml ui/UsageData.js ui/UsageModel.qml ui/UsageHeatmap.qml ui/UsageMonthlyTrend.qml)
+set(USAGE_PREVIEW_RESOURCES)
+foreach(usage_file IN LISTS USAGE_PLUGIN_FILES)
+    set(usage_path "${PROJECT_ROOT}/plugins/page-usage/${usage_file}")
+    set_source_files_properties("${usage_path}" PROPERTIES QT_RESOURCE_ALIAS "usage/${usage_file}")
+    list(APPEND USAGE_PREVIEW_RESOURCES "${usage_path}")
+endforeach()
+qt_add_resources(XiaoJiPreview preview_usage PREFIX /plugin-examples FILES ${USAGE_PREVIEW_RESOURCES})
+set(OVERLAY_PLUGIN_FILES plugin.json Background.qml Panel.qml Window.qml Lock.qml Settings.qml
+    ui/OverlayDefaults.js ui/OverlayModel.qml ui/OverlayOptions.qml ui/OverlayStatusBlock.qml ui/OverlayLockButton.qml)
+set(OVERLAY_PREVIEW_RESOURCES)
+foreach(overlay_file IN LISTS OVERLAY_PLUGIN_FILES)
+    set(overlay_path "${PROJECT_ROOT}/plugins/page-overlay/${overlay_file}")
+    set_source_files_properties("${overlay_path}" PROPERTIES QT_RESOURCE_ALIAS "overlay/${overlay_file}")
+    list(APPEND OVERLAY_PREVIEW_RESOURCES "${overlay_path}")
+endforeach()
+qt_add_resources(XiaoJiPreview preview_overlay PREFIX /plugin-examples FILES ${OVERLAY_PREVIEW_RESOURCES})
 qt_add_shaders(XiaoJiPreview preview_shaders
     PREFIX /shaders BASE "${PROJECT_ROOT}/src/qml/shaders"
     FILES "${PROJECT_ROOT}/src/qml/shaders/glass-refract.frag"

@@ -15,6 +15,17 @@ QString builtinId(DriverMode mode) {
 }
 }
 
+void MainWindow::prepareForApplicationExit() {
+    if (applicationExitPrepared_) return;
+    applicationExitPrepared_ = true;
+    exitRequested_ = true;
+    if (pluginService_) pluginService_->beginShutdown();
+    (void)engineStateCoordinator_.setRepeatRunningFast(false);
+    macroEngine_.StopAll();
+    inputDriver_.ReleaseAll(); inputDriver_.ClearAllStates(); inputDriver_.SetDriver(nullptr);
+    if (pluginService_) pluginService_->shutdownRuntimes();
+}
+
 void MainWindow::initializePlugins() {
     pluginService_ = std::make_unique<Plugins::PluginService>(config_, QString::fromStdWString(appPaths_.exeDir()), *view_.pluginCenter(), this);
     pluginService_->setConfigWriter([this] { return configCoordinator_.save(); });
@@ -39,15 +50,13 @@ void MainWindow::initializePlugins() {
         }
         return {};
     });
-    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, [this] {
-        (void)engineStateCoordinator_.setRepeatRunningFast(false);
-        macroEngine_.StopAll();
-        inputDriver_.ReleaseAll(); inputDriver_.ClearAllStates(); inputDriver_.SetDriver(nullptr);
-        if (pluginService_) pluginService_->shutdownRuntimes();
-    });
+    connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &MainWindow::prepareForApplicationExit);
     connect(pluginService_.get(), &Plugins::PluginService::saveRequested, this, [this] { configCoordinator_.save(); });
     connect(pluginService_.get(), &Plugins::PluginService::inventoryChanged, this, &MainWindow::syncPluginInventory);
-    connect(pluginService_.get(), &Plugins::PluginService::navigationRequested, this, [this](const QString& id) { view_.selectPage(id); });
+    connect(pluginService_.get(), &Plugins::PluginService::navigationRequested, this, [this](const QString& id) {
+        view_.selectPage(id);
+        showNormal(); raise(); activateWindow();
+    });
     connect(pluginService_.get(), &Plugins::PluginService::driverSelectionRequested, this, [this](const QString& id) { (void)switchPluginDriver(id); });
     connect(pluginService_.get(), &Plugins::PluginService::dialogStateChanged, this, [this](bool open) { inputHook_.setDialogOpen(open); });
     connect(pluginService_.get(), &Plugins::PluginService::beforePluginDisabled, this, [this](const QString& id) {
@@ -62,7 +71,7 @@ void MainWindow::initializePlugins() {
         inputDriver_.SetDriver(nullptr);
         driverStatusNote_ = tr("当前驱动插件已停用或被禁用，请在插件中心查看。 ").toStdWString();
         engineHookCoordinator_.refreshState();
-        refreshStatusOverlay();
+        refreshPluginState();
     });
     connect(pluginService_.get(), &Plugins::PluginService::driverFailed, this, [this](const QString& providerId, const QString& message) {
         (void)engineStateCoordinator_.setRepeatRunningFast(false);
@@ -73,7 +82,7 @@ void MainWindow::initializePlugins() {
         if (auto* driver = pluginService_->activeDriver()) driver->disconnect();
         driverStatusNote_ = message.toStdWString();
         engineHookCoordinator_.refreshState();
-        refreshStatusOverlay();
+        refreshPluginState();
         refreshDriverStatusUi();
         if (providerId == QStringLiteral("xiaoji.driver.usb/default") && !exitRequested_ && !systemShutdownRequested_
             && pluginService_->available(providerId)) {

@@ -10,7 +10,6 @@ class QMainWindow;
 class QMenu;
 class QQuickWidget;
 class AboutPageModel;
-class UsagePageModel;
 class KeyPageModel;
 class MacroPageModel;
 class DriverPageModel;
@@ -59,7 +58,6 @@ public:
     DriverPageModel* driverPage() const { return driverPage_; }
     SettingsPageModel* settingsPage() const { return settingsPage_; }
     AboutPageModel* aboutPage() const { return aboutPage_; }
-    UsagePageModel* usagePage() const { return usagePage_; }
     PluginCenterModel* pluginCenter() const { return pluginCenter_; }
     SidebarModel* sidebar() const { return sidebar_; }
     QSystemTrayIcon* trayIcon() const { return trayIcon_; }
@@ -82,7 +80,6 @@ private:
     DriverPageModel* driverPage_ = nullptr;
     SettingsPageModel* settingsPage_ = nullptr;
     AboutPageModel* aboutPage_ = nullptr;
-    UsagePageModel* usagePage_ = nullptr;
     PluginCenterModel* pluginCenter_ = nullptr;
     SidebarModel* sidebar_ = nullptr;
     QSystemTrayIcon* trayIcon_ = nullptr;

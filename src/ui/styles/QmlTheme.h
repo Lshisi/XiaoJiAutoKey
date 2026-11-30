@@ -34,6 +34,8 @@ inline QVariantMap qmlTheme() {
         {"field", Fluent::Colors::workspaceField()},
         {"border", crispy ? (dark ? QColor("#4d403d") : QColor("#e8e0d5")) : Fluent::Colors::workspaceLine()},
         {"text", crispy ? (dark ? QColor("#f1e8df") : QColor("#282322")) : Fluent::Colors::workspaceText()},
+        {"overlayText", Fluent::Colors::overlayText(dark)}, {"overlayMuted", Fluent::Colors::overlayTextSecondary(dark)},
+        {"overlayPanel", Fluent::Colors::overlayPanel(dark)},
         {"muted", crispy ? (dark ? QColor("#bfb4ac") : QColor("#7b746f")) : Fluent::Colors::workspaceMuted()},
         {"bodyText", crispy ? (dark ? QColor("#e1d6cf") : QColor("#3f3831")) : Fluent::Colors::workspaceBodyText()},
         {"keyOverviewFill", Fluent::Colors::keyOverviewFill()},

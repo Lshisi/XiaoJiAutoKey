@@ -209,6 +209,7 @@ struct AppConfig {
     bool gameGateEnabled = false;
     // 额外识别的游戏进程名（小写，支持 "name*" 前缀通配）
     std::vector<std::string> gameGateProcesses;
+    // Legacy overlay settings are preserved; current values belong to the built-in overlay plugin.
     bool statusOverlayShowRepeat = false;
     bool statusOverlayShowMacro = false;
     bool statusOverlayLocked = false;
@@ -238,6 +239,7 @@ struct AppConfig {
     bool crispyThemeEnabled = false;
     // Cached update result. The update coordinator schedules network checks.
     std::string latestKnownVersion;
+    // Legacy usage snapshot: preserve in config; new statistics live in the usage plugin.
     std::map<std::string, std::int64_t> dailyUsageMs;
 
     SoundSettings sounds = DefaultSoundSettings();

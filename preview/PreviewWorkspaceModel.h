@@ -66,7 +66,6 @@ public:
     Q_INVOKABLE void profileEnabledToggled(bool enabled) { setValue("profileEnabled", enabled); }
     Q_INVOKABLE void macroEnabledToggled(bool enabled) { setValue("profileEnabled", enabled); }
     Q_INVOKABLE void beepToggled(bool enabled) { setValue("beepEnabled", enabled); }
-    Q_INVOKABLE void statusOverlayToggled(bool enabled) { setValue("overlayEnabled", enabled); }
     Q_INVOKABLE void mixedModeToggled(bool enabled);
     Q_INVOKABLE void wasdProtectionToggled(bool enabled) { setValue("wasdProtection", enabled); }
     Q_INVOKABLE void rememberSequencePositionChanged(bool enabled) { setValue("rememberSequencePosition", enabled); }
@@ -89,7 +88,6 @@ public:
     Q_INVOKABLE void macroDeleteRequested() { emit requested("profileDelete", {}); }
     Q_INVOKABLE void shareRequested() { emit requested("share", {}); }
     Q_INVOKABLE void soundSettingsClicked() { emit requested("sound", {}); }
-    Q_INVOKABLE void statusOverlaySettingsClicked() { emit requested("overlay", {}); }
     Q_INVOKABLE void updateBadgeClicked() { emit requested("update", {}); }
 
 signals:

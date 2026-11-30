@@ -39,19 +39,11 @@ RowLayout {
             text: character.failed ? qsTr("皮肤素材加载失败，请重新安装桌宠插件。")
                 : qsTr("点击摸头，拖动摆放。练功时陪你挥剑，停下来就一起收工。")
         }
-        RowLayout {
-            Layout.fillWidth: true
-            ActionButton {
-                text: petSession.running ? qsTr("关闭桌宠") : qsTr("开启桌宠")
-                enabled: root.pluginApi.runtime.status !== "starting" && root.pluginApi.runtime.status !== "stopping"
-                onClicked: root.pluginApi.setBackgroundRunning(!petSession.running)
-            }
-            ActionButton {
-                text: qsTr("摸摸头")
-                quiet: true
-                enabled: petSession.running
-                onClicked: root.pluginApi.request("interact")
-            }
+        ActionButton {
+            Layout.alignment: Qt.AlignLeft
+            text: petSession.running ? qsTr("关闭桌宠") : qsTr("开启桌宠")
+            enabled: root.pluginApi.runtime.status !== "starting" && root.pluginApi.runtime.status !== "stopping"
+            onClicked: root.pluginApi.setBackgroundRunning(!petSession.running)
         }
     }
 }

@@ -2,7 +2,6 @@
 
 #include "FactionTheme.h"
 #include "config/ActiveConfigValidator.h"
-#include "dialogs/StatusOverlaySettingsDialog.h"
 #include "dialogs/KeyOverviewDialog.h"
 #include "dialogs/AppMessageDialog.h"
 #include "ui/models/ShareImportBannerModel.h"
@@ -18,7 +17,6 @@
 
 bool MainWindow::setupUi() {
     if (!view_.setup(this, &onboardingCoordinator_)) return false;
-    if (!statusOverlay_.initialize(this)) return false;
     const auto showOverview = [this](bool macroMode) {
         const QString objectName = macroMode ? QStringLiteral("macroKeyOverview") : QStringLiteral("repeatKeyOverview");
         if (auto* existing = findChild<KeyOverviewDialog*>(objectName)) {
@@ -41,10 +39,6 @@ bool MainWindow::setupUi() {
     connect(&view_, &MainWindowView::exitRequested, this, [this]() {
         if (configCoordinator_.save()) quitApplication();
     });
-    connect(view_.keyPage(), &KeyPageModel::statusOverlaySettingsClicked, this,
-        [this]() { openStatusOverlaySettings(false); });
-    connect(view_.macroPage(), &MacroPageModel::statusOverlaySettingsClicked, this,
-        [this]() { openStatusOverlaySettings(true); });
     engineStateCoordinator_.bind(EngineStateCoordinator::Context{
         &view_,
         &engine_,
@@ -53,7 +47,7 @@ bool MainWindow::setupUi() {
         [this]() { return profileController_.activeProfile(); },
         [this]() { return macroController_.activeMacro(); },
         [this]() { engineHookCoordinator_.refreshState(); },
-        [this]() { refreshStatusOverlay(); },
+        [this]() { refreshPluginState(); },
         [this](bool running, bool macroMode) { soundCoordinator_.playToggleSound(running, macroMode); },
         [this]() {
             if (!activeInputDriverReady()) { showDdUnavailableMessage(); return false; }
@@ -78,15 +72,10 @@ bool MainWindow::setupUi() {
         &config_,
         [this]() { engineHookCoordinator_.refreshState(); },
         [this]() {
-            usageStatisticsCoordinator_.markSaved();
             onboardingCoordinator_.scheduleRefresh();
         },
-        [this]() { usageStatisticsCoordinator_.recordElapsed(); }
+        {}
     });
-    connect(&usageStatisticsCoordinator_, &UsageStatisticsCoordinator::saveRequested, this,
-        [this]() { configCoordinator_.save(false, 500); });
-    connect(qApp, &QCoreApplication::aboutToQuit, this,
-        [this]() { usageStatisticsCoordinator_.finish(); });
 
     pageRefreshCoordinator_.bind(PageRefreshCoordinator::Context{
         &view_,
@@ -137,10 +126,9 @@ bool MainWindow::setupUi() {
         [this]() { configCoordinator_.save(); },
         [this]() {
             pageRefreshCoordinator_.refreshAll();
-            refreshStatusOverlay();
+            refreshPluginState();
         },
         [this](bool enabled) { config_.beepEnabled = enabled; },
-        [this](bool enabled) { config_.statusOverlayShowRepeat = enabled; },
         [this]() { return macroController_.activeMacro(); },
         [this]() { return activeInputDriverReady(); },
         [this]() { showDdUnavailableMessage(); },
@@ -183,11 +171,11 @@ bool MainWindow::setupUi() {
         [this]() { configCoordinator_.save(); },
         [this]() {
             pageRefreshCoordinator_.refreshAll();
-            refreshStatusOverlay();
+            refreshPluginState();
         },
         [this]() {
             pageRefreshCoordinator_.refreshProfiles();
-            refreshStatusOverlay();
+            refreshPluginState();
         }
     });
 
@@ -208,20 +196,19 @@ bool MainWindow::setupUi() {
         [this]() { configCoordinator_.save(); },
         [this]() {
             pageRefreshCoordinator_.refreshMacro();
-            refreshStatusOverlay();
+            refreshPluginState();
         },
         [this]() {
             pageRefreshCoordinator_.refreshMacroProfiles();
-            refreshStatusOverlay();
+            refreshPluginState();
         },
-        [this]() { refreshStatusOverlay(); },
+        [this]() { refreshPluginState(); },
         [this](bool running) { engineStateCoordinator_.setRepeatRunning(running); },
         [this](bool running) { soundCoordinator_.playToggleSound(running, true); },
         [this](bool enabled) {
             config_.macroBeepEnabled = enabled;
             configCoordinator_.save();
         },
-        [this](bool enabled) { config_.statusOverlayShowMacro = enabled; },
         [this]() { return profileController_.activeProfile(); },
         [this]() {
             return ActiveConfigValidator::validateActiveHotkeys(
@@ -241,7 +228,7 @@ bool MainWindow::setupUi() {
         [this]() { configCoordinator_.save(); },
         [this]() {
             view_.updateFactionVisuals(this);
-            refreshStatusOverlay();
+            refreshPluginState();
         },
         [this]() { captureCoordinator_.startMainHotkeyCapture(); },
         [this]() { applyGameGateSettings(); },
@@ -299,28 +286,6 @@ bool MainWindow::setupUi() {
             return driver ? driver->text(XJ_TEXT_DIAGNOSTIC) : QString();
         }
     });
-    connect(&statusOverlay_, &StatusOverlayWindow::positionChanged, this, [this](const QPoint& position) {
-        config_.statusOverlayPositionSaved = true;
-        config_.statusOverlayX = position.x();
-        config_.statusOverlayY = position.y();
-        configCoordinator_.save();
-    });
-    connect(&statusOverlay_, &StatusOverlayWindow::lockChanged, this, [this](bool locked) {
-        config_.statusOverlayLocked = locked;
-        configCoordinator_.save();
-        refreshStatusOverlay();
-    });
-    connect(&statusOverlay_, &StatusOverlayWindow::keyConfigRequested, this, [this]() {
-        if (config_.statusOverlayShowRepeat || !config_.statusOverlayShowMacro) {
-            view_.showRepeatPage();
-        } else {
-            view_.showMacroPage();
-        }
-        showNormal();
-        raise();
-        activateWindow();
-    });
-
     captureCoordinator_.bind(CaptureCoordinator::Context{
         this,
         view_.keyPage(),
@@ -335,11 +300,11 @@ bool MainWindow::setupUi() {
         [this]() { configCoordinator_.save(); },
         [this]() {
             pageRefreshCoordinator_.refreshAll();
-            refreshStatusOverlay();
+            refreshPluginState();
         },
         [this]() {
             pageRefreshCoordinator_.refreshMacro();
-            refreshStatusOverlay();
+            refreshPluginState();
         },
         [this]() { engineHookCoordinator_.refreshState(); },
         [this](const KeyDescriptor& key) {
@@ -372,7 +337,7 @@ bool MainWindow::setupUi() {
     auto* macroStateTimer = new QTimer(this);
     connect(macroStateTimer, &QTimer::timeout, this, [this]() {
         macroCoordinator_.pollRunningState();
-        refreshStatusOverlay();
+        refreshPluginState();
     });
     macroStateTimer->start(100);
     onboardingCoordinator_.bind(OnboardingCoordinator::Context{
@@ -388,18 +353,6 @@ bool MainWindow::setupUi() {
     return true;
 }
 
-void MainWindow::openStatusOverlaySettings(bool macroPage) {
-    StatusOverlaySettingsDialog dialog(config_, macroPage, this);
-    if (dialog.exec() != QDialog::Accepted) return;
-    const auto settings = dialog.settings();
-    config_.repeatOverlay = settings.repeat;
-    config_.macroOverlay = settings.macro;
-    config_.statusOverlayOpacity = settings.opacity;
-    config_.statusOverlayNativeBlur = settings.nativeBlur;
-    configCoordinator_.save();
-    refreshStatusOverlay();
-}
-
 void MainWindow::closeEvent(QCloseEvent* event) {
     if (systemShutdownRequested_) {
         prepareForSystemShutdown();
@@ -412,4 +365,6 @@ void MainWindow::closeEvent(QCloseEvent* event) {
         return;
     }
     closeCoordinator_.handleClose(event);
+    // 退出由主窗口决定，不能等待桌宠等独立窗口全部关闭。
+    if (event->isAccepted()) quitApplication();
 }

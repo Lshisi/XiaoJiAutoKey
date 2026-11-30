@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "xiaoji.page.usage",
+  "name": "使用统计",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "minHostVersion": "1.1.9",
+  "author": "小叽官方",
+  "description": "记录连发与循环的有效使用时长，查看每日热力图和全年月度趋势，自动继承旧版历史。启用插件即开始统计，禁用插件时停止。",
+  "platforms": ["windows-x64"],
+  "permissions": ["ui.page", "runtime.background", "engine.read", "storage.own", "messaging.own", "log.write"],
+  "pages": [{"id": "main", "title": "使用统计", "file": "Main.qml", "icon": "bar-chart"}],
+  "background": {"file": "Background.qml", "mode": "enabled"},
+  "commands": [{"id": "snapshot", "title": "读取当前统计", "target": "background"}],
+  "resources": ["ui"]
+}

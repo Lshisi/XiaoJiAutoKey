@@ -30,12 +30,10 @@
 #include "coordinators/DriverSelfCheckCoordinator.h"
 #include "coordinators/OnboardingCoordinator.h"
 #include "coordinators/UpdateCoordinator.h"
-#include "coordinators/UsageStatisticsCoordinator.h"
 #include "services/AppPaths.h"
 #include "services/AutoStartService.h"
 #include "services/UpdateService.h"
 #include "services/PluginService.h"
-#include "widgets/StatusOverlayWindow.h"
 
 #include <QMainWindow>
 #include <QStringList>
@@ -67,8 +65,7 @@ protected:
 private:
     bool setupUi();
     void setupHooks();
-    void refreshStatusOverlay();
-    void openStatusOverlaySettings(bool macroPage);
+    void refreshPluginState();
     bool loadConfiguredDriver();
     void initializePlugins();
     void syncPluginInventory();
@@ -92,6 +89,7 @@ private:
     void finalizeDriverUninstall(DriverRemovalTarget target, bool succeeded);
     bool restartForDriverModeChange();
     bool restartApplication(const QString& reasonMessage);
+    void prepareForApplicationExit();
     void quitApplication();
     bool rebootComputer();
     void showDdUnavailableMessage();
@@ -147,7 +145,6 @@ private:
     DdRuntimeService ddRuntimeService_;
     XiaojiRuntimeService xiaojiRuntimeService_;
     SoundService soundService_;
-    StatusOverlayWindow statusOverlay_;
     DriverCoordinator driverCoordinator_;
     DriverSelfCheckCoordinator driverSelfCheckCoordinator_;
     SettingsCoordinator settingsCoordinator_;
@@ -160,7 +157,6 @@ private:
     PageRefreshCoordinator pageRefreshCoordinator_;
     CloseCoordinator closeCoordinator_;
     EngineStateCoordinator engineStateCoordinator_;
-    UsageStatisticsCoordinator usageStatisticsCoordinator_;
     UpdateService updateService_;
     UpdateCoordinator updateCoordinator_;
     QTimer runtimeVisualRefreshTimer_;
@@ -193,6 +189,7 @@ private:
     bool driverUninstallFailed_ = false;
     std::wstring driverStatusNote_;
     bool exitRequested_ = false;
+    bool applicationExitPrepared_ = false;
     bool systemShutdownRequested_ = false;
     bool systemShutdownSaveAttempted_ = false;
     // 剪贴板导入提示抑制记录（新内容在前，超出上限淘汰最旧的）。

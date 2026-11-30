@@ -5,7 +5,6 @@ import XiaoJi.UI
 ColumnLayout {
     id: root
     required property QtObject pluginApi
-    readonly property bool running: root.pluginApi.runtime.backgroundRunning === true
     readonly property var petWindow: {
         const windows = root.pluginApi.runtime.windows || []
         for (let i = 0; i < windows.length; ++i)
@@ -45,31 +44,10 @@ ColumnLayout {
             onToggled: root.pluginApi.configureWindow("pet", { clickThrough: checked })
         }
     }
-    RowLayout {
-        Layout.fillWidth: true
-        ActionButton {
-            text: root.petWindow.visible ? qsTr("隐藏桌宠") : qsTr("显示桌宠")
-            quiet: true
-            enabled: root.running
-            onClicked: {
-                if (root.petWindow.visible) root.pluginApi.hideWindow("pet")
-                else root.pluginApi.showWindow("pet")
-            }
-        }
-        ActionButton {
-            text: qsTr("找回桌宠")
-            quiet: true
-            enabled: root.running
-            onClicked: {
-                root.pluginApi.showWindow("pet")
-                root.pluginApi.configureWindow("pet", { resetPosition: true, clickThrough: false })
-            }
-        }
-    }
     QuietLabel {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.muted
-        text: qsTr("穿透后可从这里找回并恢复交互。开启一次后，下次随小叽恢复；关闭桌宠会取消自动恢复。")
+        text: qsTr("关闭鼠标穿透可恢复交互。开启桌宠后，下次随小叽恢复；关闭桌宠会取消自动恢复。")
     }
 }

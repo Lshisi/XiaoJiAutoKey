@@ -1,5 +1,6 @@
 #include "PreviewController.h"
 #include "ui/components/QmlIconProvider.h"
+#include "ui/components/PluginQml.h"
 #include <QUrl>
 #include <QTimer>
 
@@ -19,21 +20,48 @@ bool hasPreviewBuiltin(const QVariantList& plugins, const QString& excluded) {
 
 PreviewController::~PreviewController() {
     pluginCenter_.setPageContextProvider({});
+    pluginCenter_.setPanelContextProvider({});
+    petContext_.deactivate();
+    calendarContext_.deactivate();
+    usageContext_.deactivate();
+    overlayContext_.deactivate();
+    if (overlayRuntime_) {
+        disconnect(overlayRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);
+        overlayRuntime_->shutdown(QStringLiteral("exit")); overlayRuntime_.reset();
+    }
+    if (usageRuntime_) {
+        disconnect(usageRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);
+        usageRuntime_->shutdown(QStringLiteral("exit")); usageRuntime_.reset();
+    }
     if (petRuntime_) {
         disconnect(petRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);
         petRuntime_->shutdown(QStringLiteral("exit")); petRuntime_.reset();
     }
-    petContext_.deactivate();
-    calendarContext_.deactivate();
 }
 
 void PreviewController::initializePreviewPlugins(bool enabled) {
+    if (usageRuntime_) {
+        disconnect(usageRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);
+        usageRuntime_->shutdown(QStringLiteral("updated")); usageRuntime_.reset();
+    }
     previewPlugins_ = {
         QVariantMap{{"id", "xiaoji.driver.xiaoji"}, {"name", tr("小叽驱动")}, {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("默认输入驱动，支持键盘、鼠标与滚轮。")}, {"builtin", true}, {"official", true}, {"enabled", true}, {"hasDriver", true}, {"hasPage", false}, {"source", tr("内置")}, {"installationSource", tr("随程序提供（示例）")}, {"permissions", QStringList{"driver.provide", "device.identify"}}},
         QVariantMap{{"id", "xiaoji.driver.dd"}, {"name", tr("DD 驱动")}, {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("支持键盘、鼠标移动与滚轮输出。")}, {"builtin", true}, {"official", true}, {"enabled", true}, {"hasDriver", true}, {"hasPage", false}, {"source", tr("内置")}, {"installationSource", tr("随程序提供（示例）")}, {"permissions", QStringList{"driver.provide", "device.identify"}}}
     };
     calendarContext_.activate();
     calendarContext_.setSettings({{"demoData", enabled}});
+    previewPlugins_.append(QVariantMap{{"id", "xiaoji.page.overlay"}, {"name", tr("状态悬浮窗")},
+        {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("随程序提供，沿用显示到浮窗与设置入口，支持独立更新。")},
+        {"builtin", true}, {"official", true}, {"source", tr("随程序提供")}, {"enabled", true}, {"hasDriver", false}, {"hasPage", false},
+        {"hasBackground", true}, {"hasWindow", true}, {"backgroundMode", "enabled"},
+        {"permissions", QStringList{"runtime.background", "ui.window", "ui.panel", "engine.read", "engine.inspect", "settings.own"}}});
+    usageContext_.activate();
+    usageContext_.setMemoryData(QStringLiteral("usage"), {{"schemaVersion", 1}, {"legacyImportVersion", 1},
+        {"legacyDailyUsageMs", QVariantMap{}}, {"dailyUsageMs", QVariantMap{}}});
+    previewPlugins_.append(QVariantMap{{"id", "xiaoji.page.usage"}, {"name", tr("使用统计")},
+        {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("记录有效使用时长，查看每日热力图和全年月度趋势。")},
+        {"source", tr("官方")}, {"official", true}, {"enabled", true}, {"hasPage", true}, {"hasBackground", true},
+        {"backgroundMode", "enabled"}, {"permissions", QStringList{"ui.page", "runtime.background", "engine.read", "storage.own", "messaging.own", "log.write"}}});
     previewPlugins_.append(QVariantMap{{"id", "xiaoji.page.calendar"}, {"name", tr("活动日历")},
         {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("查看每日大战、战场、门派活动和本周安排。")},
         {"source", tr("官方")}, {"official", true}, {"enabled", true}, {"hasPage", true}, {"hasDriver", false},
@@ -55,7 +83,48 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
         {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"enabled", false}, {"source", tr("本地导入")},
         {"description", tr("作者文字由插件自行填写，显示名称不会授予官方身份。")}});
     syncPreviewPet();
+    syncPreviewUsage();
+    syncPreviewOverlay();
     refreshPreviewPlugins();
+}
+
+void PreviewController::syncPreviewUsage() {
+    bool enabled = false;
+    for (const auto& item : previewPlugins_) {
+        const auto row = item.toMap();
+        if (row.value("id").toString() == QStringLiteral("xiaoji.page.usage")) {
+            enabled = row.value("enabled").toBool() && row.value("installed", true).toBool();
+        }
+    }
+    if (!enabled) {
+        if (usageRuntime_) {
+            disconnect(usageRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);
+            usageRuntime_->shutdown(QStringLiteral("disabled")); usageRuntime_.reset();
+        }
+        usageContext_.deactivate();
+        return;
+    }
+    if (usageRuntime_) return;
+    usageContext_.activate();
+    Plugins::Manifest manifest;
+    QString error;
+    if (!Plugins::readManifest(QStringLiteral(":/plugin-examples/usage/plugin.json"), &manifest, &error)) {
+        usageContext_.setRuntime({{"status", "error"}, {"backgroundRunning", false}, {"error", error}});
+        return;
+    }
+    usageRuntime_ = std::make_unique<Plugins::PluginRuntime>(manifest, &usageContext_, QVariantMap{}, this);
+    connect(usageRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);
+    connect(usageRuntime_.get(), &Plugins::PluginRuntime::backgroundRequested, this, [this](bool running) {
+        handlePluginAction(QStringLiteral("background"), QStringLiteral("xiaoji.page.usage"), running);
+    });
+    connect(usageRuntime_.get(), &Plugins::PluginRuntime::backgroundFailed, this, [this](const QString&) {
+        for (auto& item : previewPlugins_) {
+            auto row = item.toMap();
+            if (row.value("id").toString() == QStringLiteral("xiaoji.page.usage")) { row.insert("backgroundEnabled", false); item = row; }
+        }
+        refreshPreviewPlugins();
+    });
+    QTimer::singleShot(0, usageRuntime_.get(), [this] { if (usageRuntime_) usageRuntime_->startBackground(QStringLiteral("enabled")); });
 }
 
 void PreviewController::syncPreviewPet() {
@@ -110,10 +179,47 @@ void PreviewController::refreshPluginRuntimeState() {
         {"repeatPaused", repeatPaused}, {"macroPaused", macroPaused}, {"gameGatePaused", false}};
     pluginContext_.setRuntimeState(state);
     petContext_.setRuntimeState(state);
+    usageContext_.setRuntimeState(state);
+    overlayContext_.setRuntimeState(state);
+    QVariantList bindings, held;
+    QVariantMap independent;
+    QString sequence;
+    for (const auto& value : keys_.model()->rows()) {
+        const auto row = value.toMap();
+        if (!row.value("enabled").toBool()) continue;
+        const auto text = row.value("keyText").toString();
+        const auto name = row.value("name").toString();
+        const QVariantMap binding{{"id", row.value("id").toString()}, {"keyId", row.value("id").toString()},
+            {"keyText", text}, {"label", name.isEmpty() ? text : tr("%1（%2）").arg(name, text)}, {"mode", row.value("mode")}};
+        bindings.append(binding);
+        if (repeatRunning && !repeatPaused && row.value("mode").toInt() == 1) held.append(binding);
+        if (repeatRunning && row.value("mode").toInt() == 2 && independent.isEmpty()) independent = binding;
+        if (repeatRunning && row.value("mode").toInt() == 3 && sequence.isEmpty()) sequence = row.value("id").toString();
+    }
+    QString stepLabel;
+    int stepIndex = -1;
+    const auto steps = macros_.model()->rows();
+    for (qsizetype index = 0; index < steps.size(); ++index) {
+        const auto step = steps[index].toMap();
+        if (!step.value("enabled").toBool()) continue;
+        stepIndex = static_cast<int>(index);
+        stepLabel = step.value("name").toString().isEmpty() ? step.value("keyText").toString()
+            : tr("%1（%2）").arg(step.value("name").toString(), step.value("keyText").toString());
+        break;
+    }
+    overlayContext_.setEngineDetails({{"repeat", QVariantMap{{"available", true}, {"enabled", repeat.value("profileEnabled")},
+        {"running", repeatRunning}, {"paused", repeatPaused}, {"holdPriorityActive", false}, {"hotkey", repeat.value("hotkey")},
+        {"sequenceHotkey", repeat.value("hasSequenceKey").toBool() ? repeat.value("sequenceKey") : QVariant()},
+        {"pauseKeys", repeat.value("pauseKeys").toStringList()}, {"bindings", bindings}, {"holdKeys", held},
+        {"independentKey", independent}, {"sequenceTaskId", sequence}}},
+        {"macro", QVariantMap{{"available", true}, {"enabled", macro.value("profileEnabled")}, {"running", macroRunning},
+            {"paused", macroPaused}, {"hotkey", macro.value("hotkey")}, {"triggerMode", macro.value("triggerMode")},
+            {"loopCount", macro.value("loopCount")}, {"pauseKeys", macro.value("pauseKeys").toStringList()},
+            {"currentStep", stepIndex}, {"currentStepLabel", stepLabel}}}});
 }
 
 void PreviewController::refreshPreviewPlugins() {
-    QVariantList pages, providers, installedPlugins, builtinPlugins;
+    QVariantList pages, panels, providers, installedPlugins, builtinPlugins;
     const QStringList ids{QStringLiteral("xiaoji.driver.xiaoji"), QStringLiteral("xiaoji.driver.dd"), QStringLiteral("xiaoji.driver.usb")};
     bool selectedAvailable = false;
     for (const auto& item : previewPlugins_) {
@@ -132,6 +238,8 @@ void PreviewController::refreshPreviewPlugins() {
         auto row = value.toMap();
         const bool calendar = row.value("id").toString() == QStringLiteral("xiaoji.page.calendar");
         const bool pet = row.value("id").toString() == QStringLiteral("xiaoji.pet.xiaoji");
+        const bool usage = row.value("id").toString() == QStringLiteral("xiaoji.page.usage");
+        const bool overlay = row.value("id").toString() == QStringLiteral("xiaoji.page.overlay");
         const bool installed = row.value("installed", true).toBool();
         row.insert("installed", installed);
         if (!installed) row.insert("enabled", false);
@@ -151,23 +259,30 @@ void PreviewController::refreshPreviewPlugins() {
         else if (row.value("source").toString() == tr("官方") || row.value("source").toString() == tr("社区")
             || row.value("source").toString() == tr("随程序提供")) row.insert("source", tr("插件中心"));
         if (bundled || row.value("integrityError").toBool()) row.insert("reviewed", false);
-        row.insert("minHostVersion", calendar || pet ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
-        row.insert("latestVersion", calendar || pet ? QStringLiteral("1.0.0") : QStringLiteral("1.0.1"));
+        row.insert("minHostVersion", calendar || pet || usage || overlay ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
+        row.insert("latestVersion", calendar || pet || usage ? QStringLiteral("1.0.0") : QStringLiteral("1.0.1"));
         row.insert("latestReviewed", false);
         if (row.value("builtin").toBool()) {
-            row.insert("bundledVersion", QStringLiteral("1.0.0"));
-            row.insert("canRestoreBundled", !row.value("pending").toBool() && (!installed || row.value("version").toString() != QStringLiteral("1.0.0")));
             row.insert("updateAvailable", installed && demoData_ && !row.value("pending").toBool() && row.value("version").toString() != QStringLiteral("1.0.1"));
         }
         if (row.value("updateAvailable").toBool()) row.insert("notes", tr("示例更新：优化连接状态。目标版本未审核，可自行选择是否更新。"));
         row.insert("currentDriver", row.value("id").toString() == ids[static_cast<int>(driverMode_)]);
-        const bool lastBuiltin = row.value("builtin").toBool() && !hasPreviewBuiltin(previewPlugins_, row.value("id").toString());
+        const bool lastBuiltin = row.value("builtin").toBool() && row.value("hasDriver").toBool() && !hasPreviewBuiltin(previewPlugins_, row.value("id").toString());
         row.insert("canDisable", installed && !lastBuiltin);
         row.insert("canRemove", installed && !lastBuiltin);
         row.insert("canEnable", !row.value("removalPendingRestart").toBool());
         row.insert("disableReason", installed && lastBuiltin ? tr("至少保留一个可用的内置驱动，请先安装并启用另一种内置驱动。") : QString());
         row.insert("hasSystemDriverUninstall", row.value("id").toString() == ids[0] || row.value("id").toString() == ids[1]);
-        if (pet && petRuntime_) {
+        if (overlay) {
+            row.insert("hasPanel", true);
+            const auto runtime = overlayRuntime_ ? overlayRuntime_->presentation() : overlayContext_.runtime();
+            row.insert("runtimeStatus", runtime.value("status", "stopped")); row.insert("backgroundRunning", runtime.value("backgroundRunning", false));
+            row.insert("runtimeError", runtime.value("error")); row.insert("windows", runtime.value("windows"));
+        } else if (usage) {
+            const auto runtime = usageRuntime_ ? usageRuntime_->presentation() : usageContext_.runtime();
+            row.insert("runtimeStatus", runtime.value("status", "stopped")); row.insert("backgroundRunning", runtime.value("backgroundRunning", false));
+            row.insert("runtimeError", runtime.value("error")); row.insert("commands", runtime.value("commands"));
+        } else if (pet && petRuntime_) {
             const auto runtime = petRuntime_->presentation();
             row.insert("runtimeStatus", runtime.value("status")); row.insert("backgroundRunning", runtime.value("backgroundRunning"));
             row.insert("runtimeError", runtime.value("error")); row.insert("windows", runtime.value("windows")); row.insert("commands", runtime.value("commands"));
@@ -179,18 +294,41 @@ void PreviewController::refreshPreviewPlugins() {
         if (row.value("builtin").toBool()) builtinPlugins.append(row);
         if (installed) installedPlugins.append(row);
         if (!installed || !row.value("enabled").toBool() || row.value("blocked").toBool() || row.value("newInstall").toBool()) continue;
+        if (overlay) {
+            Plugins::Manifest manifest;
+            QString error;
+            if (Plugins::readManifest(QStringLiteral(":/plugin-examples/overlay/plugin.json"), &manifest, &error))
+                for (const auto& panel : manifest.panels) panels.append(QVariantMap{{"id", manifest.providerId(panel.id)},
+                    {"pluginId", manifest.id}, {"pluginName", manifest.name}, {"slot", panel.slot}, {"order", panel.order}, {"source", Plugins::qmlSource(manifest, panel.file)}});
+        }
         if (row.value("hasPage").toBool()) {
             pages.append(QVariantMap{{"id", QStringLiteral("plugin:") + row.value("id").toString() + (pet ? QStringLiteral("/settings") : QStringLiteral("/main"))},
-                {"pluginId", row.value("id")}, {"title", calendar ? tr("活动日历") : pet ? tr("江湖桌宠") : tr("运行面板")},
-                {"icon", QmlIconProvider::pageIconName(calendar ? QStringLiteral(":/plugin-examples/calendar/icons/calendar.svg")
+                {"pluginId", row.value("id")}, {"title", usage ? tr("使用统计") : calendar ? tr("活动日历") : pet ? tr("江湖桌宠") : tr("运行面板")},
+                {"icon", usage ? QStringLiteral("bar-chart") : QmlIconProvider::pageIconName(calendar ? QStringLiteral(":/plugin-examples/calendar/icons/calendar.svg")
                     : pet ? QStringLiteral(":/plugin-examples/xiaoji-pet/icons/pet.svg")
                     : QStringLiteral(":/plugin-examples/status/icons/status.svg"))},
-                {"source", QUrl(calendar ? QStringLiteral("qrc:/plugin-examples/CalendarPreview.qml")
+                {"source", QUrl(usage ? QStringLiteral("qrc:/plugin-examples/usage/Main.qml") : calendar ? QStringLiteral("qrc:/plugin-examples/CalendarPreview.qml")
                     : pet ? QStringLiteral("qrc:/plugin-examples/xiaoji-pet/Main.qml") : QStringLiteral("qrc:/plugin-examples/status/Main.qml"))}});
         }
         if (row.value("hasDriver").toBool()) providers.append(QVariantMap{{"id", row.value("id").toString() + QStringLiteral("/default")}, {"name", row.value("name")}});
     }
     QVariantList discover{
+        QVariantMap{{"id", "xiaoji.driver.xiaoji"}, {"name", tr("小叽驱动")}, {"author", tr("小叽官方")},
+            {"version", "1.0.1"}, {"description", tr("内置驱动的独立发行版本，可从发现安装或更新。")},
+            {"builtin", true}, {"official", true}, {"hasDriver", true}, {"compatible", true}, {"source", tr("官方")}},
+        QVariantMap{{"id", "xiaoji.driver.dd"}, {"name", tr("DD 驱动")}, {"author", tr("小叽官方")},
+            {"version", "1.0.1"}, {"description", tr("内置驱动的独立发行版本，可从发现安装或更新。")},
+            {"builtin", true}, {"official", true}, {"hasDriver", true}, {"compatible", true}, {"source", tr("官方")}},
+        QVariantMap{{"id", "xiaoji.page.overlay"}, {"name", tr("状态悬浮窗")}, {"author", tr("小叽官方")},
+            {"version", "1.0.1"}, {"description", tr("随程序提供，也可独立安装和更新。沿用显示到浮窗与设置入口。")},
+            {"builtin", true}, {"official", true}, {"hasDriver", false}, {"hasPage", false}, {"hasBackground", true}, {"hasWindow", true},
+            {"backgroundMode", "enabled"}, {"compatible", true}, {"source", tr("官方")},
+            {"permissions", QStringList{"runtime.background", "ui.window", "ui.panel", "engine.read", "engine.inspect", "settings.own"}}},
+        QVariantMap{{"id", "xiaoji.page.usage"}, {"name", tr("使用统计")}, {"author", tr("小叽官方")},
+            {"version", "1.0.0"}, {"description", tr("启用插件即累计有效使用时长，并自动继承旧版历史。")},
+            {"backgroundMode", "enabled"},
+            {"official", true}, {"hasPage", true}, {"hasBackground", true}, {"compatible", true}, {"reviewed", false},
+            {"source", tr("官方")}, {"permissions", QStringList{"ui.page", "runtime.background", "engine.read", "storage.own", "messaging.own", "log.write"}}},
         QVariantMap{{"id", "xiaoji.driver.usb"}, {"name", tr("USB 驱动")}, {"author", tr("小叽官方")},
             {"version", "1.0.0"}, {"description", tr("按需下载，通过 CH552 USB 设备输出。")}, {"official", true},
             {"hasDriver", true}, {"compatible", true}, {"reviewed", false}, {"source", tr("官方")}},
@@ -203,7 +341,18 @@ void PreviewController::refreshPreviewPlugins() {
         for (const auto& plugin : previewPlugins_)
             if (plugin.toMap().value("id") == row.value("id") && plugin.toMap().value("installed", true).toBool()) installed = true;
         row.insert("installed", installed);
-        row.insert("minHostVersion", QStringLiteral("1.1.8"));
+        row.insert("updateAvailable", false);
+        row.insert("latestVersion", row.value("version"));
+        for (const auto& plugin : previewPlugins_) {
+            const auto current = plugin.toMap();
+            if (current.value("id") != row.value("id") || !installed) continue;
+            row.insert("installedVersion", current.value("version"));
+            row.insert("pending", current.value("pending"));
+            row.insert("updateAvailable", !current.value("pending").toBool()
+                && Plugins::compareVersions(row.value("version").toString(), current.value("version").toString()) > 0);
+            break;
+        }
+        row.insert("minHostVersion", row.value("id").toString() == QStringLiteral("xiaoji.page.usage") || row.value("id").toString() == QStringLiteral("xiaoji.page.overlay") ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
         row.insert("publisherVerified", true);
         row.insert("bundled", false);
         row.insert("source", tr("插件中心"));
@@ -214,7 +363,7 @@ void PreviewController::refreshPreviewPlugins() {
         item = row;
     }
     pluginCenter_.setRegistryConfigured(true);
-    pluginCenter_.setSnapshot(installedPlugins, demoData_ ? discover : QVariantList{}, pages, builtinPlugins);
+    pluginCenter_.setSnapshot(installedPlugins, demoData_ ? discover : QVariantList{}, pages, builtinPlugins, panels);
     driverPage_.setProviders(providers, ids[static_cast<int>(driverMode_)] + QStringLiteral("/default"));
     refreshDriver();
     pluginContext_.activate();
@@ -252,6 +401,9 @@ void PreviewController::handlePluginAction(const QString& action, const QString&
             refreshPreviewPlugins();
             pluginCenter_.setCatalogRefreshState(false);
         });
+        return;
+    }
+    if (id == QStringLiteral("xiaoji.page.usage") && usageRuntime_ && action == QStringLiteral("background")) {
         return;
     }
     if (id == QStringLiteral("xiaoji.pet.xiaoji") && petRuntime_) {
@@ -296,7 +448,7 @@ void PreviewController::handlePluginAction(const QString& action, const QString&
                     for (qsizetype i = previewPlugins_.size(); i > 0; --i) {
                         auto row = previewPlugins_[i - 1].toMap();
                         if (row.value("id").toString() != id) continue;
-                        if (row.value("builtin").toBool() && !hasPreviewBuiltin(previewPlugins_, id)) {
+                        if (row.value("builtin").toBool() && row.value("hasDriver").toBool() && !hasPreviewBuiltin(previewPlugins_, id)) {
                             pluginCenter_.setStatus(tr("至少保留一个可用的内置驱动。")); return;
                         }
                         if (fields.value("optionChecked").toBool()) {
@@ -308,7 +460,7 @@ void PreviewController::handlePluginAction(const QString& action, const QString&
                             previewPlugins_[i - 1] = row;
                         } else previewPlugins_.removeAt(i - 1);
                     }
-                    syncPreviewPet(); refreshPreviewPlugins();
+                    syncPreviewPet(); syncPreviewUsage(); syncPreviewOverlay(); refreshPreviewPlugins();
                     pluginCenter_.setStatus(tr("示例插件已卸载，仅修改内存数据。"));
                 }, 430, true);
             return;
@@ -322,16 +474,6 @@ void PreviewController::handlePluginAction(const QString& action, const QString&
                 refreshPreviewPlugins();
             }, 420, true);
         return;
-    } else if (action == QStringLiteral("restore-bundled")) {
-        for (auto& item : previewPlugins_) {
-            auto row = item.toMap();
-            if (row.value("id").toString() != id || !row.value("canRestoreBundled").toBool()) continue;
-            if (!row.value("installed", true).toBool()) {
-                row.insert("installed", true); row.insert("enabled", true); row.insert("newInstall", true);
-            }
-            row.insert("pending", true); row.insert("pendingVersion", row.value("bundledVersion")); item = row;
-        }
-        pluginCenter_.setStatus(tr("已准备恢复示例随包版本，仅在内存中演示待重启状态。"));
     } else if (action == QStringLiteral("restart")) {
         for (auto& item : previewPlugins_) { auto row = item.toMap(); if (row.value("pending").toBool()) { row.insert("pending", false); row.insert("newInstall", false); row.insert("version", row.value("pendingVersion")); } item = row; }
         pluginCenter_.setStatus(tr("示例更新已应用，没有启动或重启真实程序。"));
@@ -356,11 +498,14 @@ void PreviewController::handlePluginAction(const QString& action, const QString&
         }
         const auto pluginId = action == QStringLiteral("import") ? QStringLiteral("example.status-page") : id;
         bool present = false;
-        for (const auto& item : previewPlugins_) if (item.toMap().value("id").toString() == pluginId) present = true;
+        for (const auto& item : previewPlugins_) if (item.toMap().value("id").toString() == pluginId && item.toMap().value("installed", true).toBool()) present = true;
         if (!present && action == QStringLiteral("install")) {
+            for (qsizetype index = previewPlugins_.size(); index > 0; --index)
+                if (previewPlugins_[index - 1].toMap().value("id").toString() == pluginId) previewPlugins_.removeAt(index - 1);
             for (const auto& item : pluginCenter_.state().value("discover").toList()) {
                 auto row = item.toMap();
                 if (row.value("id").toString() != pluginId) continue;
+                row.insert("installed", true);
                 row.insert("enabled", true);
                 row.insert("pending", row.value("hasDriver").toBool());
                 row.insert("newInstall", row.value("hasDriver").toBool());
@@ -374,5 +519,7 @@ void PreviewController::handlePluginAction(const QString& action, const QString&
         pluginCenter_.setStatus(tr("仅导入或安装内存中的示例插件，不读取文件或联网。"));
     } else pluginCenter_.setStatus(tr("此处仅展示插件中心的示例状态，不执行联网或驱动操作。"));
     syncPreviewPet();
+    syncPreviewUsage();
+    syncPreviewOverlay();
     refreshPreviewPlugins();
 }

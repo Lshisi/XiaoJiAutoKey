@@ -12,7 +12,6 @@ public:
     void reset(bool demo) { model_.reset(demo); }
 
 signals:
-    void overlaySettingsRequested();
     void soundSettingsRequested();
     void aboutRequested();
 

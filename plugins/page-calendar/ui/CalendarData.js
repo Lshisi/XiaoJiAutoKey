@@ -40,8 +40,9 @@ function weekStart(date) {
 
 function monthCells(month, today, selected, minimum, maximum) {
     var first = weekStart(month)
+    var count = Math.ceil(offset(first, addMonths(month, 1)) / 7) * 7
     var result = []
-    for (var index = 0; index < 42; ++index) {
+    for (var index = 0; index < count; ++index) {
         var date = addDays(first, index)
         result.push({ date: date, day: Number(date.slice(8)), inMonth: date.slice(0, 7) === month.slice(0, 7),
             inRange: date >= minimum && date <= maximum, today: date === today, selected: date === selected })

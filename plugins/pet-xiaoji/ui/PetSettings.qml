@@ -6,57 +6,45 @@ ColumnLayout {
     id: root
     required property QtObject pluginApi
     spacing: 12
-    PetSkin { id: skin; requestedId: root.pluginApi.settings.skinId || "cangjian" }
     RowLayout {
         Layout.fillWidth: true
-        QuietLabel { text: qsTr("桌宠皮肤"); Layout.fillWidth: true }
-        QuietCombo {
-            Layout.preferredWidth: 160
-            model: skin.available
-            textRole: "name"
-            enabled: root.pluginApi.settings.followFaction !== true
-            currentIndex: {
-                for (let i = 0; i < skin.available.length; ++i)
-                    if (skin.available[i].id === skin.current.id) return i
-                return 0
-            }
-            Accessible.name: qsTr("桌宠皮肤")
-            onActivated: root.pluginApi.saveSetting("skinId", skin.available[currentIndex].id)
-        }
+        QuietLabel { text: qsTr("当前角色"); Layout.fillWidth: true }
+        QuietLabel { text: qsTr("纯阳小叽") }
     }
     RowLayout {
         Layout.fillWidth: true
-        QuietLabel { text: qsTr("跟随主界面门派"); Layout.fillWidth: true }
+        QuietLabel { text: qsTr("跟随日常打字"); Layout.fillWidth: true }
         QuietSwitch {
-            checked: root.pluginApi.settings.followFaction === true
-            Accessible.name: qsTr("跟随主界面门派")
-            onToggled: root.pluginApi.saveSetting("followFaction", checked)
+            checked: root.pluginApi.settings.observeTyping !== false
+            Accessible.name: qsTr("跟随日常打字")
+            onToggled: root.pluginApi.saveSetting("observeTyping", checked)
         }
     }
     QuietLabel {
         Layout.fillWidth: true
-        text: qsTr("21 个门派各有自己的小叽；跟随主界面门派时随主题切换。")
-        color: Theme.muted
-        wrapMode: Text.WordWrap
-    }
-    QuietLabel {
-        Layout.fillWidth: true
-        text: skin.fallback ? qsTr("当前门派没有对应形象，先由藏剑小叽陪伴。") : ""
+        text: qsTr("随键盘和鼠标活动互动；识别到密码输入框时隐藏键位反馈。输入活动不保存。")
         color: Theme.muted
         wrapMode: Text.WordWrap
     }
     RowLayout {
         Layout.fillWidth: true
-        QuietLabel { text: qsTr("跟随运行状态练功"); Layout.fillWidth: true }
+        QuietLabel { text: qsTr("跟随连发与循环输出"); Layout.fillWidth: true }
         QuietSwitch {
             checked: root.pluginApi.settings.linkRunning !== false
-            Accessible.name: qsTr("跟随运行状态练功")
+            Accessible.name: qsTr("跟随连发与循环输出")
             onToggled: root.pluginApi.saveSetting("linkRunning", checked)
         }
     }
     QuietLabel {
         Layout.fillWidth: true
-        text: qsTr("连发或循环运行时练剑，暂停时驻剑，全部停止后收工。关闭联动不影响闲时的小动作和打盹。")
+        text: qsTr("实际输出的键位会亮起，双手跟随敲击；暂停或等待游戏时停止输出反馈。键盘配色跟随主程序当前门派。")
+        color: Theme.muted
+        wrapMode: Text.WordWrap
+    }
+    QuietLabel {
+        Layout.fillWidth: true
+        visible: text.length > 0
+        text: root.pluginApi.inputActivity.error || ""
         color: Theme.muted
         wrapMode: Text.WordWrap
     }

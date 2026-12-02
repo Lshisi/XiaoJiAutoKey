@@ -4,6 +4,10 @@ import "ui" as Pet
 QtObject {
     id: root
     required property QtObject pluginApi
+    function syncInputSources() {
+        root.pluginApi.setInputActivitySources(root.pluginApi.settings.observeTyping !== false, root.pluginApi.settings.linkRunning !== false)
+    }
+    Component.onCompleted: root.syncInputSources()
     property Pet.PetController controller: Pet.PetController {
         id: controller
         pluginApi: root.pluginApi
@@ -11,8 +15,10 @@ QtObject {
     }
     property Connections bridge: Connections {
         target: root.pluginApi
+        function onSettingsChanged() { root.syncInputSources() }
         function onLifecycleEvent(phase, reason) {
             if (phase !== "started") return
+            root.syncInputSources()
             root.pluginApi.showWindow("pet")
             root.pluginApi.publish("pet.state", root.controller.snapshot())
         }
@@ -22,7 +28,8 @@ QtObject {
                 root.pluginApi.reply(requestId, false, {}, qsTr("桌宠不认识这个动作。"))
                 return
             }
-            if (action === "pet") root.controller.pet()
+            if (action === "activity") root.controller.activity()
+            else if (action === "pet") root.controller.pet()
             else if (action === "drag" && typeof payload.active === "boolean") root.controller.drag(payload.active)
             else if (action === "finished" && typeof payload.name === "string"
                      && Number.isInteger(payload.interactionId)) root.controller.finish(payload.name, payload.interactionId)

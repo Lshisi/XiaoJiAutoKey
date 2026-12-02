@@ -13,7 +13,7 @@ QtObject {
     property double nextAmbient: 0
     property string lastAmbient: ""
     property string lastMode: "idle"
-    readonly property var ambientActions: ["listen", "ruffle", "hop", "look", "stretch", "blink", "sword", "waving"]
+    readonly property var ambientActions: ["listen", "ruffle", "hop", "look", "stretch", "blink", "waving"]
     property var remainingAmbient: []
     property bool yawned: false
     readonly property bool linked: root.pluginApi.settings.linkRunning !== false
@@ -35,10 +35,9 @@ QtObject {
     }
     readonly property string action: root.dragging ? "drag" : root.gesture.length ? root.gesture
         : root.workMode === "waiting" ? "waiting" : root.workMode === "rest" ? "rest"
-        : root.workMode !== "idle" ? "practice" : root.sleeping ? "sleep" : "idle"
+        : root.workMode !== "idle" ? "typing" : root.sleeping ? "sleep" : "idle"
     readonly property string statusText: root.dragging ? qsTr("被拎起来啦")
         : root.gesture === "pet" ? qsTr("摸摸头，开心叽")
-        : root.gesture === "ready" ? qsTr("活动一下，准备练功")
         : root.gesture === "waving" ? qsTr("跟你打个招呼")
         : root.gesture === "land" ? qsTr("站稳啦")
         : root.gesture === "finish" ? qsTr("今天也辛苦啦，收工！")
@@ -47,7 +46,6 @@ QtObject {
         : root.gesture === "ruffle" ? qsTr("抖抖羽毛")
         : root.gesture === "hop" ? qsTr("收起翅膀，轻轻一跳")
         : root.gesture === "blink" ? qsTr("眨眨眼，陪你待着")
-        : root.gesture === "sword" ? qsTr("闲来练一招")
         : root.gesture === "stretch" ? qsTr("伸个懒腰")
         : root.gesture === "yawn" ? qsTr("有点困了")
         : root.gesture === "wake" ? qsTr("醒来陪你啦")
@@ -55,15 +53,15 @@ QtObject {
         : root.workMode === "rest" ? qsTr("已暂停，陪你歇一会儿")
         : root.workMode === "duet" ? (root.pluginApi.state.repeatPaused ? qsTr("连发部分暂停，循环继续") : qsTr("连发和循环一起进行中"))
         : root.workMode === "repeat" ? (root.pluginApi.state.macroPaused ? qsTr("连发中，循环已暂停")
-            : root.pluginApi.state.repeatPaused ? qsTr("连发部分暂停，仍有长按项活动") : qsTr("连发中，陪你练剑"))
-        : root.workMode === "macro" ? (root.pluginApi.state.repeatPaused ? qsTr("循环中，连发已暂停") : qsTr("循环中，陪你练剑"))
+            : root.pluginApi.state.repeatPaused ? qsTr("连发部分暂停，仍有长按项活动") : qsTr("连发中，陪你敲键盘"))
+        : root.workMode === "macro" ? (root.pluginApi.state.repeatPaused ? qsTr("循环中，连发已暂停") : qsTr("循环中，陪你敲键盘"))
         : root.sleeping ? qsTr("小憩一会儿") : qsTr("陪你待着")
     readonly property bool resting: root.live && root.workMode === "idle"
         && !root.dragging && !root.sleeping
     signal changed()
 
     function snapshot() {
-        return { action: root.action, interactionId: root.interactionId, statusText: root.statusText }
+        return { action: root.action, interactionId: root.interactionId, statusText: root.statusText, mode: root.workMode }
     }
     function resetIdle() {
         root.idleSince = Date.now()
@@ -82,6 +80,25 @@ QtObject {
             root.finishPending = false
             root.play("finish")
         } else root.gesture = ""
+    }
+    function noteInput() {
+        if (!root.live) return
+        const frame = root.pluginApi.inputActivity
+        const physical = root.pluginApi.settings.observeTyping !== false
+        const output = root.linked
+        const keys = frame.keys || []
+        const busy = keys.some(key => (physical && (key.physicalDown || key.physicalHits > 0))
+            || (output && (key.outputDown || key.outputHits > 0)))
+        if (!busy && !((physical || output) && frame.wheel) && !(physical && frame.physicalActivity) && !(output && frame.outputActivity)) return
+        root.activity()
+    }
+    function activity() {
+        const wasSleeping = root.sleeping
+        root.resetIdle()
+        root.sleeping = false
+        if (wasSleeping) root.play("wake", false)
+        else if (root.ambientActions.indexOf(root.gesture) >= 0 || root.gesture === "yawn")
+            root.gesture = ""
     }
     function pet() {
         if (!root.dragging) root.play(root.sleeping ? "wake" : "pet")
@@ -108,6 +125,7 @@ QtObject {
         return chosen
     }
     function idleTick() {
+        root.noteInput()
         if (root.gesture.length) return
         const now = Date.now()
         const elapsed = now - root.idleSince
@@ -126,20 +144,17 @@ QtObject {
     onEngineModeChanged: {
         if (!root.initialized || !root.linked) { root.lastMode = root.engineMode; return }
         const wasSleeping = root.sleeping
-        const wasIdle = root.lastMode === "idle"
         root.lastMode = root.engineMode
         root.sleeping = false
         root.resetIdle()
         root.finishPending = false
         if (root.engineMode === "idle") {
-            if (root.gesture === "ready") root.gesture = ""
             if (root.windowVisible && !root.dragging) {
                 if (!root.gesture.length) root.play("finish")
                 else root.finishPending = root.gesture !== "finish"
             }
         } else if (root.windowVisible && !root.dragging) {
             if (wasSleeping) root.play("wake")
-            else if (wasIdle && root.engineMode !== "rest" && root.engineMode !== "waiting") root.play("ready")
         }
     }
     onLinkedChanged: {
@@ -173,6 +188,10 @@ QtObject {
         root.resetIdle()
         root.lastMode = root.engineMode
         root.initialized = true
+    }
+    property Connections inputBridge: Connections {
+        target: root.pluginApi
+        function onInputActivityChanged() { root.noteInput() }
     }
     property Timer idleClock: Timer {
         interval: 1000

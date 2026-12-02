@@ -1,0 +1,68 @@
+.pragma library
+.import "KeyboardLayout.js" as Board
+
+// KuroCat keyboard geometry; the palette is rebuilt only when the host theme changes.
+function mix(a, b, amount) {
+    var result = "#"
+    for (var i = 1; i < 7; i += 2) {
+        var value = Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - amount)
+            + parseInt(b.slice(i, i + 2), 16) * amount)
+        var digits = value.toString(16)
+        result += digits.length === 1 ? "0" + digits : digits
+    }
+    return result
+}
+
+function palette(accent, pressed, foreground) {
+    accent = String(accent)
+    return {
+        top: mix("#f8f8f5", accent, 0.04), side: mix("#d0d2cc", accent, 0.08),
+        modifierTop: mix("#efefeb", accent, 0.10), modifierSide: mix("#c7c9c3", accent, 0.14),
+        accentTop: accent, accentSide: String(pressed), accentInk: String(foreground),
+        pressedTop: mix(accent, "#ffffff", 0.60), pressedSide: accent, pressedInk: "#17282d",
+        plate: mix("#d4d6d1", accent, 0.12), shell: mix("#24262c", accent, 0.28),
+        rim: mix("#191a1e", accent, 0.18), outline: mix("#363840", accent, 0.24), ink: "#2c2f36"
+    }
+}
+
+function keyColors(key, colors, pressed) {
+    if (pressed) return { top: colors.pressedTop, side: colors.pressedSide, ink: colors.pressedInk }
+    return {
+        top: key.accent === "accent" ? colors.accentTop : key.accent === "mod" ? colors.modifierTop : colors.top,
+        side: key.accent === "accent" ? colors.accentSide : key.accent === "mod" ? colors.modifierSide : colors.side,
+        ink: key.accent === "accent" ? colors.accentInk : colors.ink
+    }
+}
+
+function roundRect(x, y, width, height, fill) {
+    return '<rect x="' + x + '" y="' + y + '" width="' + width + '" height="' + height + '" rx="1.8" fill="' + fill + '"/>'
+}
+
+function keyboard(colors, keyPoses, interactive) {
+    var deck = Board.deck
+    var shapes = [
+        '<path fill="' + colors.rim + '" d="' + Board.trapezoid(deck.topHalf, deck.bottomHalf, -44.5, 53.5, 6.5) + '"/>',
+        '<path fill="' + colors.shell + '" stroke="' + colors.outline + '" stroke-width="1.1" d="' + Board.trapezoid(deck.topHalf, deck.bottomHalf, -48, 48, 6.5) + '"/>',
+        '<path fill="' + colors.plate + '" d="' + Board.trapezoid(deck.topHalf - 5, deck.bottomHalf - 5, -44, 44, 3.5) + '"/>'
+    ]
+    for (var i = 0; i < Board.keys.length; ++i) {
+        var key = Board.keys[i], g = key.geometry, depth = keyPoses ? keyPoses[i].depth : 0
+        var paint = keyColors(key, colors, depth > .14)
+        shapes.push('<g transform="translate(' + g.x + ' ' + g.y + ')"' + (interactive ? ' data-cap="' + i + '"' : '')
+            + '><g transform="translate(0 ' + depth * 2 + ')">')
+        shapes.push(roundRect(0, 1.4, g.width, g.height, paint.side))
+        shapes.push(roundRect(0, 0, g.width, g.height - 0.9, paint.top))
+        if (g.legend) {
+            var legend = g.legend.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+            shapes.push('<text transform="translate(' + g.width / 2 + ' ' + (g.height - 0.9) / 2
+                + ') rotate(180)" font-family="Segoe UI, sans-serif" font-size="' + g.fontSize
+                + '" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="' + paint.ink + '">' + legend + '</text>')
+        }
+        shapes.push('</g></g>')
+    }
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="904" height="272" viewBox="-226 -68 452 136"><title>KuroCat 108-key keyboard · MIT</title>' + shapes.join("") + '</svg>'
+}
+
+function source(colors) {
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(keyboard(colors))
+}

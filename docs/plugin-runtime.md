@@ -133,6 +133,18 @@ QML 后台在 GUI 线程运行，适合状态、短任务和普通定时器，�
 
 声明 `engine.inspect` 的 QML 插件可读取 `engineDetails`，通过 `engineDetailsChanged` 观察当前连发配置与当前所选循环的只读快照。`repeat` 包含可用／启用、运行／暂停、按压优先、已启用绑定、活动独立键、按压键、切换项与快捷键；`macro` 包含运行、暂停、触发方式、循环次数和当前步骤文字。它不提供完整配置写入、原始输入流或按键输出接口；基础 `engine.read` 的汇总状态保持不变。
 
+## 只读输入活动
+
+`input.observe` 为桌宠等可见反馈窗口提供 `pluginApi.inputActivity` 和 `inputActivityChanged`。后台调用 `setInputActivitySources(physical, output)` 声明两路订阅；默认均关闭，后台停止后清除选择。只有后台运行、窗口可见、API 有效且系统未休眠时推送，恢复后重新提供当前状态；不采集输入文本或历史，不允许借此发键。
+
+宿主每 16ms 聚合当前帧；`keys` 各项包含 `code`、`mouse`、`physicalDown`、`outputDown`、`physicalHits`、`outputHits`。Windows VK 为键位，物理数字小键盘回车观察码为 `0x10d`；鼠标按钮沿用 VK。按住状态为当前状态，Hits 为该显示帧内按下脉冲；不能按一条消息回放一次动作。`sequence` 标识带活动的显示帧，避免同键连续短按被相等快照合并。
+
+另含 `wheel`、`cursorX`／`cursorY`（全局逻辑坐标）、`physicalActivity`／`outputActivity`、`pointerMoved`（工具指针活动）、`privacy`、`available`、`error`。宿主在分发前移除未订阅来源的状态、脉冲和指针；两路均关闭时停止帧采样与隐私探测。宿主既有输入通道仅保留当前按住状态以支持再次显示时同步，不累积未订阅期间的脉冲；事件不能进入配置、日志或插件数据文件。
+
+物理键沿用现有自身注入过滤；工具输出从驱动路由仲裁后实际成功发送的位置取得，跳过、重复持有和临时修饰键隔离不伪造敲击。观察通道使用原子状态和当前帧累积，不在输入线程做 QML、I/O 或等待界面。
+
+Windows 密码框由后台 UI Automation `IsPassword` 与 Edit `ES_PASSWORD` 判断。隐私状态未就绪时不提供键位；密码状态只保留匿名活动，清除键位和滚轮。识别范围不等同于所有自绘密码框。探测线程受订阅与宿主生命周期控制，退出时等待结束；状态不影响原有引擎执行。
+
 ## 原生后台与命令
 
 `api.h` 在 ABI 1.0 结构末尾增加可选成员，原前缀和 ABI 常量不变。宿主接受旧结构前缀；插件通过 `XJ_HAS_FIELD` 检查宿主大小再使用新回调。

@@ -1,4 +1,5 @@
 import QtQuick
+import "ChunyangData.js" as Art
 
 QtObject {
     id: root
@@ -13,4 +14,6 @@ QtObject {
         return legacy >= 0 ? legacy : 1
     }
     readonly property int size: root.sizes[root.selectedIndex]
+    readonly property int sceneWidth: [324, 405, 486][root.selectedIndex]
+    readonly property int sceneHeight: Math.round(root.sceneWidth * Art.scene.height / Art.scene.width)
 }

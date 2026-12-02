@@ -47,6 +47,7 @@
 | `ui.notify` | 运行中的插件后台可以请求系统托盘通知 |
 | `ui.panel` | 注册 `panels`；`showMessage`、`requestConfirmation` |
 | `engine.read` | `pluginApi.state` 有数据 |
+| `input.observe` | `inputActivity` 与 `setInputActivitySources`，只读当前帧键鼠活动 |
 | `engine.inspect` | `pluginApi.engineDetails` 有数据 |
 | `engine.control` | `pluginApi.requestEngine`；`state` 也有数据 |
 | `settings.own` | `saveSetting`、`saveSettings` |

@@ -1,149 +1,142 @@
-pragma ComponentBehavior: Bound
 import QtQuick
+import "ChunyangData.js" as Art
+import "PetMotion.js" as Motion
 
 Item {
     id: root
-    required property PetSkin skin
+    required property var theme
+    property var inputActivity: ({ keys: [], privacy: false })
     property string action: "idle"
     property int interactionId: 0
-    property bool active: true
+    property bool active: false
+    property string statusText: ""
+    property string mode: "idle"
     property bool motionEnabled: true
-    property int frameIndex: 0
-    property bool finished: false
+    property var simulation: new Motion.Simulation()
+    property var pose: root.simulation.step(0, 0, 0, root.motionEnabled)
+    property bool completed: false
     property bool initialized: false
-    property real elapsed: 0
-    property Image front: null
-    property int displayedRow: 0
-    property int displayedColumn: 0
-    property point registration: Qt.point(0, 0)
-    property real breath: 0
-    readonly property var actionData: root.skin.clips[root.action] || root.skin.clips.idle
-    readonly property var sheet: root.actionData.sheet ? root.skin.current.sheets[root.actionData.sheet] : root.skin.current
-    readonly property Image requestedAtlas: base
-    readonly property real frameScale: Math.min(root.width / root.sheet.frameWidth, root.height / root.sheet.frameHeight)
-    readonly property real cellWidth: root.sheet.frameWidth * root.frameScale
-    readonly property real cellHeight: root.sheet.frameHeight * root.frameScale
-    readonly property var frameEnds: {
-        let end = 0
-        return root.actionData.frames.map(frame => end += frame.duration)
-    }
-    readonly property int duration: root.frameEnds[root.frameEnds.length - 1]
-    readonly property int loopStart: root.actionData.loopFrom > 0 ? root.frameEnds[root.actionData.loopFrom - 1] : 0
-    readonly property int shownIndex: root.motionEnabled ? Math.min(root.frameIndex, root.frameEnds.length - 1) : (root.actionData.still || 0)
-    readonly property var frame: root.actionData.frames[root.shownIndex]
-    readonly property var nextFrame: root.actionData.frames[Math.min(root.shownIndex + 1, root.frameEnds.length - 1)]
-    readonly property real phase: root.actionData.posed && root.motionEnabled
-        ? Math.max(0, Math.min(1, 1 - (root.frameEnds[root.shownIndex] - root.elapsed) / root.frame.duration)) : 0
-    readonly property real blend: root.phase * root.phase * (3 - 2 * root.phase)
-    readonly property real tilt: (root.frame.tilt || 0) * (1 - root.blend) + (root.nextFrame.tilt || 0) * root.blend
-    readonly property real squash: root.breath + (root.frame.squash || 0) * (1 - root.blend) + (root.nextFrame.squash || 0) * root.blend
-    readonly property real lift: (root.frame.lift || 0) + (root.frame.arc || 0) * 4 * root.phase * (1 - root.phase)
-    readonly property bool failed: root.requestedAtlas.status === Image.Error
-    readonly property bool ready: root.requestedAtlas.status === Image.Ready
-    readonly property bool playing: root.ready && root.active && root.visible && !root.finished && root.actionData.frames.length > 1
+    property real gazeX: 0
+    property real gazeY: 0
+    readonly property real sceneScale: Math.min(root.width / Art.scene.width, root.height / Art.scene.height)
+    readonly property real sceneX: (root.width - Art.scene.width * root.sceneScale) / 2
+    readonly property real sceneY: (root.height - Art.scene.height * root.sceneScale) / 2 - Art.scene.top * root.sceneScale
+    readonly property bool privacy: root.pose.privacy
+    property bool physicalInput: true
+    property bool outputInput: true
+    readonly property bool failed: back.failed || front.failed || keyboard.failed || sword.failed || sheath.failed
+    readonly property bool ready: back.ready && front.ready && keyboard.ready && sword.ready && sheath.ready
     signal animationFinished(string action, int interactionId)
-    implicitWidth: 96
-    implicitHeight: 96
+    signal activityDetected()
+    implicitWidth: 405
+    implicitHeight: Math.round(implicitWidth * Art.scene.height / Art.scene.width)
     Accessible.ignored: true
 
-    function selectClip() {
-        root.frameIndex = 0
-        root.elapsed = 0
-        root.finished = false
-        root.present()
+    function consume(animate) {
+        const frame = root.active ? root.inputActivity : { keys: [], privacy: false }
+        root.simulation.consume(frame, root.physicalInput, root.outputInput, animate && root.motionEnabled && root.ready,
+            root.Screen.width, root.Screen.height)
+        if (root.active && root.physicalInput && !frame.privacy && frame.cursorX !== undefined) {
+            const pointer = root.mapFromGlobal(frame.cursorX, frame.cursorY)
+            root.gazeX = Math.max(-1, Math.min(1, (pointer.x / root.width - 0.5) * 2))
+            root.gazeY = Math.max(-1, Math.min(1, (pointer.y / root.height - 0.5) * 2))
+        } else { root.gazeX = 0; root.gazeY = 0 }
+        if (frame.privacy || !animate || !root.motionEnabled || !root.ready)
+            root.pose = root.simulation.step(0, root.gazeX, root.gazeY, root.motionEnabled)
+    }
+    function select() {
+        root.simulation.select(root.action, root.interactionId)
+        root.completed = false
         if (reducedHold.running) reducedHold.restart()
     }
-    function present() {
-        if (!root.ready) return
-        root.displayedRow = root.frame.row
-        root.displayedColumn = root.frame.column
-        const index = root.displayedRow * root.sheet.columns + root.displayedColumn
-        const shiftY = root.sheet.footlines ? root.skin.current.groundY - root.sheet.footlines[index] : 0
-        root.registration = Qt.point((root.sheet.offsetX || 0) / root.sheet.frameWidth, shiftY / root.sheet.frameHeight)
-        root.front = root.requestedAtlas
-    }
-    function complete() {
-        root.finished = true
+    function finish() {
+        if (root.completed) return
+        root.completed = true
         root.animationFinished(root.action, root.interactionId)
     }
-    function advance(delta) {
-        let next = root.elapsed + delta
-        if (next >= root.duration) {
-            if (root.actionData.loopFrom < 0) {
-                root.frameIndex = root.frameEnds.length - 1
-                root.elapsed = root.duration
-                root.complete()
-                return
-            }
-            next = root.loopStart + (next - root.duration) % (root.duration - root.loopStart)
-        }
-        if (next >= root.frameEnds[root.frameIndex] || next < root.elapsed)
-            root.frameIndex = root.frameEnds.findIndex(end => next < end)
-        root.elapsed = next
+    onActionChanged: if (root.initialized) Qt.callLater(root.select)
+    onInteractionIdChanged: if (root.initialized) Qt.callLater(root.select)
+    onActiveChanged: {
+        if (!root.initialized) return
+        if (!root.active) {
+            root.simulation = new Motion.Simulation()
+            root.select()
+            root.pose = root.simulation.step(0, 0, 0, root.motionEnabled)
+        } else root.consume(false)
     }
-    onActionDataChanged: if (root.initialized) root.selectClip()
-    onInteractionIdChanged: if (root.initialized) root.selectClip()
-    onMotionEnabledChanged: if (root.initialized) root.selectClip()
-    onFrameChanged: if (root.initialized) root.present()
-    onReadyChanged: if (root.initialized) root.present()
-    Component.onCompleted: {
-        root.initialized = true
-        root.selectClip()
-    }
-    component Atlas: Image {
-        id: layer
-        required property var sheet
-        x: -root.displayedColumn * root.cellWidth
-        y: -root.displayedRow * root.cellHeight
-        width: root.cellWidth * sheet.columns
-        height: root.cellHeight * sheet.rows
-        visible: root.front === layer
-        source: root.active || root.requestedAtlas === layer || root.front === layer ? sheet.source : ""
-        sourceSize: Qt.size(sheet.frameWidth * sheet.columns, sheet.frameHeight * sheet.rows)
-        asynchronous: true
-        smooth: true
-        mipmap: true
-    }
+    function replaceInputSources() { root.simulation.clearInput(); root.consume(false) }
+    onPhysicalInputChanged: if (root.initialized) root.replaceInputSources()
+    onOutputInputChanged: if (root.initialized) root.replaceInputSources()
+    onMotionEnabledChanged: if (root.initialized) root.consume(false)
+    onInputActivityChanged: if (root.initialized && root.active) root.consume(true)
+    onReadyChanged: if (root.initialized && root.ready) root.consume(false)
+    Component.onCompleted: { root.initialized = true; root.select(); root.consume(false) }
     Item {
-        anchors.fill: parent
-        clip: true
-        transform: [
-            Translate { x: root.registration.x * root.cellWidth; y: root.registration.y * root.cellHeight },
-            Scale {
-                origin.x: root.width * 0.5; origin.y: root.height * 0.94
-                xScale: 1 + root.squash * 0.3; yScale: 1 - root.squash
-            },
-            Rotation { origin.x: root.width * 0.5; origin.y: root.height * 0.94; angle: root.tilt },
-            Translate { y: -root.lift * root.frameScale }
-        ]
-        Item {
-            x: (root.width - width) / 2
-            y: (root.height - height) * root.skin.current.groundY / root.sheet.frameHeight
-            width: root.cellWidth
-            height: root.cellHeight
-            clip: true
-            Atlas { id: base; sheet: root.skin.current }
+        id: stage
+        x: root.sceneX
+        y: root.sceneY
+        width: Art.scene.width; height: Art.scene.height
+        scale: root.sceneScale
+        transformOrigin: Item.TopLeft
+        Rectangle {
+            z: 3
+            x: 278 - width / 2; y: Art.scene.statusY
+            width: Math.min(340, status.implicitWidth + 22); height: 20; radius: height / 2
+            color: "#eaf5f4"; border.width: 1; border.color: "#88b8bd"
+            visible: root.mode !== "idle" && root.statusText.length > 0 && !root.failed
+            Text {
+                id: status
+                anchors.centerIn: parent
+                width: Math.min(318, implicitWidth)
+                text: root.statusText; color: "#28545f"; font.pixelSize: 13
+                elide: Text.ElideRight
+                Accessible.ignored: true
+            }
+        }
+        ChunyangScabbard { id: sheath; weapon: root.pose.sword; accent: root.theme.primaryFill; z: -2 }
+        ChunyangSword { id: sword; pose: root.pose; theme: root.theme }
+        ChunyangBack { id: back; pose: root.pose }
+        PetKeyboard {
+            id: keyboard
+            anchors.fill: parent
+            pose: root.pose
+            theme: root.theme
+            onKeyTapped: key => {
+                if (root.active && root.ready && root.motionEnabled && !root.privacy) {
+                    root.simulation.releaseMouseForKeycap()
+                    root.simulation.hit(key, 1)
+                }
+                root.activityDetected()
+            }
+        }
+        ChunyangFront { id: front; pose: root.pose; z: 1 }
+        PetKeyBubbles { anchors.fill: parent; z: 3; bubbles: root.pose.bubbles; palette: keyboard.palette; visible: root.active && !root.privacy }
+        PetSleepMarks {
+            x: 411; y: 48; width: 110; height: 120
+            sleeping: root.action === "sleep"
+            active: root.active && root.visible
+            motionEnabled: root.motionEnabled
+        }
+        Text {
+            x: 60; y: Art.scene.statusY; width: 420
+            visible: root.failed
+            text: qsTr("桌宠渲染失败，请检查插件和应用版本。")
+            horizontalAlignment: Text.AlignHCenter
+            color: "#b64b45"; font.pixelSize: 13
         }
     }
-    PetSleepMarks {
-        anchors.fill: parent
-        sleeping: root.action === "sleep"
-        active: root.active && root.visible
-        motionEnabled: root.motionEnabled
+    FrameAnimation {
+        id: animationClock
+        running: root.active && root.visible && root.ready && root.motionEnabled
+        onTriggered: {
+            root.pose = root.simulation.step(animationClock.frameTime, root.gazeX, root.gazeY, true)
+            if (root.simulation.finished) root.finish()
+        }
     }
-    SequentialAnimation {
-        running: root.ready && root.active && root.visible && root.motionEnabled
-            && (root.action === "idle" || root.action === "sleep" || root.action === "rest")
-        loops: Animation.Infinite
-        onRunningChanged: if (!running) root.breath = 0
-        NumberAnimation { target: root; property: "breath"; from: 0; to: root.action === "sleep" ? 0.035 : 0.015; duration: 1500; easing.type: Easing.InOutSine }
-        NumberAnimation { target: root; property: "breath"; to: 0; duration: 1500; easing.type: Easing.InOutSine }
-    }
-    FrameAnimation { running: root.playing && root.motionEnabled; onTriggered: root.advance(frameTime * 1000) }
     Timer {
         id: reducedHold
-        interval: root.duration
-        running: root.playing && !root.motionEnabled && root.actionData.loopFrom < 0
-        onTriggered: root.complete()
+        interval: Math.round((Motion.durations[root.action] || 0) * 1000)
+        running: root.active && root.visible && root.ready && !root.motionEnabled && interval > 0 && !root.completed
+        onTriggered: root.finish()
     }
 }

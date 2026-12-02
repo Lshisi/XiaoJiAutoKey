@@ -127,6 +127,10 @@ if (Test-Path $packageDir) {
 }
 New-Item -ItemType Directory -Path $packageDir -Force | Out-Null
 Copy-Item $exePath (Join-Path $packageDir "XiaoJiAutoKey.exe") -Force
+$kurocatLicenseDir = Join-Path $packageDir "licenses\kurocat"
+New-Item -ItemType Directory -Path $kurocatLicenseDir -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $repoRoot "third_party\kurocat\LICENSE") -Destination $kurocatLicenseDir -Force
+Copy-Item -LiteralPath (Join-Path $repoRoot "third_party\kurocat\NOTICE.md") -Destination $kurocatLicenseDir -Force
 if (Test-Path $usageGuideSrc) {
     Copy-Item $usageGuideSrc (Join-Path $packageDir $usageGuideName) -Force
 } else {

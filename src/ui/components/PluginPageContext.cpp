@@ -48,7 +48,63 @@ void PluginPageContext::setEngineDetails(const QVariantMap& details) {
 void PluginPageContext::setRuntime(const QVariantMap& runtime) {
     if (runtime_ == runtime) return;
     runtime_ = runtime;
+    if (!runtime_.value("backgroundRunning").toBool()) {
+        observePhysical_ = false;
+        observeOutput_ = false;
+    }
+    if (!wantsInputActivity() && !inputActivity_.isEmpty()) {
+        inputActivity_.clear();
+        emit inputActivityChanged();
+    }
     emit runtimeChanged();
+}
+
+bool PluginPageContext::wantsInputActivity() const {
+    if (!active_ || systemSuspended_ || (!observePhysical_ && !observeOutput_) || !permissions_.contains(QStringLiteral("input.observe"))
+        || !runtime_.value("backgroundRunning").toBool()) return false;
+    for (const auto& value : runtime_.value("windows").toList())
+        if (value.toMap().value("visible").toBool()) return true;
+    return false;
+}
+
+void PluginPageContext::setInputActivity(const QVariantMap& activity) {
+    if (!wantsInputActivity()) return;
+    auto filtered = activity;
+    QVariantList keys;
+    for (const auto& value : activity.value("keys").toList()) {
+        if (activity.value("privacy").toBool()) break;
+        auto key = value.toMap();
+        if (!observePhysical_) { key.insert("physicalDown", false); key.insert("physicalHits", 0); }
+        if (!observeOutput_) { key.insert("outputDown", false); key.insert("outputHits", 0); }
+        if (key.value("physicalDown").toBool() || key.value("outputDown").toBool()
+            || key.value("physicalHits").toUInt() || key.value("outputHits").toUInt()) keys.push_back(key);
+    }
+    filtered.insert("keys", keys);
+    filtered.insert("wheel", (observePhysical_ ? activity.value("physicalWheel").toInt() : 0)
+        + (observeOutput_ ? activity.value("outputWheel").toInt() : 0));
+    filtered.remove("physicalWheel"); filtered.remove("outputWheel");
+    filtered.insert("physicalActivity", observePhysical_ && activity.value("physicalActivity").toBool());
+    filtered.insert("outputActivity", observeOutput_ && activity.value("outputActivity").toBool());
+    filtered.insert("pointerMoved", observeOutput_ && !activity.value("privacy").toBool() && activity.value("pointerMoved").toBool());
+    const bool pulse = filtered.value("physicalActivity").toBool() || filtered.value("outputActivity").toBool()
+        || filtered.value("wheel").toInt() != 0;
+    filtered.insert("sequence", pulse ? activity.value("sequence") : QVariant::fromValue(qulonglong(0)));
+    if (activity.value("privacy").toBool()) filtered.insert("wheel", 0);
+    if (!observePhysical_) { filtered.remove("cursorX"); filtered.remove("cursorY"); }
+    if (inputActivity_ == filtered) return;
+    inputActivity_ = filtered;
+    emit inputActivityChanged();
+}
+
+bool PluginPageContext::setInputActivitySources(bool physical, bool output) {
+    if (!active_ || !permissions_.contains(QStringLiteral("input.observe"))) return false;
+    if (observePhysical_ == physical && observeOutput_ == output) return true;
+    observePhysical_ = physical;
+    observeOutput_ = output;
+    inputActivity_.clear();
+    emit inputActivityChanged();
+    emit inputActivitySourcesChanged();
+    return true;
 }
 
 void PluginPageContext::deactivate() {
@@ -57,6 +113,10 @@ void PluginPageContext::deactivate() {
     emit activeChanged();
     state_.clear();
     engineDetails_.clear();
+    inputActivity_.clear();
+    observePhysical_ = false;
+    observeOutput_ = false;
+    emit inputActivityChanged();
     emit engineDetailsChanged();
     emit stateChanged();
 }
@@ -152,6 +212,7 @@ QVariantMap PluginPageContext::clock() const {
 void PluginPageContext::setSystemSuspended(bool suspended) {
     if (systemSuspended_ == suspended) return;
     systemSuspended_ = suspended;
+    if (suspended) { inputActivity_.clear(); emit inputActivityChanged(); }
     if (active_) emit powerStateChanged(suspended);
 }
 

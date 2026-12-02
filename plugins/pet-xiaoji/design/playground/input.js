@@ -1,0 +1,188 @@
+// Browser key positions map to the same layout IDs used by the desktop pet.
+const specialKeys = {
+    Escape: 'esc', PrintScreen: 'prt', ScrollLock: 'scr', Pause: 'pau', Backquote: 'grave',
+    Minus: 'minus', Equal: 'equal', Backspace: 'bs', Insert: 'ins', Home: 'home', PageUp: 'pgup',
+    NumLock: 'numlk', NumpadDivide: 'np_div', NumpadMultiply: 'np_mul', NumpadSubtract: 'np_sub',
+    Tab: 'tab', BracketLeft: 'lb', BracketRight: 'rb', Backslash: 'bslash', IntlBackslash: 'bslash',
+    Delete: 'del', End: 'end', PageDown: 'pgdn', NumpadAdd: 'np_add', CapsLock: 'caps',
+    Semicolon: 'semi', Quote: 'quote', Enter: 'enter', ShiftLeft: 'lshift', ShiftRight: 'rshift',
+    Comma: 'comma', Period: 'dot', Slash: 'slash', ArrowUp: 'up', ArrowDown: 'down',
+    ArrowLeft: 'left', ArrowRight: 'right', NumpadEnter: 'np_ent', NumpadDecimal: 'np_dot',
+    ControlLeft: 'lctrl', ControlRight: 'rctrl', AltLeft: 'lalt', AltRight: 'ralt',
+    MetaLeft: 'lwin', MetaRight: 'rwin', ContextMenu: 'menu', Space: 'space',
+    AudioVolumeMute: 'm_mute', AudioVolumeDown: 'm_vdown', AudioVolumeUp: 'm_vup', LaunchApp2: 'm_calc'
+}
+const keysById = new Map(Board.keys.map(key => [key.id, key]))
+function keyForCode(code) {
+    if (/^Key[A-Z]$/.test(code)) return keysById.get(code.slice(3).toLowerCase())
+    if (/^Digit[0-9]$/.test(code)) return keysById.get(code.slice(5))
+    if (/^Numpad[0-9]$/.test(code)) return keysById.get('np_' + code.slice(6))
+    if (/^F\d+$/.test(code)) return keysById.get(code.toLowerCase())
+    return keysById.get(specialKeys[code])
+}
+
+const root = document.getElementById('chunyang-keyboard-playground')
+const stage = root.querySelector('.pet-stage')
+const scene = stage.querySelector('.pet-scene')
+const status = root.querySelector('[data-status]')
+const demoButton = root.querySelector('[data-sword-demo]')
+
+function mount() {
+    const draw = createRenderer(scene)
+    let simulation = new Motion.Simulation()
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const held = new Map()
+    let pose = simulation.step(0, 0, 0, false)
+    let gazeX = 0, gazeY = 0, cursor = null, pointerMoved = false
+    let active = false, inView = true, raf = 0, previousTime = null, serial = 0
+    let demo = null, still = false
+
+    function updateStatus() {
+        status.textContent = active ? (reduced.matches ? '正在接收按键 · 系统已减弱动画' : '正在接收按键') : '点一下画面，开始敲键盘'
+    }
+    function frame(time) {
+        raf = 0
+        if (document.hidden || !inView) return
+        if (pointerMoved) { pointerMoved = false; send() }
+        const dt = previousTime === null ? 0 : (time - previousTime) / 1000
+        previousTime = time
+        if (still) return
+        pose = demo ? demo.advance(Math.min(.05, dt)) : simulation.step(dt, gazeX, gazeY, active && !reduced.matches)
+        draw(pose)
+        if (demo?.done) { demo = null; updateStatus() }
+        if (simulation.finished) simulation.select('idle', ++serial)
+        if (active && !reduced.matches) schedule()
+    }
+    function schedule() {
+        if (!raf && inView && !document.hidden) raf = requestAnimationFrame(frame)
+    }
+    function send(hit = null, wheel = false) {
+        const records = new Map()
+        for (const code of held.values()) records.set(code, { code, mouse: code <= 4,
+            physicalDown: true, physicalHits: code === hit ? 1 : 0, outputDown: false, outputHits: 0 })
+        simulation.consume({ keys: Array.from(records.values()), wheel, cursorX: cursor?.x, cursorY: cursor?.y },
+            true, false, !reduced.matches, Art.scene.width, Art.scene.height)
+        schedule()
+    }
+    function press(source, code) {
+        if (held.has(source)) return
+        held.set(source, code)
+        send(code)
+    }
+    function release(source) { if (held.delete(source)) send() }
+
+    function leaveDemo() {
+        if (!demo && !still) return
+        demo = null; still = false
+        simulation.clearInput(); previousTime = null; updateStatus()
+    }
+
+    function stop() {
+        active = false; demo = null; still = false
+        held.clear(); cursor = null; pointerMoved = false; gazeX = 0; gazeY = 0
+        simulation = new Motion.Simulation()
+        pose = simulation.step(0, 0, 0, false)
+        previousTime = null
+        cancelAnimationFrame(raf); raf = 0
+        if (inView && !document.hidden) draw(pose)
+        updateStatus()
+    }
+    function activate() {
+        if (active || document.hidden || !inView || document.activeElement !== stage) return
+        active = true; previousTime = null; updateStatus(); schedule()
+    }
+    function location(event) {
+        const bounds = scene.getBoundingClientRect()
+        return { x: (event.clientX - bounds.left) / bounds.width * Art.scene.width,
+            y: Art.scene.top + (event.clientY - bounds.top) / bounds.height * Art.scene.height }
+    }
+    function keyAt(point) {
+        const deck = Board.deck
+        const local = Rig.rotate(point.x - deck.centerX, point.y - deck.centerY - pose.keyboardBounce, -deck.tilt * Math.PI / 180)
+        return Board.keys.find(({ geometry: g }) => local.x >= g.x && local.x <= g.x + g.width
+            && local.y >= g.y && local.y <= g.y + g.height + 2)
+    }
+
+    stage.addEventListener('focus', activate)
+    stage.addEventListener('blur', stop)
+    stage.addEventListener('keydown', event => {
+        activate()
+        const key = keyForCode(event.code)
+        if (!active || !key) return
+        leaveDemo()
+        // Tab retains native focus traversal. Command and Control shortcuts remain available.
+        if (!event.metaKey && !event.ctrlKey && event.code !== 'Tab') event.preventDefault()
+        press('key:' + event.code, key.vkCodes[0])
+    })
+    stage.addEventListener('keyup', event => {
+        if (event.code === 'MetaLeft' || event.code === 'MetaRight') {
+            // macOS can omit keyup for the other keys of a Command chord.
+            held.delete('key:' + event.code)
+            for (const source of held.keys()) {
+                if (source.startsWith('key:') && !/^key:(?:Meta|Control|Shift|Alt)(?:Left|Right)$/.test(source)) held.delete(source)
+            }
+            if (active) send()
+        } else release('key:' + event.code)
+    })
+    stage.addEventListener('pointerdown', event => {
+        const alreadyPlaying = active
+        stage.focus({ preventScroll: true }); activate()
+        if (!active) return
+        leaveDemo()
+        stage.setPointerCapture(event.pointerId)
+        const point = location(event), key = keyAt(point)
+        const source = 'pointer:' + event.pointerId
+        if (key && event.button === 0) {
+            simulation.releaseMouseForKeycap()
+            press(source, key.vkCodes[0]); return
+        }
+        const [left, top, width] = Art.rects.body
+        const x = (point.x - pose.originX) / Art.scale, y = (point.y - pose.originY) / Art.scale
+        if (event.button === 0 && x >= left && x <= left + width && y >= top && y <= Art.axes.collar[1]) {
+            if (alreadyPlaying) simulation.select('pet', ++serial)
+            schedule(); return
+        }
+        const mouseCode = [1, 4, 2][event.button]
+        if (mouseCode) press(source, mouseCode)
+    })
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
+        stage.addEventListener(name, event => release('pointer:' + event.pointerId))
+    stage.addEventListener('pointermove', event => {
+        if (!active || demo || still) return
+        cursor = location(event); pointerMoved = true
+        gazeX = 2 * cursor.x / Art.scene.width - 1
+        gazeY = 2 * (cursor.y - Art.scene.top) / Art.scene.height - 1
+        schedule()
+    })
+    stage.addEventListener('pointerleave', () => { cursor = null; pointerMoved = false; gazeX = 0; gazeY = 0 })
+    stage.addEventListener('contextmenu', event => event.preventDefault())
+    stage.addEventListener('wheel', () => { if (active) { leaveDemo(); send(null, true) } }, { passive: true })
+    demoButton.addEventListener('click', () => {
+        stage.focus({ preventScroll: true }); activate()
+        if (!active) return
+        held.clear(); pointerMoved = false; cursor = null; previousTime = null
+        simulation = new Motion.Simulation()
+        demo = swordExample(Board, simulation); still = reduced.matches
+        pose = demo.advance(still ? .99 : 0); draw(pose)
+        status.textContent = still ? '飞剑从上落向回车 · 减弱动画静帧' : '仙灵演示：下落敲回车，向右敲左 Ctrl，向左敲小键盘回车'
+        schedule()
+    })
+    window.addEventListener('blur', stop)
+    window.addEventListener('focus', activate)
+    window.addEventListener('pagehide', stop)
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else { activate(); schedule() } })
+    reduced.addEventListener('change', () => { leaveDemo(); previousTime = null; send(); updateStatus() })
+    new IntersectionObserver(([entry]) => {
+        inView = entry.isIntersecting
+        if (inView) { activate(); schedule() } else stop()
+    }).observe(stage)
+    draw(pose)
+    stage.disabled = false; demoButton.disabled = false
+    updateStatus()
+}
+try { mount() }
+catch (error) {
+    stage.disabled = true
+    status.textContent = '互动未能启动，请在浏览器中重新打开试玩页。'
+    console.error(error)
+}

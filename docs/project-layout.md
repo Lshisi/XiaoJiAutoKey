@@ -21,12 +21,12 @@ xiao-ji-auto-key/
 ├── scripts/                   构建、打包及维护脚本
 ├── preview/                   复用正式页面的界面预览承载
 ├── assets/                    图标、音频与离线说明
-├── third_party/               宿主共用的第三方依赖（miniz）
+├── third_party/               宿主共用的第三方依赖与许可（miniz、KuroCat）
 ├── firmware/                  现有硬件固件资料
 └── docs/                      按需读取的需求、开发规范与操作说明
 ```
 
-桌宠插件在 `plugins/pet-xiaoji/` 维护设置页、后台、透明窗口与门派皮肤描述，正式和预览共用实现；皮肤素材按 `skins/<门派 ID>/` 独立，首轮藏剑。它是纯 QML 独立插件，默认应用包不带桌宠；实现及素材状态见[桌宠说明](../plugins/pet-xiaoji/README.md)与[待办](../plugins/pet-xiaoji/TODO.md)。
+桌宠插件在 `plugins/pet-xiaoji/` 维护设置页、后台、透明窗口与门派素材。`skins/chunyang/hd/` 存放纯阳高清运行部件；`ui/` 中的 `PetMotion`、`DeskReach`、`PetSword` 和 `SwordSilk` 共用输入及绘制坐标，`KeyboardLayout` 与 `KeyboardArtwork` 提供 108 键、鼠标及主题反馈。高清母稿、裁层与静帧导出见 `design/chunyang-hd/`，原始门派裁片与确认稿在 `design/v2-actions/reference/`，原版键鼠对照在 `design/keyboard/`，均不进入运行包。桌面、设置页与 Qt 预览共用实现，离线试玩共用姿态及图层。插件独立分发，许可副本随插件保留。详见[桌宠说明](../plugins/pet-xiaoji/README.md)。
 
 ## 源码命名
 

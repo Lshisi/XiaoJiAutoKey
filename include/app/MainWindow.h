@@ -6,6 +6,7 @@
 #include "ShareCodec.h"
 #include "input/GlobalInputHook.h"
 #include "input/RawInputManager.h"
+#include "input/InputActivityMonitor.h"
 #include "MacroEngine.h"
 #include "controllers/MacroController.h"
 #include "view/MainWindowView.h"
@@ -133,6 +134,8 @@ private:
     ProfileController profileController_;
     MacroController macroController_;
 
+    InputActivity inputActivity_;
+    std::unique_ptr<InputActivityMonitor> inputActivityMonitor_;
     InputDriverRouter inputDriver_;
     RepeaterEngine engine_;
     MacroEngine macroEngine_;

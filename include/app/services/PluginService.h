@@ -44,6 +44,9 @@ public:
     QStringList deviceTokensFor(const QString& pluginId) const;
     void setRuntimeState(const QVariantMap& state);
     void setEngineDetails(const QVariantMap& details);
+    bool hasInputObservers() const;
+    bool systemSuspended() const { return systemSuspended_; }
+    void setInputActivity(const QVariantMap& activity);
     void setSystemSuspended(bool suspended);
     void refreshTheme();
     void pollActiveDriver();
@@ -63,6 +66,7 @@ public:
     void setConfigWriter(std::function<bool()> writer) { configWriter_ = std::move(writer); }
 
 signals:
+    void inputObserversChanged();
     void saveRequested();
     void navigationRequested(const QString& pageId);
     void notificationRequested(const QString& title, const QString& message);

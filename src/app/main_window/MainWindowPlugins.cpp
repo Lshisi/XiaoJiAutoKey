@@ -23,11 +23,14 @@ void MainWindow::prepareForApplicationExit() {
     (void)engineStateCoordinator_.setRepeatRunningFast(false);
     macroEngine_.StopAll();
     inputDriver_.ReleaseAll(); inputDriver_.ClearAllStates(); inputDriver_.SetDriver(nullptr);
+    if (inputActivityMonitor_) inputActivityMonitor_->stop();
     if (pluginService_) pluginService_->shutdownRuntimes();
 }
 
 void MainWindow::initializePlugins() {
     pluginService_ = std::make_unique<Plugins::PluginService>(config_, QString::fromStdWString(appPaths_.exeDir()), *view_.pluginCenter(), this);
+    inputDriver_.SetActivityObserver(&inputActivity_);
+    inputActivityMonitor_ = std::make_unique<InputActivityMonitor>(inputActivity_, *pluginService_, this);
     pluginService_->setConfigWriter([this] { return configCoordinator_.save(); });
     pluginService_->setDriverRemovalProvider([this](const QString& providerId) -> Plugins::PluginService::DriverRemoval {
         if (providerId == builtinId(DriverMode::Legacy)) {

@@ -40,6 +40,7 @@
 | `active` | API 是否有效。停用、撤销、退出后为 `false`，宿主随后销毁界面；异步回调里先判断它 |
 | `theme` | 框架主题令牌，与 `Theme` 单例同源；自绘颜色在 `themeChanged` 时刷新 |
 | `state` | 引擎汇总状态，需要 `engine.read` 或 `engine.control` |
+| `inputActivity` | 可见后台窗口的瞬时键鼠反馈，需 `input.observe`；不记录文本和历史 |
 | `engineDetails` | 连发配置与所选循环的只读详情，需要 `engine.inspect` |
 | `settings` | 本插件设置对象 |
 | `runtime` | 后台、窗口、命令的状态 |
@@ -48,6 +49,7 @@
 
 | 方法 | 权限 | 说明 |
 | --- | --- | --- |
+| `setInputActivitySources(physical, output)` | `input.observe` | 后台选择物理输入／工具输出；两路默认关闭，停止后台后清除 |
 | `saveSetting(key, value)` 返回 bool | `settings.own` | 键最多 64 字符；最多 128 项、总计 64 KB |
 | `saveSettings({key: value})` 返回 bool | `settings.own` | 多项全部校验后一次提交，任一项无效整体拒绝 |
 | `readData(name)` | `storage.own` | 返回 `{ok, exists, data, revision}`，失败为 `{ok: false, error, code}` |
@@ -297,6 +299,9 @@ Item {
 | `QuietSlider`、`QuietNumber`、`QuietProgress` | 滑块、数值框、进度条 |
 | `QuietScrollView`、`QuietScrollBar` | 滚动区域与滚动条 |
 | `QuietMenuItem`、`QuietToolTip`、`ShortcutTag`、`GuideHint`、`CaptionButton` | 菜单项、提示、快捷键标签、引导条、标题栏按钮 |
+| `PuppetLayer` | 当前宿主的连续图层组件；必填 `source`、`sourceRect`、`profile`，以脊线、根端及布料参数驱动缓存纹理的 GPU 网格；`ready`／`failed` 报告加载状态。需使用包含组件和着色器资源的宿主版本 |
+
+`PuppetLayer` 的 `sourceRect` 为源图原画坐标 `[x,y,width,height]`，`profile` 为 `[中心x,身体顶y,脚底y,面部中心y]`。`bindingMode` 分别为随脊线 `0`、肢体 `1`、刚性饰件 `2`、布料 `3`；`restAxis` 记录原画根部与末端，`liveTip` 使用变形后的同一原画坐标。素材仍放在插件资源目录，动画时钟随可见性与后台停止，不用整图反复裁切或生成 SVG 字符串。组件负责绘制，角色自己的完整图层、遮挡底图与绑定参数仍须由插件提供。
 
 宿主内置图标名：`add`、`bar-chart`、`check`、`chevron-down`、`close`、`copy`、`delete`、`drag-handle`、`drumstick`、`edit`、`export`、`import`、`info`、`keyboard`、`lock`、`minimize`、`monitor`、`more`、`music`、`play`、`puzzle`、`refresh`、`rename`、`repeat`、`resize`、`settings`、`sparkles`、`stop`、`unlock`。
 
@@ -314,3 +319,7 @@ Item {
 - 停用后仍调用 API。先判断 `pluginApi.active`。
 - 用 `Theme.motionEnabled` 控制桌面窗口动画，切回游戏后动画停住。
 - 自绘颜色只在创建时取一次主题值，切换深浅色后不更新。监听 `pluginApi.themeChanged`。
+
+`inputActivity.keys` 是当前帧数组，各项为 `{code, mouse, physicalDown, outputDown, physicalHits, outputHits}`。`code` 使用 Windows VK，物理数字小键盘回车为 `0x10d`；Down 表示持续按住，Hits 表示该显示帧内按下脉冲。按显示帧聚合表现，不排队回放每一次输入。
+
+其余字段为 `sequence`（活动帧编号）、`wheel`、`cursorX`／`cursorY`（全局逻辑坐标）、`physicalActivity`／`outputActivity`（匿名活动）、`pointerMoved`（工具指针活动）、`privacy`、`available`、`error`。宿主会移除未订阅来源的数据，仅在后台运行且窗口可见时推送；停止后台后来源选择清除。密码状态及隐私未就绪时不提供键位，不记录输入文本或历史。正式及预览共用此结构，预览只使用内存示例。

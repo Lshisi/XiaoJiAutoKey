@@ -78,9 +78,9 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
         {"source", tr("本地")}, {"enabled", true}, {"hasPage", true}, {"hasDriver", false}, {"reviewed", false},
         {"permissions", QStringList{"ui.page", "engine.read", "settings.own"}}});
     if (enabled) previewPlugins_.append(QVariantMap{{"id", "xiaoji.pet.xiaoji"}, {"name", tr("小叽 · 江湖桌宠")},
-        {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("藏剑小叽闲时侧身听、抖羽、小跳；连发或循环运行时练剑，暂停时驻剑。")},
+        {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("纯阳小叽随键盘与鼠标活动互动，连续敲击并跟随连发、循环的实际输出。")},
         {"source", tr("官方")}, {"official", true}, {"enabled", true}, {"hasPage", true}, {"hasDriver", false}, {"hasBackground", true}, {"hasWindow", true},
-        {"backgroundEnabled", false}, {"permissions", QStringList{"ui.page", "ui.window", "runtime.background", "messaging.own", "settings.own", "engine.read"}}});
+        {"backgroundEnabled", false}, {"permissions", QStringList{"ui.page", "ui.window", "runtime.background", "messaging.own", "settings.own", "engine.read", "input.observe"}}});
     if (enabled) previewPlugins_.append(QVariantMap{{"id", "example.broken-page"}, {"name", tr("异常插件（示例）")},
         {"author", tr("SDK 示例")}, {"version", "1.0.0"}, {"description", tr("清单或文件异常时仍保留管理条目。")},
         {"source", tr("插件中心")}, {"enabled", false}, {"invalid", true}, {"blocked", true},
@@ -223,6 +223,31 @@ void PreviewController::refreshPluginRuntimeState() {
             {"paused", macroPaused}, {"hotkey", macro.value("hotkey")}, {"triggerMode", macro.value("triggerMode")},
             {"loopCount", macro.value("loopCount")}, {"pauseKeys", macro.value("pauseKeys").toStringList()},
             {"currentStep", stepIndex}, {"currentStepLabel", stepLabel}}}});
+}
+
+void PreviewController::refreshPreviewPetInput() {
+    if (!petContext_.wantsInputActivity()) return;
+    const auto state = petContext_.state();
+    const bool active = state.value("repeatActive").toBool() || state.value("macroActive").toBool();
+    const int codes[] = {0x31, 0x32, 0x70, 0x57, 0x20};
+    const auto step = petInputStep_++;
+    QVariantList keys;
+    const auto appendKey = [&keys](int code, int hits, bool mouse = false) {
+        keys.append(QVariantMap{{"code", code}, {"mouse", mouse},
+            {"physicalDown", false}, {"physicalHits", 0}, {"outputDown", true}, {"outputHits", hits}});
+    };
+    const auto phase = step % 40;
+    if (active && phase >= 12 && phase <= 16) {
+        appendKey(0x65, phase == 12 ? 1 : 0);
+        appendKey(0x46, phase == 12 ? 1 : 0);
+        if (phase >= 14) appendKey(0x0d, phase == 14 ? 1 : 0);
+    } else if (active && phase < 12 && step % 2 == 0) appendKey(codes[(step / 2) % 5], 1);
+    else if (active && phase >= 20 && phase <= 25) {
+        appendKey(1, phase == 20 ? 1 : 0, true);
+        if (phase >= 23) appendKey(0x46, phase == 23 ? 1 : 0);
+    }
+    petContext_.setInputActivity({{"keys", keys}, {"privacy", false}, {"available", true},
+        {"physicalWheel", 0}, {"outputWheel", 0}, {"outputActivity", !keys.isEmpty()}, {"physicalActivity", false}, {"error", QString()}});
 }
 
 void PreviewController::refreshPreviewPlugins() {

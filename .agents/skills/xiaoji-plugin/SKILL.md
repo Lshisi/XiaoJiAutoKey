@@ -30,6 +30,7 @@ metadata:
 | 桌宠、悬浮窗、设置弹窗等独立窗口 | `windows`（8） | `ui.window` | 否 |
 | 页面、后台、窗口之间通信 | `commands`（32） | `messaging.own` | 否 |
 | 读取引擎状态、请求启停 | 无 | `engine.read`、`engine.inspect`、`engine.control` | 否 |
+| 桌宠随日常打字与工具实际输出互动 | 无 | `input.observe`（只读、可见后台窗口） | 否 |
 | 保存设置、长期数据 | 无 | `settings.own`、`storage.own` | 否 |
 | 接入一种新的键盘或鼠标输出方式 | `drivers`（16）加 `native` | `driver.provide`，按需 `device.identify`、`device.serial` | 是 |
 | 需要独立线程、串口或硬件协议的后台与命令 | `background.native` 或 `commands[].target` 为 `native` | `runtime.background`、`messaging.own` | 是 |

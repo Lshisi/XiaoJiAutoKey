@@ -1,0 +1,23 @@
+// Author the visible scene as SVG. These are also the nodes the browser animates.
+import { bodyMatrix, eyeGroup, handGroup, scabbardGroup, swordGroup } from './pose-svg.mjs'
+const inner = svg => svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>')).replace(/<title>[^<]*<\/title>/g, '')
+
+export function sceneMarkup(Art, Board, Artwork, Rig, Desk, Face, sources, pose, Fx, bubbleLimit) {
+    const colors = Artwork.palette('#3b7b8c', '#306472', '#ffffff')
+    const actor = `translate(${pose.originX} ${pose.originY}) scale(${Art.scale})`
+    const plate = content => `<g data-plate="" transform="${bodyMatrix(pose)}">${content}</g>`
+    const cloth = name => `<g data-cloth="${name}" transform="matrix(${pose.cloth[name].join(' ')})">${inner(sources[name])}</g>`
+    const back = `<g data-back=""><g data-actor="" transform="${actor}">${plate(inner(sources.body))}${cloth('ribbon')}${cloth('tassel')}</g></g>`
+    const cheeks = Face.cheeks.map(() => `<g data-cheek="" opacity="0"><path fill="#e49a94" d="${Face.tintPath}"/><path fill="none" stroke="#c37e79" d="${Face.hatchPath}"/></g>`).join('')
+    const collar = plate(inner(sources.collar))
+    const open = `<g data-eye-wash="" opacity="${pose.eyeOpen}">${inner(sources.eyeWash)}</g>${eyeGroup(Art, pose, inner(sources.eyesOpen))}`
+    const hands = Object.entries(pose.hands).map(([name, hand]) => handGroup(name, hand, Desk.paint)).join('')
+    const mouth = `<path data-yawn="" fill="#3c2d24" opacity="0"/>`
+    const front = `<g data-actor="" transform="${actor}">${cheeks}${plate(open)}<g opacity="${1 - Rig.smooth(.04, .22, pose.eyeOpen)}" data-closed="">${plate(inner(sources.eyesClosed))}</g>${hands}${collar}${mouth}</g>`
+    const sheath = scabbardGroup(Art, Fx, pose.sword, inner(sources.scabbard), colors.accentTop)
+    const sword = swordGroup(Art, Fx, pose.sword, inner(sources.sword), inner(sources.swordKnot), colors.accentTop)
+    const board = `<g data-board="" transform="translate(${Board.deck.centerX} ${Board.deck.centerY}) rotate(${Board.deck.tilt})">${inner(Artwork.keyboard(colors, pose.keys, true))}</g>`
+    const mouse = `<g data-mouse="" transform="translate(${pose.mouseX} ${pose.mouseY}) rotate(${Board.mouse.rotation * 180 / Math.PI})">${inner(sources.mouse)}<path data-mouse-left="" opacity="0" d="M0 .5Q9.62 .4 18 -.8A18 22.5 0 0 1 0 22.5Z" fill="${colors.pressedTop}"/><path data-mouse-right="" opacity="0" d="M0 .5Q-9.62 .4 -18 -.8A18 22.5 0 0 0 0 22.5Z" fill="${colors.accentTop}"/><path d="M-18 -.8Q0 1.8 18 -.8M0 .6V22.5" stroke="#686a6d" stroke-width="1.25" fill="none"/><rect x="-2.5" y="4.2" width="5" height="9.4" rx="2.5" fill="#2d2f36"/><rect data-wheel="" x="-1.7" y="5" width="3.4" height="7.6" rx="1.7" fill="#6b6f78"/><g font-size="7.6" text-anchor="middle" fill="#687074"><text x="8" y="16">L</text><text x="-8" y="16">R</text></g></g>`
+    const bubbles = Array.from({ length: bubbleLimit }, () => `<g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g>`).join('')
+    return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="pet-scene" viewBox="0 ${Art.scene.top} ${Art.scene.width} ${Art.scene.height}" aria-hidden="true">${sheath}${pose.sword.front ? '' : sword}${back}${board}${mouse}${front}${pose.sword.front ? sword : ''}<g data-badges="">${bubbles}</g></svg>`
+}

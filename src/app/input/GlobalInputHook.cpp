@@ -235,7 +235,11 @@ LRESULT CALLBACK GlobalInputHook::KeyboardHookProc(int code, WPARAM wParam, LPAR
     const bool intercepted = pauseInterceptor && pauseInterceptor(key, pressed,
         hook->repeatRunning_.load() && !captureActive && !hook->dialogOpen_.load()
             && !hook->recordingActive_.load() && GetTickCount64() >= hook->startupIgnoreUntilTick_.load());
-    if (physicalKeyObserver) physicalKeyObserver(key, pressed);
+    if (physicalKeyObserver) {
+        auto observed = key;
+        if (key.code == VK_RETURN && (info->flags & LLKHF_EXTENDED)) observed.code = 0x10d;
+        physicalKeyObserver(observed, pressed);
+    }
     KeyDescriptor event = key;
     if (modifierEvent) {
         const auto mask = ModifierMaskFromKey(key);
@@ -346,12 +350,14 @@ LRESULT CALLBACK GlobalInputHook::MouseHookProc(int code, WPARAM wParam, LPARAM 
     std::function<bool(int)> wheelFilter;
     std::function<bool(const KeyDescriptor&, bool, bool)> pauseInterceptor;
     std::function<bool(int)> pauseWheelInterceptor;
+    std::function<void(const KeyDescriptor&, bool)> physicalObserver;
     {
         std::lock_guard lock(g_hookInstance->stateMutex_);
         outputFilter = g_hookInstance->selfInjectedFilter_;
         wheelFilter = g_hookInstance->selfInjectedWheelFilter_;
         pauseInterceptor = g_hookInstance->pauseInputInterceptor_;
         pauseWheelInterceptor = g_hookInstance->pauseWheelInterceptor_;
+        physicalObserver = g_hookInstance->physicalKeyObserver_;
     }
     if (wParam == WM_MOUSEWHEEL && wheelFilter
         && wheelFilter(static_cast<short>(HIWORD(info->mouseData))))
@@ -359,6 +365,8 @@ LRESULT CALLBACK GlobalInputHook::MouseHookProc(int code, WPARAM wParam, LPARAM 
     if ((IsMouseDownMessage(wParam) || IsMouseUpMessage(wParam)) && outputFilter
         && outputFilter(MouseMessageToDescriptor(wParam, *info), IsMouseDownMessage(wParam)))
         return CallNextHookEx(nullptr, code, wParam, lParam);
+    if ((IsMouseDownMessage(wParam) || IsMouseUpMessage(wParam)) && !(info->flags & LLMHF_INJECTED) && physicalObserver)
+        physicalObserver(MouseMessageToDescriptor(wParam, *info), IsMouseDownMessage(wParam));
     if (wParam == WM_MOUSEWHEEL && pauseWheelInterceptor
         && pauseWheelInterceptor(static_cast<short>(HIWORD(info->mouseData)))) return 1;
     if ((IsMouseDownMessage(wParam) || IsMouseUpMessage(wParam)) && pauseInterceptor) {

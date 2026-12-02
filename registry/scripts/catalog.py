@@ -22,7 +22,7 @@ MAX_PACKAGE_BYTES = 64 * 1024 * 1024
 MAX_UNPACKED_BYTES = 256 * 1024 * 1024
 MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
 PERMISSIONS = {"driver.provide", "device.identify", "device.serial", "ui.page", "ui.panel", "engine.read",
-    "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "messaging.own", "storage.own", "engine.inspect", "ui.notify"}
+    "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "messaging.own", "storage.own", "engine.inspect", "input.observe", "ui.notify"}
 
 
 def string_list(value, maximum: int) -> bool:

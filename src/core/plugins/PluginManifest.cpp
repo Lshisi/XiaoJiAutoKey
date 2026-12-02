@@ -112,7 +112,7 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     static const QSet<QString> supported{QStringLiteral("driver.provide"), QStringLiteral("device.identify"),
         QStringLiteral("device.serial"), QStringLiteral("ui.page"), QStringLiteral("ui.panel"), QStringLiteral("engine.read"),
         QStringLiteral("engine.control"), QStringLiteral("settings.own"), QStringLiteral("log.write"), QStringLiteral("system.driver.manage"),
-        QStringLiteral("runtime.background"), QStringLiteral("ui.window"), QStringLiteral("messaging.own"), QStringLiteral("storage.own"), QStringLiteral("engine.inspect"), QStringLiteral("ui.notify")};
+        QStringLiteral("runtime.background"), QStringLiteral("ui.window"), QStringLiteral("messaging.own"), QStringLiteral("storage.own"), QStringLiteral("engine.inspect"), QStringLiteral("input.observe"), QStringLiteral("ui.notify")};
     for (const auto& permission : manifest.permissions)
         if (!supported.contains(permission)) return fail(error, QStringLiteral("框架不支持插件申请的能力：%1").arg(permission));
     if (!strings(object.value(QStringLiteral("resources")), &manifest.resources, 32))

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "InputDriver.h"
+#include "InputActivity.h"
 
 #include <atomic>
 #include <array>
@@ -17,6 +18,7 @@ public:
     enum class IsolatedTapResult { Deferred, Completed, Failed };
 
     void SetDriver(InputDriver* driver) noexcept;
+    void SetActivityObserver(InputActivity* activity) noexcept { activity_ = activity; }
     void NotePhysicalKey(const KeyDescriptor& key, bool pressed);
     void NoteHookPhysicalKey(const KeyDescriptor& key, bool pressed) noexcept;
     [[nodiscard]] InputDriver* CurrentDriver() const noexcept;
@@ -87,10 +89,13 @@ private:
     [[nodiscard]] bool IsPhysicalModifierActiveLocked(std::uint8_t modifiers) const;
     bool SendIsolatedModifierLocked(const KeyDescriptor& key, bool pressed, InputSource src,
         bool physicalRestore = false);
+    bool ForwardDownLocked(const KeyDescriptor& key, InputSource src);
+    bool ForwardUpLocked(const KeyDescriptor& key, InputSource src);
     bool ConsumeIsolatedModifier(const KeyDescriptor& key, bool pressed) noexcept;
 
     mutable std::mutex mutex_;
     InputDriver* driver_ = nullptr;
+    InputActivity* activity_ = nullptr;
     // The hook reads these without acquiring the mutex used during driver I/O.
     std::atomic<InputDriver*> selfInjectedDriver_{nullptr};
     std::atomic<std::shared_ptr<const HeldKeySet>> heldDownKeys_{nullptr};

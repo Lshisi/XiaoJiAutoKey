@@ -116,8 +116,8 @@ qt_add_resources(XiaoJiPreview preview_plugin_example PREFIX /plugin-examples
           "${PROJECT_ROOT}/sdk/examples/status-page/icons/status.svg")
 set(PET_PLUGIN_ROOT "${PROJECT_ROOT}/plugins/pet-xiaoji")
 file(GLOB_RECURSE PET_PLUGIN_RESOURCES CONFIGURE_DEPENDS RELATIVE "${PET_PLUGIN_ROOT}"
-    "${PET_PLUGIN_ROOT}/ui/*.qml" "${PET_PLUGIN_ROOT}/icons/*.svg"
-    "${PET_PLUGIN_ROOT}/skins/*.png" "${PET_PLUGIN_ROOT}/skins/*.json")
+    "${PET_PLUGIN_ROOT}/ui/*.qml" "${PET_PLUGIN_ROOT}/ui/*.js" "${PET_PLUGIN_ROOT}/icons/*.svg"
+    "${PET_PLUGIN_ROOT}/skins/chunyang/hd/*.png" "${PET_PLUGIN_ROOT}/skins/chunyang/hd/*.svg" "${PET_PLUGIN_ROOT}/skins/keyboard/*.svg")
 set(PET_PLUGIN_FILES plugin.json Main.qml Background.qml Pet.qml ${PET_PLUGIN_RESOURCES})
 set(PET_PREVIEW_RESOURCES)
 foreach(pet_file IN LISTS PET_PLUGIN_FILES)
@@ -157,4 +157,10 @@ qt_add_resources(XiaoJiPreview preview_overlay PREFIX /plugin-examples FILES ${O
 qt_add_shaders(XiaoJiPreview preview_shaders
     PREFIX /shaders BASE "${PROJECT_ROOT}/src/qml/shaders"
     FILES "${PROJECT_ROOT}/src/qml/shaders/glass-refract.frag"
+          "${PROJECT_ROOT}/src/qml/shaders/puppet-layer.vert"
+          "${PROJECT_ROOT}/src/qml/shaders/puppet-layer.frag"
+)
+qt_add_resources(XiaoJiPreview preview_puppet_notices
+    PREFIX /third-party/kurocat BASE "${PROJECT_ROOT}/third_party/kurocat"
+    FILES "${PROJECT_ROOT}/third_party/kurocat/LICENSE" "${PROJECT_ROOT}/third_party/kurocat/NOTICE.md"
 )

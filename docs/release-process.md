@@ -11,6 +11,7 @@
 | `XiaoJiAutoKey.exe` | 主程序 |
 | `使用说明.mhtml` | 离线使用说明 |
 | `audio/` | 内置提示音 |
+| `licenses/kurocat/` | 共用连续变形着色器所用 KuroCat 算法的 MIT 许可与来源说明 |
 | `plugins/builtin/xiaoji.driver.xiaoji/<插件版本>/` | 小叽驱动插件的清单、DLL、声明载荷和许可证，版本取自其 `plugin.json` |
 | `plugins/builtin/xiaoji.driver.dd/<插件版本>/` | DD 驱动插件的清单、DLL、DD 运行库、INF 和许可证，版本取自其 `plugin.json` |
 | `plugins/builtin/xiaoji.page.overlay/<插件版本>/` | 状态悬浮窗的清单、后台、窗口、设置与 QML 组件、许可证，版本取自其 `plugin.json` |

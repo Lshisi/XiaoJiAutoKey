@@ -14,6 +14,7 @@
 #include <QPointer>
 #include <QPointF>
 #include <QStringList>
+#include <QTimer>
 #include <memory>
 
 class QWindow;
@@ -83,6 +84,7 @@ private:
     void showUpdateProgress();
     void initializePreviewPlugins(bool enabled);
     void refreshPreviewPlugins();
+    void refreshPreviewPetInput();
     void syncPreviewPet();
     void syncPreviewUsage();
     void syncPreviewOverlay();
@@ -107,7 +109,9 @@ private:
     PluginPageContext usageContext_{QStringLiteral("xiaoji.page.usage"), {QStringLiteral("ui.page"), QStringLiteral("runtime.background"),
         QStringLiteral("engine.read"), QStringLiteral("storage.own"), QStringLiteral("messaging.own"), QStringLiteral("log.write")}};
     PluginPageContext petContext_{QStringLiteral("xiaoji.pet.xiaoji"), {QStringLiteral("ui.page"), QStringLiteral("ui.window"),
-        QStringLiteral("runtime.background"), QStringLiteral("messaging.own"), QStringLiteral("settings.own"), QStringLiteral("engine.read")}};
+        QStringLiteral("runtime.background"), QStringLiteral("messaging.own"), QStringLiteral("settings.own"), QStringLiteral("engine.read"), QStringLiteral("input.observe")}};
+    QTimer petInputTimer_;
+    unsigned petInputStep_ = 0;
     QVariantList previewPlugins_;
     QVariantMap previewPetWindowState_;
     QVariantMap previewOverlayWindowState_;

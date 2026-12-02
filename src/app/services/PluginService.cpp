@@ -890,11 +890,24 @@ void PluginService::setSystemSuspended(bool suspended) {
     if (shuttingDown_ || systemSuspended_ == suspended) return;
     systemSuspended_ = suspended;
     for (auto& [id, context] : contexts_) context->setSystemSuspended(suspended);
+    emit inputObserversChanged();
 }
 void PluginService::setEngineDetails(const QVariantMap& details) {
     if (shuttingDown_ || engineDetails_ == details) return;
     engineDetails_ = details;
     for (auto& [id, context] : contexts_) context->setEngineDetails(details);
+}
+
+bool PluginService::hasInputObservers() const {
+    if (shuttingDown_ || systemSuspended_) return false;
+    for (const auto& [id, context] : contexts_)
+        if (context->wantsInputActivity()) return true;
+    return false;
+}
+
+void PluginService::setInputActivity(const QVariantMap& activity) {
+    if (shuttingDown_) return;
+    for (auto& [id, context] : contexts_) context->setInputActivity(activity);
 }
 void PluginService::refreshTheme() { for (auto& [id, context] : contexts_) context->refreshTheme(); }
 
@@ -989,6 +1002,10 @@ PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {
         if (context) emit context->confirmationFinished(requestId, accepted);
     }, Qt::QueuedConnection);
     contexts_.emplace(pluginId, context);
+    connect(context, &PluginPageContext::runtimeChanged, this, &PluginService::inputObserversChanged);
+    connect(context, &PluginPageContext::activeChanged, this, &PluginService::inputObserversChanged);
+    connect(context, &PluginPageContext::inputActivitySourcesChanged, this, &PluginService::inputObserversChanged);
+    emit inputObserversChanged();
     return context;
 }
 

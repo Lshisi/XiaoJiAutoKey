@@ -12,6 +12,15 @@ PreviewController::PreviewController(QObject* parent)
     : QObject(parent), keys_(false, dialog_, overviewDialog_), macros_(true, dialog_, overviewDialog_) {
     FactionTheme::instance().setCurrent(QStringLiteral("qixiu"));
     setDarkMode(true);
+    petInputTimer_.setInterval(90);
+    connect(&petInputTimer_, &QTimer::timeout, this, &PreviewController::refreshPreviewPetInput);
+    const auto syncPetInput = [this] {
+        if (petContext_.wantsInputActivity()) petInputTimer_.start();
+        else petInputTimer_.stop();
+    };
+    connect(&petContext_, &PluginPageContext::runtimeChanged, this, syncPetInput);
+    connect(&petContext_, &PluginPageContext::activeChanged, this, syncPetInput);
+    connect(&petContext_, &PluginPageContext::inputActivitySourcesChanged, this, syncPetInput);
     const auto workspaceChanged = [this]() {
         emit activityIconChanged();
         refreshPluginRuntimeState();

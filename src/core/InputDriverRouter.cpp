@@ -65,6 +65,7 @@ bool ConsumePendingEvent(std::atomic<unsigned>& count) {
 
 void InputDriverRouter::SetDriver(InputDriver* driver) noexcept {
     std::lock_guard lock(mutex_);
+    if (activity_) activity_->ResetOutput();
     heldDownKeys_.store(nullptr);
     driver_ = driver;
     pauseModifierRelaySupported_.store(driver && driver->SupportsPauseModifierRelay());
@@ -131,11 +132,11 @@ bool InputDriverRouter::RelayPhysicalKey(const KeyDescriptor& key, bool pressed)
     const auto encoded = EncodeKey(key);
     if (pressed) {
         if (relayedKeys_.count(encoded)) return true;
-        if (!forwardedDown_.count(encoded) && !driver_->SendDown(key, InputSource::Injected)) return false;
+        if (!forwardedDown_.count(encoded) && !ForwardDownLocked(key, InputSource::Injected)) return false;
         relayedKeys_.insert(encoded);
     } else {
         if (!relayedKeys_.count(encoded)) return true;
-        if (!forwardedDown_.count(encoded) && !driver_->SendUp(key, InputSource::Injected)) return false;
+        if (!forwardedDown_.count(encoded) && !ForwardUpLocked(key, InputSource::Injected)) return false;
         relayedKeys_.erase(encoded);
     }
     return true;
@@ -148,7 +149,7 @@ void InputDriverRouter::ReleaseRelayedKeys() {
         return PhysicalModifierKeyBit(DecodeKey(left)) < PhysicalModifierKeyBit(DecodeKey(right));
     });
     for (const auto encoded : keys) {
-        if (!forwardedDown_.count(encoded) && driver_) driver_->SendUp(DecodeKey(encoded), InputSource::Injected);
+        if (!forwardedDown_.count(encoded) && driver_) ForwardUpLocked(DecodeKey(encoded), InputSource::Injected);
     }
     relayedKeys_.clear();
 }
@@ -390,7 +391,7 @@ bool InputDriverRouter::SendHeldDown(const KeyDescriptor& key, InputSource src) 
 
 bool InputDriverRouter::SendDownLocked(const KeyDescriptor& key, InputSource src) {
     if (!driver_) return false;
-    if (!IsArbitratedSource(src)) return driver_->SendDown(key, src);
+    if (!IsArbitratedSource(src)) return ForwardDownLocked(key, src);
 
     const auto encoded = EncodeKey(key);
     const auto& state = StateFor(src);
@@ -415,7 +416,7 @@ bool InputDriverRouter::SendDownLocked(const KeyDescriptor& key, InputSource src
         if (!ReleaseForwardedKeyLocked(encoded)) return false;
     }
 
-    if (!driver_->SendDown(key, src)) return false;
+    if (!ForwardDownLocked(key, src)) return false;
     forwardedDown_.insert_or_assign(encoded, ForwardedPress{src, std::chrono::steady_clock::now()});
     arbitrationSkipDiag_.erase(diagKey);
     return true;
@@ -432,9 +433,9 @@ bool InputDriverRouter::SendComboDownLocked(const KeyDescriptor& key, InputSourc
         for (const auto& component : components) {
             const auto modifierMask = ModifierMaskFromKey(component);
             if (modifierMask != 0 && IsPhysicalModifierActiveLocked(modifierMask)) continue;
-            if (!driver_->SendDown(component, src)) {
+            if (!ForwardDownLocked(component, src)) {
                 for (auto it = sent.rbegin(); it != sent.rend(); ++it) {
-                    driver_->SendUp(*it, src);
+                    ForwardUpLocked(*it, src);
                 }
                 return false;
             }
@@ -482,7 +483,7 @@ bool InputDriverRouter::SendUp(const KeyDescriptor& key, InputSource src) {
         for (auto it = components.rbegin(); it != components.rend(); ++it) {
             const auto modifierMask = ModifierMaskFromKey(*it);
             if (modifierMask != 0 && IsPhysicalModifierActiveLocked(modifierMask)) continue;
-            ok = driver_->SendUp(*it, src) && ok;
+            ok = ForwardUpLocked(*it, src) && ok;
         }
         return ok;
     }
@@ -498,9 +499,10 @@ bool InputDriverRouter::SendUp(const KeyDescriptor& key, InputSource src) {
 }
 
 bool InputDriverRouter::SendMouseMove(int deltaX, int deltaY, InputSource src) {
-    (void)src;  // 光标移动是瞬态操作，不参与按键所有权仲裁。
     std::lock_guard lock(mutex_);
-    return driver_ && driver_->SendMouseMove(deltaX, deltaY, src);
+    const bool sent = driver_ && driver_->SendMouseMove(deltaX, deltaY, src);
+    if (sent && activity_) activity_->NotePointer(src);
+    return sent;
 }
 
 bool InputDriverRouter::SupportsMouseMove() const {
@@ -548,6 +550,7 @@ void InputDriverRouter::ReleaseAll() {
     std::lock_guard lock(mutex_);
     heldDownKeys_.store(nullptr);
     if (driver_) driver_->ReleaseAll();
+    if (activity_) activity_->ResetOutput();
     forwardedDown_.clear();
     relayedKeys_.clear();
     owners_.clear();
@@ -561,6 +564,7 @@ void InputDriverRouter::ClearAllStates() {
     std::lock_guard lock(mutex_);
     heldDownKeys_.store(nullptr);
     if (driver_) driver_->ClearAllStates();
+    if (activity_) activity_->ResetOutput();
     forwardedDown_.clear();
     relayedKeys_.clear();
     repeaterState_.heldKeys.clear();
@@ -696,7 +700,9 @@ bool InputDriverRouter::ReleaseForwardedKeyLocked(std::uint64_t encoded) {
     const auto forwarded = forwardedDown_.find(encoded);
     if (forwarded == forwardedDown_.end()) return true;
     if (!driver_) return false;
-    if (!relayedKeys_.count(encoded) && !driver_->SendUp(DecodeKey(encoded), forwarded->second.source)) return false;
+    if (relayedKeys_.count(encoded)) {
+        if (activity_) activity_->NoteOutput(DecodeKey(encoded), false, forwarded->second.source);
+    } else if (!ForwardUpLocked(DecodeKey(encoded), forwarded->second.source)) return false;
     forwardedDown_.erase(forwarded);
     return true;
 }
@@ -740,7 +746,21 @@ bool InputDriverRouter::IsPhysicalModifierActiveLocked(std::uint8_t modifiers) c
 
 bool InputDriverRouter::SendMouseWheel(int delta, InputSource src) {
     std::lock_guard lock(mutex_);
-    return driver_ && driver_->SendMouseWheel(delta, src);
+    const bool sent = driver_ && driver_->SendMouseWheel(delta, src);
+    if (sent && activity_) activity_->NoteWheel(delta, src);
+    return sent;
+}
+
+bool InputDriverRouter::ForwardDownLocked(const KeyDescriptor& key, InputSource src) {
+    const bool sent = driver_ && driver_->SendDown(key, src);
+    if (sent && activity_) activity_->NoteOutput(key, true, src);
+    return sent;
+}
+
+bool InputDriverRouter::ForwardUpLocked(const KeyDescriptor& key, InputSource src) {
+    const bool sent = driver_ && driver_->SendUp(key, src);
+    if (sent && activity_) activity_->NoteOutput(key, false, src);
+    return sent;
 }
 bool InputDriverRouter::SupportsMouseWheel() const {
     std::lock_guard lock(mutex_);

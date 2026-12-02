@@ -1,0 +1,19 @@
+<section id="chunyang-keyboard-playground" lang="zh-CN" aria-labelledby="chunyang-play-title">
+  <style>
+    #chunyang-keyboard-playground { color: var(--foreground, CanvasText); font-family: Inter, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; text-align: center; }
+    #chunyang-keyboard-playground h2 { margin: 0; font-weight: 500; }
+    #chunyang-keyboard-playground .pet-stage { appearance: none; display: block; position: relative; width: min(100%, 540px); margin: 0.5rem auto; padding: 0; border: 0; border-radius: 12px; color: inherit; background: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+    #chunyang-keyboard-playground .pet-stage:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
+    #chunyang-keyboard-playground .pet-scene { display: block; width: 100%; height: auto; }
+    #chunyang-keyboard-playground p { margin: 0.35rem 0; }
+    #chunyang-keyboard-playground .pet-hint { color: var(--muted-foreground, inherit); }
+    #chunyang-keyboard-playground kbd { font: inherit; white-space: nowrap; font-weight: 500; }
+  </style>
+  <h2 id="chunyang-play-title">纯阳键盘试玩</h2>
+  <button type="button" class="pet-stage cursor-interaction" aria-label="纯阳敲键试玩区，按 Tab 可离开" aria-describedby="chunyang-play-hint" disabled>
+    <!-- PET_SCENE -->
+  </button>
+  <p role="status" aria-live="polite" data-status>请在浏览器中打开此页以启用互动</p>
+  <button type="button" class="btn" data-sword-demo disabled>演示飞剑 · 仙灵</button>
+  <p id="chunyang-play-hint" class="pet-hint text-small">交替敲 <kbd>F</kbd> 和 <kbd>↑</kbd> 看两只手，连点同一键看抬落。移动鼠标后敲 <kbd>F</kbd> 看键鼠分工；按住 <kbd>F</kbd> 和 <kbd>↑</kbd> 再敲 <kbd>回车</kbd> 看飞剑。</p>
+</section>

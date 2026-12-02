@@ -30,13 +30,16 @@ void MainWindow::setupHooks() {
         return inputDriver_.ConsumeSelfInjected(key, pressed);
     });
     inputHook_.setSelfInjectedWheelFilter([this](int delta) {
-        return inputDriver_.ConsumeSelfInjectedWheel(delta);
+        const bool injected = inputDriver_.ConsumeSelfInjectedWheel(delta);
+        if (!injected) inputActivity_.NoteWheel(delta);
+        return injected;
     });
     inputHook_.setPhysicalInputFilter([this](const KeyDescriptor& key) {
         return inputDriver_.IsHeldDown(key);
     });
     inputHook_.setPhysicalKeyObserver([this](const KeyDescriptor& key, bool pressed) {
         inputDriver_.NoteHookPhysicalKey(key, pressed);
+        inputActivity_.NotePhysical(key, pressed);
     });
     inputHook_.setPauseInputInterceptor([this](const KeyDescriptor& key, bool pressed, bool allowStart) {
         return engine_.InterceptPauseInput(key, pressed, allowStart);

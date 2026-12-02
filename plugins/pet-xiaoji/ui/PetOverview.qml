@@ -7,26 +7,28 @@ RowLayout {
     required property QtObject pluginApi
     spacing: Theme.cardGap
     PetSession { id: petSession; pluginApi: root.pluginApi }
-    PetSkin {
-        id: catalog
-        requestedId: root.pluginApi.settings.followFaction === true ? root.pluginApi.theme.factionId : root.pluginApi.settings.skinId || "cangjian"
-    }
     PetSprite {
         id: character
-        Layout.preferredWidth: 96
-        Layout.preferredHeight: 96
-        skin: catalog
+        theme: root.pluginApi.theme
+        Layout.preferredWidth: 200
+        Layout.preferredHeight: Layout.preferredWidth * character.implicitHeight / character.implicitWidth
+        inputActivity: root.pluginApi.inputActivity
+        physicalInput: root.pluginApi.settings.observeTyping !== false
+        outputInput: root.pluginApi.settings.linkRunning !== false
         action: petSession.action
         interactionId: petSession.interactionId
+        statusText: petSession.statusText
+        mode: petSession.mode
         active: petSession.running && root.visible
             && Window.window !== null && Window.window.visible && Window.window.visibility !== Window.Minimized
         motionEnabled: Theme.motionEnabled
+        onActivityDetected: petSession.activity()
         onAnimationFinished: (name, serial) => { if (!petSession.desktopVisible) petSession.finish(name, serial) }
     }
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
-        QuietHeading { text: qsTr("%1小叽").arg(catalog.current.name); Layout.fillWidth: true }
+        QuietHeading { text: qsTr("纯阳小叽"); Layout.fillWidth: true }
         QuietLabel {
             Layout.fillWidth: true
             text: petSession.running ? petSession.statusText || qsTr("陪你待着") : qsTr("准备好陪你闯江湖了")
@@ -36,8 +38,8 @@ RowLayout {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             color: character.failed ? Theme.accent : Theme.muted
-            text: character.failed ? qsTr("皮肤素材加载失败，请重新安装桌宠插件。")
-                : qsTr("点击摸头，拖动摆放。练功时陪你挥剑，停下来就一起收工。")
+            text: character.failed ? qsTr("桌宠渲染失败，请检查插件和应用版本。")
+                : qsTr("打字时纯阳用两只短手敲键，动鼠标时挪到鼠标旁。双手忙碌时飞剑帮忙。键盘跟随当前门派配色，可拖动摆放。")
         }
         ActionButton {
             Layout.alignment: Qt.AlignLeft

@@ -6,6 +6,7 @@ QtObject {
     property string action: "idle"
     property int interactionId: 0
     property string statusText: ""
+    property string mode: "idle"
     property string pending: ""
     readonly property bool running: root.pluginApi.runtime.backgroundRunning === true
     readonly property bool desktopVisible: (root.pluginApi.runtime.windows || []).some(window => window.id === "pet" && window.visible)
@@ -13,9 +14,13 @@ QtObject {
         root.action = payload.action
         root.interactionId = payload.interactionId
         root.statusText = payload.statusText || ""
+        root.mode = payload.mode || "idle"
     }
     function refresh() {
         if (root.running && !root.pending.length) root.pending = root.pluginApi.request("interact", { action: "snapshot" })
+    }
+    function activity() {
+        if (root.running) root.pluginApi.request("interact", { action: "activity" })
     }
     function finish(name, serial) {
         if (root.running) root.pluginApi.request("interact", { action: "finished", name: name, interactionId: serial })

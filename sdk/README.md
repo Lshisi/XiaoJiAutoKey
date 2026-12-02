@@ -16,6 +16,8 @@ SDK 位于主仓库 `sdk/`，官方驱动位于 `plugins/driver-xiaoji/`、`plug
 
 仅页面入口支持 `pages[].icon`，可填写宿主共用图标名，或包内 SVG / PNG 相对路径，例如 `icons/status.svg`。宿主按透明度轮廓统一着色，打包脚本自动收集引用文件；声明和素材要求见 [QML 页面](../docs/plugin-development.md#qml-页面)。
 
+当前宿主的 `XiaoJi.UI` 提供 `PuppetLayer` 连续图层组件，插件用源图坐标、脊线和肢体／饰件锚点驱动缓存纹理的 GPU 网格，不需要注册原生 QML 类型。组件及着色器随宿主构建，素材由插件 `resources` 声明；参数见[连续二维图层](../docs/ui-guidelines.md#连续二维图层)。
+
 审核、官方身份、上下架和禁用策略来自平台目录，不能写进插件清单自行授予。审核绑定版本与包哈希，新版本默认为未审核。
 
 完整规范见 [plugin.schema.json](plugin.schema.json)、[开发文档](../docs/plugin-development.md)、[后台、窗口与通信](../docs/plugin-runtime.md) 和 [发布文档](../docs/plugin-release.md)。示例包括 `examples/status-page/`、`native-driver/`、`desktop-pet/` 和 `native-service/`。
@@ -49,3 +51,5 @@ ABI 1.0 保持原结构前缀；新增 `handle_request` 与宿主 `reply` / `pub
 ## AI 助手技能
 
 仓库内的 [`.agents/skills/xiaoji-plugin/`](../.agents/skills/xiaoji-plugin/SKILL.md) 可以单独分发：把整个文件夹放进 Codex 的 `~/.codex/skills/`、Claude Code 的 `~/.claude/skills/` 或项目的 `.agents/skills/`，AI 就能按插件协议开发页面、嵌入控件、后台、窗口和原生驱动，并用技能自带的脚本打包出可导入的 ZIP，不需要克隆本仓库。技能附带的 `api.h`、CMake 函数和清单 schema 复制自本目录，协议变更时同步更新。
+
+`input.observe` 提供可见后台窗口的瞬时只读键鼠反馈，通过 `setInputActivitySources(physical, output)` 选择来源并观察 `inputActivityChanged`。仅含当前按住、帧内脉冲和指针状态，密码框隐藏键位，不记录文本或历史。协议详见[插件运行时](../docs/plugin-runtime.md#只读输入活动)。

@@ -48,6 +48,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `runtime.background` | 声明常驻后台，用户启动后独立于页面运行 |
 | `ui.window` | 声明独立窗口，使用框架窗口管理接口 |
 | `messaging.own` | 本插件页面、窗口、QML 或原生后台间的命令、回复和事件 |
+| `input.observe` | 按声明来源读取瞬时键鼠活动，仅用于可见窗口的只读反馈，见[输入活动](plugin-runtime.md#只读输入活动) |
 | `engine.read` | 页面读取公开运行状态 |
 | `engine.inspect` | 读取当前连发与所选循环的配置／运行详情，只读快照 |
 | `engine.control` | 页面请求连发或循环启停；宿主仍执行现有运行条件与热键保护 |
@@ -93,6 +94,8 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 ## QML 页面
 
 参考 [status-page](../sdk/examples/status-page)，无需原生模块。根对象为可显示的 `Item` 或其派生组件，声明 `required property QtObject pluginApi`。可 `import XiaoJi.UI` 复用 `Theme`、`QuietCard`、`QuietLabel`、`ActionButton`、输入框及滚动条；首版 UI 模块仅承诺本版公开的组件和主题入口，不暴露宿主私有页面模型。
+
+连续二维角色可复用本版 `PuppetLayer`，通过源图坐标、脊线参数和翼／肢／布料锚点驱动 GPU 网格；素材仍由插件声明并持有，不向宿主注册新原生类型。组件和着色器随宿主构建，插件无需自行编译着色器，必须使用包含该组件的宿主源码版本。坐标与参数说明见[共用连续图层](ui-guidelines.md#连续二维图层)。
 
 百晓生使用异步 `XMLHttpRequest` 获取日历和资料，可选后台通过宿主托盘提醒。正式和预览共用页面，预览注入内存示例。[百晓生插件说明](../plugins/page-baixiaosheng/README.md)
 

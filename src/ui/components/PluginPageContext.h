@@ -17,6 +17,7 @@ class PluginPageContext final : public QObject {
     Q_PROPERTY(QVariantMap engineDetails READ engineDetails NOTIFY engineDetailsChanged)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap runtime READ runtime NOTIFY runtimeChanged)
+    Q_PROPERTY(QVariantMap inputActivity READ inputActivity NOTIFY inputActivityChanged)
 public:
     PluginPageContext(QString id, QStringList permissions, QObject* parent = nullptr);
     QString pluginId() const { return id_; }
@@ -30,6 +31,10 @@ public:
     void setRuntimeState(const QVariantMap& state);
     void setSettings(const QVariantMap& settings);
     void setRuntime(const QVariantMap& runtime);
+    QVariantMap inputActivity() const { return inputActivity_; }
+    bool wantsInputActivity() const;
+    void setInputActivity(const QVariantMap& activity);
+    Q_INVOKABLE bool setInputActivitySources(bool physical, bool output);
     void setDataHostDirectory(const QString& directory) { dataHostDirectory_ = directory; }
     void setDataInitializer(std::function<bool(QString*)> initializer) { dataInitializer_ = std::move(initializer); }
     void setMemoryData(const QString& name, const QVariantMap& data);
@@ -77,6 +82,8 @@ signals:
     void confirmationRequested(const QString& requestId, const QString& title, const QString& message);
     void confirmationFinished(const QString& requestId, bool accepted);
     void runtimeChanged();
+    void inputActivityChanged();
+    void inputActivitySourcesChanged();
     void lifecycleEvent(const QString& phase, const QString& reason);
     void requestFinished(const QString& requestId, bool ok, const QVariantMap& result, const QString& error);
     void commandReceived(const QString& requestId, const QString& command, const QVariantMap& payload);
@@ -93,6 +100,9 @@ private:
     QStringList permissions_;
     QVariantMap state_;
     QVariantMap engineDetails_;
+    QVariantMap inputActivity_;
+    bool observePhysical_ = false;
+    bool observeOutput_ = false;
     QVariantMap settings_;
     QVariantMap runtime_;
     bool active_ = true;

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="90" height="110" viewBox="-22.5 -27.5 45 55"><title>KuroCat mouse · MIT</title><defs><linearGradient id="palm" gradientUnits="userSpaceOnUse" x1="0" y1="-23" x2="0" y2="2"><stop stop-color="#ecece7"/><stop offset="1" stop-color="#f4f4f0"/></linearGradient><clipPath id="shell"><ellipse rx="18" ry="22.5"/></clipPath></defs>
+<ellipse cy="1.8" rx="18.5" ry="23" fill="#c8cac4"/><ellipse rx="18.5" ry="23" fill="url(#palm)"/>
+<g clip-path="url(#shell)"><path d="M0 .5Q9.62 .4 20.5 -.8V25H0Z" fill="#fafaf7"/><path d="M-20.5 -.8Q-9.62 .4 0 .5V25H-20.5Z" fill="#fafaf7"/>
+</g>
+<ellipse rx="18.5" ry="23" fill="none" stroke="#2b2d34" stroke-width="1.5"/></svg>

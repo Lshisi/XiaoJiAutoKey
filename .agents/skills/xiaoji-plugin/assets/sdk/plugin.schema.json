@@ -16,7 +16,7 @@
     "platforms": {"type": "array", "minItems": 1, "maxItems": 8, "uniqueItems": true, "items": {"type": "string", "maxLength": 256}, "contains": {"const": "windows-x64"}},
     "native": {"allOf": [{"$ref": "#/$defs/path"}, {"pattern": "\\.[dD][lL][lL]$"}]},
     "resources": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"$ref": "#/$defs/path"}},
-    "permissions": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"enum": ["driver.provide", "device.identify", "device.serial", "ui.page", "ui.panel", "engine.read", "engine.inspect", "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "ui.notify", "messaging.own", "storage.own"]}},
+    "permissions": {"type": "array", "maxItems": 32, "uniqueItems": true, "items": {"enum": ["driver.provide", "device.identify", "device.serial", "ui.page", "ui.panel", "engine.read", "engine.inspect", "input.observe", "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "ui.notify", "messaging.own", "storage.own"]}},
     "panels": {
       "type": "array", "maxItems": 16,
       "items": {

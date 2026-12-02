@@ -12,7 +12,7 @@ xiao-ji-auto-key/
 │   ├── driver-xiaoji/          小叽驱动插件、管理及签名组件
 │   ├── driver-dd/              DD 驱动插件、运行库与 INF
 │   ├── driver-usb/             USB 驱动插件与固件资料
-│   ├── page-calendar/          百晓生资料页面与提醒后台，独立分发
+│   ├── page-baixiaosheng/      百晓生资料页面与提醒后台，独立分发
 │   ├── page-usage/             使用统计页面与后台插件，独立分发
 │   ├── page-overlay/           状态悬浮窗内置插件，亦可独立分发
 │   └── pet-xiaoji/             小叽桌宠插件、门派皮肤、设计图与待办，独立分发
@@ -30,7 +30,7 @@ xiao-ji-auto-key/
 
 ## 源码命名
 
-- 目录使用小写英文职责名。官方插件统一使用 `类型-名称`，驱动为 `driver-xiaoji`、`driver-dd`、`driver-usb`，活动日历为 `page-calendar`；其他页面模块沿用 `page-名称`。
+- 目录使用小写英文职责名。官方插件统一使用 `类型-名称`，驱动为 `driver-xiaoji`、`driver-dd`、`driver-usb`，百晓生为 `page-baixiaosheng`。其他页面模块沿用 `page-名称`。
 - `sdk` 表示公开协议，`registry` 表示目录运营，两者独立于具体插件实现。目录不再使用 `XiaoJiPluginDD` 等独立工程名称。
 - 原有 C++ 分层沿用 `src/`、`include/` 及其内部职责目录；根目录 `third_party/` 只维护宿主共用依赖。驱动专有源码、运行库、安装组件和许可证集中在所属插件目录，不在根目录保留副本。QML 组件和 C++ 类型文件继续遵循其现有类型命名规则。
 - CMake 插件装配集中在 `cmake/Plugins.cmake`，发布工作流集中在仓库根 `.github/`。插件、SDK 和目录服务不嵌套各自的 `.git` 或发布工作流副本。
@@ -48,7 +48,7 @@ xiao-ji-auto-key/
 | `plugins/driver-xiaoji/` | `xiaoji.driver.xiaoji` | `XiaoJiPluginXiaojiPackage` | `xiaoji-plugin-xiaoji.dll` |
 | `plugins/driver-dd/` | `xiaoji.driver.dd` | `XiaoJiPluginDDPackage` | `xiaoji-plugin-dd.dll` |
 | `plugins/driver-usb/` | `xiaoji.driver.usb` | `XiaoJiPluginUSBPackage` | `xiaoji-plugin-usb.dll` |
-| `plugins/page-calendar/` | `xiaoji.page.calendar` | 无需编译，源码直接打包 | — |
+| `plugins/page-baixiaosheng/` | `xiaoji.page.baixiaosheng` | 无需编译，源码直接打包 | — |
 | `plugins/page-usage/` | `xiaoji.page.usage` | 无需编译，源码直接打包 | — |
 | `plugins/page-overlay/` | `xiaoji.page.overlay` | 纯 QML，随程序部署并支持独立打包 | — |
 
@@ -56,7 +56,7 @@ xiao-ji-auto-key/
 
 运行时继续通过稳定 ID 定位：`plugins/builtin/<id>/<version>/`、`plugins/installed/<id>/<version>/`、`plugin-data/<id>/`。这些目录由插件管理器维护，不能用源码目录名替换其中的 ID。
 
-随应用部署的 `plugins/builtin/` 包含小叽驱动、DD 驱动和[状态悬浮窗](status-overlay.md)，均默认预装，也都保留独立发版和从“发现”安装／更新的入口。USB、[活动日历](../plugins/page-calendar/README.md)、[使用统计](../plugins/page-usage/README.md)和江湖桌宠按需安装到 `plugins/installed/`。随包副本与独立版本使用相同插件 ID 和数据，不提供随包恢复或专用重新安装流程。
+随应用部署的 `plugins/builtin/` 包含小叽驱动、DD 驱动和[状态悬浮窗](status-overlay.md)，均默认预装，也都保留独立发版和从“发现”安装／更新的入口。USB、[百晓生](../plugins/page-baixiaosheng/README.md)、[使用统计](../plugins/page-usage/README.md)和江湖桌宠按需安装到 `plugins/installed/`。随包副本与独立版本使用相同插件 ID 和数据，不提供随包恢复或专用重新安装流程。
 
 小叽驱动依赖维护在 `plugins/driver-xiaoji/third_party/xiaoji/`，安装组件构建脚本维护在该插件的 `scripts/`；DD 运行库与 INF 维护在 `plugins/driver-dd/driver/`。根目录 `third_party/` 当前仅保留 `miniz/`，供宿主的更新解压、插件安装和分享数据使用。
 

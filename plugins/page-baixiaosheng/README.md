@@ -1,6 +1,6 @@
 # 百晓生
 
-在小叽左侧打开「百晓生」，默认进入活动日历。顶部八个栏目等宽排列，当前栏目的文字和下划线使用门派色。宽度不足时在页头下拉选择栏目。原活动日历插件沿用同一个 ID 和页面入口。
+在小叽左侧打开「百晓生」，默认进入活动日历。顶部八个栏目等宽排列，当前栏目的文字和下划线使用门派色。宽度不足时在页头下拉选择栏目。
 
 ## 活动日历
 
@@ -17,18 +17,18 @@
 
 双栏布局的月历宽 224 个逻辑像素，分隔线两侧各留 16，剩余宽度给活动区。活动区不足 300 或高度放不下整月时使用弹出月历。每日和当周活动沿用原有字段排版与分页，地图时刻表可独立分页。
 
-页面使用 `CalendarUi` 导入自身 `ui/` 组件，Qt Basic 控件使用 `Controls` 限定名；预览入口使用 `CalendarPlugin`。不要使用 `Calendar` 作为组件目录的导入别名，以免与 Qt Quick Controls 自带的同名日历类型冲突，导致整页无法加载。
+页面使用 `AlmanacUi` 导入自身 `ui/` 组件。预览入口通过 `BaixiaoshengPlugin.Main` 加载正式页面。
 
 ## 插件信息
 
 | 项目 | 内容 |
 | --- | --- |
-| 插件 ID | `xiaoji.page.calendar` |
+| 插件 ID | `xiaoji.page.baixiaosheng` |
 | 插件版本 | `1.1.0` |
 | 最低小叽版本 | `1.1.9` |
 | 页面入口 | `Main.qml`，页面 ID 为 `main` |
-| 发布附件命名 | `XiaoJiPluginCalendar-v1.1.0.zip` |
-| 发布 tag 格式 | `plugins/page-calendar/v1.1.0` |
+| 发布附件命名 | `XiaoJiPluginBaixiaosheng-v1.1.0.zip` |
+| 发布 tag 格式 | `plugins/page-baixiaosheng/v1.1.0` |
 | 许可证 | GPL-3.0，与主项目一致 |
 
 ## 资料栏目
@@ -79,11 +79,9 @@ GET https://www.jx3api.com/active/calendar?mode=day&num=0
 源码目录可通过现有 `scripts/package-plugin.ps1` 打包，包内包含清单、`Main.qml`、`Background.qml`、`ui/`、日历图标及许可证。
 
 ```powershell
-./scripts/package-plugin.ps1 -SourceDirectory plugins/page-calendar -PackageName XiaoJiPluginCalendar
+./scripts/package-plugin.ps1 -SourceDirectory plugins/page-baixiaosheng -PackageName XiaoJiPluginBaixiaosheng
 ```
 
-已登记独立 tag、双平台发布与签名目录收录配置。官方 `xiaoji.` 插件导入仍须匹配可信插件目录，只有本地 ZIP 而尚未发布收录时不会绕过身份检查。发布后可在插件中心选择安装；主程序完整应用包不预装活动日历。
-
-此前的本地试用包 `local.activity-calendar` 与官方 ID 各自持有设置。正式插件升级沿用 `xiaoji.page.calendar` 和原发行前缀。
+官方 `xiaoji.` 插件导入须匹配可信插件目录。百晓生独立发布并收录后，用户可在插件中心按需安装。
 
 源码完成、静态核对、主程序编译、插件打包和运行验证分别记录；构建或打包不代表界面、真实日期交互及功能已经运行验证，功能由用户自行确认。

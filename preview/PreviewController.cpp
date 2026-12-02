@@ -49,7 +49,7 @@ PreviewController::PreviewController(QObject* parent)
         const auto descriptor = pluginCenter_.page(id);
         if (descriptor.isEmpty()) return nullptr;
         if (descriptor.value("pluginId").toString() == QStringLiteral("xiaoji.page.usage")) return &usageContext_;
-        if (descriptor.value("pluginId").toString() == QStringLiteral("xiaoji.page.calendar")) return &calendarContext_;
+        if (descriptor.value("pluginId").toString() == baixiaoshengContext_.pluginId()) return &baixiaoshengContext_;
         return descriptor.value("pluginId").toString() == QStringLiteral("xiaoji.pet.xiaoji") ? &petContext_ : &pluginContext_;
     });
     pluginCenter_.setPanelContextProvider([this](const QString& id) -> QObject* {
@@ -76,9 +76,9 @@ PreviewController::PreviewController(QObject* parent)
         dialog_.message(title, message, [this, answered, id] { *answered = true; emit pluginContext_.confirmationFinished(id, true); });
     });
     connect(this, &PreviewController::themeChanged, &pluginContext_, &PluginPageContext::refreshTheme);
-    connect(this, &PreviewController::themeChanged, &calendarContext_, &PluginPageContext::refreshTheme);
-    connect(&calendarContext_, &PluginPageContext::backgroundRequested, this, [this](bool running) {
-        handlePluginAction(QStringLiteral("background"), calendarContext_.pluginId(), running);
+    connect(this, &PreviewController::themeChanged, &baixiaoshengContext_, &PluginPageContext::refreshTheme);
+    connect(&baixiaoshengContext_, &PluginPageContext::backgroundRequested, this, [this](bool running) {
+        handlePluginAction(QStringLiteral("background"), baixiaoshengContext_.pluginId(), running);
     });
     connect(&driverPage_, &DriverPageModel::providerSelected, this, [this](const QString& id) {
         if (id.startsWith(QStringLiteral("xiaoji.driver.dd/"))) emit driverPage_.driverModeChanged(DriverMode::Legacy);

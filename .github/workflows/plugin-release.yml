@@ -6,7 +6,7 @@ on:
       - 'plugins/driver-dd/v*'
       - 'plugins/driver-xiaoji/v*'
       - 'plugins/driver-usb/v*'
-      - 'plugins/page-calendar/v*'
+      - 'plugins/page-baixiaosheng/v*'
       - 'plugins/page-usage/v*'
       - 'plugins/page-overlay/v*'
       - 'plugins/pet-xiaoji/v*'
@@ -34,13 +34,13 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = $env:GITHUB_REF_NAME
-          if ($tag -notmatch '^plugins/(driver-dd|driver-xiaoji|driver-usb|page-calendar|page-usage|page-overlay|pet-xiaoji)/v(\d+\.\d+\.\d+)$') { throw 'Invalid official plugin tag.' }
+          if ($tag -notmatch '^plugins/(driver-dd|driver-xiaoji|driver-usb|page-baixiaosheng|page-usage|page-overlay|pet-xiaoji)/v(\d+\.\d+\.\d+)$') { throw 'Invalid official plugin tag.' }
           $slug = $Matches[1]
           $version = $Matches[2]
           $manifest = Get-Content -LiteralPath "plugins/$slug/plugin.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-          $ids = @{'driver-dd'='xiaoji.driver.dd'; 'driver-xiaoji'='xiaoji.driver.xiaoji'; 'driver-usb'='xiaoji.driver.usb'; 'page-calendar'='xiaoji.page.calendar'; 'page-usage'='xiaoji.page.usage'; 'page-overlay'='xiaoji.page.overlay'; 'pet-xiaoji'='xiaoji.pet.xiaoji'}
+          $ids = @{'driver-dd'='xiaoji.driver.dd'; 'driver-xiaoji'='xiaoji.driver.xiaoji'; 'driver-usb'='xiaoji.driver.usb'; 'page-baixiaosheng'='xiaoji.page.baixiaosheng'; 'page-usage'='xiaoji.page.usage'; 'page-overlay'='xiaoji.page.overlay'; 'pet-xiaoji'='xiaoji.pet.xiaoji'}
           if ($manifest.id -ne $ids[$slug] -or $manifest.version -ne $version) { throw 'Tag and manifest must identify the same immutable version.' }
-          $targets = @{'driver-dd'='XiaoJiPluginDD'; 'driver-xiaoji'='XiaoJiPluginXiaoji'; 'driver-usb'='XiaoJiPluginUSB'; 'page-calendar'='XiaoJiPluginCalendar'; 'page-usage'='XiaoJiPluginUsage'; 'page-overlay'='XiaoJiPluginOverlay'; 'pet-xiaoji'='XiaoJiPluginPet'}
+          $targets = @{'driver-dd'='XiaoJiPluginDD'; 'driver-xiaoji'='XiaoJiPluginXiaoji'; 'driver-usb'='XiaoJiPluginUSB'; 'page-baixiaosheng'='XiaoJiPluginBaixiaosheng'; 'page-usage'='XiaoJiPluginUsage'; 'page-overlay'='XiaoJiPluginOverlay'; 'pet-xiaoji'='XiaoJiPluginPet'}
           "PLUGIN_SLUG=$slug" >> $env:GITHUB_ENV
           "PLUGIN_TARGET=$($targets[$slug])" >> $env:GITHUB_ENV
           "PLUGIN_VERSION=$version" >> $env:GITHUB_ENV

@@ -30,7 +30,7 @@
 
 ## 后台生命周期
 
-运行中的后台可通过 `ui.notify` 请求宿主托盘发送系统通知。停用、休眠及退出时停止投递。接口参数见[插件开发](plugin-development.md#qml-页面)，提醒订阅和按游戏日去重见[百晓生](../plugins/page-calendar/README.md#windows-提醒)。
+运行中的后台可通过 `ui.notify` 请求宿主托盘发送系统通知。停用、休眠及退出时停止投递。接口参数见[插件开发](plugin-development.md#qml-页面)，提醒订阅和按游戏日去重见[百晓生](../plugins/page-baixiaosheng/README.md#windows-提醒)。
 
 页面与嵌入控件使用统一的插件 API 上下文。`pluginApi.active` 变为 `false` 时，宿主同步销毁界面承载内容；停用、卸载、策略封禁及版本切换先撤下相关注册，再清理后台和窗口。嵌入控件的插槽与上下文契约见[嵌入式界面扩展](plugin-development.md#嵌入式界面扩展)，界面销毁不删除设置和数据。
 

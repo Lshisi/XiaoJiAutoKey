@@ -5,8 +5,8 @@
 #include <QTimer>
 
 namespace {
-QVariantMap almanacExample() {
-    return {{"id", "xiaoji.page.calendar"}, {"name", QObject::tr("百晓生")}, {"author", QObject::tr("小叽官方")},
+QVariantMap baixiaoshengExample(const QString& pluginId) {
+    return {{"id", pluginId}, {"name", QObject::tr("百晓生")}, {"author", QObject::tr("小叽官方")},
         {"version", "1.1.0"}, {"description", QObject::tr("查看活动日历、地图场次和江湖资讯，可按需开启提醒。")},
         {"source", QObject::tr("官方")}, {"official", true}, {"compatible", true}, {"hasPage", true}, {"hasDriver", false},
         {"hasBackground", true}, {"backgroundMode", "manual"}, {"backgroundEnabled", false},
@@ -30,7 +30,7 @@ PreviewController::~PreviewController() {
     pluginCenter_.setPageContextProvider({});
     pluginCenter_.setPanelContextProvider({});
     petContext_.deactivate();
-    calendarContext_.deactivate();
+    baixiaoshengContext_.deactivate();
     usageContext_.deactivate();
     overlayContext_.deactivate();
     if (overlayRuntime_) {
@@ -56,8 +56,8 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
         QVariantMap{{"id", "xiaoji.driver.xiaoji"}, {"name", tr("小叽驱动")}, {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("默认输入驱动，支持键盘、鼠标与滚轮。")}, {"builtin", true}, {"official", true}, {"enabled", true}, {"hasDriver", true}, {"hasPage", false}, {"source", tr("内置")}, {"installationSource", tr("随程序提供（示例）")}, {"permissions", QStringList{"driver.provide", "device.identify"}}},
         QVariantMap{{"id", "xiaoji.driver.dd"}, {"name", tr("DD 驱动")}, {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("支持键盘、鼠标移动与滚轮输出。")}, {"builtin", true}, {"official", true}, {"enabled", true}, {"hasDriver", true}, {"hasPage", false}, {"source", tr("内置")}, {"installationSource", tr("随程序提供（示例）")}, {"permissions", QStringList{"driver.provide", "device.identify"}}}
     };
-    calendarContext_.activate();
-    calendarContext_.setSettings({{"demoData", enabled}});
+    baixiaoshengContext_.activate();
+    baixiaoshengContext_.setSettings({{"demoData", enabled}});
     previewPlugins_.append(QVariantMap{{"id", "xiaoji.page.overlay"}, {"name", tr("状态悬浮窗")},
         {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("随程序提供，沿用显示到浮窗与设置入口，支持独立更新。")},
         {"builtin", true}, {"official", true}, {"source", tr("随程序提供")}, {"enabled", true}, {"hasDriver", false}, {"hasPage", false},
@@ -70,9 +70,9 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
         {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("记录有效使用时长，查看每日热力图和全年月度趋势。")},
         {"source", tr("官方")}, {"official", true}, {"enabled", true}, {"hasPage", true}, {"hasBackground", true},
         {"backgroundMode", "enabled"}, {"permissions", QStringList{"ui.page", "runtime.background", "engine.read", "storage.own", "messaging.own", "log.write"}}});
-    auto almanac = almanacExample();
-    almanac.insert("enabled", true);
-    previewPlugins_.append(almanac);
+    auto baixiaosheng = baixiaoshengExample(baixiaoshengContext_.pluginId());
+    baixiaosheng.insert("enabled", true);
+    previewPlugins_.append(baixiaosheng);
     if (enabled) previewPlugins_.append(QVariantMap{{"id", "example.status-page"}, {"name", tr("运行状态面板")},
         {"author", tr("SDK 示例")}, {"version", "1.0.0"}, {"description", tr("读取运行状态，保存插件自己的显示标题。")},
         {"source", tr("本地")}, {"enabled", true}, {"hasPage", true}, {"hasDriver", false}, {"reviewed", false},
@@ -243,7 +243,7 @@ void PreviewController::refreshPreviewPlugins() {
     }
     for (auto& value : previewPlugins_) {
         auto row = value.toMap();
-        const bool calendar = row.value("id").toString() == QStringLiteral("xiaoji.page.calendar");
+        const bool baixiaosheng = row.value("id").toString() == baixiaoshengContext_.pluginId();
         const bool pet = row.value("id").toString() == QStringLiteral("xiaoji.pet.xiaoji");
         const bool usage = row.value("id").toString() == QStringLiteral("xiaoji.page.usage");
         const bool overlay = row.value("id").toString() == QStringLiteral("xiaoji.page.overlay");
@@ -266,8 +266,8 @@ void PreviewController::refreshPreviewPlugins() {
         else if (row.value("source").toString() == tr("官方") || row.value("source").toString() == tr("社区")
             || row.value("source").toString() == tr("随程序提供")) row.insert("source", tr("插件中心"));
         if (bundled || row.value("integrityError").toBool()) row.insert("reviewed", false);
-        row.insert("minHostVersion", calendar || pet || usage || overlay ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
-        row.insert("latestVersion", calendar ? QStringLiteral("1.1.0") : pet || usage ? QStringLiteral("1.0.0") : QStringLiteral("1.0.1"));
+        row.insert("minHostVersion", baixiaosheng || pet || usage || overlay ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
+        row.insert("latestVersion", baixiaosheng ? QStringLiteral("1.1.0") : pet || usage ? QStringLiteral("1.0.0") : QStringLiteral("1.0.1"));
         row.insert("latestReviewed", false);
         if (row.value("builtin").toBool()) {
             row.insert("updateAvailable", installed && demoData_ && !row.value("pending").toBool() && row.value("version").toString() != QStringLiteral("1.0.1"));
@@ -297,10 +297,10 @@ void PreviewController::refreshPreviewPlugins() {
             row.insert("runtimeStatus", petContext_.runtime().value("status", "stopped")); row.insert("backgroundRunning", false);
             row.insert("runtimeError", petContext_.runtime().value("error")); row.insert("windows", QVariantList{}); row.insert("commands", QVariantList{});
         }
-        if (calendar) {
+        if (baixiaosheng) {
             const bool running = installed && row.value("enabled").toBool() && row.value("backgroundEnabled").toBool();
             const QString status = running ? QStringLiteral("running") : QStringLiteral("stopped");
-            calendarContext_.setRuntime({{"status", status}, {"backgroundRunning", running}, {"backgroundMode", "manual"}});
+            baixiaoshengContext_.setRuntime({{"status", status}, {"backgroundRunning", running}, {"backgroundMode", "manual"}});
             row.insert("runtimeStatus", status);
             row.insert("backgroundRunning", running);
         }
@@ -317,17 +317,17 @@ void PreviewController::refreshPreviewPlugins() {
         }
         if (row.value("hasPage").toBool()) {
             pages.append(QVariantMap{{"id", QStringLiteral("plugin:") + row.value("id").toString() + (pet ? QStringLiteral("/settings") : QStringLiteral("/main"))},
-                {"pluginId", row.value("id")}, {"title", usage ? tr("使用统计") : calendar ? tr("百晓生") : pet ? tr("江湖桌宠") : tr("运行面板")},
-                {"icon", usage ? QStringLiteral("bar-chart") : QmlIconProvider::pageIconName(calendar ? QStringLiteral(":/plugin-examples/calendar/icons/calendar.svg")
+                {"pluginId", row.value("id")}, {"title", usage ? tr("使用统计") : baixiaosheng ? tr("百晓生") : pet ? tr("江湖桌宠") : tr("运行面板")},
+                {"icon", usage ? QStringLiteral("bar-chart") : QmlIconProvider::pageIconName(baixiaosheng ? QStringLiteral(":/plugin-examples/baixiaosheng/icons/baixiaosheng.svg")
                     : pet ? QStringLiteral(":/plugin-examples/xiaoji-pet/icons/pet.svg")
                     : QStringLiteral(":/plugin-examples/status/icons/status.svg"))},
-                {"source", QUrl(usage ? QStringLiteral("qrc:/plugin-examples/usage/Main.qml") : calendar ? QStringLiteral("qrc:/plugin-examples/CalendarPreview.qml")
+                {"source", QUrl(usage ? QStringLiteral("qrc:/plugin-examples/usage/Main.qml") : baixiaosheng ? QStringLiteral("qrc:/plugin-examples/BaixiaoshengPreview.qml")
                     : pet ? QStringLiteral("qrc:/plugin-examples/xiaoji-pet/Main.qml") : QStringLiteral("qrc:/plugin-examples/status/Main.qml"))}});
         }
         if (row.value("hasDriver").toBool()) providers.append(QVariantMap{{"id", row.value("id").toString() + QStringLiteral("/default")}, {"name", row.value("name")}});
     }
     QVariantList discover{
-        almanacExample(),
+        baixiaoshengExample(baixiaoshengContext_.pluginId()),
         QVariantMap{{"id", "xiaoji.driver.xiaoji"}, {"name", tr("小叽驱动")}, {"author", tr("小叽官方")},
             {"version", "1.0.1"}, {"description", tr("内置驱动的独立发行版本，可从发现安装或更新。")},
             {"builtin", true}, {"official", true}, {"hasDriver", true}, {"compatible", true}, {"source", tr("官方")}},
@@ -368,7 +368,7 @@ void PreviewController::refreshPreviewPlugins() {
             break;
         }
         const auto pluginId = row.value("id").toString();
-        row.insert("minHostVersion", pluginId == calendarContext_.pluginId() || pluginId == QStringLiteral("xiaoji.page.usage")
+        row.insert("minHostVersion", pluginId == baixiaoshengContext_.pluginId() || pluginId == QStringLiteral("xiaoji.page.usage")
             || pluginId == QStringLiteral("xiaoji.page.overlay") ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
         row.insert("publisherVerified", true);
         row.insert("bundled", false);
@@ -423,7 +423,7 @@ void PreviewController::handlePluginAction(const QString& action, const QString&
     if (id == QStringLiteral("xiaoji.page.usage") && usageRuntime_ && action == QStringLiteral("background")) {
         return;
     }
-    if (id == calendarContext_.pluginId() && action == QStringLiteral("background")) {
+    if (id == baixiaoshengContext_.pluginId() && action == QStringLiteral("background")) {
         for (auto& item : previewPlugins_) {
             auto row = item.toMap();
             if (row.value("id").toString() == id && row.value("enabled").toBool()) {

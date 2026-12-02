@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "id": "xiaoji.page.calendar",
+  "id": "xiaoji.page.baixiaosheng",
   "name": "百晓生",
   "version": "1.1.0",
   "apiVersion": 1,
@@ -9,7 +9,7 @@
   "description": "剑网3活动日历、地图场次、科举、公告与官博、技改、区服、奇遇、小药和家园鲜花；可按需开启 Windows 提醒。",
   "platforms": ["windows-x64"],
   "permissions": ["ui.page", "ui.notify", "settings.own", "storage.own", "runtime.background"],
-  "pages": [{"id": "main", "title": "百晓生", "file": "Main.qml", "icon": "icons/calendar.svg"}],
+  "pages": [{"id": "main", "title": "百晓生", "file": "Main.qml", "icon": "icons/baixiaosheng.svg"}],
   "background": {"file": "Background.qml", "mode": "manual"},
   "resources": ["ui"]
 }

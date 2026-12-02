@@ -302,7 +302,7 @@ Item {
 
 写法约定：Qt 6 的 import 不带版本号；用户可见文字用 `qsTr()`；纯图标控件给 `Accessible.name`；布局里的子项用 `Layout.fillWidth`、`Layout.preferredWidth` 等属性定尺寸，不要同时写 `anchors`；`Loader.item` 只在 `status === Loader.Ready` 后访问；不要改写内置控件的 `background`、`contentItem`，需要不同外观就自己组合。
 
-页面 QML 可以用异步 `XMLHttpRequest` 访问网络，官方活动日历就是这样做的；宿主不提供联网代理，也没有跨域或域名白名单 API。
+页面 QML 可以用异步 `XMLHttpRequest` 访问网络，官方的百晓生插件用它获取活动日历。宿主不提供联网代理，也没有跨域或域名白名单 API。
 
 ## 常见错误
 

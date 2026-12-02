@@ -1,7 +1,7 @@
 import QtQuick
-import "calendar" as CalendarPlugin
+import "baixiaosheng" as BaixiaoshengPlugin
 
-CalendarPlugin.Main {
+BaixiaoshengPlugin.Main {
     previewMode: true
     previewPayload: pluginApi.settings.demoData ? ({
         war: "大战！英雄南山马场",

@@ -6,7 +6,7 @@
 
 SDK 位于主仓库 `sdk/`，官方驱动位于 `plugins/driver-xiaoji/`、`plugins/driver-dd/`、`plugins/driver-usb/`。各模块使用同一 SDK，不复制 ABI 头文件。源码同仓库维护，各插件分别构建和分发；外部开发者也可以单独获取 SDK 安装包。
 
-应用默认随包提供小叽、DD 驱动和状态悬浮窗，至少保留一种可用内置驱动；USB、活动日历、使用统计和江湖桌宠按需下载。全部插件均可独立发版，通过“发现”安装和更新，也可导入本地 ZIP；不提供随包恢复或专用内置安装操作。
+应用默认随包提供小叽、DD 驱动和状态悬浮窗，至少保留一种可用内置驱动；USB、百晓生、使用统计和江湖桌宠按需下载。全部插件均可独立发版，通过“发现”安装和更新，也可导入本地 ZIP；不提供随包恢复或专用内置安装操作。
 
 ## 清单
 
@@ -34,7 +34,7 @@ SDK 位于主仓库 `sdk/`，官方驱动位于 `plugins/driver-xiaoji/`、`plug
 
 ABI 1.0 保持原结构前缀；新增 `handle_request` 与宿主 `reply` / `publish_event`，通过 `XJ_HAS_FIELD` 检查后使用。后台和命令在专属工作线程串行调用，不同步等待 UI；输入/钩子回调仍可能并发。详见运行时文档。
 
-宿主 `1.1.9` 为声明 `ui.notify` 的运行中后台提供 `pluginApi.notify(title, message)`。宿主在 Windows 托盘通知中标注插件名称。实际用例见[百晓生](../plugins/page-calendar/README.md)。
+宿主 `1.1.9` 为声明 `ui.notify` 的运行中后台提供 `pluginApi.notify(title, message)`。宿主在 Windows 托盘通知中标注插件名称。实际用例见[百晓生](../plugins/page-baixiaosheng/README.md)。
 
 `NativeInput.hpp` 是内置驱动迁移所用的 C++ 实现辅助，不是跨 DLL 的 C++ ABI。`get_text` 返回包含结尾 NUL 的 UTF-8 所需字节数，宿主先查询长度，再提供缓冲区。
 

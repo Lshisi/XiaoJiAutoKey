@@ -3,6 +3,7 @@ import "CalendarData.js" as Data
 
 QtObject {
     id: root
+    required property QtObject pluginApi
     property bool active: true
     property bool previewMode: false
     property var previewPayload: null
@@ -13,8 +14,11 @@ QtObject {
     property string viewMonth: Data.monthStart(selectedDate)
     property string requestedWeek: ""
     property var days: ({})
+    property var singleDays: ({})
     property var weeks: ({})
     readonly property bool loading: listQuery.busy || weekQuery.busy
+    readonly property string dailyError: listQuery.errorText || (!entry ? weeklyError : "")
+    readonly property string weeklyError: requestedWeek === Data.weekStart(selectedDate) ? weekQuery.errorText : ""
     readonly property string minimumDate: Data.addDays(today, -15)
     readonly property string maximumDate: Data.addDays(today, 15)
     readonly property string monthLabel: qsTr("%1年%2月").arg(Number(viewMonth.slice(0, 4))).arg(Number(viewMonth.slice(5, 7)))
@@ -41,9 +45,13 @@ QtObject {
     ].filter(row => row.value.length > 0) : []
 
     readonly property CalendarRequest listQuery: CalendarRequest {
+        pluginApi: root.pluginApi
+        kind: "calendar"
         onReceived: detail => root.acceptList(detail)
     }
     readonly property CalendarRequest weekQuery: CalendarRequest {
+        pluginApi: root.pluginApi
+        kind: "daily"
         onReceived: detail => root.acceptDay(detail)
     }
     readonly property Timer dayClock: Timer {
@@ -78,20 +86,17 @@ QtObject {
         }
         if (!Object.keys(next).length) return
         const date = followToday || selectedDate < first || selectedDate > last ? anchor : selectedDate
-        if (today !== anchor) weeks = ({})
         today = anchor
-        days = next
+        days = Object.assign(next, singleDays)
         selectedDate = date
         if (viewMonth < Data.monthStart(first) || viewMonth > Data.monthStart(last)) viewMonth = Data.monthStart(date)
-        requestWeek(date, false)
     }
 
     function acceptDay(detail) {
         const normalized = Data.normalize(detail)
         if (!normalized || normalized.date < Data.addDays(today, -15) || normalized.date > Data.addDays(today, 15)) return
-        const nextDays = Object.assign({}, days)
-        nextDays[normalized.date] = normalized
-        days = nextDays
+        singleDays[normalized.date] = normalized
+        days = Object.assign({}, days, singleDays)
         if (detail.weekly && typeof detail.weekly === "object") {
             const nextWeeks = Object.assign({}, weeks)
             nextWeeks[Data.weekStart(normalized.date)] = normalized.weekly
@@ -107,7 +112,7 @@ QtObject {
         if (!force && days[date] && weeks[key]) return
         if (!force && days[date] && weekQuery.busy && requestedWeek === key) return
         requestedWeek = key
-        weekQuery.load("https://www.jx3api.com/active/calendar?mode=day&num=" + offset)
+        weekQuery.load("https://www.jx3api.com/active/calendar?mode=day&num=" + offset, force)
     }
 
     function applyPreview() {
@@ -130,11 +135,24 @@ QtObject {
         weeks = nextWeeks
     }
 
-    function refresh() {
-        if (!initialized) return
+    function refresh(force) {
+        if (!initialized || !pluginApi.active) return
         if (previewMode) { applyPreview(); return }
-        listQuery.load("https://www.jx3api.com/active/calendar?mode=list&num=15")
-        requestWeek(selectedDate, true)
+        const anchor = Data.gameDay()
+        if (today !== anchor) {
+            listQuery.cancel()
+            weekQuery.cancel()
+            singleDays = ({})
+            days = ({})
+            weeks = ({})
+            today = anchor
+            if (followToday || selectedDate < minimumDate || selectedDate > maximumDate) {
+                selectedDate = anchor
+                viewMonth = Data.monthStart(anchor)
+            }
+        }
+        listQuery.load("https://www.jx3api.com/active/calendar?mode=list&num=15", force)
+        requestWeek(selectedDate, force)
     }
 
     onPreviewModeChanged: {

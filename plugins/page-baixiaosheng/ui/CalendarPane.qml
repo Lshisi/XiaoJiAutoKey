@@ -19,6 +19,7 @@ Item {
 
     CalendarModel {
         id: calendarModel
+        pluginApi: root.pluginApi
         active: root.visible
         previewMode: root.previewMode
         previewPayload: root.previewPayload

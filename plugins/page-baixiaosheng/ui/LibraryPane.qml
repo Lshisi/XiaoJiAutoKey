@@ -128,7 +128,7 @@ ColumnLayout {
             iconName: "refresh"
             hint: qsTr("刷新")
             enabled: !!book.url && !book.busy
-            onClicked: book.refresh()
+            onClicked: book.refresh(true)
         }
     }
     ListView {
@@ -173,7 +173,7 @@ ColumnLayout {
             color: Theme.muted
             text: {
                 if (book.busy) return qsTr("更新中…")
-                if (book.failed) return qsTr("暂时无法获取，稍后可刷新")
+                if (book.errorText) return book.errorText
                 if (root.section === 1 && !book.exam) return qsTr("输入题干关键词查询答案")
                 return qsTr("暂无匹配记录")
             }
@@ -181,7 +181,14 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
-        QuietLabel { Layout.fillWidth: true; color: Theme.muted; font.pixelSize: Theme.captionFontSize; text: book.source === "weibo" ? qsTr("@剑网3官方微博 · RSSHub 社区源") : root.section === 5 ? qsTr("数据来自剑网3魔盒") : qsTr("数据来自 JX3API") }
+        QuietLabel {
+            Layout.fillWidth: true; color: Theme.muted; font.pixelSize: Theme.captionFontSize
+            text: {
+                if (results.count && book.errorText) return book.errorText
+                if (book.source === "weibo") return qsTr("@剑网3官方微博 · RSSHub 社区源")
+                return root.section === 5 ? qsTr("数据来自剑网3魔盒") : qsTr("数据来自 JX3API")
+            }
+        }
         ActionButton { visible: book.source === "weibo"; text: qsTr("官博提醒"); compact: true; quiet: true; onClicked: root.weiboSettingsRequested() }
         ActionButton { visible: book.source === "weibo"; enabled: !root.previewMode; text: qsTr("官博主页"); compact: true; quiet: true; onClicked: Qt.openUrlExternally(Data.profile) }
     }

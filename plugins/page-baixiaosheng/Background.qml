@@ -23,6 +23,8 @@ QtObject {
         pluginApi: root.pluginApi; kind: "weibo"; title: qsTr("官博新帖"); running: root.running
     }
     readonly property AlmanacUi.CalendarRequest digest: AlmanacUi.CalendarRequest {
+        pluginApi: root.pluginApi
+        kind: "daily"
         onReceived: detail => root.sendDigest(detail)
     }
     readonly property Timer clock: Timer {

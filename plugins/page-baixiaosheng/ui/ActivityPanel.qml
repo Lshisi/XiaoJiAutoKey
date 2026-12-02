@@ -53,10 +53,10 @@ ColumnLayout {
             iconName: "refresh"
             hint: qsTr("刷新活动安排")
             compact: true
-            enabled: !root.calendar.loading && !root.schedule.busy
+            enabled: root.showMap ? !root.schedule.busy : !root.calendar.loading
             onClicked: {
-                root.calendar.refresh()
-                root.schedule.refresh()
+                if (root.showMap) root.schedule.refresh(true)
+                else root.calendar.refresh(true)
             }
         }
     }
@@ -95,8 +95,10 @@ ColumnLayout {
         font.pixelSize: Theme.captionFontSize
         color: Theme.muted
         text: {
-            if (root.showMap) return qsTr("数据来自 JX3API")
+            if (root.showMap) return root.schedule.errorText || qsTr("数据来自 JX3API")
             if (root.calendar.loading) return qsTr("更新中…")
+            const error = root.showWeekly ? root.calendar.weeklyError : root.calendar.dailyError
+            if (error) return error
             return qsTr("北京时间 7 点换日 · 数据来自 JX3API")
         }
     }

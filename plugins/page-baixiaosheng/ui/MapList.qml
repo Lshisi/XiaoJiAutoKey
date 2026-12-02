@@ -57,7 +57,7 @@ ColumnLayout {
                 }
             }
         }
-        QuietLabel { visible: !root.schedule.busy && !root.schedule.entries.length; text: qsTr("暂无地图场次"); color: Theme.muted }
+        QuietLabel { visible: !root.schedule.busy && !root.schedule.entries.length && !root.schedule.errorText; text: qsTr("暂无地图场次"); color: Theme.muted }
         Item { Layout.fillHeight: true }
     }
     RowLayout {

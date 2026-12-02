@@ -7,8 +7,8 @@ function dateText(date) {
         + "-" + ("0" + date.getUTCDate()).slice(-2)
 }
 
-function gameDay() {
-    return dateText(new Date(Date.now() + 60 * 60 * 1000))
+function gameDay(at) {
+    return dateText(new Date((at === undefined ? Date.now() : at) + 60 * 60 * 1000))
 }
 
 function addDays(date, offset) {

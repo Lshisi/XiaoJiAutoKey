@@ -20,7 +20,7 @@ QtObject {
     property string flower: "全部花种"
     property var records: []
     property bool ready: false
-    property bool failed: false
+    property bool refreshPages: false
     property int adventurePage: 1
     property var adventureBatch: []
     readonly property var pins: Array.from(pluginApi.settings.skillPins || [])
@@ -65,30 +65,32 @@ QtObject {
         }
     })
     readonly property CalendarRequest query: CalendarRequest {
-        jx3Envelope: root.source !== "adventure" && root.source !== "weibo"
+        pluginApi: root.pluginApi
+        kind: root.source === "extracts" ? "maintenance" : root.source
         onReceived: payload => root.accept(payload)
-        onFailed: root.failed = true
     }
+    readonly property string errorText: query.errorText
 
     function unique(key) {
         const values = new Set()
         for (const row of records) if (row[key]) values.add(row[key])
         return Array.from(values)
     }
-    function refresh() {
+    function refresh(force) {
         if (!ready || !pluginApi.active) return
-        query.cancel()
-        failed = false
-        if (!url) { records = []; return }
+        if (!url) { query.cancel(); records = []; return }
+        if (query.busy) return
+        refreshPages = force === true
         adventurePage = 1
         adventureBatch = []
         if (previewMode) {
             if (samples && samples[source]) accept(samples[source]); else records = []
-        } else query.load(source === "adventure" ? url + "&page=1" : url)
+        } else query.load(source === "adventure" ? url + "&page=1" : url, refreshPages)
     }
     function invalidate() {
         if (!ready) return
         query.cancel()
+        query.errorText = ""
         records = []
         Qt.callLater(refresh)
     }
@@ -99,19 +101,19 @@ QtObject {
     function accept(payload) {
         if (Data.noticeUrls[source]) {
             const articles = Data.articles(source, payload)
-            if (articles === null) { failed = true; return }
+            if (articles === null) return
             records = articles
         } else if (source === "adventure") {
-            if (!Array.isArray(payload.list) || payload.page !== adventurePage) { failed = true; return }
             for (const entry of payload.list) {
                 if (!entry || !Number.isInteger(entry.dwID) || !entry.szName) continue
                 const kind = entry.bPerfect ? qsTr("绝世奇遇") : entry.nClassify === 1 ? qsTr("宠物奇遇") : qsTr("世界奇遇")
                 adventureBatch.push({title: entry.szName, detail: kind, url: "https://www.jx3box.com/adventure/" + entry.dwID})
             }
+            records = adventureBatch.slice()
             if (!previewMode && adventurePage < payload.pages && payload.list.length) {
                 adventurePage += 1
-                query.load(url + "&page=" + adventurePage)
-            } else records = adventureBatch.slice()
+                query.load(url + "&page=" + adventurePage, refreshPages)
+            }
         } else if (source === "flowers") {
             const output = []
             for (const map of Object.keys(payload)) {
@@ -128,7 +130,7 @@ QtObject {
             if (source === "exam") records = payload.filter(entry => entry && entry.question && entry.answer).map(entry => ({title: entry.question, detail: qsTr("答案　%1").arg(entry.answer)}))
             if (source === "servers") records = payload.filter(entry => entry && entry.server).map(entry => ({title: entry.server, zone: entry.zone, detail: entry.zone + " · " + entry.status}))
             if (source === "food") records = payload.filter(entry => entry && entry.name).map(entry => ({title: entry.name, detail: entry.school + " · " + entry["class"] + " · " + entry.boost, kungfu: entry.kungfu, color: entry.color}))
-        } else failed = true
+        }
     }
     onUrlChanged: invalidate()
     onSourceChanged: invalidate()

@@ -126,7 +126,7 @@ foreach(pet_file IN LISTS PET_PLUGIN_FILES)
     list(APPEND PET_PREVIEW_RESOURCES "${pet_path}")
 endforeach()
 qt_add_resources(XiaoJiPreview preview_pet PREFIX /plugin-examples FILES ${PET_PREVIEW_RESOURCES})
-set(BAIXIAOSHENG_PLUGIN_FILES Main.qml ui/AlmanacTabs.qml ui/ActivityGroup.qml ui/ActivityPanel.qml ui/CalendarModel.qml ui/CalendarData.js
+set(BAIXIAOSHENG_PLUGIN_FILES Main.qml ui/AlmanacTabs.qml ui/ActivityGroup.qml ui/ActivityPanel.qml ui/CalendarModel.qml ui/CalendarData.js ui/ApiCache.js
     ui/CalendarRequest.qml ui/MonthNavigator.qml ui/MonthStepButton.qml ui/CalendarPane.qml ui/MapSchedule.qml
     ui/MapList.qml ui/MapAgenda.qml ui/AlmanacData.js ui/LibraryModel.qml ui/LibraryPane.qml ui/ReminderSettings.qml icons/baixiaosheng.svg)
 set(BAIXIAOSHENG_PREVIEW_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/BaixiaoshengPreview.qml")

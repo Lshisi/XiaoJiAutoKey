@@ -13,10 +13,17 @@ QtObject {
     property double fetchedAt: 0
     property bool ready: false
     readonly property bool busy: query.busy
+    readonly property string errorText: query.errorText
     readonly property var upcoming: entries.filter(slot => slot.at > now)
     readonly property var chosen: Data.futureSlots(pluginApi.settings, now)
     readonly property CalendarRequest query: CalendarRequest {
-        onReceived: detail => { root.now = Date.now(); root.entries = Data.mapSlots(root.group, detail, root.now) }
+        pluginApi: root.pluginApi
+        kind: "map"
+        onReceived: (detail, fetchedAt) => {
+            root.now = Date.now()
+            root.fetchedAt = fetchedAt
+            root.entries = Data.mapSlots(root.group, detail, fetchedAt)
+        }
     }
     readonly property Timer clock: Timer {
         interval: 15000
@@ -24,7 +31,7 @@ QtObject {
         repeat: true
         onTriggered: { root.now = Date.now(); if (root.now - root.fetchedAt >= 300000) root.refresh() }
     }
-    function refresh() {
+    function refresh(force) {
         if (!ready || !pluginApi.active) return
         now = Date.now()
         if (previewMode) {
@@ -36,7 +43,7 @@ QtObject {
             return
         }
         fetchedAt = now
-        query.load(Data.api + "/active/celebs?name=" + encodeURIComponent(group))
+        query.load(Data.api + "/active/celebs?name=" + encodeURIComponent(group), force)
     }
     function toggle(slot) {
         if (slot.at <= Date.now()) return

@@ -11,7 +11,8 @@ QtObject {
     readonly property double since: Number(pluginApi.settings[kind + "Since"] || 0)
     readonly property string dataName: "seen-" + kind
     readonly property CalendarRequest query: CalendarRequest {
-        jx3Envelope: root.kind !== "weibo"
+        pluginApi: root.pluginApi
+        kind: root.kind
         onReceived: payload => root.accept(payload)
     }
     readonly property Timer poll: Timer {
@@ -19,7 +20,7 @@ QtObject {
         interval: root.kind === "weibo" ? 30 * 60000 : 15 * 60000
         repeat: true
         triggeredOnStart: true
-        onTriggered: { if (root.subscribed) query.load(Data.noticeUrls[root.kind]) }
+        onTriggered: { if (root.subscribed) root.query.load(Data.noticeUrls[root.kind]) }
     }
     onSubscribedChanged: { if (!subscribed) query.cancel() }
     function accept(payload) {

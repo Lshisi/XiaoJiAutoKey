@@ -11,13 +11,13 @@
 | 后台 | `background.file` | `QtObject` | `pluginApi` |
 | 窗口 | `windows[].file` | `Item` 或派生组件 | `pluginApi`，`required property string windowId` |
 
-根对象不能是 `Window`，窗口由框架创建，插件只提供内容。宿主用 `createWithInitialProperties` 注入这些必需属性，缺少声明会加载失败，错误文本显示在页面下方或控件原位置。
+根对象不能是 `Window`，窗口由框架创建，插件只提供内容。宿主在对象创建时注入这些必需属性，缺少声明会加载失败，页面或控件原位置显示错误信息。
 
 ## 页面
 
 页面和宿主页面同级显示在左侧导航，首次出现时追加到最下方，用户可以拖动排序。宿主已经留好左右 `Theme.pageMargin` 和上下 `Theme.cardGap` 的边距，根对象填满剩余区域即可：用 `QuietCard` 作根，里面放一个 `anchors.fill: parent` 的 `ColumnLayout`。
 
-页面只声明 `ui.page` 就能存在，不需要后台。页面在各自的引擎里运行，停用、卸载或升级时销毁，不影响后台和窗口。
+页面只声明 `ui.page` 就能存在，不需要后台。首次选中才创建页面，切回时复用原实例。界面计时器、动画和事件订阅应跟随根 `Item.visible`，重新显示时按需取最新数据。后台和窗口共用的 `pluginApi.active` 只表示插件是否有效。停用、卸载、替换版本或退出宿主时，页面与独立引擎一起销毁。
 
 ## 嵌入控件
 

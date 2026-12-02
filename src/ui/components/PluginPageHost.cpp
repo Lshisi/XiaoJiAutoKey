@@ -1,7 +1,5 @@
 #include "PluginPageHost.h"
-#include "PluginNetworkFactory.h"
-#include "PluginPageContext.h"
-#include "QmlIconProvider.h"
+#include "PluginQml.h"
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -78,11 +76,7 @@ void PluginPageHost::reload() {
         emit errorChanged(); return;
     }
     engine_ = new QQmlEngine(this);
-    PluginNetworkFactory::install(engine_);
-    engine_->addImageProvider(QStringLiteral("app-icons"), new QmlIconProvider);
-    // A separate engine does not inherit the host window's private page models.
-    // This is an API boundary, not a security sandbox for arbitrary QML code.
-    engine_->rootContext()->setContextProperty(QStringLiteral("appView"), api_.data());
+    Plugins::configureQmlEngine(engine_, api_);
     QQmlComponent component(engine_, source_, QQmlComponent::PreferSynchronous);
     QVariantMap properties{{QStringLiteral("pluginApi"), QVariant::fromValue(api_.data())}};
     if (contentSized_) properties.insert(QStringLiteral("panelContext"), panelContext_);

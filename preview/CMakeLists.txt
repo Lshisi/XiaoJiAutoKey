@@ -34,6 +34,7 @@ qt_add_executable(XiaoJiPreview MACOSX_BUNDLE WIN32
     ${PROJECT_ROOT}/src/ui/components/PluginNetworkFactory.cpp
     ${PROJECT_ROOT}/src/ui/components/PluginPageHost.h
     ${PROJECT_ROOT}/src/ui/components/PluginPageHost.cpp
+    ${PROJECT_ROOT}/src/ui/components/PluginPageStack.cpp
     ${PROJECT_ROOT}/src/ui/components/PluginRuntime.h
     ${PROJECT_ROOT}/src/ui/components/PluginRuntime.cpp
     ${PROJECT_ROOT}/src/ui/components/PluginWindows.h
@@ -83,6 +84,7 @@ qt_add_qml_module(XiaoJiPreview
     RESOURCE_PREFIX /qt/qml
     QML_FILES ${PREVIEW_QML_FILES}
     SOURCES ${PROJECT_ROOT}/src/ui/components/PluginPageHost.h
+            ${PROJECT_ROOT}/src/ui/components/PluginPageStack.h
 )
 target_include_directories(XiaoJiPreview PRIVATE
     ${PROJECT_ROOT}/include

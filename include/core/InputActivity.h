@@ -30,12 +30,15 @@ public:
         outputActivity_.store(false, std::memory_order_relaxed);
         pointerMoved_.store(false, std::memory_order_relaxed);
         enabled_.store(enabled, std::memory_order_relaxed);
+        keyRevision_.fetch_add(1, std::memory_order_release);
     }
 
     void SetPrivacy(bool privacy) noexcept {
-        privacy_.store(privacy, std::memory_order_relaxed);
+        if (privacy_.exchange(privacy, std::memory_order_relaxed) != privacy)
+            keyRevision_.fetch_add(1, std::memory_order_release);
     }
     [[nodiscard]] bool Privacy() const noexcept { return privacy_.load(std::memory_order_relaxed); }
+    [[nodiscard]] std::uint64_t KeyRevision() const noexcept { return keyRevision_.load(std::memory_order_acquire); }
 
     void NotePhysical(const KeyDescriptor& key, bool pressed) noexcept {
         if (!ValidKey(key)) return;
@@ -43,8 +46,10 @@ public:
         const bool changed = state.physical.exchange(pressed, std::memory_order_relaxed) != pressed;
         const bool enabled = enabled_.load(std::memory_order_relaxed);
         if (enabled && pressed) physicalActivity_.store(true, std::memory_order_relaxed);
-        if (enabled && !Privacy() && changed && pressed)
-            state.physicalHits.fetch_add(1, std::memory_order_relaxed);
+        if (changed) {
+            if (enabled && pressed && !Privacy()) state.physicalHits.fetch_add(1, std::memory_order_relaxed);
+            keyRevision_.fetch_add(1, std::memory_order_release);
+        }
     }
 
     void NoteOutput(const KeyDescriptor& key, bool pressed, InputSource source) noexcept {
@@ -54,11 +59,13 @@ public:
         if (enabled && pressed) outputActivity_.store(true, std::memory_order_relaxed);
         auto& state = keys_[Index(key)];
         const auto bit = 1u << static_cast<unsigned>(source);
-        if (pressed) {
-            const bool changed = (state.outputs.fetch_or(bit, std::memory_order_relaxed) & bit) == 0;
-            if (enabled && !Privacy() && changed)
-                state.outputHits.fetch_add(1, std::memory_order_relaxed);
-        } else state.outputs.fetch_and(~bit, std::memory_order_relaxed);
+        const auto previous = pressed ? state.outputs.fetch_or(bit, std::memory_order_relaxed)
+                                      : state.outputs.fetch_and(~bit, std::memory_order_relaxed);
+        const bool wasPressed = (previous & bit) != 0;
+        if (pressed != wasPressed) {
+            if (enabled && pressed && !Privacy()) state.outputHits.fetch_add(1, std::memory_order_relaxed);
+            keyRevision_.fetch_add(1, std::memory_order_release);
+        }
     }
 
     void NoteWheel(int delta, InputSource source = InputSource::Physical) noexcept {
@@ -77,6 +84,7 @@ public:
 
     void ResetOutput() noexcept {
         for (auto& key : keys_) key.outputs.store(0, std::memory_order_relaxed);
+        keyRevision_.fetch_add(1, std::memory_order_release);
     }
 
     void ResetPhysical() noexcept {
@@ -85,6 +93,7 @@ public:
             key.physicalHits.store(0, std::memory_order_relaxed);
         }
         physicalActivity_.store(false, std::memory_order_relaxed);
+        keyRevision_.fetch_add(1, std::memory_order_release);
     }
 
     std::vector<InputActivityKey> TakeFrame() {
@@ -92,8 +101,8 @@ public:
         const bool privacy = Privacy();
         for (std::size_t i = 0; i < keys_.size(); ++i) {
             auto& key = keys_[i];
-            const auto physicalHits = key.physicalHits.exchange(0, std::memory_order_relaxed);
-            const auto outputHits = key.outputHits.exchange(0, std::memory_order_relaxed);
+            const auto physicalHits = TakeHits(key.physicalHits);
+            const auto outputHits = TakeHits(key.outputHits);
             if (privacy) continue;
             const bool physical = key.physical.load(std::memory_order_relaxed);
             const bool output = key.outputs.load(std::memory_order_relaxed) != 0;
@@ -112,6 +121,9 @@ public:
 
 private:
     static constexpr std::size_t kCodes = 512;
+    static unsigned TakeHits(std::atomic<unsigned>& hits) noexcept {
+        return hits.load(std::memory_order_relaxed) ? hits.exchange(0, std::memory_order_relaxed) : 0;
+    }
     struct KeyState {
         std::atomic<bool> physical{false};
         std::atomic<unsigned> outputs{0};
@@ -125,6 +137,7 @@ private:
         return key.code + (key.device == InputDevice::Mouse ? kCodes : 0);
     }
     std::array<KeyState, kCodes * 2> keys_;
+    std::atomic<std::uint64_t> keyRevision_{0};
     std::atomic<bool> enabled_{false};
     std::atomic<bool> privacy_{true};
     std::atomic<int> physicalWheel_{0};

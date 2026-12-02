@@ -18,14 +18,23 @@ Bubbles.prototype.layout = function() {
         cursor += b.width + 3.5
     }
 }
-Bubbles.prototype.press = function(key, x, time) {
+Bubbles.prototype.press = function(key, x, time, automatic) {
     if (!key.bubble) return
+    if (automatic) {
+        for (var i = this.items.length - 1; i >= 0; --i) {
+            var existing = this.items[i]
+            if (existing.keyId === key.id && time - existing.lastSeen < lifetime) {
+                existing.lastSeen = time
+                return
+            }
+        }
+    }
     if (this.items.length === limit) this.items.shift()
     var index = ++this.sequence, space = key.id === 'space'
     this.items.push({ label: key.bubble, space: space, width: space ? 40 : Math.max(25, key.bubble.length * 7.5 + 14),
         x: Math.max(145, Math.min(435, x * .45 + Board.deck.centerX * .55)), y: rearEdge + 26,
         targetY: rearEdge + 12 + (index % 3 - 1) * 4 + (Math.random() - .5) * 2,
-        tilt: (Math.random() - .5) * 4.5, born: time })
+        tilt: (Math.random() - .5) * 4.5, born: time, lastSeen: time, keyId: key.id })
     this.layout()
 }
 Bubbles.prototype.mouse = function(code, x, y, time) {
@@ -35,18 +44,19 @@ Bubbles.prototype.mouse = function(code, x, y, time) {
         x: Math.max(20, x - 29), y: y + 31, born: time })
 }
 Bubbles.prototype.step = function(dt, time) {
-    if (this.items.length && time - this.items[0].born >= lifetime) {
-        while (this.items.length && time - this.items[0].born >= lifetime) this.items.shift()
-        this.layout()
-    }
+    var oldCount = this.items.length
+    for (var i = oldCount - 1; i >= 0; --i)
+        if (time - this.items[i].lastSeen >= lifetime) this.items.splice(i, 1)
+    if (this.items.length !== oldCount) this.layout()
     var result = []
     for (var i = 0; i < this.items.length; ++i) {
-        var b = this.items[i], t = (time - b.born) / lifetime
+        var b = this.items[i], t = Math.min(1, (time - b.born) / lifetime)
+        var remaining = 1 - (time - b.lastSeen) / lifetime
         b.x += (b.targetX - b.x) * (1 - Math.exp(-18 * dt))
         b.y += (b.targetY - t * 4 - b.y) * (1 - Math.exp(-16 * dt))
         result.push({ label: b.label, space: b.space, width: b.width, x: b.x, y: b.y, tilt: b.tilt,
-            scale: t < .11 ? .62 + Math.sin(t / .11 * Math.PI * .65) * .44 : 1 - Math.max(0, t - .76) / .24 * .1,
-            opacity: Math.min(1, (1 - t) / .28) })
+            scale: t < .11 ? .62 + Math.sin(t / .11 * Math.PI * .65) * .44 : 1 - Math.max(0, .24 - remaining) / .24 * .1,
+            opacity: Math.min(1, remaining / .28) })
     }
     while (this.buttons.length && time - this.buttons[0].born >= .56) this.buttons.shift()
     for (var j = 0; j < this.buttons.length; ++j) {

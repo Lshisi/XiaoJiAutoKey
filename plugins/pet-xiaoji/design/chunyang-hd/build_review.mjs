@@ -28,7 +28,7 @@ const colors = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], 'ut
 const Rig = library('PetRig', { Art })
 const Fabric = library('SwordSilk', { Art })
 const Fx = library('SwordFx')
-const Sword = library('PetSword', { Art, Rig, Fabric, Fx })
+const Sword = library('PetSword', { Art, Board, Rig, Fabric, Fx })
 const Feedback = library('KeyBubbles', { Board })
 const Desk = library('DeskReach', { Art, Board, Rig })
 const Face = library('PetExpression', { Rig })
@@ -218,11 +218,14 @@ const scarfViews = [[1, '150 163 365 139'], [4, '0 160 365 139']].map(([index, v
 fs.writeFileSync(path.join(output, 'chunyang-scarf-details.svg'), `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1008" height="242" viewBox="0 0 1008 242"><rect width="1008" height="242" fill="#f4f1e9"/>${scarfViews}</svg>`)
 
 // The same recorded inputs as the interactive “演示飞剑” button.
-const swordTimes = [.14, .50, .72, 1.45, 2.26, 3.32]
-const swordLabels = ['离背', '转向', '回车 · 上往下', '左 Ctrl · 左往右', '小键盘回车 · 右往左', '归位']
+const swordTimes = [.14, .47, .91, 1.89, 2.83, 3.94]
+const swordLabels = ['离背', '转向', '回车 · 剑气', '左 Ctrl · 剑气', '小键盘回车 · 剑气', '归位']
+const swordDemo = swordExample(Board, new Motion.Simulation())
+let previousFrame = 0
 const swordScenes = swordTimes.map((time, index) => {
-    const simulation = new Motion.Simulation()
-    pose = swordExample(Board, simulation).advance(.24 + time)
+    const at = .24 + time
+    pose = swordDemo.advance(at - previousFrame)
+    previousFrame = at
     const content = artwork()
     fs.writeFileSync(path.join(output, `chunyang-sword-${index + 1}.svg`), desktopPose(content, '#f4f1e9'))
     if (index === 2) playgroundDetail('chunyang-flying-tassel', [0, Art.scene.top, Art.scene.width, Art.scene.height], '#242c35')

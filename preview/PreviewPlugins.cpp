@@ -343,7 +343,7 @@ void PreviewController::refreshPreviewPlugins() {
         }
         if (row.value("hasPage").toBool()) {
             pages.append(QVariantMap{{"id", QStringLiteral("plugin:") + row.value("id").toString() + (pet ? QStringLiteral("/settings") : QStringLiteral("/main"))},
-                {"pluginId", row.value("id")}, {"title", usage ? tr("使用统计") : baixiaosheng ? tr("百晓生") : pet ? tr("江湖桌宠") : tr("运行面板")},
+                {"pluginId", row.value("id")}, {"version", row.value("version")}, {"title", usage ? tr("使用统计") : baixiaosheng ? tr("百晓生") : pet ? tr("江湖桌宠") : tr("运行面板")},
                 {"icon", usage ? QStringLiteral("bar-chart") : QmlIconProvider::pageIconName(baixiaosheng ? QStringLiteral(":/plugin-examples/baixiaosheng/icons/baixiaosheng.svg")
                     : pet ? QStringLiteral(":/plugin-examples/xiaoji-pet/icons/pet.svg")
                     : QStringLiteral(":/plugin-examples/status/icons/status.svg"))},

@@ -6,13 +6,14 @@ RowLayout {
     id: root
     required property QtObject pluginApi
     spacing: Theme.cardGap
-    PetSession { id: petSession; pluginApi: root.pluginApi }
+    PetSession { id: petSession; pluginApi: root.pluginApi; active: root.visible }
+    PetSizing { id: sizing; storedSize: root.pluginApi.settings.size }
     PetSprite {
         id: character
         theme: root.pluginApi.theme
-        Layout.preferredWidth: 200
+        Layout.preferredWidth: Math.round(sizing.windowSize.width / 2)
         Layout.preferredHeight: Layout.preferredWidth * character.implicitHeight / character.implicitWidth
-        inputActivity: root.pluginApi.inputActivity
+        inputActivity: character.active ? root.pluginApi.inputActivity : ({})
         physicalInput: root.pluginApi.settings.observeTyping !== false
         outputInput: root.pluginApi.settings.linkRunning !== false
         action: petSession.action
@@ -39,7 +40,7 @@ RowLayout {
             wrapMode: Text.WordWrap
             color: character.failed ? Theme.accent : Theme.muted
             text: character.failed ? qsTr("桌宠渲染失败，请检查插件和应用版本。")
-                : qsTr("打字时纯阳用两只短手敲键，动鼠标时挪到鼠标旁。双手忙碌时飞剑帮忙。键盘跟随当前门派配色，可拖动摆放。")
+                : qsTr("打字时纯阳用双手敲键，动鼠标时侧身伸手。双手忙碌时，飞剑会挥出剑气点亮键帽。键盘跟随当前门派配色，可拖动摆放。")
         }
         ActionButton {
             Layout.alignment: Qt.AlignLeft

@@ -238,7 +238,7 @@ def export():
         save_png(name, piece(mask))
     awake_eyes()
     weapon = sword_art()
-    data = dict(profile=[162,64,346,145], origin=[113.66,-17], scale=.99,
+    data = dict(profile=[162,64,346,145], origin=[113.66,59], scale=.99,
                 scene=dict(width=540,height=488,top=-18,statusY=445),
                 axes=dict(collar=[188.5,219.5,188.5,194], ribbon=[208,221,352,298],
                           tassel=[188.7,245.5,188.7,304], sword=[272,162,308,91],

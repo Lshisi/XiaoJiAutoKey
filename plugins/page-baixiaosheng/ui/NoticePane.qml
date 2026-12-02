@@ -8,7 +8,6 @@ ColumnLayout {
     id: root
     required property var book
     required property bool previewMode
-    signal weiboSettingsRequested()
     readonly property var channels: ["maintenance", "news", "weibo"]
     spacing: Theme.cardGap
     RowLayout {
@@ -113,12 +112,5 @@ ColumnLayout {
             color: Theme.muted
             text: root.book.busy ? qsTr("更新中…") : root.book.errorText ? root.book.errorText : qsTr("暂无记录")
         }
-    }
-    RowLayout {
-        Layout.fillWidth: true
-        visible: root.book.channel === "weibo"
-        ActionButton { text: qsTr("官博提醒"); compact: true; quiet: true; onClicked: root.weiboSettingsRequested() }
-        Item { Layout.fillWidth: true }
-        ActionButton { enabled: !root.previewMode; text: qsTr("官博主页"); compact: true; quiet: true; onClicked: Qt.openUrlExternally("https://weibo.com/1761587065/profile") }
     }
 }

@@ -24,6 +24,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QNetworkProxyFactory>
@@ -31,7 +32,9 @@
 #include <QNetworkRequest>
 #include <QSaveFile>
 #include <QProcess>
+#include <QPromise>
 #include <QThread>
+#include <QtConcurrentRun>
 #include <QUrl>
 #include <QUuid>
 #include <algorithm>
@@ -109,6 +112,9 @@ PluginService::PluginService(AppConfig& config, QString hostDirectory, PluginCen
     connect(&model_, &PluginCenterModel::stateChanged, this, &PluginService::refreshPendingCatalog, Qt::QueuedConnection);
     connect(this, &PluginService::dialogStateChanged, this, &PluginService::refreshPendingCatalog, Qt::QueuedConnection);
     connect(this, &PluginService::beforePluginDisabled, &model_, &PluginCenterModel::withdrawPluginUi);
+    model_.setPageVerifier([this](const QString& id, QObject* receiver, PluginCenterModel::VerificationResult finished) {
+        verifyPageContents(id, receiver, std::move(finished));
+    });
     model_.setPageContextProvider([this](const QString& id) { return contextForPage(id); });
     model_.setPanelContextProvider([this](const QString& id) { return contextForPlugin(model_.panel(id).value("pluginId").toString()); });
     refreshTimer_.setInterval(6 * 60 * 60 * 1000);
@@ -136,6 +142,7 @@ void PluginService::beginShutdown() {
     shuttingDown_ = true;
     refreshTimer_.stop();
     catalogRefreshPending_ = false;
+    model_.setPageVerifier({});
     model_.setPageContextProvider({});
     model_.setPanelContextProvider({});
     for (const auto& [id, record] : records_) model_.withdrawPluginUi(id);
@@ -839,7 +846,7 @@ void PluginService::updateModel() {
         if (!shuttingDown_ && record.enabled && record.error.isEmpty() && !suspendedRuntimes_.contains(id)
             && (!record.pending || !preference.activeVersion.empty()) && (record.manifest.native.isEmpty() || !preference.activeVersion.empty())) {
             for (const auto& page : record.manifest.pages) pages.append(QVariantMap{{"id", record.manifest.pageId(page.id)},
-                {"pluginId", id}, {"title", page.title}, {"icon", page.iconFile.isEmpty() ? page.icon : QmlIconProvider::pageIconName(page.iconFile)},
+                {"pluginId", id}, {"version", record.manifest.version}, {"title", page.title}, {"icon", page.iconFile.isEmpty() ? page.icon : QmlIconProvider::pageIconName(page.iconFile)},
                 {"source", QUrl::fromLocalFile(containedFile(record.manifest.directory, page.file))}});
             for (const auto& panel : record.manifest.panels) panels.append(QVariantMap{{"id", record.manifest.providerId(panel.id)},
                 {"pluginId", id}, {"pluginName", record.manifest.name}, {"slot", panel.slot}, {"order", panel.order},
@@ -920,25 +927,66 @@ bool PluginService::verifyRecordContents(const QString& id, QString* error) {
     }
     QString failure;
     if (verifyManifestContents(found->second.manifest, &failure)) return true;
-    auto& record = found->second;
+    if (error) *error = failure;
+    rejectRecordContents(id, failure);
+    return false;
+}
+
+void PluginService::verifyPageContents(const QString& id, QObject* receiver, std::function<void(const QString&)> finished) {
+    const auto found = records_.find(id);
+    if (shuttingDown_ || suspendedRuntimes_.contains(id) || found == records_.end() || !found->second.enabled || !found->second.error.isEmpty()) {
+        finished(tr("插件页面已不可用。"));
+        return;
+    }
+    const auto manifest = found->second.manifest;
+    auto* watcher = new QFutureWatcher<QString>(receiver);
+    connect(watcher, &QFutureWatcher<QString>::finished, this, [this, watcher, manifest, finished = std::move(finished)] {
+        watcher->deleteLater();
+        if (watcher->isCanceled()) return;
+        const QString failure = watcher->result();
+        const auto current = records_.find(manifest.id);
+        if (shuttingDown_ || current == records_.end() || !current->second.enabled || !current->second.error.isEmpty()
+            || suspendedRuntimes_.contains(manifest.id) || current->second.manifest.version != manifest.version
+            || current->second.manifest.directory != manifest.directory || current->second.manifest.contentsSha256 != manifest.contentsSha256) {
+            finished(tr("插件页面已不可用。"));
+            return;
+        }
+        if (!failure.isEmpty()) rejectRecordContents(manifest.id, failure);
+        finished(failure);
+    });
+    auto work = QtConcurrent::run(&pageVerificationPool_, [manifest](QPromise<QString>& promise) {
+        QString failure;
+        verifyManifestContents(manifest, &failure, [&promise] { return promise.isCanceled(); });
+        promise.addResult(failure);
+    });
+    // Release file handles before uninstall or same-version repair moves the version directory.
+    connect(receiver, &QObject::destroyed, watcher, [work]() mutable { work.cancel(); work.waitForFinished(); });
+    watcher->setFuture(work);
+}
+
+void PluginService::rejectRecordContents(const QString& id, const QString& failure) {
+    auto& record = records_.at(id);
     record.error = failure;
     record.invalid = true;
     record.integrityError = true;
     record.contentVerified = false;
-    if (error) *error = failure;
     QTimer::singleShot(0, this, [this, id] {
         const auto current = records_.find(id);
         if (current == records_.end() || !current->second.integrityError) return;
         stopPlugin(id, QStringLiteral("integrity"));
         updateModel(); emit inventoryChanged();
     });
-    return false;
 }
 
 PluginPageContext* PluginService::contextForPage(const QString& id) {
     const auto descriptor = model_.page(id);
     const auto pluginId = descriptor.value("pluginId").toString();
-    return contextForPlugin(pluginId);
+    // syncRuntimes creates the shared API before publishing the inventory.
+    const auto found = contexts_.find(pluginId);
+    const auto record = records_.find(pluginId);
+    if (shuttingDown_ || suspendedRuntimes_.contains(pluginId) || record == records_.end() || !record->second.enabled
+        || !record->second.error.isEmpty() || found == contexts_.end() || !found->second->active()) return nullptr;
+    return found->second;
 }
 
 PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {

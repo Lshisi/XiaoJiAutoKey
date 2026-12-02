@@ -1,5 +1,6 @@
 #include "PluginCenterModel.h"
 #include <QQmlEngine>
+#include <QUrl>
 #include <algorithm>
 
 PluginCenterModel::PluginCenterModel(QObject* parent) : PageModel(parent) {
@@ -16,6 +17,7 @@ void PluginCenterModel::setSnapshot(const QVariantList& installed, const QVarian
         if (a.value("order").toInt() != b.value("order").toInt()) return a.value("order").toInt() < b.value("order").toInt();
         return a.value("id").toString() < b.value("id").toString();
     });
+    const bool pagesChanged = pageContributions() != pages;
     const bool panelsChanged = panelContributions() != orderedPanels;
     int updates = 0;
     for (const auto& value : installed) if (value.toMap().value("updateAvailable").toBool()) ++updates;
@@ -25,12 +27,13 @@ void PluginCenterModel::setSnapshot(const QVariantList& installed, const QVarian
     state_.insert("panels", orderedPanels);
     state_.insert("builtin", builtin);
     state_.insert("updates", updates);
+    if (pagesChanged) emit pageContributionsChanged();
     emit stateChanged();
     if (panelsChanged) emit panelContributionsChanged();
 }
 
 void PluginCenterModel::withdrawPluginUi(const QString& pluginId) {
-    bool changed = false;
+    bool pagesChanged = false;
     bool panelsChanged = false;
     for (const auto* key : {"pages", "panels"}) {
         const auto previous = state_.value(key).toList();
@@ -39,11 +42,12 @@ void PluginCenterModel::withdrawPluginUi(const QString& pluginId) {
             if (value.toMap().value("pluginId").toString() != pluginId) next.append(value);
         if (next.size() != previous.size()) {
             state_.insert(key, next);
-            changed = true;
             if (qstrcmp(key, "panels") == 0) panelsChanged = true;
+            else pagesChanged = true;
         }
     }
-    if (changed) emit stateChanged();
+    if (pagesChanged) emit pageContributionsChanged();
+    if (pagesChanged || panelsChanged) emit stateChanged();
     if (panelsChanged) emit panelContributionsChanged();
 }
 
@@ -78,6 +82,14 @@ QObject* PluginCenterModel::contextForPage(const QString& id) const {
     auto* context = contextProvider_ ? contextProvider_(id) : nullptr;
     if (context) QQmlEngine::setObjectOwnership(context, QQmlEngine::CppOwnership);
     return context;
+}
+
+void PluginCenterModel::verifyPage(const QString& id, QObject* receiver, VerificationResult finished) const {
+    const auto descriptor = page(id);
+    if (descriptor.isEmpty()) finished(tr("插件页面已不可用。"));
+    else if (pageVerifier_) pageVerifier_(descriptor.value("pluginId").toString(), receiver, std::move(finished));
+    else if (descriptor.value("source").toUrl().scheme() == QStringLiteral("qrc")) finished({});
+    else finished(tr("插件文件校验不可用。"));
 }
 
 QVariantMap PluginCenterModel::panel(const QString& id) const {

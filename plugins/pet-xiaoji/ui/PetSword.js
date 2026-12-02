@@ -3,6 +3,7 @@
 .import "PetRig.js" as Rig
 .import "SwordSilk.js" as Fabric
 .import "SwordFx.js" as Fx
+.import "KeyboardLayout.js" as Board
 
 var metal = Art.weapon
 var bladeLength = metal.length * metal.scale
@@ -11,8 +12,7 @@ var clearSeat = metal.length + 18
 var sideStep = 42
 var grip = -Art.rects.sword[0] * metal.scale
 var tipToLoop = {x:(metal.loop[0]-metal.length)*metal.scale, y:metal.loop[1]*metal.scale}
-var durations = { draw:.21, release:.09, aim:.27, strike:.15, recoil:.18, return:.28, align:.09, sheathe:.22 }
-var strokes = [{name:'down',angle:Math.PI/2,reach:48}, {name:'right',angle:0,reach:54}, {name:'left',angle:Math.PI,reach:54}]
+var durations = { draw:.21, release:.09, aim:.24, swing:.22, flight:.28, recover:.18, return:.28, align:.09, sheathe:.22 }
 
 function mix(a,b,t) { return a+(b-a)*t }
 function angleMix(a,b,t) { return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t }
@@ -44,23 +44,23 @@ function besideMouth(mount, side, slip) {
     p.x+=s*sideStep*side*slip; p.y-=c*sideStep*side*slip
     return p
 }
-function selectStroke(point, first) {
-    for (var i=0; i<strokes.length; ++i) {
-        var index=(first+i)%strokes.length, style=strokes[index]
-        if (!index) return {index:0,name:style.name,angle:style.angle,travel:style.angle,retreat:style.reach}
-        for (var lift=0; lift<=1.10; lift+=.045) {
-            var a=index===1 ? lift : Math.PI-lift, off=Rig.rotate(tipToLoop.x,tipToLoop.y,a)
-            var pinX=point.x+off.x, pinY=point.y+off.y
-            var room=(index===1 ? pinX : Art.scene.width-pinX)-Fabric.drop*.76
-            if (room>=16 && pinY+Fabric.drop+4<=Art.scene.top+Art.scene.height)
-                return {index:index,name:style.name,angle:a,travel:style.angle,retreat:Math.min(style.reach,room)}
-        }
-    }
+function prepareCast(mount, target) {
+    var zone = Board.handSide(target), side = zone === 'left' ? -1 : 1
+    var reach = Rig.clamp(Math.abs(target.x-Board.deck.centerX)/(Board.deck.width/2),0,1)
+    var tilt = 9 + 6*reach + Math.random()*3
+    var flick = 4 + Math.random()*3
+    var radians = Math.PI / 180, depth = .64
+    var rear = Board.deck.centerY - Board.deck.height / 2
+    var x = Board.deck.centerX + side*(Board.deck.width*.35 + reach*22)
+    var y = Rig.clamp(mount.y, Art.scene.top+112, rear-bladeLength*depth-16)
+    var end = (90-side*tilt)*radians
+    return { name:zone, side:side, x:x, y:y, depth:depth, end:end, sweep:-side*flick*radians,
+        control:{ x:mix(x,target.x,.65), y:target.y-42-reach*18 } }
 }
-function atKey(sword,distance) {
-    var a=sword.stroke.angle, t=sword.stroke.travel
-    return place(sword.target.x-Math.cos(a)*bladeLength-Math.cos(t)*distance,
-        sword.target.y-Math.sin(a)*bladeLength-Math.sin(t)*distance,a,1)
+function swingPose(cast, progress) {
+    var arc = Math.sin(Math.PI * progress)
+    return place(cast.x + cast.side * 7 * arc, cast.y - 6 * arc,
+        cast.end - cast.sweep * (1-progress), cast.depth)
 }
 function glide(from,to,u,bowX,bowY) {
     var start=tip(from), end=tip(to), a=angleMix(from.angle,to.angle,u), depth=mix(from.depth,to.depth,u)
@@ -77,20 +77,20 @@ function Motion() {
 }
 Motion.prototype.clear = function() {
     this.phase='docked'; this.clock=0; this.pending=null; this.target=null; this.held=null
-    this.lastHit=-10; this.nextStroke=0; this.stroke=null; this.strokeStart=null
+    this.lastHit=-10; this.cast=null; this.waveStart=null
     this.pose=place(0,0,metal.angle,1); this.from=this.pose; this.caseDepth=1; this.side=1
     this.impact={x:0,y:0,age:1,angle:0}; this.silk.points=null
 }
-Motion.prototype.hit = function(key,point,time) {
-    this.pending={index:key.index,x:point.x,y:point.y}; this.lastHit=time
+Motion.prototype.hit = function(key,point,time,automatic) {
+    this.pending={index:key.index,x:point.x,y:point.y,automatic:!!automatic}; this.lastHit=time
 }
-Motion.prototype.enter = function(phase) {
+Motion.prototype.enter = function(phase,mount) {
     this.phase=phase; this.clock=0; this.from=this.pose; this.fromCase=this.caseDepth
     if (phase==='aim') {
         this.target=this.pending; this.pending=null
-        this.stroke=selectStroke(this.target,this.nextStroke); this.nextStroke=(this.stroke.index+1)%strokes.length
+        this.cast=prepareCast(mount,this.target)
     }
-    if (phase==='strike') this.strokeStart=tip(this.pose)
+    if (phase==='flight') this.waveStart=tip(this.pose)
     if (phase==='docked') this.target=null
 }
 Motion.prototype.step = function(dt,time,pose,enabled) {
@@ -99,10 +99,10 @@ Motion.prototype.step = function(dt,time,pose,enabled) {
     if (this.phase==='docked' && this.pending) { this.side=sideOf(mount,this.pending); this.enter('draw') }
     if (this.phase==='return' && this.clock===0) this.side=sideOf(mount,tip(this.pose))
     mount.releaseDepth=releaseDepth(mount,this.side)
-    if (this.pending && (this.phase==='hover' || this.phase==='return')) this.enter('aim')
+    if (this.pending && (this.phase==='hover' || this.phase==='return')) this.enter('aim',mount)
     this.impact.age+=dt; this.clock+=dt
     var phase=this.phase, duration=durations[phase], t=duration ? Math.min(1,this.clock/duration) : 0
-    var u=t*t*(3-2*t), next='', opening=full, mouth=Fx.quiet, p, front=true
+    var u=t*t*(3-2*t), next='', opening=full, mouth=Fx.quiet, wave=Fx.quiet, p, front=true
     if (phase==='docked' || phase==='draw' || phase==='sheathe') {
         var slide=phase==='docked' ? 0 : phase==='draw' ? u : 1-u
         p=inSocket(mount,slide); mount.depth=p.depth; front=false
@@ -113,27 +113,33 @@ Motion.prototype.step = function(dt,time,pose,enabled) {
         p=besideMouth(mount,this.side,phase==='release' ? u : 1-u); mount.depth=p.depth
         next=phase==='release' ? 'aim' : 'sheathe'
     } else if (phase==='aim' || phase==='return') {
-        var returning=phase==='return', goal=returning ? besideMouth(mount,this.side,1) : atKey(this,this.stroke.retreat)
+        var returning=phase==='return', goal=returning ? besideMouth(mount,this.side,1) : swingPose(this.cast,0)
         var sideBow=(returning || this.fromCase<1) ? this.side*19 : 0
         p=glide(this.from,goal,u,Math.sin(mount.angle)*sideBow,-Math.cos(mount.angle)*sideBow-(returning ? 17 : 25))
         mount.depth=mix(this.fromCase,returning ? mount.releaseDepth : 1,u)
-        next=returning ? 'align' : 'strike'
-    } else if (phase==='strike' || phase==='recoil') {
-        var endPose=atKey(this,phase==='strike' ? 0 : this.stroke.retreat)
-        p=place(mix(this.from.x,endPose.x,u),mix(this.from.y,endPose.y,u),endPose.angle,1)
-        if (t>=1 && phase==='strike') {
-            this.impact={x:this.target.x,y:this.target.y,angle:this.stroke.travel,age:0}; impactIndex=this.target.index
+        next=returning ? 'align' : 'swing'
+    } else if (phase==='swing') {
+        p=swingPose(this.cast,u); next='flight'
+    } else if (phase==='flight') {
+        p=swingPose(this.cast,1-.12*u)
+        wave=Fx.wave(this.waveStart,this.cast.control,this.target,t)
+        if (t>=1) {
+            this.impact={x:this.target.x,y:this.target.y,angle:wave.angle,age:0}; impactIndex=this.target.index
         }
-        next=phase==='strike' ? 'recoil' : this.pending ? 'aim' : 'hover'
+        next='recover'
+    } else if (phase==='recover') {
+        p=swingPose(this.cast,.88-.16*u)
+        if (this.pending && this.pending.automatic && time-this.lastHit>.30) this.pending=null
+        next=this.pending ? 'aim' : 'hover'
     } else { // hover
-        p=atKey(this,this.stroke.retreat); p.y+=Math.sin(this.clock*4)*1.2
+        p=swingPose(this.cast,.72); p.y+=Math.sin(this.clock*4)*1.2
         if (!this.held && time-this.lastHit>.5) next='return'
     }
     this.pose=p; this.caseDepth=mount.depth
-    var fx=Fx.flight(tip(p),this.stroke,this.strokeStart,phase==='strike',this.impact)
+    var fx=Fx.effects(wave,this.impact)
     var pin=Rig.rotate(metal.loop[0]*metal.scale*p.depth,metal.loop[1]*metal.scale,p.angle)
-    if (next && (t>=1 || phase==='hover')) this.enter(next)
+    if (next && (t>=1 || phase==='hover')) this.enter(next,mount)
     return {x:p.x,y:p.y,angle:p.angle,depth:p.depth,exposed:opening,mount:mount,front:front,phase:phase,
-        direction:this.stroke ? this.stroke.name : '',tassel:this.silk.step(p.x+pin.x,p.y+pin.y,dt),
+        direction:this.cast ? this.cast.name : '',tassel:this.silk.step(p.x+pin.x,p.y+pin.y,dt),
         sheen:.10+.26*Math.pow(.5+.5*Math.cos(p.angle+.75),3),mouth:mouth,fx:fx,impactIndex:impactIndex}
 }

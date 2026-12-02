@@ -1,13 +1,23 @@
 #pragma once
 
 #include "core/plugins/PluginManifest.h"
+#include "PluginNetworkFactory.h"
 #include "PluginPageContext.h"
+#include "QmlIconProvider.h"
 #include <QQmlComponent>
+#include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlError>
 #include <QUrl>
 
 namespace Plugins {
+inline void configureQmlEngine(QQmlEngine* engine, QObject* api) {
+    PluginNetworkFactory::install(engine);
+    engine->addImageProvider(QStringLiteral("app-icons"), new QmlIconProvider);
+    QQmlEngine::setObjectOwnership(api, QQmlEngine::CppOwnership);
+    engine->rootContext()->setContextProperty(QStringLiteral("appView"), api);
+}
+
 inline QUrl qmlSource(const Manifest& manifest, const QString& file) {
     if (manifest.directory.startsWith(QStringLiteral(":/")))
         return QUrl(QStringLiteral("qrc") + manifest.directory + QLatin1Char('/') + file);

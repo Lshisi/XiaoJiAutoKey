@@ -33,7 +33,9 @@ QtObject {
     }
     function refresh(force) {
         if (!ready || !pluginApi.active) return
+        if (!active) { fetchedAt = 0; return }
         now = Date.now()
+        fetchedAt = now
         if (previewMode) {
             const samples = previewEntries ? previewEntries[group] : null
             entries = (samples || []).map((sample, index) => {
@@ -42,7 +44,6 @@ QtObject {
             })
             return
         }
-        fetchedAt = now
         query.load(Data.api + "/active/celebs?name=" + encodeURIComponent(group), force)
     }
     function toggle(slot) {
@@ -54,7 +55,15 @@ QtObject {
         if (pluginApi.saveSettings(changes) && !selected && !pluginApi.runtime.backgroundRunning)
             pluginApi.setBackgroundRunning(true)
     }
-    onGroupChanged: { entries = []; refresh() }
+    onGroupChanged: { if (ready) query.cancel(); entries = []; refresh() }
     onPreviewEntriesChanged: { if (previewMode) refresh() }
+    onActiveChanged: {
+        if (!ready) return
+        if (!active && query.busy) { query.cancel(); fetchedAt = 0 }
+        if (active) {
+            now = Date.now()
+            if (now - fetchedAt >= 300000) Qt.callLater(refresh)
+        }
+    }
     Component.onCompleted: { ready = true; refresh() }
 }

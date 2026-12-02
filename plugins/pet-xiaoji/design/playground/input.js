@@ -136,9 +136,7 @@ function mount() {
             simulation.releaseMouseForKeycap()
             press(source, key.vkCodes[0]); return
         }
-        const [left, top, width] = Art.rects.body
-        const x = (point.x - pose.originX) / Art.scale, y = (point.y - pose.originY) / Art.scale
-        if (event.button === 0 && x >= left && x <= left + width && y >= top && y <= Art.axes.collar[1]) {
+        if (event.button === 0 && Rig.headContains(pose, point.x, point.y)) {
             if (alreadyPlaying) simulation.select('pet', ++serial)
             schedule(); return
         }
@@ -163,8 +161,8 @@ function mount() {
         held.clear(); pointerMoved = false; cursor = null; previousTime = null
         simulation = new Motion.Simulation()
         demo = swordExample(Board, simulation); still = reduced.matches
-        pose = demo.advance(still ? .99 : 0); draw(pose)
-        status.textContent = still ? '飞剑从上落向回车 · 减弱动画静帧' : '仙灵演示：下落敲回车，向右敲左 Ctrl，向左敲小键盘回车'
+        pose = demo.advance(still ? 1.15 : 0); draw(pose)
+        status.textContent = still ? '飞剑挥出剑气 · 减弱动画静帧' : '仙灵挥剑，剑气飞向回车、左 Ctrl 和小键盘回车'
         schedule()
     })
     window.addEventListener('blur', stop)

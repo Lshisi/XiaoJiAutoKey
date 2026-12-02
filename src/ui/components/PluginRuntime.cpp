@@ -1,11 +1,8 @@
 #include "PluginRuntime.h"
-#include "PluginNetworkFactory.h"
 #include "PluginPageContext.h"
 #include "PluginQml.h"
 #include "PluginWindows.h"
-#include "QmlIconProvider.h"
 #include <QJsonDocument>
-#include <QQmlContext>
 #include <QRegularExpression>
 #include <algorithm>
 #include <utility>
@@ -16,10 +13,7 @@ namespace Plugins {
 PluginRuntime::PluginRuntime(Manifest manifest, PluginPageContext* api, const QVariantMap& windowState, QObject* parent)
     : QObject(parent), manifest_(std::move(manifest)), api_(api), engine_(new QQmlEngine(this)),
       windows_(new PluginWindows(manifest_, api, engine_, windowState, this)) {
-    PluginNetworkFactory::install(engine_);
-    engine_->addImageProvider(QStringLiteral("app-icons"), new QmlIconProvider);
-    QQmlEngine::setObjectOwnership(api_, QQmlEngine::CppOwnership);
-    engine_->rootContext()->setContextProperty(QStringLiteral("appView"), api_);
+    configureQmlEngine(engine_, api_);
     connect(windows_, &PluginWindows::changed, this, &PluginRuntime::update);
     connect(windows_, &PluginWindows::stateSaved, this, &PluginRuntime::windowStateSaved);
     connect(api_, &PluginPageContext::requestIssued, this, &PluginRuntime::request, Qt::QueuedConnection);

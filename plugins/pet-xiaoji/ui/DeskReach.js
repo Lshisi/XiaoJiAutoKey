@@ -7,7 +7,7 @@
 // close to its shoulder, and the keyboard itself identifies the exact key.
 var mouseWindow = .9
 var tapWindow = .36
-var mouseShift = -125
+var mouseShift = -76
 var typingShift = 22
 var bodyCenter = Art.origin[0] + Art.profile[0] * Art.scale
 var paint = { ink: '#352a20', top: '#c7eafa', middle: '#bbe2f4', underside: '#9acbe2' }
@@ -24,8 +24,13 @@ function typingPoint(point, shoulder, side) {
 
 // The input pulse and the held state are separate: repeating one key gives
 // a new upstroke; holding it settles into contact without a tapping loop.
-function stroke(age, held, motion) {
+var repeatBeat = .22
+function stroke(age, held, motion, automatic) {
     if (!motion) return { lift: 0, pressure: held ? 1 : 0 }
+    if (automatic) {
+        var up = Math.sin(Math.PI * Rig.clamp(age / repeatBeat, 0, 1))
+        return { lift: 6 * up * up, pressure: .4 * (1 - up * up) }
+    }
     var lift = 16 * (1 - Rig.smooth(.026, .085, age))
     var pressure = Rig.smooth(.035, .085, age) * (1 - Rig.smooth(.098, .165, age))
     return { lift: lift + (held ? 0 : 11 * Rig.smooth(.105, .175, age)),
@@ -39,6 +44,7 @@ function Hand(part, side) {
     this.held = null
     this.lastPoint = null
     this.hitAt = -10
+    this.automatic = false
     this.dx = this.axis[2] - this.axis[0]
     this.dy = this.axis[3] - this.axis[1]
     this.pressure = 0

@@ -27,11 +27,7 @@ QuietScrollView {
                 id: body
                 anchors.fill: parent
                 spacing: 10
-                RowLayout {
-                    Layout.fillWidth: true
-                    QuietHeading { text: qsTr("驱动管理"); pageTitle: true; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop }
-                    ActionButton { text: qsTr("管理驱动插件"); onClicked: root.page.openPluginCenter() }
-                }
+                QuietHeading { text: qsTr("驱动管理"); pageTitle: true }
                 QuietLabel { Layout.fillWidth: true; text: qsTr("从已启用的驱动插件中选择，状态和管理操作随当前插件显示。"); color: Theme.muted }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }
                 QuietHeading { text: qsTr("运行模式") }

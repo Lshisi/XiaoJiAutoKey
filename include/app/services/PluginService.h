@@ -9,6 +9,7 @@
 #include <QTimer>
 #include <QStringList>
 #include <QSet>
+#include <QThreadPool>
 #include <functional>
 #include <map>
 #include <memory>
@@ -99,6 +100,8 @@ private:
     void updateModel();
     void refreshDialogState();
     bool verifyRecordContents(const QString& id, QString* error);
+    void rejectRecordContents(const QString& id, const QString& failure);
+    void verifyPageContents(const QString& id, QObject* receiver, std::function<void(const QString&)> finished);
     PluginPageContext* contextForPage(const QString& id);
     PluginPageContext* contextForPlugin(const QString& id);
     void syncRuntimes();
@@ -149,6 +152,7 @@ private:
     QPointer<QNetworkReply> catalogReply_;
     QPointer<QThread> worker_;
     QTimer refreshTimer_;
+    QThreadPool pageVerificationPool_;
     QVariantMap runtimeState_;
     QVariantMap engineDetails_;
     std::thread healthWorker_;

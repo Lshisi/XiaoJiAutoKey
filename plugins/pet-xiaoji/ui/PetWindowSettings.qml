@@ -21,7 +21,7 @@ ColumnLayout {
             model: [qsTr("小"), qsTr("中"), qsTr("大")]
             currentIndex: sizing.selectedIndex
             Accessible.name: qsTr("桌宠大小")
-            onActivated: root.pluginApi.saveSetting("size", sizing.sizes[currentIndex])
+            onActivated: index => root.pluginApi.saveSetting("size", sizing.sizes[index])
         }
     }
     RowLayout {

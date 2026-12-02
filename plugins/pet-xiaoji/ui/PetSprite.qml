@@ -16,6 +16,7 @@ Item {
     property var pose: root.simulation.step(0, 0, 0, root.motionEnabled)
     property bool completed: false
     property bool initialized: false
+    property string staticInput: ""
     property real gazeX: 0
     property real gazeY: 0
     readonly property real sceneScale: Math.min(root.width / Art.scene.width, root.height / Art.scene.height)
@@ -28,26 +29,53 @@ Item {
     readonly property bool ready: back.ready && front.ready && keyboard.ready && sword.ready && sheath.ready
     signal animationFinished(string action, int interactionId)
     signal activityDetected()
-    implicitWidth: 405
+    implicitWidth: 203
     implicitHeight: Math.round(implicitWidth * Art.scene.height / Art.scene.width)
     Accessible.ignored: true
 
     function consume(animate) {
         const frame = root.active ? root.inputActivity : { keys: [], privacy: false }
-        root.simulation.consume(frame, root.physicalInput, root.outputInput, animate && root.motionEnabled && root.ready,
+        const motion = root.motionEnabled && root.ready
+        if (motion) root.staticInput = ""
+        else {
+            let held = frame.privacy ? "private" : "held"
+            if (!frame.privacy) {
+                for (const key of frame.keys || []) {
+                    if ((root.physicalInput && key.physicalDown) || (root.outputInput && key.outputDown))
+                        held += "," + (key.mouse ? -key.code : key.code)
+                }
+            }
+            if (animate && held === root.staticInput) return
+            root.staticInput = held
+        }
+        const privacyChanged = root.simulation.privacy !== (frame.privacy === true)
+        root.simulation.consume(frame, root.physicalInput, root.outputInput, animate && motion,
             root.Screen.width, root.Screen.height)
         if (root.active && root.physicalInput && !frame.privacy && frame.cursorX !== undefined) {
             const pointer = root.mapFromGlobal(frame.cursorX, frame.cursorY)
             root.gazeX = Math.max(-1, Math.min(1, (pointer.x / root.width - 0.5) * 2))
             root.gazeY = Math.max(-1, Math.min(1, (pointer.y / root.height - 0.5) * 2))
         } else { root.gazeX = 0; root.gazeY = 0 }
-        if (frame.privacy || !animate || !root.motionEnabled || !root.ready)
-            root.pose = root.simulation.step(0, root.gazeX, root.gazeY, root.motionEnabled)
+        if (privacyChanged || !animate || !motion)
+            root.pose = root.simulation.step(0, root.gazeX, root.gazeY, motion)
+        root.updatePacing()
+    }
+    function updatePacing() {
+        if (!animationClock.running) return
+        const interval = root.simulation.frameInterval()
+        if (interval === animationClock.interval) return
+        if (interval < animationClock.interval) {
+            // Show the first input now. Time spent waiting for an idle frame predates this strike.
+            animationClock.lastFrameAt = Date.now()
+            root.pose = root.simulation.step(0, root.gazeX, root.gazeY, true)
+        }
+        animationClock.interval = interval
     }
     function select() {
         root.simulation.select(root.action, root.interactionId)
         root.completed = false
         if (reducedHold.running) reducedHold.restart()
+        root.updatePacing()
     }
     function finish() {
         if (root.completed) return
@@ -59,6 +87,7 @@ Item {
     onActiveChanged: {
         if (!root.initialized) return
         if (!root.active) {
+            root.staticInput = ""
             root.simulation = new Motion.Simulation()
             root.select()
             root.pose = root.simulation.step(0, 0, 0, root.motionEnabled)
@@ -69,7 +98,7 @@ Item {
     onOutputInputChanged: if (root.initialized) root.replaceInputSources()
     onMotionEnabledChanged: if (root.initialized) root.consume(false)
     onInputActivityChanged: if (root.initialized && root.active) root.consume(true)
-    onReadyChanged: if (root.initialized && root.ready) root.consume(false)
+    onReadyChanged: if (root.initialized) root.consume(false)
     Component.onCompleted: { root.initialized = true; root.select(); root.consume(false) }
     Item {
         id: stage
@@ -105,6 +134,7 @@ Item {
                 if (root.active && root.ready && root.motionEnabled && !root.privacy) {
                     root.simulation.releaseMouseForKeycap()
                     root.simulation.hit(key, 1)
+                    root.updatePacing()
                 }
                 root.activityDetected()
             }
@@ -116,6 +146,7 @@ Item {
             sleeping: root.action === "sleep"
             active: root.active && root.visible
             motionEnabled: root.motionEnabled
+            elapsed: root.pose.sleepTime
         }
         Text {
             x: 60; y: Art.scene.statusY; width: 420
@@ -125,11 +156,18 @@ Item {
             color: "#b64b45"; font.pixelSize: 13
         }
     }
-    FrameAnimation {
+    Timer {
         id: animationClock
+        property double lastFrameAt: 0
+        interval: 66
+        repeat: true
         running: root.active && root.visible && root.ready && root.motionEnabled
+        onRunningChanged: if (running) lastFrameAt = Date.now()
         onTriggered: {
-            root.pose = root.simulation.step(animationClock.frameTime, root.gazeX, root.gazeY, true)
+            const now = Date.now()
+            root.pose = root.simulation.step((now - lastFrameAt) / 1000, root.gazeX, root.gazeY, true)
+            lastFrameAt = now
+            interval = root.simulation.frameInterval()
             if (root.simulation.finished) root.finish()
         }
     }

@@ -30,17 +30,22 @@ QtObject {
         if (!overlay.visible) pluginApi.showWindow("overlay")
         const surface = {clickThrough: options.locked, nativeBlur: options.nativeBlur, cornerRadius: 10}
         const surfaceKey = JSON.stringify(surface)
-        if (!overlay.open || surfaceState !== surfaceKey) {
+        const clickThroughChanged = overlay.clickThrough !== options.locked
+        if (!overlay.open || clickThroughChanged || surfaceState !== surfaceKey) {
             surfaceState = surfaceKey
             pluginApi.configureWindow("overlay", surface)
         }
-        if (!lock.visible) pluginApi.showWindow("lock")
         const anchor = {anchorWindow: "overlay", anchorX: (overlay.width || 178) - 40, anchorY: 8, clickThrough: false}
         const anchorKey = JSON.stringify(anchor)
-        if (!lock.open || anchorState !== anchorKey) {
+        const attachLock = !lock.open || !overlay.open || anchorState === ""
+        // showWindow creates the lock. Qt adopts its native owner when it is shown with the anchor set.
+        if (!lock.open) pluginApi.showWindow("lock")
+        if (attachLock) pluginApi.hideWindow("lock")
+        if (attachLock || lock.clickThrough || anchorState !== anchorKey) {
             anchorState = anchorKey
             pluginApi.configureWindow("lock", anchor)
         }
+        if (attachLock || !lock.visible || !overlay.visible || clickThroughChanged) pluginApi.showWindow("lock")
     }
 
     property Connections bridge: Connections {

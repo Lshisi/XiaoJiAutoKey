@@ -3,6 +3,7 @@ import QtQuick
 QtObject {
     id: root
     required property QtObject pluginApi
+    property bool active: true
     property string action: "idle"
     property int interactionId: 0
     property string statusText: ""
@@ -17,7 +18,7 @@ QtObject {
         root.mode = payload.mode || "idle"
     }
     function refresh() {
-        if (root.running && !root.pending.length) root.pending = root.pluginApi.request("interact", { action: "snapshot" })
+        if (root.active && root.running && !root.pending.length) root.pending = root.pluginApi.request("interact", { action: "snapshot" })
     }
     function activity() {
         if (root.running) root.pluginApi.request("interact", { action: "activity" })
@@ -33,8 +34,13 @@ QtObject {
         }
     }
     Component.onCompleted: root.refresh()
+    onActiveChanged: {
+        if (active) root.refresh()
+        else pending = ""
+    }
     property Connections bridge: Connections {
         target: root.pluginApi
+        enabled: root.active
         function onEventReceived(topic, payload) {
             if (topic === "pet.state") root.apply(payload)
         }

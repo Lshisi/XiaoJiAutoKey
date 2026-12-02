@@ -13,7 +13,7 @@ QtObject {
     property double nextAmbient: 0
     property string lastAmbient: ""
     property string lastMode: "idle"
-    readonly property var ambientActions: ["listen", "ruffle", "hop", "look", "stretch", "blink", "waving"]
+    readonly property var ambientActions: ["listen", "ruffle", "look", "stretch", "blink", "waving"]
     property var remainingAmbient: []
     property bool yawned: false
     readonly property bool linked: root.pluginApi.settings.linkRunning !== false

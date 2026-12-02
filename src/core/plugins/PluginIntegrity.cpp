@@ -10,6 +10,7 @@
 #include <QVector>
 #include <QtEndian>
 #include <algorithm>
+#include <array>
 
 namespace Plugins {
 bool validSha256(const QString& value) {
@@ -19,7 +20,7 @@ bool validSha256(const QString& value) {
     });
 }
 
-QString packageContentsHash(const QString& directory, QString* error) {
+QString packageContentsHash(const QString& directory, QString* error, const std::function<bool()>& canceled) {
     const auto fail = [&](const QString& message) { if (error) *error = message; return QString(); };
     const QFileInfo root(directory);
     if (!root.isDir() || root.isSymLink() || root.isJunction()) return fail(QStringLiteral("插件版本目录无效或包含链接。"));
@@ -27,8 +28,10 @@ QString packageContentsHash(const QString& directory, QString* error) {
     QVector<Entry> entries;
     QSet<QString> names;
     quint64 total = 0;
+    std::array<char, 64 * 1024> buffer;
     QDirIterator iterator(directory, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
     while (iterator.hasNext()) {
+        if (canceled && canceled()) return fail(QStringLiteral("文件校验已取消。"));
         iterator.next();
         const auto info = iterator.fileInfo();
         if (info.isSymLink() || info.isJunction()) return fail(QStringLiteral("插件版本目录包含链接，请重新安装。"));
@@ -46,7 +49,17 @@ QString packageContentsHash(const QString& directory, QString* error) {
         if (total > 256 * 1024 * 1024) return fail(QStringLiteral("插件版本目录超过大小限制。"));
         QFile file(info.absoluteFilePath());
         QCryptographicHash digest(QCryptographicHash::Sha256);
-        if (!file.open(QIODevice::ReadOnly) || !digest.addData(&file) || file.size() != info.size())
+        if (!file.open(QIODevice::ReadOnly)) return fail(QStringLiteral("无法完整读取插件文件，请重新安装。"));
+        qint64 bytesRead = 0;
+        for (;;) {
+            if (canceled && canceled()) return fail(QStringLiteral("文件校验已取消。"));
+            const qint64 count = file.read(buffer.data(), buffer.size());
+            if (count == 0) break;
+            if (count < 0 || count > info.size() - bytesRead) return fail(QStringLiteral("无法完整读取插件文件，请重新安装。"));
+            digest.addData(QByteArrayView(buffer.data(), count));
+            bytesRead += count;
+        }
+        if (bytesRead != info.size() || file.size() != info.size())
             return fail(QStringLiteral("无法完整读取插件文件，请重新安装。"));
         entries.append({relative.toUtf8(), static_cast<quint64>(info.size()), digest.result()});
     }
@@ -70,13 +83,13 @@ QString packageContentsHash(const QString& directory, QString* error) {
     return QString::fromLatin1(digest.result().toHex());
 }
 
-bool verifyManifestContents(const Manifest& manifest, QString* error) {
+bool verifyManifestContents(const Manifest& manifest, QString* error, const std::function<bool()>& canceled) {
     if (manifest.contentsSha256.isEmpty()) return true;
     if (!validSha256(manifest.contentsSha256)) {
         if (error) *error = QStringLiteral("插件文件校验信息无效，请重新安装。");
         return false;
     }
-    const auto actual = packageContentsHash(manifest.directory, error);
+    const auto actual = packageContentsHash(manifest.directory, error, canceled);
     if (actual.isEmpty()) return false;
     if (actual.compare(manifest.contentsSha256, Qt::CaseInsensitive) != 0) {
         if (error) *error = QStringLiteral("插件文件已变化或缺失，已停止加载，请重新安装该版本。");

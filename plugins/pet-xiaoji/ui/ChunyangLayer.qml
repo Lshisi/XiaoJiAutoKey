@@ -12,5 +12,6 @@ Image {
     sourceSize: Qt.size(Math.ceil(root.bounds[2] * root.density), Math.ceil(root.bounds[3] * root.density))
     asynchronous: true
     smooth: true
+    mipmap: true
     Accessible.ignored: true
 }

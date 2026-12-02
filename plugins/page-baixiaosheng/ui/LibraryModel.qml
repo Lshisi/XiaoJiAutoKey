@@ -4,6 +4,7 @@ import "AlmanacData.js" as Data
 QtObject {
     id: root
     required property int section
+    required property bool active
     required property QtObject pluginApi
     required property bool previewMode
     required property var samples
@@ -20,6 +21,8 @@ QtObject {
     property string flower: "全部花种"
     property var records: []
     property bool ready: false
+    property bool refreshPending: true
+    property var deferredPayload: null
     property bool refreshPages: false
     property int adventurePage: 1
     property var adventureBatch: []
@@ -56,7 +59,10 @@ QtObject {
     readonly property CalendarRequest query: CalendarRequest {
         pluginApi: root.pluginApi
         kind: root.source === "extracts" ? "maintenance" : root.source
-        onReceived: payload => root.accept(payload)
+        onReceived: payload => {
+            if (root.active) root.accept(payload)
+            else root.deferredPayload = payload
+        }
     }
     readonly property bool busy: query.busy
     readonly property string errorText: query.errorText
@@ -78,6 +84,8 @@ QtObject {
     }
     function refresh(force) {
         if (!ready || !pluginApi.active) return
+        refreshPending = !active
+        if (!active) return
         if (!url) { query.cancel(); records = []; return }
         if (query.busy) return
         refreshPages = force === true
@@ -91,8 +99,21 @@ QtObject {
         if (!ready) return
         query.cancel()
         query.errorText = ""
+        deferredPayload = null
+        refreshPending = true
         records = []
-        Qt.callLater(refresh)
+        if (active) Qt.callLater(resume)
+    }
+    function resume() {
+        if (!active || !ready || !pluginApi.active) return
+        if (refreshPending || (!previewMode && !query.busy && Date.now() >= query.validUntil)) {
+            deferredPayload = null
+            refresh()
+        } else if (deferredPayload !== null) {
+            const payload = deferredPayload
+            deferredPayload = null
+            accept(payload)
+        }
     }
     function togglePin(row) {
         const key = row.school + "/" + row.title
@@ -137,6 +158,7 @@ QtObject {
         }
     }
     onUrlChanged: invalidate()
+    onActiveChanged: if (active && ready) Qt.callLater(resume)
     onSourceChanged: invalidate()
     onSamplesChanged: { if (previewMode) invalidate() }
     onSectionChanged: search = ""

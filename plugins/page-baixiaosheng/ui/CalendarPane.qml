@@ -16,6 +16,7 @@ Item {
                                       && height >= navigator.implicitHeight
     readonly property bool canReturnToToday: activity.showMap || calendarModel.selectedDate !== calendarModel.today
                                             || calendarModel.viewMonth.slice(0, 7) !== calendarModel.today.slice(0, 7)
+    onVisibleChanged: if (!visible && monthPopup && monthPopup.visible) monthPopup.close()
 
     CalendarModel {
         id: calendarModel

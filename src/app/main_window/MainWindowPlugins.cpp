@@ -135,7 +135,6 @@ void MainWindow::initializePlugins() {
     connect(view_.settingsPage(), &SettingsPageModel::automaticUpdateChecksToggled, pluginService_.get(),
         [this](bool) { pluginService_->refreshBackgroundChecks(); });
     connect(view_.driverPage(), &DriverPageModel::providerSelected, this, [this](const QString& id) { (void)switchPluginDriver(id); });
-    connect(view_.driverPage(), &DriverPageModel::pluginCenterRequested, this, [this] { view_.navigateTo(QStringLiteral("plugins")); });
     connect(view_.driverPage(), &DriverPageModel::pluginManagementRequested, this, [this](const QString& operation) {
         pluginService_->runManagement(QString::fromStdString(config_.activeDriverId), operation);
     });

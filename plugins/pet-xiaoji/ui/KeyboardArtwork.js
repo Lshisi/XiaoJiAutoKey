@@ -1,6 +1,10 @@
 .pragma library
 .import "KeyboardLayout.js" as Board
 
+var rimPath = Board.trapezoid(Board.deck.topHalf, Board.deck.bottomHalf, -44.5, 53.5, 6.5)
+var shellPath = Board.trapezoid(Board.deck.topHalf, Board.deck.bottomHalf, -48, 48, 6.5)
+var platePath = Board.trapezoid(Board.deck.topHalf - 5, Board.deck.bottomHalf - 5, -44, 44, 3.5)
+
 // KuroCat keyboard geometry; the palette is rebuilt only when the host theme changes.
 function mix(a, b, amount) {
     var result = "#"
@@ -39,11 +43,10 @@ function roundRect(x, y, width, height, fill) {
 }
 
 function keyboard(colors, keyPoses, interactive) {
-    var deck = Board.deck
     var shapes = [
-        '<path fill="' + colors.rim + '" d="' + Board.trapezoid(deck.topHalf, deck.bottomHalf, -44.5, 53.5, 6.5) + '"/>',
-        '<path fill="' + colors.shell + '" stroke="' + colors.outline + '" stroke-width="1.1" d="' + Board.trapezoid(deck.topHalf, deck.bottomHalf, -48, 48, 6.5) + '"/>',
-        '<path fill="' + colors.plate + '" d="' + Board.trapezoid(deck.topHalf - 5, deck.bottomHalf - 5, -44, 44, 3.5) + '"/>'
+        '<path fill="' + colors.rim + '" d="' + rimPath + '"/>',
+        '<path fill="' + colors.shell + '" stroke="' + colors.outline + '" stroke-width="1.1" d="' + shellPath + '"/>',
+        '<path fill="' + colors.plate + '" d="' + platePath + '"/>'
     ]
     for (var i = 0; i < Board.keys.length; ++i) {
         var key = Board.keys[i], g = key.geometry, depth = keyPoses ? keyPoses[i].depth : 0
@@ -61,8 +64,4 @@ function keyboard(colors, keyPoses, interactive) {
         shapes.push('</g></g>')
     }
     return '<svg xmlns="http://www.w3.org/2000/svg" width="904" height="272" viewBox="-226 -68 452 136"><title>KuroCat 108-key keyboard · MIT</title>' + shapes.join("") + '</svg>'
-}
-
-function source(colors) {
-    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(keyboard(colors))
 }

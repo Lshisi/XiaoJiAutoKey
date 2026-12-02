@@ -6,6 +6,7 @@ Item {
     property bool sleeping: false
     property bool active: true
     property bool motionEnabled: true
+    required property real elapsed
     visible: root.sleeping && root.active
     Accessible.ignored: true
 
@@ -14,8 +15,11 @@ Item {
         delegate: Text {
             id: mark
             required property int index
-            property real drift: 0
-            opacity: 0
+            readonly property real delay: index * 280
+            readonly property real phaseMs: root.elapsed * 1000 % (1800 + delay) - delay
+            readonly property real drift: root.motionEnabled && phaseMs > 0
+                ? -root.height * .05 * (1 - Math.cos(Math.PI * phaseMs / 1800)) : 0
+            opacity: root.motionEnabled ? .85 * Math.max(0, Math.min(1, phaseMs / 350, (1800 - phaseMs) / 750)) : .85
             x: root.width * (0.62 + index * 0.09)
             y: root.height * (0.25 - index * 0.055) + drift
             text: "z"
@@ -25,23 +29,6 @@ Item {
             style: Text.Outline
             styleColor: "#75604a"
             Accessible.ignored: true
-
-            Binding { target: mark; property: "opacity"; value: root.motionEnabled ? 0 : 0.85; when: !floating.running }
-            Binding { target: mark; property: "drift"; value: 0; when: !floating.running }
-            SequentialAnimation {
-                id: floating
-                running: root.visible && root.motionEnabled
-                loops: Animation.Infinite
-                PauseAnimation { duration: mark.index * 280 }
-                ParallelAnimation {
-                    NumberAnimation { target: mark; property: "drift"; from: 0; to: -root.height * 0.1; duration: 1800; easing.type: Easing.InOutSine }
-                    SequentialAnimation {
-                        NumberAnimation { target: mark; property: "opacity"; from: 0; to: 0.85; duration: 350 }
-                        PauseAnimation { duration: 700 }
-                        NumberAnimation { target: mark; property: "opacity"; to: 0; duration: 750 }
-                    }
-                }
-            }
         }
     }
 }

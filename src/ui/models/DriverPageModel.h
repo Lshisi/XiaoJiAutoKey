@@ -16,7 +16,6 @@ public:
     void setPluginBusy(bool value) { setValue("pluginBusy", value); }
     void setProviders(const QVariantList& providers, const QString& selected);
     Q_INVOKABLE void selectProvider(const QString& id) { if (!id.isEmpty() && id.size() <= 160) emit providerSelected(id); }
-    Q_INVOKABLE void openPluginCenter() { emit pluginCenterRequested(); }
     void setPluginManagement(bool repair, bool uninstall);
     void setDiagnosticsActions(bool diagnostics, bool selfCheck);
     Q_INVOKABLE void managePlugin(const QString& operation);
@@ -33,6 +32,5 @@ signals:
     void selfCheckRequested();
     void diagnosticsInfoRequested();
     void providerSelected(const QString& id);
-    void pluginCenterRequested();
     void pluginManagementRequested(const QString& operation);
 };

@@ -12,11 +12,10 @@ ColumnLayout {
     required property QtObject pluginApi
     required property bool previewMode
     required property var samples
-    signal weiboSettingsRequested()
     spacing: Theme.cardGap
     readonly property bool dedicated: [1, 2, 4, 6, 7].includes(root.section)
     // Keep the model id distinct from the child panes' `book` property so QML never self-shadows it.
-    LibraryModel { id: library; section: root.section; pluginApi: root.pluginApi; previewMode: root.previewMode; samples: root.samples }
+    LibraryModel { id: library; section: root.section; active: root.visible; pluginApi: root.pluginApi; previewMode: root.previewMode; samples: root.samples }
     QuietLabel { visible: root.section === 6 && !!root.dungeon; Layout.fillWidth: true; text: root.dungeon }
     Loader {
         Layout.fillWidth: true
@@ -144,7 +143,7 @@ ColumnLayout {
     }
     Component {
         id: noticePane
-        NoticePane { book: library; previewMode: root.previewMode; onWeiboSettingsRequested: root.weiboSettingsRequested() }
+        NoticePane { book: library; previewMode: root.previewMode }
     }
     Component {
         id: serverPane

@@ -13,6 +13,7 @@ function clamp(x, a, b) { return Math.max(a, Math.min(b, x)) }
 function approach(rate, dt) { return 1 - Math.exp(-rate * dt) }
 function Spring(x, hz, damping) { this.x = x; this.v = 0; this.hz = hz; this.damping = damping }
 Spring.prototype.step = function(target, dt) {
+    if (!dt || (target === this.x && this.v === 0)) return this.x
     var w = 2 * Math.PI * this.hz
     var n = Math.max(1, Math.ceil(dt * 240)), h = dt / n
     for (var i = 0; i < n; ++i) {
@@ -25,6 +26,9 @@ Spring.prototype.step = function(target, dt) {
 var durations = { finish: 0.9, pet: 1.3, land: 0.8, wake: 1.2,
     look: 1.3, listen: 1.3, ruffle: 0.9, stretch: 1.4, yawn: 1.7,
     hop: 0.84, waving: 1.2, blink: 0.4 }
+var releasedKey = { depth: 0, glow: 0 }
+var restingKeyboard = Board.keys.map(function() { return releasedKey })
+var closedLidPath = Face.aperture(Art, 0)
 function Simulation() {
     this.time = 0
     this.action = "idle"
@@ -38,14 +42,14 @@ function Simulation() {
     this.privacy = false
     this.energy = 0
     this.heat = 0
-    // BigFish's 108-key body springs: k=160, drag=18 for travel; k=180, drag=17 for roll.
-    this.travel = new Spring(0, 2.013, .712)
-    this.roll = new Spring(0, 2.135, .634)
-    this.dive = 0
-    this.bob = 0
+    this.travel = new Spring(0, 1.75, 1)
+    this.roll = new Spring(0, 1.85, 1)
+    this.lastSwordBeat = -10
+    this.automaticStroke = false
     this.lastKeyPoint = null
     this.lastOwner = ''
     this.lastMouseClick = -10
+    this.automaticClick = false
     this.mouseOffsetX = 0
     this.mouseOffsetY = 0
     this.mouseAimX = 0
@@ -67,11 +71,13 @@ function Simulation() {
     this.wheel = 0
     this.downKeys = []
     this.pressOrder = 0
-    this.previousInput = -10
     this.bubbles = new Feedback.Bubbles()
     this.lastBias = 0
     this.sword = new Sword.Motion()
-    this.keys = Board.keys.map(function() { return { down: false, depth: 0, glow: 0, side: '', order: 0 } })
+    this.keys = Board.keys.map(function() { return { down: false, depth: 0, side: '', order: 0 } })
+    this.movingKeys = new Set()
+    this.keyPoses = restingKeyboard
+    this.pressedKeys = []
     this.left = new Desk.Hand('leftHand', -1)
     this.right = new Desk.Hand('rightHand', 1)
     this.head = new Spring(0, 2.6, 0.62)
@@ -111,52 +117,62 @@ Simulation.prototype.usingMouse = function() {
     return this.mouseLeft || this.mouseRight || this.mouseMiddle || this.time - this.lastMouse < Desk.mouseWindow
 }
 
-Simulation.prototype.owner = function(spec) {
-    var rightBusy = this.time - this.right.hitAt < .135, held = 0
-    for (var i = 0; i < this.keys.length; ++i) {
-        var key = this.keys[i]
-        if (i === spec.index || !key.down || !key.side || key.side === "sword") continue
-        ++held
-        if (key.side === "right") rightBusy = true
-    }
-    var mousing = this.usingMouse()
-    var burst = this.energy > .24 || (this.time - this.lastInput < .45 && this.time - this.previousInput < .45)
-    if (held >= 2 || (mousing && rightBusy) || ((spec.id === 'enter' || spec.id === 'np_ent') && burst)) return 'sword'
-    if (mousing) return 'right'
-    return Board.center(spec).x < Board.deck.centerX - 2 ? 'left' : 'right'
+Simulation.prototype.frameInterval = function() {
+    if (this.action === 'drag' || (durations[this.action] && !this.finished)
+        || this.sword.pending || this.sword.phase !== 'docked' || this.downKeys.length
+        || this.bubbles.items.length || this.bubbles.buttons.length
+        || this.time - this.lastInput < Desk.tapWindow || this.time - this.lastMouseClick < Desk.tapWindow
+        || this.mouseLeft || this.mouseRight || this.mouseMiddle) return 33
+    if (this.action === 'sleep' && this.sleep > .95) return 100
+    if (this.time - this.lastMouse < Desk.mouseWindow + .35 || this.action === 'sleep') return 44
+    return 66
 }
 
-Simulation.prototype.hit = function(spec, count, owner) {
+Simulation.prototype.owner = function(spec) {
+    var side = Board.handSide(Board.center(spec))
+    if (side === 'left' && this.usingMouse()) return 'sword'
+    for (var i = 0; i < this.keys.length; ++i) {
+        var key = this.keys[i]
+        if (i !== spec.index && key.down && key.side === side) return 'sword'
+    }
+    return side
+}
+
+Simulation.prototype.hit = function(spec, count, owner, automatic) {
     var key = this.keys[spec.index]
     var side = owner || this.owner(spec), left = side === "left"
     var point = Board.center(spec)
     var hand = left ? this.left : this.right
     key.side = side
     key.depth = 1
-    key.glow = 1
-    this.keyboardBounce = Math.min(1, this.keyboardBounce + 0.45)
-    if (side === "sword") this.sword.hit(spec, Board.contact(point), this.time)
-    else {
+    this.movingKeys.add(spec.index)
+    this.lastInput = this.time
+    this.expression.press(this.time, count)
+    this.heat = Math.min(1.2, this.heat + Math.min(count, 4) * 0.18)
+    if (side === "sword") this.sword.hit(spec, point, this.time, automatic)
+    var lastBeat = side === "sword" ? this.lastSwordBeat : hand.hitAt
+    if (automatic && this.time - lastBeat < Desk.repeatBeat) return
+    if (side === "sword") this.lastSwordBeat = this.time
+    this.automaticStroke = !!automatic
+    this.keyboardBounce = Math.min(1, this.keyboardBounce + (automatic ? .14 : .45))
+    if (side !== "sword") {
         hand.lastPoint = point
         hand.hitAt = this.time
+        hand.automatic = !!automatic
     }
-    this.bubbles.press(spec, point.x, this.time)
-    this.groovePhase += 1.22
-    this.previousInput = this.lastInput
-    this.lastInput = this.time
+    this.bubbles.press(spec, point.x, this.time, automatic)
     this.lastKeyPoint = point
     this.lastOwner = side
     this.lastBias = Desk.bias(point)
-    this.bob = Math.min(1.1, this.bob + .72)
-    this.expression.press(this.time, count)
-    this.heat = Math.min(1.2, this.heat + Math.min(count, 4) * 0.18)
-    this.head.v += (left ? -1 : 1) * 0.42
-    this.squash.v += 0.65
+    if (!automatic) {
+        this.groovePhase += .65
+        this.head.v += (left ? -1 : 1) * .32
+        this.squash.v += .45
+    }
 }
 
 Simulation.prototype.clearInput = function() {
     this.bubbles.clear()
-    this.previousInput = -10
     this.downKeys = []
     this.mouseLeft = false
     this.mouseRight = false
@@ -173,7 +189,8 @@ Simulation.prototype.clearInput = function() {
     this.lastKeyPoint = null
     this.lastBias = 0
     this.mouseAimX = this.mouseAimY = 0
-    this.bob = 0
+    this.lastSwordBeat = -10
+    this.automaticStroke = this.automaticClick = false
     this.expression.clear()
     this.heat = 0
     this.energy = 0
@@ -181,12 +198,17 @@ Simulation.prototype.clearInput = function() {
     this.right.held = null
     this.left.hitAt = -10
     this.right.hitAt = -10
+    this.left.automatic = this.right.automatic = false
     this.left.lastPoint = this.right.lastPoint = null
     this.sword.clear()
+    this.movingKeys.clear()
+    this.keyPoses = restingKeyboard
+    this.pressedKeys = []
     for (var i = 0; i < this.keys.length; ++i) {
         this.keys[i].down = false
         this.keys[i].depth = 0
-        this.keys[i].glow = 0
+        this.keys[i].side = ''
+        this.keys[i].order = 0
     }
 }
 
@@ -204,6 +226,9 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
         this.lastKeyPoint = null
         this.lastMouseClick = this.lastMouse = this.lastInput = -10
         this.left.hitAt = this.right.hitAt = -10
+        this.lastSwordBeat = -10
+        this.left.automatic = this.right.automatic = false
+        this.automaticStroke = this.automaticClick = false
     }
     if (physical && Number.isFinite(frame.cursorX) && Number.isFinite(frame.cursorY)) {
         if (this.lastCursor && animate) {
@@ -221,17 +246,18 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
         this.wheel = 1; this.lastMouse = this.lastMouseClick = this.time
     }
     if (frame.pointerMoved && output && animate) this.lastMouse = this.time
-    this.downKeys = []
     this.mouseLeft = false
     this.mouseRight = false
     this.mouseMiddle = false
     this.left.held = null
     this.right.held = null
     this.sword.held = null
+    var records = frame.keys || []
+    if (!records.length && !this.downKeys.length) return
+    this.downKeys = []
     var previous = this.keys.map(function(key) { return key.down })
     var pending = []
     for (var i = 0; i < this.keys.length; ++i) this.keys[i].down = false
-    var records = frame.keys || []
     for (var m = 0; m < records.length; ++m) {
         var mouse = records[m]
         if (!mouse.mouse) continue
@@ -244,6 +270,7 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
         var record = records[j]
         var down = (physical && record.physicalDown) || (output && record.outputDown)
         var hits = Math.max(physical ? record.physicalHits : 0, output ? record.outputHits : 0)
+        var automatic = output && record.outputHits > 0 && !(physical && record.physicalHits > 0)
         if (record.mouse) {
             if (record.code === 1) this.mouseLeft = down
             if (record.code === 2) this.mouseRight = down
@@ -253,8 +280,10 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
                 if (record.code === 1) this.mouseLeftGlow = 1
                 if (record.code === 2) this.mouseRightGlow = 1
                 if (record.code === 4) this.mouseMiddleGlow = 1
-                if (hits > 0) {
-                    this.squash.v += 0.35; this.lastMouseClick = this.time
+                if (hits > 0 && (!automatic || this.time - this.lastMouseClick >= Desk.repeatBeat)) {
+                    this.automaticClick = automatic
+                    if (!automatic) this.squash.v += .35
+                    this.lastMouseClick = this.time
                     this.bubbles.mouse(record.code, Board.mouse.centerX + this.mouseOffsetX, Board.mouse.centerY + this.mouseOffsetY, this.time)
                 }
             }
@@ -264,7 +293,7 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
         if (!spec) continue
         var state = this.keys[spec.index]
         state.down = state.down || down
-        if (down || hits > 0) pending.push({ spec: spec, hits: hits })
+        if (down || hits > 0) pending.push({ spec: spec, hits: hits, automatic: automatic })
     }
     // Retain owners for held keys; assign new keys against the whole input frame.
     for (var n = 0; n < pending.length; ++n) {
@@ -277,10 +306,13 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
             state.side = this.owner(entry.spec)
             state.order = ++this.pressOrder
         }
-        if (animate && entry.hits > 0) this.hit(entry.spec, entry.hits, state.side)
+        if (animate && entry.hits > 0) this.hit(entry.spec, entry.hits, state.side, entry.automatic)
     }
     for (var k = 0; k < Board.keys.length; ++k) {
-        if (this.keys[k].down) this.downKeys.push(Board.keys[k])
+        if (this.keys[k].down) {
+            this.downKeys.push(Board.keys[k])
+            this.movingKeys.add(k)
+        }
         else { this.keys[k].side = ''; this.keys[k].order = 0 }
     }
     var latest = { left: -1, right: -1, sword: -1 }
@@ -289,13 +321,32 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
         if (state.order > latest[side]) {
             latest[side] = state.order
             var point = Board.center(held)
-            this[side].held = side === 'sword' ? Board.contact(point) : point
+            this[side].held = point
         }
     }
 }
 
+Simulation.prototype.updateKeyPoses = function(dt, motion) {
+    if (!this.movingKeys.size) return
+    var poses = this.keyPoses
+    for (var index of this.movingKeys) {
+        var key = this.keys[index]
+        key.depth = key.down ? 1 : motion ? Math.max(0, key.depth - dt * 5) : 0
+        if (!key.depth) this.movingKeys.delete(index)
+        if (poses[index].depth === key.depth) continue
+        // Older poses are also used as stills by the artwork exporters.
+        if (poses === this.keyPoses) poses = poses.slice()
+        poses[index] = key.depth ? { index: index, depth: key.depth, glow: key.depth } : releasedKey
+    }
+    if (poses === this.keyPoses) return
+    this.keyPoses = poses
+    this.pressedKeys = []
+    for (var index of this.movingKeys) this.pressedKeys.push(poses[index])
+}
+
 Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
-    dt = Math.min(0.05, dt)
+    // Deep sleep frames are 100 ms apart. Keep their real duration while bounding a stall.
+    dt = clamp(dt, 0, .125)
     this.time += dt
     this.actionTime += dt
     var duration = durations[this.action]
@@ -321,11 +372,9 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var finish = this.gestures.finish
     var waiting = this.action === "waiting" && !typing && !mousing
     var resting = this.action === "rest" && !typing && !mousing
-    if (mousing && motion) {
-        this.mouseAimX = clamp(gazeX, -1, 1) * 7
-        this.mouseAimY = clamp(gazeY, -1, 1) * 5.5
-    }
-    var mouseFollow = approach(28, dt)
+    this.mouseAimX = mousing && motion ? clamp(gazeX, -1, 1) * 3.5 : 0
+    this.mouseAimY = mousing && motion ? clamp(gazeY, -1, 1) * 2.5 : 0
+    var mouseFollow = approach(14, dt)
     this.mouseOffsetX += (this.mouseAimX - this.mouseOffsetX) * mouseFollow
     this.mouseOffsetY += (this.mouseAimY - this.mouseOffsetY) * mouseFollow
     var mx = Board.mouse.centerX + (motion ? this.mouseOffsetX : 0)
@@ -341,8 +390,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var lean = this.spine.step(atDesk ? this.lastBias * this.energy * .13 : 0, dt)
     var deskX = 0, deskTilt = 0
     if (mousing) {
-        deskX = Desk.mouseShift + clamp(gazeX, -1, 1) * 6
-        deskTilt = -.10
+        deskX = Desk.mouseShift + clamp(gazeX, -1, 1) * 2
+        deskTilt = -.045
     } else if (atDesk && typing) {
         deskX = this.lastBias * Desk.typingShift
         deskTilt = this.lastBias * .095
@@ -350,12 +399,10 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             deskX = this.lastBias >= 0 ? -7 : 8
             deskTilt = this.lastBias >= 0 ? -.075 : .055
         }
+        if (this.automaticStroke) { deskX *= .28; deskTilt *= .28 }
     }
     var bodyShift = motion ? this.travel.step(deskX, dt) : deskX
     var bodyTilt = motion ? this.roll.step(deskTilt, dt) : deskTilt
-    var approachDesk = atDesk ? (mousing ? 77 : typing ? 76 : 0) : 0
-    this.dive += (approachDesk - this.dive) * approach(approachDesk > this.dive ? 18 : 10, dt)
-    this.bob *= Math.exp(-12 * dt)
     this.groovePhase += dt * (4.8 + this.energy * 5.2)
     var groove = Math.sin(this.groovePhase) * this.energy
     var tilt = this.head.step(gaze * 0.055 + look * 0.13 + listen + ruffle * 0.045 + groove * 0.06 + pet * 0.08
@@ -393,7 +440,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var eyeY = motion ? gazeVertical * 3.1 : atDesk && lookAt ? clamp(gy, -1, 1) * 3.1 : 0
     var pose = {
         originX: Art.origin[0] + bodyShift,
-        originY: Art.origin[1] + (motion ? this.dive + this.bob * 3.8 - lift * 24 - hop : approachDesk),
+        originY: Art.origin[1] - (motion ? lift * 24 + hop : 0),
         spine: motion ? [lean * 58 + groove * 8 + ruffle * 2.3,
             hunch * 13 + this.sleep * 16.5 - yawn * 6.5 + finish * 8 - this.gestures.wake * 4,
             stretch, lift] : [0, 0, 0, 0],
@@ -404,7 +451,9 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             sword: [0, 0, 0, motion ? lean * 0.065 + ribbon * 0.3 : 0],
             ribbon: [motion ? ribbon : 0, motion ? this.energy * 1.8 + Math.abs(swing) * 3 : 0, this.time * 6, bodyTilt],
             tassel: [motion ? -ribbon * .9 - tilt * .22 : 0, motion ? this.energy * .6 : 0, this.time * 7 - .7, bodyTilt] },
-        hands: {}, yawn: motion ? yawn : 0, eyeOpen: eyeOpen, lidPath: Face.aperture(Art, eyeOpen), privacy: this.privacy,
+        hands: {}, yawn: motion ? yawn : 0, eyeOpen: eyeOpen,
+        lidPath: eyeOpen > .02 ? Face.aperture(Art, eyeOpen) : closedLidPath, privacy: this.privacy,
+        sleepTime: this.action === 'sleep' ? this.actionTime : 0,
         mouseX: mx, mouseY: my, blush: blush
     }
     pose.plate = Rig.bodyPlate(pose)
@@ -416,7 +465,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         var target = { x: rest.x, y: rest.y }, liftHand = 0, pressure = 0, engaged = false
         var age = this.time - hand.hitAt
         if (age >= Desk.tapWindow) hand.lastPoint = null
-        var keyPoint = hand.held || (motion ? hand.lastPoint : null)
+        var keyPoint = motion && hand.automatic && age < Desk.repeatBeat ? hand.lastPoint
+            : hand.held || (motion ? hand.lastPoint : null)
         if (this.privacy) {
             target = Rig.scene(pose, left ? 107 : 198, 145)
         } else if (motion && pet > .01) {
@@ -424,13 +474,14 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             target.y += (shoulder.y + 28 + sign * Math.sin(this.time * 16) * 5 - target.y) * pet
         } else if (left && mousing) {
             target = button
-            var click = Desk.stroke(this.time - this.lastMouseClick, this.mouseLeft || this.mouseRight || this.mouseMiddle, motion)
+            var click = Desk.stroke(this.time - this.lastMouseClick, this.mouseLeft || this.mouseRight || this.mouseMiddle, motion, this.automaticClick)
             liftHand = this.mouseLeft || this.mouseRight || this.mouseMiddle || this.time - this.lastMouseClick < .15 ? click.lift * .58 : 4
             pressure = click.pressure; engaged = true
         } else if (atDesk && keyPoint) {
             var contact = Desk.typingPoint(keyPoint, shoulder, sign)
-            var tap = Desk.stroke(age, !!hand.held, motion)
-            var weight = hand.held ? 1 : 1 - Rig.smooth(.17, Desk.tapWindow, age)
+            var tap = Desk.stroke(age, !!hand.held, motion, hand.automatic)
+            var releaseAt = hand.automatic ? Desk.repeatBeat + .05 : .17
+            var weight = hand.held ? 1 : 1 - Rig.smooth(releaseAt, Desk.tapWindow, age)
             target.x += (contact.x - rest.x) * weight
             target.y += (contact.y + 2 + this.keyboardBounce * 1.1 - rest.y) * weight
             liftHand = tap.lift * weight; pressure = tap.pressure; engaged = true
@@ -446,15 +497,10 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     pose.sword = this.sword.step(dt, this.time, pose, motion && !this.privacy && !drag && this.sleep < 0.5)
     if (pose.sword.impactIndex >= 0) {
         this.keys[pose.sword.impactIndex].depth = 1
+        this.movingKeys.add(pose.sword.impactIndex)
         this.keyboardBounce = Math.min(1, this.keyboardBounce + 0.35)
     }
-    var keyPoses = []
-    for (var j = 0; j < this.keys.length; ++j) {
-        var key = this.keys[j], down = key.down
-        key.depth = down ? 1 : Math.max(0, key.depth - dt * 5)
-        key.glow = key.depth
-        keyPoses.push({ depth: motion ? key.depth : (down ? 1 : 0), glow: motion ? key.glow : (down ? 1 : 0) })
-    }
+    this.updateKeyPoses(dt, motion)
     this.mouseLeftGlow += ((this.mouseLeft ? 1 : 0) - this.mouseLeftGlow) * approach(9, dt)
     this.mouseRightGlow += ((this.mouseRight ? 1 : 0) - this.mouseRightGlow) * approach(9, dt)
     this.mouseMiddleGlow += ((this.mouseMiddle ? 1 : 0) - this.mouseMiddleGlow) * approach(9, dt)
@@ -465,7 +511,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     pose.mouseMiddle = motion ? this.mouseMiddleGlow : (this.mouseMiddle ? 1 : 0)
     pose.keyboardBounce = motion ? this.keyboardBounce * 1.1 : 0
     pose.wheel = this.wheel
-    pose.keys = keyPoses
+    pose.keys = this.keyPoses
+    pose.pressedKeys = this.pressedKeys
     pose.bubbles = this.privacy ? [] : motion ? this.bubbles.step(dt, this.time) : Feedback.held(this.downKeys)
     return pose
 }

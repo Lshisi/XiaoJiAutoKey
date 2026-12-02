@@ -13,6 +13,7 @@ Item {
     readonly property string error: loadError.length ? loadError : backgroundError
     property string pendingRequest: ""
     property bool accumulating: false
+    property bool reloadPending: true
     readonly property bool backgroundRunning: pluginApi.runtime.backgroundRunning === true
     readonly property QtObject page: UsageModel {
         dailyMs: UsageData.combinedDays(root.document)
@@ -40,19 +41,33 @@ Item {
         if (UsageData.dateKey(page.today) !== UsageData.dateKey(new Date())) page.refreshDate()
     }
 
-    Component.onCompleted: load()
+    function refreshVisible() {
+        if (!visible || !pluginApi.active) return
+        if (UsageData.dateKey(page.today) !== UsageData.dateKey(new Date())) page.refreshDate()
+        if (!reloadPending) return
+        reloadPending = false
+        load()
+    }
+    function scheduleLoad() {
+        reloadPending = true
+        if (visible) Qt.callLater(refreshVisible)
+    }
+    Component.onCompleted: scheduleLoad()
+    onVisibleChanged: if (visible) Qt.callLater(refreshVisible)
     Connections {
         target: root.pluginApi
-        function onDataChanged(name) { if (name === "usage") root.load() }
-        function onRuntimeChanged() { root.pendingRequest = ""; root.load() }
+        function onDataChanged(name) { if (name === "usage") root.scheduleLoad() }
+        function onRuntimeChanged() { root.pendingRequest = ""; root.scheduleLoad() }
         function onEventReceived(topic, payload) {
             if (topic !== "usage.changed") return
+            if (!root.visible) { root.reloadPending = true; return }
             if (root.loadError.length) root.load()
             root.applySnapshot(payload)
         }
         function onRequestFinished(requestId, ok, result, error) {
             if (requestId !== root.pendingRequest) return
             root.pendingRequest = ""
+            if (!root.visible) { root.reloadPending = true; return }
             if (ok) root.applySnapshot(result)
             else root.backgroundError = error
         }

@@ -12,9 +12,13 @@ drawKeyboard() and drawMiniMouse(): trapezoid chassis, extrusion, keycap geometr
 colours, legends, mouse silhouette, button plates and wheel. The keyboard/mouse scene uses the 108-key BigFish layout; Chunyang places
 the deck below the belly of the standing character.
 Their internal geometry follows the original transparent-desk variant. The original palette
-can be exported as a design reference. Runtime keycaps, chassis and input
-feedback use the host faction theme; SVG regeneration happens on theme changes,
-not on animation frames.
+can be exported as a design reference. The desktop pet draws the chassis and all
+108 keycaps with Qt Quick. The SVG design views share their outlines, layout and
+palette. Runtime colours follow the host faction theme.
+
+The 2D frame pacing tiers and static keyboard cache in catEngine.ts also inform
+PetMotion.js, PetSprite.qml and PetKeyboard.qml. The Qt Quick implementation uses
+a slower timer at rest and a cached item layer with live pressed-key overlays.
 
 DeskReach.js, PetMotion.js and PetExpression.js adapt the BigFish-specific branch
 in dafeiyuRenderer.ts: projected-key hand assignment, typing comfort range,

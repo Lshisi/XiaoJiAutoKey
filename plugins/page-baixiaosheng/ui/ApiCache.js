@@ -30,15 +30,16 @@ function put(api, kind, url, at, body, detail) {
     let until
     if (policy.gameDay) {
         const anchor = kind === "calendar" ? detail.today.date : Dates.addDays(detail.date, -Number(url.slice(url.lastIndexOf("=") + 1)))
-        if (anchor !== Dates.gameDay(at)) return
+        if (anchor !== Dates.gameDay(at)) return 0
         until = Date.parse(Dates.addDays(anchor, 1) + "T07:00:00+08:00")
     } else until = at + policy.minutes * minute
     const entry = {url: url, at: at, until: until, body: body}
     const name = "cache-" + kind
     const saved = kind === "exam" ? null : api.readData(name)
-    if (saved && !saved.ok) return
+    if (saved && !saved.ok) return until
     const previous = saved ? Array.from(saved.data.entries || []) : examEntries
     const entries = [entry].concat(previous.filter(item => fresh(item, at) && item.url !== url)).slice(0, policy.count)
     if (kind === "exam") examEntries = entries
     else api.writeData(name, {entries: entries}, saved.revision)
+    return until
 }

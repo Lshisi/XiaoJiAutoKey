@@ -13,7 +13,8 @@ QtObject {
         const legacy = root.legacySizes.indexOf(value)
         return legacy >= 0 ? legacy : 1
     }
-    readonly property int size: root.sizes[root.selectedIndex]
-    readonly property int sceneWidth: [324, 405, 486][root.selectedIndex]
-    readonly property int sceneHeight: Math.round(root.sceneWidth * Art.scene.height / Art.scene.width)
+    readonly property size windowSize: {
+        const width = [162, 203, 243][root.selectedIndex]
+        return Qt.size(width, Math.round(width * Art.scene.height / Art.scene.width))
+    }
 }

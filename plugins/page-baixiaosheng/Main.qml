@@ -36,7 +36,8 @@ QuietCard {
                 onActivated: index => root.openSection(index)
             }
             ActionButton {
-                compact: true; quiet: true; text: root.reminders ? qsTr("返回栏目") : qsTr("提醒设置")
+                text: root.reminders ? qsTr("返回栏目") : qsTr("提醒设置")
+                compact: true
                 onClicked: root.reminders = !root.reminders
             }
         }
@@ -85,7 +86,6 @@ QuietCard {
             pluginApi: root.pluginApi
             previewMode: root.previewMode
             samples: root.previewPayload ? root.previewPayload.library : null
-            onWeiboSettingsRequested: root.reminders = true
         }
     }
     Component {

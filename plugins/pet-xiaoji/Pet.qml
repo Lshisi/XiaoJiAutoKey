@@ -1,6 +1,7 @@
 import QtQuick
 import "ui" as Pet
 import "ui/ChunyangData.js" as Art
+import "ui/PetRig.js" as Rig
 
 Item {
     id: root
@@ -8,12 +9,14 @@ Item {
     required property string windowId
     readonly property bool windowVisible: Window.window !== null && Window.window.visible && Window.window.visibility !== Window.Minimized
     function applySize() {
-        if (root.windowVisible) root.pluginApi.configureWindow(root.windowId, { width: sizing.sceneWidth, height: sizing.sceneHeight })
+        if (!root.windowVisible) return
+        const size = sizing.windowSize
+        root.pluginApi.configureWindow(root.windowId, { width: size.width, height: size.height })
     }
     Pet.PetSizing {
         id: sizing
         storedSize: root.pluginApi.settings.size
-        onSceneWidthChanged: root.applySize()
+        onWindowSizeChanged: root.applySize()
     }
     Pet.PetSession { id: petSession; pluginApi: root.pluginApi }
     onWindowVisibleChanged: {
@@ -36,11 +39,18 @@ Item {
         onActivityDetected: petSession.activity()
     }
     Item {
+        id: headArea
         readonly property real artScale: Art.scale * petScene.sceneScale
-        x: petScene.sceneX + petScene.pose.originX * petScene.sceneScale + Art.rects.body[0] * artScale
-        y: petScene.sceneY + petScene.pose.originY * petScene.sceneScale + Art.rects.body[1] * artScale
+        readonly property var corner: Rig.scene(petScene.pose, Art.rects.body[0], Art.rects.body[1])
+        readonly property var plate: petScene.pose.plate.matrix
+        x: petScene.sceneX + headArea.corner.x * petScene.sceneScale
+        y: petScene.sceneY + headArea.corner.y * petScene.sceneScale
         width: Art.rects.body[2] * artScale
         height: (Art.axes.collar[1] - Art.rects.body[1]) * artScale
+        transform: Matrix4x4 {
+            matrix: Qt.matrix4x4(headArea.plate[0], headArea.plate[2], 0, 0, headArea.plate[1], headArea.plate[3], 0, 0,
+                                 0, 0, 1, 0, 0, 0, 0, 1)
+        }
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("纯阳小叽，点击摸头，拖动移动")
         Accessible.description: petSession.statusText

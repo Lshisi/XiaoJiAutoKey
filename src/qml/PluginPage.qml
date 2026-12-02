@@ -1,28 +1,32 @@
 import QtQuick
-import QtQuick.Layouts
+import QtQuick.Controls.Basic
 import XiaoJi.UI
 
 Item {
-    id: root
-    readonly property var descriptor: {
-        const pages = pluginCenterModel.state.pages
-        return pages.find(page => page.id === appView.currentPage) || ({})
-    }
-    readonly property QtObject api: descriptor.id ? pluginCenterModel.contextForPage(descriptor.id) : null
-    ColumnLayout {
+    PluginPageStack {
+        id: stack
         anchors.fill: parent
         anchors.leftMargin: Theme.pageMargin
         anchors.rightMargin: Theme.pageMargin
         anchors.topMargin: Theme.cardGap
         anchors.bottomMargin: Theme.cardGap
-        spacing: 8
-        PluginPageHost {
-            id: host
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            source: root.descriptor.source || ""
-            api: root.api
-        }
-        QuietLabel { visible: host.error.length > 0; text: host.error; color: Theme.danger; Layout.fillWidth: true }
+        model: pluginCenterModel
+        currentPage: appView.currentPage
+    }
+    BusyIndicator {
+        anchors.centerIn: stack
+        visible: stack.loading
+        running: visible
+        palette.dark: Theme.accent
+        Accessible.name: qsTr("正在加载插件页面")
+    }
+    QuietLabel {
+        anchors.centerIn: stack
+        width: stack.width
+        visible: stack.error.length > 0
+        text: stack.error
+        color: Theme.danger
+        wrapMode: Text.Wrap
+        horizontalAlignment: Text.AlignHCenter
     }
 }

@@ -103,7 +103,6 @@ PreviewController::PreviewController(QObject* parent)
         else emit driverPage_.driverModeChanged(DriverMode::Xiaoji);
         refreshPreviewPlugins();
     });
-    connect(&driverPage_, &DriverPageModel::pluginCenterRequested, this, [this] { navigate(QStringLiteral("plugins")); });
     connect(&driverPage_, &DriverPageModel::pluginManagementRequested, this, [this](const QString& operation) {
         if (operation != QStringLiteral("uninstall")) return;
         const QStringList ids{QStringLiteral("xiaoji.driver.xiaoji"), QStringLiteral("xiaoji.driver.dd"), QStringLiteral("xiaoji.driver.usb")};

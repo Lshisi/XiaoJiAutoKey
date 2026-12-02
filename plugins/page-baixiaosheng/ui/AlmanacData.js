@@ -2,7 +2,6 @@
 
 var api = "https://www.jx3api.com"
 var feed = "https://rsshub.ktachibana.party/weibo/user/1761587065?format=json"
-var profile = "https://weibo.com/1761587065/profile"
 var groups = ["楚天社", "云从社", "披风会", "穹野卫"]
 var schools = ["少林", "万花", "七秀", "纯阳", "天策", "藏剑", "五毒", "唐门", "明教", "丐帮", "苍云", "长歌", "霸刀", "蓬莱", "凌雪阁", "衍天宗", "药宗", "刀宗", "万灵山庄", "段氏", "无相楼"]
 var noticeUrls = { maintenance: api + "/news/announce?limit=15", news: api + "/news/records?limit=12", rework: api + "/skill/rework", weibo: feed }

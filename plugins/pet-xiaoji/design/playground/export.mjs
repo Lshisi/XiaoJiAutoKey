@@ -16,13 +16,13 @@ function library(alias, name, exports) {
 
 const modules = [
     library('Art', 'ChunyangData', 'profile, origin, scale, scene, axes, eyeCenters, weapon, rects'),
-    library('Board', 'KeyboardLayout', 'keys, byCode, center, contact, deck, bodyCutoff, deskSlope, rearY, mouse, mouseButton, trapezoid'),
+    library('Board', 'KeyboardLayout', 'keys, byCode, center, handSide, contact, deck, bodyCutoff, deskSlope, rearY, mouse, mouseButton, trapezoid'),
     library('Artwork', 'KeyboardArtwork', 'keyboard, keyColors, palette'),
-    library('Rig', 'PetRig', 'clamp, bodyPlate, point, local, scene, smooth, rotate, clothMatrix'),
-    library('Fabric', 'SwordSilk', 'Silk, drop'), library('Fx', 'SwordFx', 'art, frost, glint, quiet, mouth, flight'),
+    library('Rig', 'PetRig', 'clamp, bodyPlate, point, local, scene, headContains, smooth, rotate, clothMatrix'),
+    library('Fabric', 'SwordSilk', 'Silk, drop'), library('Fx', 'SwordFx', 'art, frost, glint, quiet, mouth, wave, effects'),
     library('Sword', 'PetSword', 'Motion'),
     library('Feedback', 'KeyBubbles', 'Bubbles, limit, clickLimit, held'),
-    library('Desk', 'DeskReach', 'mouseWindow, tapWindow, mouseShift, typingShift, bodyCenter, bias, typingPoint, paint, stroke, Hand'),
+    library('Desk', 'DeskReach', 'mouseWindow, tapWindow, repeatBeat, mouseShift, typingShift, bodyCenter, bias, typingPoint, paint, stroke, Hand'),
     library('Face', 'PetExpression', 'Expression, cheeks, tintPath, hatchPath, aperture'),
     library('Motion', 'PetMotion', 'Simulation')
 ]

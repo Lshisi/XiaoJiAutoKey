@@ -143,6 +143,7 @@ function project(u, row) {
              y: deck.centerY + x * Math.sin(angle) + y * Math.cos(angle) }
 }
 function center(key) { return project(key.uStart + key.uWidth * 0.5, key.rowY + (key.rowSpan || 1) * 0.5) }
+function handSide(point) { return point.x < deck.centerX - 2 ? 'left' : 'right' }
 
 function contact(point) {
     var angle = deck.tilt * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle)
@@ -160,8 +161,8 @@ var deskSlope = Math.tan(deck.tilt * Math.PI / 180)
 function rearY(x, bounce) {
     return deck.centerY + bounce + deskSlope * (x - deck.centerX) - deck.height / (2 * Math.cos(deck.tilt * Math.PI / 180))
 }
-// The 108-key BigFish layout locates the mouse at (54,332); our desk sits 50 units higher.
-var mouse = { centerX: 54, centerY: 342, rotation: -0.06 }
+// The mouse sits beside the rear left corner, within reach from the keyboard.
+var mouse = { centerX: 78, centerY: 338, rotation: -0.06 }
 function mouseButton(x, y, left, right) {
     var dx = left ? 6.5 : right ? -6.5 : 0, dy = 10.5
     var c = Math.cos(mouse.rotation), s = Math.sin(mouse.rotation)

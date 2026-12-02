@@ -8,6 +8,7 @@ QtObject {
     property bool previewMode: false
     property var previewPayload: null
     property bool initialized: false
+    property bool refreshPending: true
     property bool followToday: true
     property string today: Data.gameDay()
     property string selectedDate: Data.gameDay()
@@ -137,6 +138,8 @@ QtObject {
 
     function refresh(force) {
         if (!initialized || !pluginApi.active) return
+        refreshPending = !active
+        if (!active) return
         if (previewMode) { applyPreview(); return }
         const anchor = Data.gameDay()
         if (today !== anchor) {
@@ -158,6 +161,16 @@ QtObject {
     onPreviewModeChanged: {
         if (initialized) { listQuery.cancel(); weekQuery.cancel(); refresh() }
     }
-    onPreviewPayloadChanged: { if (initialized && previewMode) applyPreview() }
+    onPreviewPayloadChanged: if (initialized && previewMode) refresh()
+    onActiveChanged: {
+        if (!initialized) return
+        if (!active && loading) {
+            refreshPending = true
+            listQuery.cancel()
+            weekQuery.cancel()
+        } else if (active && (refreshPending || today !== Data.gameDay() || listQuery.errorText || weekQuery.errorText)) {
+            Qt.callLater(refresh)
+        }
+    }
     Component.onCompleted: { initialized = true; refresh() }
 }

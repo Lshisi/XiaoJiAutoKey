@@ -54,8 +54,12 @@ Rectangle {
                         case "settings": return "SettingsPage.qml"
                         case "about": return "AboutPage.qml"
                         }
-                        return appView.currentPage.indexOf("plugin:") === 0 ? "PluginPage.qml" : ""
+                        return ""
                     }
+                }
+                PluginPage {
+                    anchors.fill: parent
+                    visible: appView.currentPage.startsWith("plugin:")
                 }
             }
         }

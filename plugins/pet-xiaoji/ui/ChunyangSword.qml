@@ -14,7 +14,6 @@ Item {
     z: root.weapon.front ? 2 : -1
     Accessible.ignored: true
 
-    ChunyangSwordEffect { mark: root.weapon.fx.wake; motif: "wake"; accent: root.theme.primaryFill }
     ChunyangTassel { id: silk; tassel: root.weapon.tassel }
     Item {
         x: root.weapon.x; y: root.weapon.y
@@ -36,6 +35,7 @@ Item {
             }
         }
     }
+    ChunyangSwordEffect { mark: root.weapon.fx.wave; motif: "wave"; accent: root.theme.primaryFill }
     ChunyangSwordEffect { mark: root.weapon.fx.ripple; motif: "ripple"; accent: root.theme.primaryFill }
     ChunyangSwordEffect { mark: root.weapon.fx.shards; motif: "shards"; accent: root.theme.primaryFill }
 }

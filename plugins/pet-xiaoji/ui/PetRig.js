@@ -2,6 +2,7 @@
 .import "ChunyangData.js" as Art
 
 // The painted body moves as one surface, as in KuroCat's 2D BigFish.
+var bodyWidthScale = .90
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)) }
 function smooth(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 function rotate(x, y, angle) {
@@ -23,11 +24,11 @@ function bodyPlate(pose) {
     var neck = base(pose, knot[0], knot[1]), crown = base(pose, knot[0], f[1])
     var dx = crown.x + pose.head[1] - neck.x, dy = neck.y - crown.y - pose.head[2]
     var angle = Math.atan2(dx, dy) + pose.head[0] + pose.head[3]
-    var scaleX = 1 + pose.body[1] * .3, scaleY = Math.hypot(dx, dy) / (knot[1] - f[1])
+    var scaleX = bodyWidthScale * (1 + pose.body[1] * .3), scaleY = Math.hypot(dx, dy) / (knot[1] - f[1])
     var cosine = Math.cos(angle), sine = Math.sin(angle)
     var a = cosine * scaleX, b = sine * scaleX, c = -sine * scaleY, d = cosine * scaleY
     var waistY = f[2] - 48
-    var center = rotate(neck.x - f[0], neck.y - waistY, pose.head[3])
+    var center = rotate((neck.x - f[0]) * bodyWidthScale, neck.y - waistY, pose.head[3])
     return { angle: angle, matrix: [a, b, c, d,
         center.x + f[0] - a * knot[0] - c * knot[1], center.y + waistY - b * knot[0] - d * knot[1]] }
 }
@@ -40,6 +41,12 @@ function scene(pose, x, y) {
     return { x: pose.originX + p.x * Art.scale, y: pose.originY + p.y * Art.scale }
 }
 function local(pose, x, y) { return { x: (x - pose.originX) / Art.scale, y: (y - pose.originY) / Art.scale } }
+function headContains(pose, x, y) {
+    var p = local(pose, x, y), m = pose.plate.matrix, det = m[0]*m[3]-m[1]*m[2]
+    var dx = p.x-m[4], dy = p.y-m[5], rect = Art.rects.body
+    var px = (m[3]*dx-m[2]*dy)/det, py = (m[0]*dy-m[1]*dx)/det
+    return px >= rect[0] && px <= rect[0]+rect[2] && py >= rect[1] && py <= Art.axes.collar[1]
+}
 
 // The painted ribbons hang from the same transformed collar as the shoulders.
 // Compose local lag after the body transform; their root never separates when leaning.

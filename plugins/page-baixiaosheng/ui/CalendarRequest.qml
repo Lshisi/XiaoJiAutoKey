@@ -9,6 +9,7 @@ QtObject {
     property var pending: null
     property string pendingUrl: ""
     property string errorText: ""
+    property double validUntil: 0
     readonly property bool busy: pending !== null
     signal received(var detail, double fetchedAt)
     readonly property Timer deadline: Timer {
@@ -54,11 +55,12 @@ QtObject {
         if (!pluginApi.active || (busy && pendingUrl === url)) return
         cancel()
         errorText = ""
+        validUntil = 0
         if (!force) {
             const hit = Cache.get(pluginApi, kind, url, Date.now())
             if (hit) {
                 const detail = decode(hit.body, url)
-                if (detail !== null) { received(detail, hit.at); return }
+                if (detail !== null) { validUntil = hit.until; received(detail, hit.at); return }
             }
         }
         try {
@@ -76,7 +78,7 @@ QtObject {
                 const body = request.responseText
                 const detail = root.decode(body, url)
                 if (detail === null) { root.errorText = qsTr("数据源未返回有效内容，请稍后刷新"); return }
-                Cache.put(root.pluginApi, root.kind, url, at, body, detail)
+                root.validUntil = Cache.put(root.pluginApi, root.kind, url, at, body, detail)
                 root.received(detail, at)
             }
             request.open("GET", url, true)

@@ -1,8 +1,8 @@
 #include "input/InputActivityMonitor.h"
 #include "services/PluginService.h"
 #include <QCursor>
-#include <QVariantList>
 #include <Windows.h>
+#include <objbase.h>
 #include <UIAutomationClient.h>
 #include <wrl/client.h>
 #include <chrono>
@@ -22,6 +22,7 @@ InputActivityMonitor::~InputActivityMonitor() { stop(); }
 
 void InputActivityMonitor::stop() {
     timer_.stop();
+    heldKeys_.clear();
     {
         std::lock_guard lock(mutex_);
         activity_.SetEnabled(false);
@@ -34,12 +35,14 @@ void InputActivityMonitor::stop() {
 void InputActivityMonitor::refreshInterest() {
     if (stopping_.load()) return;
     const bool interested = plugins_.hasInputObservers();
+    publishNext_ = true; // A newly visible observer needs the current state even while another is subscribed.
     if (plugins_.systemSuspended()) activity_.ResetPhysical();
     {
         std::lock_guard lock(mutex_);
         if (observing_.exchange(interested) == interested) return;
         privacyAvailable_.store(false);
         cursorKnown_ = false;
+        heldKeys_.clear();
         activity_.SetPrivacy(true);
         activity_.SetEnabled(interested);
     }
@@ -49,29 +52,52 @@ void InputActivityMonitor::refreshInterest() {
 }
 
 void InputActivityMonitor::publishFrame() {
-    QVariantList keys;
-    for (const auto& key : activity_.TakeFrame())
-        keys.push_back(QVariantMap{{"code", key.code}, {"mouse", key.mouse},
-            {"physicalDown", key.physicalDown}, {"outputDown", key.outputDown},
-            {"physicalHits", key.physicalHits}, {"outputHits", key.outputHits}});
+    const auto revision = activity_.KeyRevision();
+    const bool available = privacyAvailable_.load();
+    const bool keysChanged = revision != lastKeyRevision_ || available != lastAvailable_;
+    QVariantList keys = heldKeys_;
+    bool physicalHits = false, outputHits = false;
+    if (keysChanged) {
+        keys.clear();
+        heldKeys_.clear();
+        for (const auto& key : activity_.TakeFrame()) {
+            QVariantMap entry{{"code", key.code}, {"mouse", key.mouse},
+                {"physicalDown", key.physicalDown}, {"outputDown", key.outputDown},
+                {"physicalHits", key.physicalHits}, {"outputHits", key.outputHits}};
+            keys.push_back(entry);
+            physicalHits |= key.physicalHits != 0;
+            outputHits |= key.outputHits != 0;
+            if (key.physicalDown || key.outputDown) {
+                if (key.physicalHits) entry.insert("physicalHits", 0u);
+                if (key.outputHits) entry.insert("outputHits", 0u);
+                heldKeys_.push_back(entry);
+            }
+        }
+        // Use the revision read before the scan so concurrent changes reach the next frame.
+        lastKeyRevision_ = revision;
+        lastAvailable_ = available;
+    }
     const auto cursor = QCursor::pos();
+    const bool cursorChanged = !cursorKnown_ || lastCursor_ != cursor;
     const bool cursorMoved = cursorKnown_ && (cursor - lastCursor_).manhattanLength() > 3;
     lastCursor_ = cursor;
     cursorKnown_ = true;
-    const bool available = privacyAvailable_.load();
-    const bool privacy = activity_.Privacy();
-    if (privacy) keys.clear();
+    const bool privacy = !available || activity_.Privacy();
+    if (privacy) { keys.clear(); heldKeys_.clear(); }
     const int physicalWheel = activity_.TakePhysicalWheel();
     const int outputWheel = activity_.TakeOutputWheel();
-    const bool physicalActivity = activity_.TakePhysicalActivity() || cursorMoved;
-    const bool outputActivity = activity_.TakeOutputActivity();
+    const bool physicalActivity = activity_.TakePhysicalActivity() || cursorMoved || physicalHits;
+    const bool outputActivity = activity_.TakeOutputActivity() || outputHits;
+    const bool pointerMoved = activity_.TakePointerMoved();
     const bool pulse = physicalActivity || outputActivity || physicalWheel || outputWheel;
+    if (!publishNext_ && !keysChanged && !cursorChanged && !pulse && !pointerMoved) return;
+    publishNext_ = pulse || pointerMoved; // Clear transient flags and hits on the following frame.
     plugins_.setInputActivity({{"keys", keys}, {"privacy", privacy},
         {"available", available}, {"cursorX", cursor.x()}, {"cursorY", cursor.y()},
         {"physicalWheel", physicalWheel}, {"outputWheel", outputWheel},
         {"physicalActivity", physicalActivity}, {"outputActivity", outputActivity},
         {"sequence", pulse ? ++sequence_ : qulonglong(0)},
-        {"pointerMoved", activity_.TakePointerMoved()},
+        {"pointerMoved", pointerMoved},
         {"error", available ? QString() : tr("系统输入隐私状态未就绪，暂不展示键位。")}});
 }
 
@@ -84,15 +110,25 @@ void InputActivityMonitor::watchPrivacy() {
         lock.unlock();
         const auto initialized = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
         ComPtr<IUIAutomation2> automation;
+        ComPtr<IUIAutomationCacheRequest> passwordRequest;
         const bool ready = SUCCEEDED(initialized) && SUCCEEDED(CoCreateInstance(__uuidof(CUIAutomation8), nullptr,
             CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation)));
-        if (ready) { automation->put_ConnectionTimeout(500); automation->put_TransactionTimeout(300); }
+        if (ready) {
+            automation->put_ConnectionTimeout(500);
+            automation->put_TransactionTimeout(300);
+            if (SUCCEEDED(automation->CreateCacheRequest(&passwordRequest))
+                && FAILED(passwordRequest->AddProperty(UIA_IsPasswordPropertyId))) passwordRequest.Reset();
+        }
         unsigned clearTicks = 0;
         while (observing_.load() && !stopping_.load()) {
             ComPtr<IUIAutomationElement> focused;
             BOOL password = FALSE;
-            const bool available = ready && SUCCEEDED(automation->GetFocusedElement(&focused))
-                && focused && SUCCEEDED(focused->get_CurrentIsPassword(&password));
+            // Request the property with this focus sample, so the usual path needs one UIA call.
+            if (passwordRequest && FAILED(automation->GetFocusedElementBuildCache(passwordRequest.Get(), &focused)))
+                passwordRequest.Reset();
+            if (ready && !passwordRequest) automation->GetFocusedElement(&focused);
+            const bool available = focused && ((passwordRequest && SUCCEEDED(focused->get_CachedIsPassword(&password)))
+                || SUCCEEDED(focused->get_CurrentIsPassword(&password)));
             GUITHREADINFO info{sizeof(GUITHREADINFO)};
             if (GetGUIThreadInfo(0, &info) && info.hwndFocus) {
                 wchar_t name[32]{};
@@ -109,6 +145,7 @@ void InputActivityMonitor::watchPrivacy() {
             changed_.wait_for(lock, std::chrono::milliseconds(140), [this] { return stopping_.load() || !observing_.load(); });
             lock.unlock();
         }
+        passwordRequest.Reset();
         automation.Reset();
         if (SUCCEEDED(initialized)) CoUninitialize();
         lock.lock();

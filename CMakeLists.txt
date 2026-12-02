@@ -10,7 +10,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Network Widgets Svg Xml Qml Quick QuickWidgets QuickControls2 ShaderTools)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Concurrent Gui Network Widgets Svg Xml Qml Quick QuickWidgets QuickControls2 ShaderTools)
 qt_standard_project_setup(REQUIRES 6.8)
 set(XIAOJI_SIGNED_DRIVER_DIR "" CACHE PATH "Optional trusted signed XiaojiDriver INF/DLL/CAT package")
 set(XIAOJI_PLUGIN_CATALOG_URL "https://github.com/Lshisi/XiaoJiAutoKey/releases/download/catalog/catalog.json" CACHE STRING "Default signed plugin catalog URL")
@@ -26,6 +26,7 @@ set(MOC_HEADERS
     src/ui/models/SidebarModel.h
     src/ui/components/PluginPageContext.h
     src/ui/components/PluginPageHost.h
+    src/ui/components/PluginPageStack.h
     src/ui/components/PluginRuntime.h
     src/ui/components/PluginWindows.h
     include/app/dialogs/KeyOverviewDialog.h
@@ -111,6 +112,7 @@ set(UI_COMPONENT_SOURCES
     src/ui/components/PluginNetworkFactory.cpp
     src/ui/components/PluginPageContext.cpp
     src/ui/components/PluginPageHost.cpp
+    src/ui/components/PluginPageStack.cpp
     src/ui/components/PluginRuntime.cpp
     src/ui/components/PluginWindows.cpp
     src/ui/components/PluginWindowSurface.cpp
@@ -401,7 +403,7 @@ qt_add_qml_module(XiaoJiAutoKey
     URI XiaoJi.UI
     RESOURCE_PREFIX /qt/qml
     QML_FILES ${QML_FILES}
-    SOURCES src/ui/components/PluginPageHost.h
+    SOURCES src/ui/components/PluginPageHost.h src/ui/components/PluginPageStack.h
 )
 qt_add_shaders(XiaoJiAutoKey overlay_glass
     PREFIX /shaders
@@ -454,6 +456,7 @@ target_link_libraries(XiaoJiAutoKey PRIVATE
     XiaoJi::PluginSDK
     XiaoJiPluginNative
     Qt6::Widgets
+    Qt6::Concurrent
     Qt6::Network
     Qt6::Svg
     Qt6::Xml

@@ -22,19 +22,20 @@ Item {
             sourceSize: Qt.size(180, 220)
             asynchronous: true
             smooth: true
+            mipmap: true
         }
         Shape {
             width: 45; height: 55
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
-                fillColor: root.pose.mouseLeft > 0.08 ? root.palette.pressedTop : "transparent"; strokeWidth: 0
+                fillColor: Qt.alpha(root.palette.pressedTop, root.pose.mouseLeft); strokeWidth: -1
                 startX: 0; startY: 0.5
                 PathQuad { controlX: 9.62; controlY: 0.4; x: 18; y: -0.8 }
                 PathArc { x: 0; y: 22.5; radiusX: 18; radiusY: 22.5; direction: PathArc.Clockwise }
                 PathLine { x: 0; y: 0.5 }
             }
             ShapePath {
-                fillColor: root.pose.mouseRight > 0.08 ? root.palette.accentTop : "transparent"; strokeWidth: 0
+                fillColor: Qt.alpha(root.palette.accentTop, root.pose.mouseRight); strokeWidth: -1
                 startX: 0; startY: 0.5
                 PathQuad { controlX: -9.62; controlY: 0.4; x: -18; y: -0.8 }
                 PathArc { x: 0; y: 22.5; radiusX: 18; radiusY: 22.5; direction: PathArc.Counterclockwise }
@@ -56,13 +57,13 @@ Item {
         Rectangle { x: -1; y: 8.8 + root.pose.mouseMiddle * 0.8; width: 2; height: 0.8; color: "#73ffffff" }
         Text {
             x: 2.4; y: 9 + root.pose.mouseLeft * 0.9; width: 10; height: 10
-            text: "L"; font.family: "Segoe UI"; font.pixelSize: 7.6; font.weight: Font.ExtraBold
+            text: "L"; font.family: "Segoe UI"; font.pixelSize: 8; font.weight: Font.ExtraBold
             horizontalAlignment: Text.AlignHCenter
             color: root.pose.mouseLeft > 0.12 ? root.palette.pressedInk : "#8f484c56"
         }
         Text {
             x: -12.4; y: 9 + root.pose.mouseRight * 0.9; width: 10; height: 10
-            text: "R"; font.family: "Segoe UI"; font.pixelSize: 7.6; font.weight: Font.ExtraBold
+            text: "R"; font.family: "Segoe UI"; font.pixelSize: 8; font.weight: Font.ExtraBold
             horizontalAlignment: Text.AlignHCenter
             color: root.pose.mouseRight > 0.12 ? root.palette.accentInk : "#8f484c56"
         }

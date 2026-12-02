@@ -30,7 +30,14 @@
 
 ## 后台生命周期
 
-运行中的后台可通过 `ui.notify` 请求宿主托盘发送系统通知。停用、休眠及退出时停止投递。接口参数见[插件开发](plugin-development.md#qml-页面)，提醒订阅和按游戏日去重见[百晓生](../plugins/page-baixiaosheng/README.md#windows-提醒)。
+运行中的后台可通过 `ui.notify` 请求宿主发送 Windows 通知。停用、休眠及退出时停止投递。接口参数见[插件开发](plugin-development.md#qml-页面)，提醒订阅和按游戏日去重见[百晓生](../plugins/page-baixiaosheng/README.md#windows-提醒)。
+
+通知优先使用 Windows 原生 Toast。小叽是免安装程序，Windows 只为已登记的应用显示 Toast，所以宿主在首次发送时登记两项内容，并在程序目录变化后自动更新：
+
+- 开始菜单 `Programs` 下指向当前 exe 的「小叽按键」快捷方式，带有 AppUserModelID `XiaoJiAutoKey.Desktop` 和通知激活器 CLSID。
+- `HKCU\Software\Classes` 下的 `CLSID\{7B3E5C1A-4D6F-4E2B-9A8C-1F0E3D5B7C92}\LocalServer32`（指向 exe，用于小叽未运行时被通知点击唤起）和 `AppUserModelId\XiaoJiAutoKey.Desktop`（显示名、图标底色、激活器）。
+
+点击通知时，小叽正在运行则通过进程内 COM 回调切换页面；未运行则由 Windows 按上述命令行启动，并保持主窗口可见（不遵循“启动时进入托盘”）。登记失败或系统拒绝 Toast 时退回托盘气泡，不影响提醒本身。全局设置的「系统通知」显示开关状态和登记情况，提供「发送测试通知」和「移除快捷方式和登记」；移除后下次发送通知会重新创建。
 
 页面与嵌入控件使用统一的插件 API 上下文。`pluginApi.active` 变为 `false` 时，宿主同步销毁界面承载内容；停用、卸载、策略封禁及版本切换先撤下相关注册，再清理后台和窗口。嵌入控件的插槽与上下文契约见[嵌入式界面扩展](plugin-development.md#嵌入式界面扩展)，界面销毁不删除设置和数据。
 

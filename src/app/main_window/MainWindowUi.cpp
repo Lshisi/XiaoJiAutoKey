@@ -9,6 +9,7 @@
 #include "ui/models/KeyPageModel.h"
 #include "ui/models/MacroPageModel.h"
 #include "ui/models/SettingsPageModel.h"
+#include "services/ToastService.h"
 
 #include <QApplication>
 #include <QClipboard>
@@ -231,10 +232,16 @@ bool MainWindow::setupUi() {
             refreshPluginState();
         },
         [this]() { captureCoordinator_.startMainHotkeyCapture(); },
-        [this]() { applyGameGateSettings(); }
+        [this]() { applyGameGateSettings(); },
+        [this]() -> QString {
+            QString error;
+            ToastService::show(tr("小叽按键"), tr("这是一条测试通知。点击通知可以打开小叽。"), QString(), &error);
+            return error;
+        }
     });
     connect(&view_, &MainWindowView::currentPageChanged, this, [this] {
         if (view_.currentPage() == "settings") settingsCoordinator_.refreshAutoStart();
+        if (view_.currentPage() == "settings") settingsCoordinator_.refreshNotification();
     });
     connect(view_.settingsPage(), &SettingsPageModel::crispyThemeReceiptVisibleChanged,
         this, [this, wasDialogOpen = false](bool visible) mutable {

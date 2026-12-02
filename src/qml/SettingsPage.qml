@@ -192,6 +192,37 @@ QuietScrollView {
                 }
                 QuietLabel { Layout.fillWidth: true; text: qsTr("有更新时提示，由你选择下载、安装和重启。"); color: Theme.muted }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }
+                QuietHeading { text: qsTr("系统通知") }
+                QuietLabel {
+                    Layout.fillWidth: true
+                    visible: !root.page.state.notificationEnabled
+                    text: root.page.state.notificationReason
+                    color: Theme.danger
+                }
+                QuietLabel {
+                    Layout.fillWidth: true
+                    text: root.page.state.notificationRegistered
+                        ? qsTr("插件提醒通过 Windows 通知显示。已在开始菜单创建“小叽按键”快捷方式并登记通知，点击通知可打开对应页面。")
+                        : qsTr("插件提醒通过 Windows 通知显示。首次发送时会在开始菜单创建“小叽按键”快捷方式并登记通知。")
+                    color: Theme.muted
+                }
+                QuietLabel {
+                    Layout.fillWidth: true
+                    visible: root.page.state.notificationNotice.length > 0
+                    text: root.page.state.notificationNotice
+                    color: Theme.muted
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    ActionButton { text: qsTr("发送测试通知"); onClicked: root.page.notificationTestRequested() }
+                    ActionButton {
+                        visible: root.page.state.notificationRegistered
+                        quiet: true
+                        text: qsTr("移除快捷方式和登记")
+                        onClicked: root.page.notificationRegistrationRemoveRequested()
+                    }
+                }
+                Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }
                 QuietHeading { text: qsTr("启动时") }
                 QuietRadio { text: qsTr("进入系统托盘"); ButtonGroup.group: startupGroup; checked: root.page.state.startupAction === 0; onClicked: root.page.selectStartupAction(0) }
                 QuietRadio { text: qsTr("显示主窗口"); ButtonGroup.group: startupGroup; checked: root.page.state.startupAction === 1; onClicked: root.page.selectStartupAction(1) }

@@ -3,6 +3,7 @@
 #include "FactionTheme.h"
 #include "dialogs/GameProcessDialog.h"
 #include "services/AutoStartService.h"
+#include "services/ToastService.h"
 #include "ui/models/SettingsPageModel.h"
 
 #include <QMainWindow>
@@ -53,6 +54,19 @@ void SettingsCoordinator::bind(Context context) {
         context_.page->setAutomaticUpdateChecks(enabled);
         if (context_.saveConfig) context_.saveConfig();
     });
+    connect(context_.page, &SettingsPageModel::notificationTestRequested, this, [this] {
+        if (!context_.sendTestNotification) return;
+        const QString failure = context_.sendTestNotification();
+        context_.page->setNotificationNotice(failure.isEmpty()
+            ? tr("已发送测试通知。没有看到时，请检查 Windows 的通知开关和“勿扰”设置。")
+            : tr("测试通知未能发送：") + failure);
+        refreshNotification();
+    });
+    connect(context_.page, &SettingsPageModel::notificationRegistrationRemoveRequested, this, [this] {
+        ToastService::removeRegistration();
+        context_.page->setNotificationNotice(tr("已移除开始菜单快捷方式和通知登记；下次发送通知时会重新创建。"));
+        refreshNotification();
+    });
     connect(context_.page, &SettingsPageModel::gameGateProcessesEditRequested, this, [this]() {
         QStringList initial;
         for (const auto& name : context_.config->gameGateProcesses) {
@@ -75,6 +89,12 @@ void SettingsCoordinator::bind(Context context) {
 
 void SettingsCoordinator::refreshAutoStart() {
     updateAutoStart(std::nullopt);
+}
+
+void SettingsCoordinator::refreshNotification() {
+    if (!context_.page) return;
+    const QString reason = ToastService::blockedReason();
+    context_.page->setNotificationState(reason.isEmpty(), reason, ToastService::isRegistered());
 }
 
 void SettingsCoordinator::updateAutoStart(std::optional<bool> requested) {

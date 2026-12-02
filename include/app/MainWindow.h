@@ -50,7 +50,8 @@ public:
     ~MainWindow() override;
 
     bool Initialize();
-    void ShowForStartup();
+    // `forToast` keeps the window visible even when the user normally starts in the tray: a toast click asked to see it.
+    void ShowForStartup(bool forToast = false);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -69,6 +70,7 @@ private:
     bool loadConfiguredDriver();
     void initializePlugins();
     void syncPluginInventory();
+    void showToastActivation(const QString& pageId);
     bool loadPluginDriver();
     bool connectPluginDriver(Plugins::NativePluginDriver* driver, const QString& providerId, std::wstring* error);
     bool activeDriverUninstalledByUser() const;

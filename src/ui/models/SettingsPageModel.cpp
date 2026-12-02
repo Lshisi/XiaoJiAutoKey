@@ -9,6 +9,7 @@ SettingsPageModel::SettingsPageModel(QObject* parent) : PageModel(parent) {
         {"autoStartEnabled", false}, {"autoStartKnown", false}, {"autoStartBusy", false},
         {"autoStartRemovable", false}, {"autoStartNotice", QString()}, {"autoStartError", QString()},
         {"automaticUpdateChecks", true}, {"faction", QStringLiteral("cangjian")},
+        {"notificationEnabled", true}, {"notificationReason", QString()}, {"notificationRegistered", false}, {"notificationNotice", QString()},
         {"crispyThemeUnlocked", false}, {"crispyThemeEnabled", false}, {"crispyThemeReceiptVisible", false}};
     calendarTimer_.setSingleShot(true);
     connect(&calendarTimer_, &QTimer::timeout, this, &SettingsPageModel::refreshCalendar);
@@ -44,6 +45,13 @@ void SettingsPageModel::setFaction(const QString& id) {
         emblemClickTimer_.invalidate();
     }
     setValue("faction", id);
+}
+
+void SettingsPageModel::setNotificationState(bool enabled, const QString& reason, bool registered) {
+    state_.insert("notificationEnabled", enabled);
+    state_.insert("notificationReason", reason);
+    state_.insert("notificationRegistered", registered);
+    emit stateChanged();
 }
 
 void SettingsPageModel::setCrispyThemeState(bool unlocked, bool enabled) {

@@ -1,10 +1,11 @@
 #include "PluginPageContext.h"
 #include "core/plugins/PluginDataStore.h"
 #include "ui/styles/QmlTheme.h"
-#include <QJsonDocument>
 #include <QDateTime>
-#include <QScopedValueRollback>
+#include <QJSValue>
+#include <QJsonDocument>
 #include <QRegularExpression>
+#include <QScopedValueRollback>
 #include <QUuid>
 
 namespace {
@@ -14,6 +15,27 @@ bool validMessageName(const QString& name) {
 }
 bool validPayload(const QVariantMap& payload) {
     return QJsonDocument::fromVariant(payload).toJson(QJsonDocument::Compact).size() <= 65536;
+}
+// QML passes JS arrays/objects to QVariant parameters wrapped as QJSValue, which
+// QJsonDocument::fromVariant turns into null unless unwrapped first.
+QVariant normalizeSettingValue(const QVariant& value) {
+    if (value.metaType() == QMetaType::fromType<QJSValue>()) {
+        return normalizeSettingValue(value.value<QJSValue>().toVariant());
+    }
+    if (value.metaType().id() == QMetaType::QVariantList) {
+        QVariantList out;
+        const auto list = value.toList();
+        out.reserve(list.size());
+        for (const auto& item : list) out.append(normalizeSettingValue(item));
+        return out;
+    }
+    if (value.metaType().id() == QMetaType::QVariantMap) {
+        QVariantMap out;
+        const auto map = value.toMap();
+        for (auto it = map.cbegin(); it != map.cend(); ++it) out.insert(it.key(), normalizeSettingValue(it.value()));
+        return out;
+    }
+    return value;
 }
 }
 
@@ -129,11 +151,12 @@ void PluginPageContext::activate() {
 
 bool PluginPageContext::saveSetting(const QString& key, const QVariant& value) {
     if (!active_ || !permissions_.contains(QStringLiteral("settings.own")) || key.isEmpty() || key.size() > 64) return false;
+    const QVariant normalized = normalizeSettingValue(value);
     auto next = settings_;
-    next.insert(key, value);
+    next.insert(key, normalized);
     if (next.size() > 128 || QJsonDocument::fromVariant(next).toJson(QJsonDocument::Compact).size() > 65536) return false;
     setSettings(next);
-    emit settingEdited(key, value);
+    emit settingEdited(key, normalized);
     return true;
 }
 
@@ -142,7 +165,7 @@ bool PluginPageContext::saveSettings(const QVariantMap& updates) {
     auto next = settings_;
     for (auto it = updates.cbegin(); it != updates.cend(); ++it) {
         if (it.key().isEmpty() || it.key().size() > 64) return false;
-        next.insert(it.key(), it.value());
+        next.insert(it.key(), normalizeSettingValue(it.value()));
     }
     if (next.size() > 128 || QJsonDocument::fromVariant(next).toJson(QJsonDocument::Compact).size() > 65536) return false;
     if (next == settings_) return true;
@@ -236,11 +259,20 @@ void PluginPageContext::showMessage(const QString& title, const QString& message
         emit messageRequested(title, message);
 }
 
-void PluginPageContext::notify(const QString& title, const QString& message) {
+void PluginPageContext::notify(const QString& title, const QString& message, const QString& pageId) {
     if (active_ && !systemSuspended_ && permissions_.contains(QStringLiteral("ui.notify"))
         && runtime_.value(QStringLiteral("backgroundRunning")).toBool() && !title.trimmed().isEmpty()
-        && title.size() <= 80 && !message.trimmed().isEmpty() && message.size() <= 256)
-        emit notificationRequested(title, message);
+        && title.size() <= 80 && !message.trimmed().isEmpty() && message.size() <= 256 && pageId.size() <= 180)
+        emit notificationRequested(title, message, pageId);
+}
+
+QVariantMap PluginPageContext::notificationState() {
+    if (!active_) return {{"available", false}, {"enabled", false}, {"reason", tr("插件已停用。")}};
+    if (!permissions_.contains(QStringLiteral("ui.notify"))) return {{"available", false}, {"enabled", false}, {"reason", tr("插件未申请通知能力。")}};
+    const QString reason = notificationBlocker_ ? notificationBlocker_() : QString();
+    QVariantMap state{{"available", reason.isEmpty()}, {"enabled", reason.isEmpty()}, {"reason", reason},
+        {"backgroundRunning", runtime_.value(QStringLiteral("backgroundRunning")).toBool()}};
+    return state;
 }
 
 void PluginPageContext::requestConfirmation(const QString& requestId, const QString& title, const QString& message) {

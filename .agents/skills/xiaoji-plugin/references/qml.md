@@ -59,7 +59,8 @@
 | `requestEngine(macro, running)` | `engine.control` | 请求启动或停止连发（`macro` 为 `false`）或循环（`true`）；宿主先向用户确认，结果看 `state` |
 | `log(message)` | `log.write` | 带插件 ID 的宿主日志，最多 2000 字符 |
 | `showMessage(title, message)` | `ui.page` 或 `ui.panel` | 框架消息界面；标题非空且不超过 80 字符，正文不超过 2000 字符；已有插件操作进行时不弹出 |
-| `notify(title, message)` | `ui.notify` | 在后台运行且宿主未休眠时请求系统托盘通知，标题和正文分别为 1–80 和 1–256 字符。宿主显示插件名称，系统决定是否展示。 |
+| `notify(title, message, pageId)` | `ui.notify` | 在后台运行且宿主未休眠时请求 Windows 通知，标题和正文分别为 1–80 和 1–256 字符。宿主显示插件名称。`pageId` 可选，填本插件页面的完整路由（`plugin:<id>/<page>`），点击通知时打开该页。Windows 拒绝时退回托盘气泡。 |
+| `notificationState()` | 无 | 返回 `{available, enabled, reason, backgroundRunning}`，用于显示系统通知开关状态和测试结果。 |
 | `requestConfirmation(requestId, title, message)` | `ui.page` 或 `ui.panel` | 框架确认界面，结果经 `confirmationFinished(requestId, accepted)` 返回；`requestId` 1–64 字符；宿主忙时按拒绝返回 |
 | `request(command, payload)` 返回 string | `messaging.own` | 调用清单命令，返回请求 ID；无权限、参数无效或超速时返回空字符串 |
 | `reply(requestId, ok, result, error)` | `messaging.own` | 后台 QML 回复命令 |
@@ -308,6 +309,8 @@ Item {
 写法约定：Qt 6 的 import 不带版本号；用户可见文字用 `qsTr()`；纯图标控件给 `Accessible.name`；布局里的子项用 `Layout.fillWidth`、`Layout.preferredWidth` 等属性定尺寸，不要同时写 `anchors`；`Loader.item` 只在 `status === Loader.Ready` 后访问；不要改写内置控件的 `background`、`contentItem`，需要不同外观就自己组合。
 
 页面 QML 可以用异步 `XMLHttpRequest` 访问网络，官方的百晓生插件用它获取活动日历。宿主不提供联网代理，也没有跨域或域名白名单 API。
+
+宿主为插件引擎安装了域名白名单网络工厂：只放行 HTTPS 并附加浏览器 User-Agent；对拒绝无来源请求的图床（目前为 `*.sinaimg.cn`）自动附带 Referer，单次响应上限 8 MB。因此 QML 里直接写 `Image { source: 网络地址 }` 就能显示微博等图床的图片，无需申请权限。图片加载失败时自行保留占位。
 
 ## 常见错误
 

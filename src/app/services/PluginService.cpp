@@ -11,6 +11,7 @@
 #include "ui/components/PluginRuntime.h"
 #include "ui/components/QmlIconProvider.h"
 #include "services/PluginNativeBackend.h"
+#include "services/ToastService.h"
 #include "ui/models/PluginCenterModel.h"
 #include "DiagLog.h"
 
@@ -947,6 +948,7 @@ PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {
     if (existing != contexts_.end()) return existing->second;
     if (!verifyRecordContents(pluginId, nullptr)) return nullptr;
     auto* context = new PluginPageContext(pluginId, found->second.manifest.permissions, this);
+    context->setNotificationBlocker([] { return ToastService::blockedReason(); });
     context->setDataHostDirectory(hostDirectory_);
     context->setSystemSuspended(systemSuspended_);
     if (pluginId == QStringLiteral("xiaoji.page.usage"))
@@ -980,11 +982,14 @@ PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {
         emit engineRequested(macro, running);
     }, Qt::QueuedConnection);
     connect(context, &PluginPageContext::logRequested, this, [pluginId](const QString& text) { DiagLog::Write("plugin[" + pluginId.toStdString() + "] " + text.toStdString()); });
-    connect(context, &PluginPageContext::notificationRequested, this, [this, pluginId, context](const QString& title, const QString& message) {
+    connect(context, &PluginPageContext::notificationRequested, this, [this, pluginId, context](const QString& title, const QString& message, const QString& pageId) {
         const auto record = records_.find(pluginId);
         if (shuttingDown_ || record == records_.end() || !record->second.enabled || !record->second.error.isEmpty()
             || !contexts_.contains(pluginId) || contexts_.at(pluginId) != context) return;
-        emit notificationRequested(tr("%1 · %2").arg(record->second.manifest.name, title), message);
+        // The toast's click target is resolved here so the host only ever navigates to this plugin's own pages.
+        QString target;
+        if (!pageId.isEmpty() && model_.page(pageId).value("pluginId").toString() == pluginId) target = pageId;
+        emit notificationRequested(tr("%1 · %2").arg(record->second.manifest.name, title), message, target);
     });
     connect(context, &PluginPageContext::messageRequested, this, [this, pluginId, context](const QString& title, const QString& message) {
         const auto record = records_.find(pluginId);

@@ -5,6 +5,8 @@
 #include "ui/models/PluginCenterModel.h"
 #include "ui/models/MacroPageModel.h"
 #include "ui/models/SettingsPageModel.h"
+#include "services/ToastService.h"
+#include "DiagLog.h"
 #include <QScopeGuard>
 #include <QCoreApplication>
 
@@ -25,6 +27,15 @@ void MainWindow::prepareForApplicationExit() {
     inputDriver_.ReleaseAll(); inputDriver_.ClearAllStates(); inputDriver_.SetDriver(nullptr);
     if (inputActivityMonitor_) inputActivityMonitor_->stop();
     if (pluginService_) pluginService_->shutdownRuntimes();
+    ToastService::unregisterActivator();
+}
+
+void MainWindow::showToastActivation(const QString& pageId) {
+    // Only plugin pages resolve through selectPage; an unknown or host-internal id just surfaces the window.
+    showNormal();
+    raise();
+    activateWindow();
+    if (!pageId.isEmpty()) view_.selectPage(pageId);
 }
 
 void MainWindow::initializePlugins() {
@@ -56,9 +67,16 @@ void MainWindow::initializePlugins() {
     connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &MainWindow::prepareForApplicationExit);
     connect(pluginService_.get(), &Plugins::PluginService::saveRequested, this, [this] { configCoordinator_.save(); });
     connect(pluginService_.get(), &Plugins::PluginService::inventoryChanged, this, &MainWindow::syncPluginInventory);
-    connect(pluginService_.get(), &Plugins::PluginService::notificationRequested, this, [this](const QString& title, const QString& message) {
-        view_.showTrayNotification(this, title, message);
+    connect(pluginService_.get(), &Plugins::PluginService::notificationRequested, this, [this](const QString& title, const QString& message, const QString& pageId) {
+        QString error;
+        // Native toasts carry the click target; the tray balloon is the fallback when Windows declines one.
+        if (!ToastService::show(title, message, pageId, &error)) {
+            if (!error.isEmpty()) DiagLog::Write("toast fallback: " + error.toStdString());
+            view_.showTrayNotification(this, title, message);
+        }
     });
+    // A toast click arrives on the GUI thread whether the process was already running or was started for it.
+    ToastService::registerActivator([this](const QString& pageId) { showToastActivation(pageId); });
     connect(pluginService_.get(), &Plugins::PluginService::navigationRequested, this, [this](const QString& id) {
         view_.selectPage(id);
         showNormal(); raise(); activateWindow();

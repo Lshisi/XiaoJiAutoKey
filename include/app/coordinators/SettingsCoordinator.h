@@ -23,6 +23,8 @@ public:
         std::function<void()> refreshFactionVisuals;
         std::function<void()> editHotkey;
         std::function<void()> applyGameGate;
+        // Sends a sample notification; returns the user-readable failure reason, or empty on success.
+        std::function<QString()> sendTestNotification;
     };
 
     explicit SettingsCoordinator(QObject* parent = nullptr);
@@ -30,6 +32,8 @@ public:
     void bind(Context context);
     void setFaction(const QString& factionId);
     void refreshAutoStart();
+    // Re-reads the Windows toast switches and the shortcut/activator registration.
+    void refreshNotification();
 
 private:
     void applyTheme(const QString& factionId, bool crispyTheme);

@@ -11,6 +11,8 @@ QtObject {
     readonly property bool running: started && pluginApi.active && !suspended
     readonly property var settings: pluginApi.settings
     readonly property bool dailyEnabled: running && !!settings.daily
+    // Toast clicks navigate to these pages, so every notify names the page it belongs to.
+    readonly property string calendarPage: "plugin:" + pluginApi.pluginId + "/main"
     property string deliveredDay: ""
     property double nextDailyCheck: 0
     readonly property AlmanacUi.BulletinWatcher maintenance: AlmanacUi.BulletinWatcher {
@@ -41,6 +43,8 @@ QtObject {
             if (phase === "stopping") root.started = false
         }
         function onPowerStateChanged(suspended) { root.suspended = suspended; root.nextDailyCheck = 0 }
+        // Re-check immediately when the user adds a slot that is already inside the lead window.
+        function onSettingsChanged() { if (root.running && root.settings.regionAlerts) Qt.callLater(root.tick) }
     }
     onDailyEnabledChanged: { if (!dailyEnabled) digest.cancel() }
     function scheduled(day) {
@@ -59,7 +63,7 @@ QtObject {
         if (saved.data.day === day) { deliveredDay = day; return }
         if (pluginApi.writeData("daily", {day: day}, saved.revision).ok) {
             deliveredDay = day
-            pluginApi.notify(qsTr("今日活动 · %1").arg(day.slice(5)), text.slice(0, 256))
+            pluginApi.notify(qsTr("今日活动 · %1").arg(day.slice(5)), text.slice(0, 256), calendarPage)
         }
     }
     function tick() {
@@ -75,12 +79,15 @@ QtObject {
     function checkSlots(now) {
         const slots = Array.from(settings.mapSlots || [])
         const cutoff = now + (settings.leadMinutes || 3) * 60000
-        const upcoming = slots.filter(slot => slot.at > now)
-        const due = upcoming.filter(slot => !slot.notified && slot.at <= cutoff).sort((first, second) => first.at - second.at)
-        if (!due.length && upcoming.length === slots.length) return
-        const remaining = upcoming.map(slot => slot.at <= cutoff && !slot.notified ? Object.assign({}, slot, {notified: true}) : slot)
-        if (!pluginApi.saveSetting("mapSlots", remaining) || !due.length) return
+        // Keep unnotified slots for a short grace period so a timer tick right past the minute does not silently drop them.
+        const due = slots.filter(slot => slot && !slot.notified && slot.at > now - 60000 && slot.at <= cutoff)
+            .sort((first, second) => first.at - second.at)
+        const remaining = slots
+            .filter(slot => slot && slot.at > now)
+            .map(slot => !slot.notified && slot.at <= cutoff ? Object.assign({}, slot, {notified: true}) : slot)
+        if (!due.length && remaining.length === slots.length) return
+        if (!pluginApi.saveSettings({mapSlots: remaining}) || !due.length) return
         const text = due.map(slot => qsTr("%1 %2 · %3　%4").arg(slot.time).arg(slot.group).arg(slot.place).arg(slot.title)).join("\n")
-        pluginApi.notify(qsTr("地图活动即将开始"), text.slice(0, 256))
+        pluginApi.notify(qsTr("地图活动即将开始"), text.slice(0, 256), calendarPage)
     }
 }

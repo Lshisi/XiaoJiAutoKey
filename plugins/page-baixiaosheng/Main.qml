@@ -90,6 +90,6 @@ QuietCard {
     }
     Component {
         id: reminderView
-        AlmanacUi.ReminderSettings { pluginApi: root.pluginApi }
+        AlmanacUi.ReminderSettings { pluginApi: root.pluginApi; previewMode: root.previewMode }
     }
 }

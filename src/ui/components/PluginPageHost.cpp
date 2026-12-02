@@ -1,4 +1,5 @@
 #include "PluginPageHost.h"
+#include "PluginNetworkFactory.h"
 #include "PluginPageContext.h"
 #include "QmlIconProvider.h"
 #include <QQmlComponent>
@@ -77,6 +78,7 @@ void PluginPageHost::reload() {
         emit errorChanged(); return;
     }
     engine_ = new QQmlEngine(this);
+    PluginNetworkFactory::install(engine_);
     engine_->addImageProvider(QStringLiteral("app-icons"), new QmlIconProvider);
     // A separate engine does not inherit the host window's private page models.
     // This is an API boundary, not a security sandbox for arbitrary QML code.

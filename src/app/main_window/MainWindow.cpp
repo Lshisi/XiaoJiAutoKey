@@ -328,8 +328,8 @@ bool MainWindow::Initialize() {
     return true;
 }
 
-void MainWindow::ShowForStartup() {
-    if (config_.startupAction == StartupAction::Tray) {
+void MainWindow::ShowForStartup(bool forToast) {
+    if (!forToast && config_.startupAction == StartupAction::Tray) {
         view_.initializeTray(this);
         hide();
         return;
@@ -895,7 +895,10 @@ bool MainWindow::event(QEvent* event) {
     case QEvent::ActivationChange:
         if (isActiveWindow()) {
             checkClipboardForShareText();
-            if (view_.currentPage() == "settings") settingsCoordinator_.refreshAutoStart();
+            if (view_.currentPage() == "settings") {
+                settingsCoordinator_.refreshAutoStart();
+                settingsCoordinator_.refreshNotification();
+            }
         }
         break;
     default:

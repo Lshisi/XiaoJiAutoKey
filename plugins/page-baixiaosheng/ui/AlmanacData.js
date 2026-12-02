@@ -6,6 +6,7 @@ var profile = "https://weibo.com/1761587065/profile"
 var groups = ["楚天社", "云从社", "披风会", "穹野卫"]
 var schools = ["少林", "万花", "七秀", "纯阳", "天策", "藏剑", "五毒", "唐门", "明教", "丐帮", "苍云", "长歌", "霸刀", "蓬莱", "凌雪阁", "衍天宗", "药宗", "刀宗", "万灵山庄", "段氏", "无相楼"]
 var noticeUrls = { maintenance: api + "/news/announce?limit=15", news: api + "/news/records?limit=12", rework: api + "/skill/rework", weibo: feed }
+var defaultExamSubject = "单选题"
 
 function articles(source, payload) {
     const weibo = source === "weibo"
@@ -18,12 +19,16 @@ function articles(source, payload) {
                             : /^https:\/\/jx3\.xoyo\.com\//.test(item.url)
         if (!valid) continue
         let stamp = source === "rework" ? item.time : item.date
+        const body = item.desc && typeof item.desc.content === "string" ? item.desc.content : ""
+        // Covers: news carries a thumbnail; maintenance notices only have in-body pictures.
+        const image = weibo ? "" : item.desc && typeof item.desc.thumb === "string" && isHttp(item.desc.thumb) ? httpsUrl(item.desc.thumb) : firstImage(body)
         if (weibo) {
             const published = Date.parse(item.date_published)
             if (!isFinite(published)) continue
             stamp = new Date(published + 8 * 3600000).toISOString().slice(0, 16).replace("T", " ")
         }
-        rows.push({ title: item.title.trim().slice(0, 240), detail: String(stamp || ""), url: item.url })
+        rows.push({ title: item.title.trim().slice(0, 240), detail: String(stamp || ""), url: item.url, image: image,
+            summary: plainText(body, 96), images: weibo ? weiboMedia(item.content_html) : [] })
     }
     return rows
 }
@@ -78,3 +83,73 @@ function futureSlots(settings, now) {
 }
 
 function sameSlot(first, second) { return first.at === second.at && first.group === second.group && first.title === second.title }
+
+var imageTag = /<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi
+var inlineIcon = /h5\.sinaimg\.cn\/upload\/|face\.t\.sinajs\.cn\/|img\.t\.sinajs\.cn\/|timeline_card_small_/i
+var videoPoster = /<video\b[^>]*\bposter\s*=\s*["']([^"']+)["']/gi
+var videoBlock = /<video\b[^>]*>[\s\S]*?<\/video>/gi
+var blockEnd = /<\/(?:p|div|blockquote|li|h[1-6])>|<br\b[^>]*>/gi
+var anyTag = /<[^>]+>/g
+
+function isHttp(value) { return /^https?:\/\//.test(value) }
+function httpsUrl(value) { return String(value).replace(/^http:\/\//i, "https://") }
+
+// First content picture of an HTML body, used as a card cover. Returns "" when there is none.
+function firstImage(html) {
+    if (typeof html !== "string") return ""
+    imageTag.lastIndex = 0
+    let match
+    while ((match = imageTag.exec(html))) {
+        if (isHttp(match[1]) && !inlineIcon.test(match[1])) { imageTag.lastIndex = 0; return httpsUrl(match[1]) }
+    }
+    return ""
+}
+
+// Weibo images are served in several sizes; the 690px variant is enough for a thumbnail grid.
+function sinaThumbnail(url) {
+    return httpsUrl(url).replace(/sinaimg\.cn\/(mw2000|large|orj1080)\//i, "sinaimg.cn/mw690/")
+}
+
+// Pictures worth showing from a Weibo post: video posters first, then content images, skipping inline icons.
+function weiboMedia(html) {
+    const result = []
+    const seen = new Set()
+    if (typeof html === "string") {
+        let poster
+        videoPoster.lastIndex = 0
+        while ((poster = videoPoster.exec(html))) if (isHttp(poster[1]) && !seen.has(poster[1])) { seen.add(poster[1]); result.push(poster[1]) }
+        const withoutVideo = html.replace(videoBlock, "")
+        let image
+        imageTag.lastIndex = 0
+        while ((image = imageTag.exec(withoutVideo))) {
+            if (isHttp(image[1]) && !inlineIcon.test(image[1]) && !seen.has(image[1])) { seen.add(image[1]); result.push(image[1]) }
+        }
+    }
+    return result.slice(0, 9).map(sinaThumbnail)
+}
+
+// Plain text of an HTML body, one paragraph per line, with blank lines collapsed.
+function plainText(html, maximum) {
+    if (typeof html !== "string") return ""
+    const text = html.replace(videoBlock, "").replace(blockEnd, "\n").replace(anyTag, "")
+        .replace(/&nbsp;/g, " ").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")
+    const lines = text.split(/\r?\n/).map(line => line.replace(/[\t\f ]+/g, " ").trim()).filter((line, index, all) => line || (index && all[index - 1]))
+    const joined = lines.filter(Boolean).join(" ").replace(/\s+/g, " ").trim()
+    // Qt 6.8's V4 JS engine does not implement String.prototype.trimEnd; trim trailing space with a regex.
+    return maximum && joined.length > maximum ? joined.slice(0, maximum).replace(/\s+$/, "") + "…" : joined
+}
+
+// Resolve JX3BOX's in-game adventure artwork URL from the API's szOpenRewardPath / szRewardType fields.
+function adventureImage(entry) {
+    if (!entry || typeof entry.szOpenRewardPath !== "string" || !entry.szOpenRewardPath) return ""
+    var path = entry.szOpenRewardPath.toLowerCase().replace(/\\/g, "/").replace(/^ui\/image\/adventure\//, "")
+    if (!entry.szRewardType) {
+        path = path.replace(/\.tga$/, ".png")
+    } else {
+        var dir = path.replace(/\/[^/]+\.tga$/, "").replace(/\/+$/, "")
+        if (entry.szRewardType === "camp") path = dir + "/camp_1_open.png"
+        else if (entry.szRewardType === "school") path = dir + "/school_2_open.png"
+        else path = path.replace(/\.tga$/, ".png")
+    }
+    return encodeURI("https://img.jx3box.com/adventure/adventure/std/" + path)
+}

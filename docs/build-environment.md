@@ -8,6 +8,7 @@
 - 使用官方独立版 CMake：`D:\software\cmake-3.31.6\bin\cmake.exe`。
 - **不要使用 VS BuildTools 自带的 CMake**，即 `...\Common7\IDE\CommonExtensions\Microsoft\CMake\...`。本机该版本执行 `cmake -E cmake_autogen` 会在 AUTOMOC 阶段崩溃，表现为 MSBuild 报 `系统找不到指定的批处理标签 - VCEnd` / MSB8066。
 - 正式程序使用 Qt 6.8+，依赖 Core、Gui、Network、Widgets、SVG、XML、QML、Quick、Quick Widgets、Quick Controls 2 和 Shader Tools。Windows 登录任务通过系统 Task Scheduler COM 接口登记，Qt XML 用于读取任务定义。正式程序与预览当前共同使用 Qt 6.8.3。
+- Windows 通知使用 SDK 自带的 WRL 与 WinRT ABI 头文件（`windows.ui.notifications.h`、`roapi.h`），避免 C++/WinRT 引入 `<coroutine>` 与静态 Qt 产生 `_COROUTINE_ABI` 冲突，不需要第三方库；主程序链接 `runtimeobject`、`propsys`。预览不包含通知代码。
 - 指定实际 Qt 安装目录，静态、动态和预览构建使用各自目录，不复用其他 Qt kit 的构建缓存。
 
 | 用途 | Qt 安装目录 | 项目构建目录 | 输出 |

@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import XiaoJi.UI
 import "AlmanacData.js" as Data
 
+// 资料栏目 dispatcher: each section with its own layout gets a dedicated pane; the rest share the card list.
 ColumnLayout {
     id: root
     required property int section
@@ -13,195 +14,148 @@ ColumnLayout {
     required property var samples
     signal weiboSettingsRequested()
     spacing: Theme.cardGap
-    LibraryModel { id: book; section: root.section; pluginApi: root.pluginApi; previewMode: root.previewMode; samples: root.samples }
+    readonly property bool dedicated: [1, 2, 4, 6, 7].includes(root.section)
+    // Keep the model id distinct from the child panes' `book` property so QML never self-shadows it.
+    LibraryModel { id: library; section: root.section; pluginApi: root.pluginApi; previewMode: root.previewMode; samples: root.samples }
     QuietLabel { visible: root.section === 6 && !!root.dungeon; Layout.fillWidth: true; text: root.dungeon }
-    Flow {
-        id: filters
-        Layout.fillWidth: true
-        Layout.fillHeight: false
-        spacing: 8
-        readonly property real controlHeight: Math.max(Theme.buttonHeight, searchBox.implicitHeight, serverBox.implicitHeight)
-        QuietTextField {
-            id: searchBox
-            visible: [1, 4, 5].includes(root.section)
-            width: Math.min(220, filters.width)
-            height: filters.controlHeight
-            maximumLength: 80
-            placeholderText: root.section === 1 ? qsTr("输入科举题干或拼音，回车查询") : root.section === 4 ? qsTr("搜索区服") : qsTr("搜索奇遇名称")
-            Accessible.name: placeholderText
-            onTextEdited: { if (root.section !== 1) book.search = text.trim(); else if (!text.trim()) book.exam = "" }
-            onAccepted: {
-                if (root.section !== 1) return
-                const subject = text.trim()
-                if (book.exam !== subject) book.exam = subject
-                else if (subject) book.refresh()
-            }
-        }
-        QuietCombo {
-            visible: root.section === 2
-            width: 118
-            height: filters.controlHeight
-            model: [qsTr("维护更新"), qsTr("官方资讯"), qsTr("官方微博")]
-            readonly property var channels: ["maintenance", "news", "weibo"]
-            currentIndex: channels.indexOf(book.channel)
-            Accessible.name: qsTr("公告分类")
-            onActivated: index => book.channel = channels[index]
-        }
-        QuietCombo {
-            visible: root.section === 3
-            width: 140
-            height: filters.controlHeight
-            model: [qsTr("全门派公告"), qsTr("我的关注")].concat(Data.schools)
-            currentIndex: model.indexOf(book.school)
-            Accessible.name: qsTr("技改范围")
-            onActivated: index => book.school = model[index]
-        }
-        QuietCombo {
-            visible: root.section === 4
-            width: 110
-            height: filters.controlHeight
-            model: book.zones
-            currentIndex: model.indexOf(book.zone)
-            Accessible.name: qsTr("大区")
-            onActivated: index => book.zone = model[index]
-        }
-        QuietCombo {
-            visible: root.section === 5
-            width: 114
-            height: filters.controlHeight
-            model: [qsTr("全部奇遇"), qsTr("绝世奇遇"), qsTr("世界奇遇"), qsTr("宠物奇遇")]
-            currentIndex: model.indexOf(book.category)
-            Accessible.name: qsTr("奇遇类别")
-            onActivated: index => book.category = model[index]
-        }
-        QuietCombo {
-            visible: root.section === 6
-            width: 128
-            height: filters.controlHeight
-            model: book.foodNames
-            currentIndex: model.indexOf(book.kungfu)
-            Accessible.name: qsTr("心法")
-            onActivated: index => book.kungfu = model[index]
-        }
-        QuietCombo {
-            visible: root.section === 6
-            width: 86
-            height: filters.controlHeight
-            model: [qsTr("紫色"), qsTr("蓝色")]
-            currentIndex: book.quality === "紫" ? 0 : 1
-            Accessible.name: qsTr("小药品质")
-            onActivated: index => book.quality = index === 0 ? "紫" : "蓝"
-        }
-        QuietTextField {
-            id: serverBox
-            visible: root.section === 7
-            width: Math.min(148, filters.width)
-            height: filters.controlHeight
-            maximumLength: 32
-            text: book.server
-            placeholderText: qsTr("输入区服，回车查询")
-            Accessible.name: qsTr("鲜花区服，回车查询")
-            onAccepted: root.selectServer()
-        }
-        QuietCombo {
-            visible: root.section === 7
-            width: 136
-            height: filters.controlHeight
-            model: book.homeMaps
-            currentIndex: model.indexOf(book.homeMap)
-            Accessible.name: qsTr("家园地图")
-            onActivated: index => book.homeMap = model[index]
-        }
-        QuietCombo {
-            visible: root.section === 7
-            width: 105
-            height: filters.controlHeight
-            model: book.flowerNames
-            currentIndex: model.indexOf(book.flower)
-            Accessible.name: qsTr("花种")
-            onActivated: index => book.flower = model[index]
-        }
-        IconButton {
-            width: filters.controlHeight
-            height: filters.controlHeight
-            visible: root.section !== 1 && root.section !== 7
-            iconName: "refresh"
-            hint: qsTr("刷新")
-            enabled: !!book.url && !book.busy
-            onClicked: book.refresh(true)
-        }
-    }
-    ListView {
-        id: results
+    Loader {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 0
-        clip: true
-        reuseItems: true
-        model: book.rows
-        onModelChanged: positionViewAtBeginning()
-        Controls.ScrollBar.vertical: QuietScrollBar {}
-        delegate: ColumnLayout {
-            id: row
-            required property var modelData
-            width: ListView.view.width - 12
-            spacing: 3
-            QuietLabel { Layout.fillWidth: true; Layout.topMargin: 6; text: row.modelData.title; font.weight: Theme.headingWeight }
-            QuietLabel { Layout.fillWidth: true; text: (row.modelData.date ? row.modelData.date + "　" : "") + row.modelData.detail; color: Theme.muted }
-            RowLayout {
-                visible: !!row.modelData.url
-                ActionButton {
-                    quiet: true; compact: true
-                    text: book.source === "adventure" ? qsTr("魔盒攻略") : qsTr("查看原文")
-                    enabled: !root.previewMode
-                    onClicked: Qt.openUrlExternally(row.modelData.url)
-                }
-                ActionButton {
-                    visible: book.source === "extracts"
-                    quiet: true; compact: true
-                    text: book.pins.includes(row.modelData.school + "/" + row.modelData.title) ? qsTr("取消关注") : qsTr("关注招式")
-                    onClicked: book.togglePin(row.modelData)
-                }
-            }
-            Rectangle { Layout.fillWidth: true; Layout.topMargin: 4; implicitHeight: 1; color: Theme.divider; Accessible.ignored: true }
-        }
-        QuietLabel {
-            anchors.centerIn: parent
-            width: parent.width
-            horizontalAlignment: Text.AlignHCenter
-            visible: !results.count
-            color: Theme.muted
-            text: {
-                if (book.busy) return qsTr("更新中…")
-                if (book.errorText) return book.errorText
-                if (root.section === 1 && !book.exam) return qsTr("输入题干关键词查询答案")
-                return qsTr("暂无匹配记录")
-            }
-        }
+        active: root.dedicated
+        visible: root.dedicated
+        sourceComponent: root.section === 1 ? examPane : root.section === 2 ? noticePane : root.section === 4 ? serverPane : root.section === 6 ? foodPane : root.section === 7 ? flowerPane : null
     }
-    RowLayout {
+    // 技改 and 奇遇 keep a filter row above a shared card list.
+    ColumnLayout {
+        visible: !root.dedicated
         Layout.fillWidth: true
-        QuietLabel {
-            Layout.fillWidth: true; color: Theme.muted; font.pixelSize: Theme.captionFontSize
-            text: {
-                if (results.count && book.errorText) return book.errorText
-                if (book.source === "weibo") return qsTr("@剑网3官方微博 · RSSHub 社区源")
-                return root.section === 5 ? qsTr("数据来自剑网3魔盒") : qsTr("数据来自 JX3API")
+        Layout.fillHeight: true
+        Layout.minimumHeight: 0
+        spacing: Theme.cardGap
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            QuietTextField {
+                visible: root.section === 5
+                Layout.preferredWidth: Math.min(220, root.width)
+                Layout.preferredHeight: Theme.buttonHeight
+                maximumLength: 80
+                placeholderText: qsTr("搜索奇遇名称")
+                Accessible.name: placeholderText
+                onTextEdited: library.search = text.trim()
+            }
+            QuietCombo {
+                visible: root.section === 3
+                Layout.preferredWidth: 140
+                Layout.preferredHeight: Theme.buttonHeight
+                model: [qsTr("全门派公告"), qsTr("我的关注")].concat(Data.schools)
+                currentIndex: model.indexOf(library.school)
+                Accessible.name: qsTr("技改范围")
+                onActivated: index => library.school = model[index]
+            }
+            QuietCombo {
+                visible: root.section === 5
+                Layout.preferredWidth: 114
+                Layout.preferredHeight: Theme.buttonHeight
+                model: [qsTr("全部奇遇"), qsTr("绝世奇遇"), qsTr("世界奇遇"), qsTr("宠物奇遇")]
+                currentIndex: model.indexOf(library.category)
+                Accessible.name: qsTr("奇遇类别")
+                onActivated: index => library.category = model[index]
+            }
+            Item { Layout.fillWidth: true }
+            IconButton {
+                Layout.preferredWidth: Theme.buttonHeight
+                Layout.preferredHeight: Theme.buttonHeight
+                iconName: "refresh"
+                hint: qsTr("刷新")
+                enabled: !!library.url && !library.busy
+                onClicked: library.refresh(true)
             }
         }
-        ActionButton { visible: book.source === "weibo"; text: qsTr("官博提醒"); compact: true; quiet: true; onClicked: root.weiboSettingsRequested() }
-        ActionButton { visible: book.source === "weibo"; enabled: !root.previewMode; text: qsTr("官博主页"); compact: true; quiet: true; onClicked: Qt.openUrlExternally(Data.profile) }
-    }
-    function selectServer() {
-        const name = serverBox.text.trim()
-        if (!name) return
-        if (name === book.server) {
-            book.refresh()
-            return
+        SectionHead {
+            Layout.fillWidth: true
+            title: root.section === 5 ? qsTr("奇遇图鉴") : qsTr("武学技改")
+            meta: root.section === 5 && library.rows.length ? qsTr("共 %1 项").arg(library.rows.length) : ""
+            note: root.section === 3 && library.school !== qsTr("全门派公告") && library.school !== qsTr("我的关注") ? library.school : ""
         }
-        book.flower = qsTr("全部花种")
-        book.homeMap = qsTr("全部家园")
-        root.pluginApi.saveSetting("flowerServer", name)
+        ListView {
+            id: results
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 0
+            clip: true
+            spacing: 8
+            reuseItems: true
+            // Lazy-load adventure artwork: do not instantiate or fetch rows outside the viewport.
+            cacheBuffer: 0
+            model: library.rows
+            onModelChanged: positionViewAtBeginning()
+            Controls.ScrollBar.vertical: QuietScrollBar {}
+            delegate: NoticeCard {
+                id: row
+                required property var modelData
+                width: ListView.view.width - 12
+                // 奇遇 shows its artwork on the left and its category chip under the title.
+                image: root.section === 5 ? (row.modelData.image || "") : ""
+                title: row.modelData.title || ""
+                summary: root.section === 5 ? "" : (row.modelData.detail || "")
+                meta: root.section === 5 ? "" : (row.modelData.date || "")
+                interactive: false
+                Chip {
+                    visible: root.section === 5
+                    text: row.modelData.detail || ""
+                    tint: row.modelData.detail === qsTr("绝世奇遇") ? "warning" : row.modelData.detail === qsTr("宠物奇遇") ? "success" : "accent"
+                }
+                Chip {
+                    visible: root.section === 3 && library.source === "extracts" && !!(row.modelData.school)
+                    text: row.modelData.school || ""
+                    tint: "accent"
+                }
+                trailing: [
+                    ActionButton {
+                        visible: library.source === "extracts"
+                        quiet: true; compact: true
+                        text: library.pins.includes((row.modelData.school || "") + "/" + row.modelData.title) ? qsTr("取消关注") : qsTr("关注招式")
+                        onClicked: library.togglePin(row.modelData)
+                    },
+                    ActionButton {
+                        visible: !!(row.modelData.url)
+                        quiet: true; compact: true
+                        text: root.section === 5 ? qsTr("魔盒攻略") : qsTr("查看原文")
+                        enabled: !root.previewMode
+                        onClicked: Qt.openUrlExternally(row.modelData.url)
+                    }
+                ]
+            }
+            QuietLabel {
+                anchors.centerIn: parent
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                visible: !results.count
+                color: Theme.muted
+                text: library.busy ? qsTr("更新中…") : library.errorText ? library.errorText : qsTr("暂无匹配记录")
+            }
+        }
     }
-    onSectionChanged: { if (searchBox) searchBox.text = section === 1 ? book.exam : "" }
+    Component {
+        id: examPane
+        ExamPane { book: library; previewMode: root.previewMode }
+    }
+    Component {
+        id: noticePane
+        NoticePane { book: library; previewMode: root.previewMode; onWeiboSettingsRequested: root.weiboSettingsRequested() }
+    }
+    Component {
+        id: serverPane
+        ServerPane { book: library }
+    }
+    Component {
+        id: foodPane
+        FoodPane { book: library }
+    }
+    Component {
+        id: flowerPane
+        FlowerPane { book: library; pluginApi: root.pluginApi }
+    }
 }

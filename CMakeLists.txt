@@ -108,6 +108,7 @@ set(CORE_SOURCES
 )
 
 set(UI_COMPONENT_SOURCES
+    src/ui/components/PluginNetworkFactory.cpp
     src/ui/components/PluginPageContext.cpp
     src/ui/components/PluginPageHost.cpp
     src/ui/components/PluginRuntime.cpp
@@ -247,6 +248,7 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     src/app/services/DdRuntimeService.cpp
     src/app/services/XiaojiRuntimeService.cpp
     src/app/services/SoundService.cpp
+    src/app/services/ToastService.cpp
     src/app/services/UpdateService.cpp
     src/app/services/PluginService.cpp
     src/app/services/PluginNativeBackend.cpp
@@ -474,6 +476,8 @@ target_link_libraries(XiaoJiAutoKey PRIVATE
     cfgmgr32
     advapi32
     bcrypt
+    runtimeobject
+    propsys
 )
 
 if(MSVC)

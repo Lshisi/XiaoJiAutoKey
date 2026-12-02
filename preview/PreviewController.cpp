@@ -44,6 +44,14 @@ PreviewController::PreviewController(QObject* parent)
         settingsPage_.setAutoStartState({enabled});
     });
     connect(&settingsPage_, &SettingsPageModel::automaticUpdateChecksToggled, &settingsPage_, &SettingsPageModel::setAutomaticUpdateChecks);
+    // The preview never touches Windows toasts; it only shows the states the real page can reach.
+    connect(&settingsPage_, &SettingsPageModel::notificationTestRequested, this, [this] {
+        settingsPage_.setNotificationNotice(tr("预览不发送通知。正式程序会在这里弹出一条 Windows 通知。"));
+    });
+    connect(&settingsPage_, &SettingsPageModel::notificationRegistrationRemoveRequested, this, [this] {
+        settingsPage_.setNotificationState(true, QString(), false);
+        settingsPage_.setNotificationNotice(tr("预览只修改内存，不改动开始菜单或系统登记。"));
+    });
     connect(&settingsPage_, &SettingsPageModel::crispyThemeUnlockRequested, this, [this] {
         settingsPage_.setCrispyThemeState(true, FactionTheme::instance().crispyThemeEnabled());
     });

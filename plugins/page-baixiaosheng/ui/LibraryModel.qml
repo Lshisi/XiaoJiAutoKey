@@ -28,6 +28,7 @@ QtObject {
     readonly property var homeMaps: [qsTr("全部家园")].concat(unique("map"))
     readonly property var flowerNames: [qsTr("全部花种")].concat(unique("flower"))
     readonly property var zones: [qsTr("全部大区")].concat(unique("zone"))
+    readonly property bool examSearching: section === 1 && exam.length > 0
     readonly property string source: {
         switch (section) {
         case 1: return "exam"
@@ -43,7 +44,7 @@ QtObject {
     readonly property string url: {
         if (Data.noticeUrls[source]) return Data.noticeUrls[source]
         switch (source) {
-        case "exam": return exam ? Data.api + "/exam/search?limit=20&subject=" + encodeURIComponent(exam) : ""
+        case "exam": return Data.api + "/exam/search?limit=20&subject=" + encodeURIComponent(exam || Data.defaultExamSubject)
         case "extracts": return Data.noticeUrls.maintenance
         case "servers": return Data.api + "/server/status/check?type=2"
         case "adventure": return "https://node.jx3box.com/serendipities?client=std&per=50"
@@ -52,10 +53,15 @@ QtObject {
         default: return ""
         }
     }
+    readonly property CalendarRequest query: CalendarRequest {
+        pluginApi: root.pluginApi
+        kind: root.source === "extracts" ? "maintenance" : root.source
+        onReceived: payload => root.accept(payload)
+    }
     readonly property bool busy: query.busy
+    readonly property string errorText: query.errorText
     readonly property var rows: records.filter(row => {
         switch (source) {
-        case "exam": return !previewMode || row.title.indexOf(exam) >= 0
         case "extracts": return school === qsTr("我的关注") ? pins.includes(row.school + "/" + row.title) : row.school === school
         case "servers": return (zone === qsTr("全部大区") || row.zone === zone) && row.title.includes(search)
         case "adventure": return (category === qsTr("全部奇遇") || row.detail === category) && row.title.includes(search)
@@ -64,12 +70,6 @@ QtObject {
         default: return true
         }
     })
-    readonly property CalendarRequest query: CalendarRequest {
-        pluginApi: root.pluginApi
-        kind: root.source === "extracts" ? "maintenance" : root.source
-        onReceived: payload => root.accept(payload)
-    }
-    readonly property string errorText: query.errorText
 
     function unique(key) {
         const values = new Set()
@@ -107,7 +107,8 @@ QtObject {
             for (const entry of payload.list) {
                 if (!entry || !Number.isInteger(entry.dwID) || !entry.szName) continue
                 const kind = entry.bPerfect ? qsTr("绝世奇遇") : entry.nClassify === 1 ? qsTr("宠物奇遇") : qsTr("世界奇遇")
-                adventureBatch.push({title: entry.szName, detail: kind, url: "https://www.jx3box.com/adventure/" + entry.dwID})
+                adventureBatch.push({ title: entry.szName, detail: kind, url: "https://www.jx3box.com/adventure/" + entry.dwID,
+                    image: Data.adventureImage(entry) })
             }
             records = adventureBatch.slice()
             if (!previewMode && adventurePage < payload.pages && payload.list.length) {
@@ -120,16 +121,19 @@ QtObject {
                 if (!Array.isArray(payload[map])) continue
                 for (const entry of payload[map]) {
                     if (!entry || !entry.name || !Array.isArray(entry.line) || !entry.line.length) continue
-                    output.push({ title: entry.name + " · " + map, map: map, flower: entry.name.replace(/^[一二三四五六七八九十]+级/, ""),
-                        detail: qsTr("%1　收购分线 %2").arg(entry.color).arg(entry.line.join("、")) })
+                    output.push({ title: entry.name + " · " + map, map: map, flower: entry.name.replace(/^[一二三四五六七八九十]+级/, ""), color: entry.color,
+                        price: entry.price, detail: qsTr("%1　收购分线 %2").arg(entry.color).arg(entry.line.join("、")) })
                 }
             }
             records = output
         } else if (Array.isArray(payload)) {
             if (source === "extracts") records = Data.skillExtracts(payload)
             if (source === "exam") records = payload.filter(entry => entry && entry.question && entry.answer).map(entry => ({title: entry.question, detail: qsTr("答案　%1").arg(entry.answer)}))
-            if (source === "servers") records = payload.filter(entry => entry && entry.server).map(entry => ({title: entry.server, zone: entry.zone, detail: entry.zone + " · " + entry.status}))
-            if (source === "food") records = payload.filter(entry => entry && entry.name).map(entry => ({title: entry.name, detail: entry.school + " · " + entry["class"] + " · " + entry.boost, kungfu: entry.kungfu, color: entry.color}))
+            if (source === "servers") records = payload.filter(entry => entry && entry.server).map(entry => ({title: entry.server, zone: entry.zone, detail: entry.zone + " · " + entry.status, status: entry.status}))
+            if (source === "food") {
+                records = payload.filter(entry => entry && entry.name).map(entry => ({title: entry.name, detail: entry.school + " · " + entry["class"] + " · " + entry.boost, kungfu: entry.kungfu, color: entry.color, boost: entry.boost, school: entry.school}))
+                if (foodNames.length && !foodNames.includes(kungfu)) kungfu = foodNames[0]
+            }
         }
     }
     onUrlChanged: invalidate()

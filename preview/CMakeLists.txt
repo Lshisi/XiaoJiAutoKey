@@ -30,6 +30,8 @@ qt_add_executable(XiaoJiPreview MACOSX_BUNDLE WIN32
     ${PROJECT_ROOT}/src/ui/models/SidebarModel.cpp
     ${PROJECT_ROOT}/src/ui/components/PluginPageContext.h
     ${PROJECT_ROOT}/src/ui/components/PluginPageContext.cpp
+    ${PROJECT_ROOT}/src/ui/components/PluginNetworkFactory.h
+    ${PROJECT_ROOT}/src/ui/components/PluginNetworkFactory.cpp
     ${PROJECT_ROOT}/src/ui/components/PluginPageHost.h
     ${PROJECT_ROOT}/src/ui/components/PluginPageHost.cpp
     ${PROJECT_ROOT}/src/ui/components/PluginRuntime.h
@@ -90,7 +92,7 @@ target_include_directories(XiaoJiPreview PRIVATE
     ${PROJECT_ROOT}/src/ui/components
 )
 target_link_libraries(XiaoJiPreview PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Svg
+    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Network
 )
 if(WIN32)
     target_link_libraries(XiaoJiPreview PRIVATE shell32 ole32 dwmapi gdi32 user32)
@@ -128,7 +130,9 @@ endforeach()
 qt_add_resources(XiaoJiPreview preview_pet PREFIX /plugin-examples FILES ${PET_PREVIEW_RESOURCES})
 set(BAIXIAOSHENG_PLUGIN_FILES Main.qml ui/AlmanacTabs.qml ui/ActivityGroup.qml ui/ActivityPanel.qml ui/CalendarModel.qml ui/CalendarData.js ui/ApiCache.js
     ui/CalendarRequest.qml ui/MonthNavigator.qml ui/MonthStepButton.qml ui/CalendarPane.qml ui/MapSchedule.qml
-    ui/MapList.qml ui/MapAgenda.qml ui/AlmanacData.js ui/LibraryModel.qml ui/LibraryPane.qml ui/ReminderSettings.qml icons/baixiaosheng.svg)
+    ui/MapList.qml ui/MapAgenda.qml ui/AlmanacData.js ui/LibraryModel.qml ui/LibraryPane.qml ui/ReminderSettings.qml
+    ui/Chip.qml ui/SectionHead.qml ui/RemoteImage.qml ui/NoticeCard.qml ui/ExamPane.qml ui/NoticePane.qml
+    ui/ServerPane.qml ui/FoodPane.qml ui/FlowerPane.qml icons/baixiaosheng.svg)
 set(BAIXIAOSHENG_PREVIEW_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/BaixiaoshengPreview.qml")
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/BaixiaoshengPreview.qml" PROPERTIES QT_RESOURCE_ALIAS "BaixiaoshengPreview.qml")
 foreach(baixiaosheng_file IN LISTS BAIXIAOSHENG_PLUGIN_FILES)

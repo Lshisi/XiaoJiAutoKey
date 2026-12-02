@@ -58,6 +58,8 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
     };
     baixiaoshengContext_.activate();
     baixiaoshengContext_.setSettings({{"demoData", enabled}});
+    // The page caches API responses through storage.own; the preview answers from memory only.
+    baixiaoshengContext_.setMemoryData(QStringLiteral("preview"), {});
     previewPlugins_.append(QVariantMap{{"id", "xiaoji.page.overlay"}, {"name", tr("状态悬浮窗")},
         {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("随程序提供，沿用显示到浮窗与设置入口，支持独立更新。")},
         {"builtin", true}, {"bundled", true}, {"official", true}, {"source", tr("随程序提供")}, {"enabled", true}, {"hasDriver", false}, {"hasPage", false},

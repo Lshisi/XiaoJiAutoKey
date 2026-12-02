@@ -45,6 +45,8 @@ public:
     bool verifyFiles(QString* error) const;
     void deactivate();
     void activate();
+    // Lets the host report the system-level toast switch without exposing the tray or WinRT to plugins.
+    void setNotificationBlocker(std::function<QString()> blocker) { notificationBlocker_ = std::move(blocker); }
     Q_INVOKABLE bool saveSetting(const QString& key, const QVariant& value);
     Q_INVOKABLE bool saveSettings(const QVariantMap& updates);
     Q_INVOKABLE QVariantMap readData(const QString& name);
@@ -54,7 +56,9 @@ public:
     Q_INVOKABLE void requestEngine(bool macro, bool running);
     Q_INVOKABLE void log(const QString& message);
     Q_INVOKABLE void showMessage(const QString& title, const QString& message);
-    Q_INVOKABLE void notify(const QString& title, const QString& message);
+    Q_INVOKABLE void notify(const QString& title, const QString& message, const QString& pageId = {});
+    // Whether a notify() call could reach the user right now: {available, enabled, reason}.
+    Q_INVOKABLE QVariantMap notificationState();
     Q_INVOKABLE void requestConfirmation(const QString& requestId, const QString& title, const QString& message);
     Q_INVOKABLE QString request(const QString& command, const QVariantMap& payload = {});
     Q_INVOKABLE void reply(const QString& requestId, bool ok, const QVariantMap& result = {}, const QString& error = {});
@@ -78,7 +82,7 @@ signals:
     void engineRequested(bool macro, bool running);
     void logRequested(const QString& message);
     void messageRequested(const QString& title, const QString& message);
-    void notificationRequested(const QString& title, const QString& message);
+    void notificationRequested(const QString& title, const QString& message, const QString& pageId);
     void confirmationRequested(const QString& requestId, const QString& title, const QString& message);
     void confirmationFinished(const QString& requestId, bool accepted);
     void runtimeChanged();
@@ -116,4 +120,5 @@ private:
     QElapsedTimer messageClock_;
     int messageCount_ = 0;
     std::function<bool(QString*)> contentsVerifier_;
+    std::function<QString()> notificationBlocker_;
 };

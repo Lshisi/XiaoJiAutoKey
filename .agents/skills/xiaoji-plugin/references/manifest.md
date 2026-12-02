@@ -44,7 +44,7 @@
 | `device.identify` | 用 `drivers[].deviceTokens` 声明设备身份，供设备发现和自发输入过滤 |
 | `device.serial` | 声明串口通信用途，串口细节由插件自己处理 |
 | `ui.page` | 注册 `pages`；`showMessage`、`requestConfirmation` |
-| `ui.notify` | 运行中的插件后台可以请求系统托盘通知 |
+| `ui.notify` | 运行中的插件后台可以请求 Windows 通知，点击可打开本插件页面 |
 | `ui.panel` | 注册 `panels`；`showMessage`、`requestConfirmation` |
 | `engine.read` | `pluginApi.state` 有数据 |
 | `input.observe` | `inputActivity` 与 `setInputActivitySources`，只读当前帧键鼠活动 |

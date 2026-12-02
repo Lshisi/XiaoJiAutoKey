@@ -37,7 +37,7 @@ QtObject {
         const saved = pluginApi.writeData(dataName, {since: since, urls: Array.from(new Set(urls.concat(seen))).slice(0, 256)}, stored.revision)
         if (saved.ok && tracking && fresh.length) {
             const text = fresh.length === 1 ? fresh[0].title : qsTr("%1 等 %2 条新消息").arg(fresh[0].title).arg(fresh.length)
-            pluginApi.notify(title, text.slice(0, 256))
+            pluginApi.notify(title, text.slice(0, 256), "plugin:" + pluginApi.pluginId + "/main")
         }
     }
 }

@@ -6,6 +6,7 @@
 #include "services/AppPaths.h"
 #include "services/CodeIntegrityInspector.h"
 #include "services/DdRuntimeService.h"
+#include "services/ToastService.h"
 #include "services/UpdateService.h"
 #include "ui/styles/DesignTokens.h"
 
@@ -333,9 +334,13 @@ int main(int argc, char *argv[]) {
     }
 
     HANDLE hMutex = CreateMutexW(nullptr, TRUE, kSingleInstanceMutexName);
+    const bool toastActivation = ToastService::launchedForActivation(args);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (hMutex) CloseHandle(hMutex);
         if (args.contains(QStringLiteral("--autostart"))) return 0;
+        // A toast click while another instance runs is delivered to that instance through COM;
+        // nothing is left for this process to do, so leave quietly instead of warning the user.
+        if (toastActivation) return 0;
         if (!SignalRunningInstanceToShowWindow()) {
             MessageBoxW(nullptr, L"\u5c0f\u53fd\u6309\u952e\u5df2\u5728\u8fd0\u884c\u4e2d\uff0c\u8bf7\u52ff\u91cd\u590d\u6253\u5f00\u3002", L"\u63d0\u793a", MB_OK | MB_ICONINFORMATION);
         }
@@ -371,7 +376,7 @@ int main(int argc, char *argv[]) {
         if (hMutex) CloseHandle(hMutex);
         return 0;
     }
-    window.ShowForStartup();
+    window.ShowForStartup(toastActivation);
 
     // A second launch signals the activation event instead of showing a
     // message box; poll it here and bring the window back to the foreground,

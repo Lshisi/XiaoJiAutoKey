@@ -36,7 +36,7 @@ SDK 位于主仓库 `sdk/`，官方驱动位于 `plugins/driver-xiaoji/`、`plug
 
 ABI 1.0 保持原结构前缀；新增 `handle_request` 与宿主 `reply` / `publish_event`，通过 `XJ_HAS_FIELD` 检查后使用。后台和命令在专属工作线程串行调用，不同步等待 UI；输入/钩子回调仍可能并发。详见运行时文档。
 
-宿主 `1.1.9` 为声明 `ui.notify` 的运行中后台提供 `pluginApi.notify(title, message)`。宿主在 Windows 托盘通知中标注插件名称。实际用例见[百晓生](../plugins/page-baixiaosheng/README.md)。
+宿主 `1.1.9` 为声明 `ui.notify` 的运行中后台提供 `pluginApi.notify(title, message, pageId)`。宿主在 Windows 通知中标注插件名称，用户点击通知时打开 `pageId` 对应的本插件页面；Windows 拒绝原生通知时退回托盘气泡。`pluginApi.notificationState()` 返回系统通知开关状态。实际用例见[百晓生](../plugins/page-baixiaosheng/README.md)。
 
 `NativeInput.hpp` 是内置驱动迁移所用的 C++ 实现辅助，不是跨 DLL 的 C++ ABI。`get_text` 返回包含结尾 NUL 的 UTF-8 所需字节数，宿主先查询长度，再提供缓冲区。
 

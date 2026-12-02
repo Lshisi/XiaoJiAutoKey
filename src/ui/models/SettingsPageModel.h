@@ -22,6 +22,10 @@ public:
     void setAutoStartState(const AutoStartState& state);
     void setAutoStartBusy(bool value) { setValue("autoStartBusy", value); }
     void setAutomaticUpdateChecks(bool value) { setValue("automaticUpdateChecks", value); }
+    // System toast state: `notificationEnabled`, `notificationReason` (empty when enabled),
+    // `notificationRegistered` (shortcut + activator present) and `notificationNotice` (last test result).
+    void setNotificationState(bool enabled, const QString& reason, bool registered);
+    void setNotificationNotice(const QString& notice) { setValue("notificationNotice", notice); }
     Q_INVOKABLE void selectStartupAction(int value);
     Q_INVOKABLE void selectCloseAction(int value);
     Q_INVOKABLE void activateFactionEmblem();
@@ -39,6 +43,8 @@ signals:
     void autoStartToggled(bool enabled);
     void autoStartRefreshRequested();
     void automaticUpdateChecksToggled(bool enabled);
+    void notificationTestRequested();
+    void notificationRegistrationRemoveRequested();
     void crispyThemeUnlockRequested();
     void crispyThemeSelected();
     void crispyThemeReceiptVisibleChanged(bool visible);

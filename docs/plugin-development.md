@@ -43,7 +43,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `device.identify` | 声明 `deviceTokens`，供设备发现与自身输出过滤；条件至少 5 字符，不能填写泛化的所有键盘/鼠标身份 |
 | `device.serial` | 声明串口通信用途，通信细节由插件处理 |
 | `ui.page` | 注册 QML 页面 |
-| `ui.notify` | 运行中的插件后台可请求宿主托盘通知 |
+| `ui.notify` | 运行中的插件后台可请求 Windows 通知，点击可打开本插件页面；宿主拒绝时退回托盘气泡 |
 | `ui.panel` | 向宿主公开插槽注册插件控件，获取该位置的有限状态快照 |
 | `runtime.background` | 声明常驻后台，用户启动后独立于页面运行 |
 | `ui.window` | 声明独立窗口，使用框架窗口管理接口 |
@@ -97,7 +97,9 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 
 连续二维角色可复用本版 `PuppetLayer`，通过源图坐标、脊线参数和翼／肢／布料锚点驱动 GPU 网格；素材仍由插件声明并持有，不向宿主注册新原生类型。组件和着色器随宿主构建，插件无需自行编译着色器，必须使用包含该组件的宿主源码版本。坐标与参数说明见[共用连续图层](ui-guidelines.md#连续二维图层)。
 
-百晓生使用异步 `XMLHttpRequest` 获取日历和资料，可选后台通过宿主托盘提醒。正式和预览共用页面，预览注入内存示例。[百晓生插件说明](../plugins/page-baixiaosheng/README.md)
+百晓生使用异步 `XMLHttpRequest` 获取日历和资料，可选后台通过宿主发送 Windows 通知。正式和预览共用页面，预览注入内存示例。[百晓生插件说明](../plugins/page-baixiaosheng/README.md)
+
+插件引擎的网络访问由宿主的域名白名单网络工厂提供：只放行 HTTPS，统一附加浏览器 User-Agent；对拒绝无来源请求的图床（目前为 `*.sinaimg.cn`）自动附带对应 Referer，单次响应上限 8 MB。插件在 QML 里直接使用 `Image { source: 网络地址 }` 即可显示这类图片，不需要申请额外权限或调用专用接口。这是方便远程配图的辅助层，不是对插件代码的网络沙箱。宿主自己的页面引擎不经过这个工厂。
 
 插件页面与宿主页面同级显示在左侧导航，首次出现时追加到最下方，不再作为插件中心的子菜单。全部标签可拖动排序，宿主按稳定路由 ID 保存顺序；停用、卸载后保留该 ID 的位置，重新出现时恢复。交互和配置规则见 [左侧导航](ui-guidelines.md#左侧导航)。插件清单不控制宿主标签顺序。
 
@@ -127,7 +129,8 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `requestEngine(macro, running)` | 请求启动/停止对应引擎，需 `engine.control` |
 | `log(message)` | 最多 2000 字符的框架日志，需 `log.write` |
 | `showMessage(title, message)` | 框架消息界面，显示插件来源；标题最多 80 字符，正文最多 2000 字符，已有插件操作时不弹出 |
-| `notify(title, message)` | 需 `ui.notify`，后台运行且宿主未休眠时请求系统通知。标题限 80 字符、正文限 256 字符，宿主注明插件名称。实际展示由系统决定。 |
+| `notify(title, message, pageId)` | 需 `ui.notify`，后台运行且宿主未休眠时请求 Windows 通知。标题限 80 字符、正文限 256 字符，宿主注明插件名称。`pageId` 可选，填本插件页面的完整路由（如 `plugin:<id>/main`），用户点击通知时打开该页；只接受本插件自己的页面。Windows 拒绝原生通知时退回托盘气泡。 |
+| `notificationState()` | 返回 `{available, enabled, reason, backgroundRunning}`：系统通知开关是否可用、被什么关闭（用户可读的原因）、后台是否运行中。用于设置页显示提示和“测试通知”结果；不新增权限。 |
 | `requestConfirmation(requestId, title, message)` | 框架确认界面，通过 `confirmationFinished(requestId, accepted)` 返回；操作繁忙时返回拒绝 |
 | `runtime` / `setBackgroundRunning(running)` | 本插件后台、窗口、命令与错误状态，及后台启停请求 |
 | `request` / `reply` / `publish` | 插件内部命令与事件；通过 `requestFinished` 和 `eventReceived` 观察 |

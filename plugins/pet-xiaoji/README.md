@@ -59,8 +59,8 @@
 
 本插件为纯 QML，可使用 `scripts/package-plugin.ps1` 从 `plugins/pet-xiaoji` 打出独立 ZIP，无需编译插件。本地开发副本使用独立的非官方 ID 时，右键设置入口根据 `pluginApi.pluginId` 导航，无需再修改 QML 路由。
 
-当前插件版本 `1.1.0`。本地试用包使用 `local.pet-xiaoji`（当前宿主按签名目录认证，`xiaoji.` 开头的本地包无法导入），同 ID 从 1.0.0 直接升级；已安装相同 ID、相同版本的旧包时，先从插件中心卸载再导入。正式发行的版本与附件不可覆盖规则仍见[插件发布](../../docs/plugin-release.md)。
+当前插件版本 `1.0.0`。本地试用包使用 `local.pet-xiaoji`（当前宿主按签名目录认证，`xiaoji.` 开头的本地包无法导入）。已安装相同 ID、相同版本的旧包时，先从插件中心卸载再导入。正式发行的版本与附件不可覆盖规则仍见[插件发布](../../docs/plugin-release.md)。
 
 ## 开发状态
 
-2026-11-29 按用户要求把 V2 的 21 门派图集接入运行：`PetSkin` 改为数据驱动、`PetSprite` 按格高缩放并应用 `lift`、`PetController` 加热身/等待/招呼接续、清单升到 1.1.0；用 `qmllint` 做了静态检查，按用户要求打了本地插件 ZIP 和测试 exe。未编写测试、未运行程序；三档尺寸、不同 DPI 和实际播放观感待用户确认，见 [TODO](TODO.md)。
+2026-11-29 按用户要求把 V2 的 21 门派图集接入运行：`PetSkin` 改为数据驱动、`PetSprite` 按格高缩放并应用 `lift`、`PetController` 加热身/等待/招呼接续；用 `qmllint` 做了静态检查，按用户要求打了本地插件 ZIP 和测试 exe。未编写测试、未运行程序；三档尺寸、不同 DPI 和实际播放观感待用户确认，见 [TODO](TODO.md)。

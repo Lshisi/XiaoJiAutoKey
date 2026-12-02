@@ -24,11 +24,11 @@
 | 项目 | 内容 |
 | --- | --- |
 | 插件 ID | `xiaoji.page.baixiaosheng` |
-| 插件版本 | `1.1.0` |
+| 插件版本 | `1.0.0` |
 | 最低小叽版本 | `1.1.9` |
 | 页面入口 | `Main.qml`，页面 ID 为 `main` |
-| 发布附件命名 | `XiaoJiPluginBaixiaosheng-v1.1.0.zip` |
-| 发布 tag 格式 | `plugins/page-baixiaosheng/v1.1.0` |
+| 发布附件命名 | `XiaoJiPluginBaixiaosheng-v1.0.0.zip` |
+| 发布 tag 格式 | `plugins/page-baixiaosheng/v1.0.0` |
 | 许可证 | GPL-3.0，与主项目一致 |
 
 ## 资料栏目

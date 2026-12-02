@@ -14,7 +14,7 @@ SDK、官方插件和目录服务均在现有主仓库，GitHub 为 `Lshisi/Xiao
 | `plugins/page-overlay` | 纯 QML，随包部署并独立打包 | `plugins/page-overlay/vx.y.z` | `XiaoJiPluginOverlay-vx.y.z.zip` |
 | `plugins/pet-xiaoji` | 纯 QML，直接打包源码目录 | `plugins/pet-xiaoji/vx.y.z` | `XiaoJiPluginPet-vx.y.z.zip` |
 
-修改对应清单 `version` 和代码，提交源文件后再发布对应 tag。协议、宿主和固件版本分开管理。已发布的同一 ID + 版本不能替换包内容，重做包应使用新版本。原生官方入口的版本宏由清单生成。
+官方插件在首次发布前统一使用 `1.0.0`。首次发布后，准备下一次发版时再更新对应清单的 `version`。提交源文件后再发布对应 tag。协议、宿主和固件版本分开管理。已发布的同一 ID + 版本不能替换包内容，重做包应使用新版本。原生官方入口的版本宏由清单生成。
 
 [plugin-release.yml](../.github/workflows/plugin-release.yml) 在推送上述 tag 后独立构建和打包，无需 Qt；百晓生、使用统计、状态悬浮窗和桌宠跳过编译，直接收集源码、声明资源和许可证。桌宠的 `design/` 概念图不进入插件，正式皮肤必须按清单资源完整提供。不执行驱动、安装助手或输入操作，向 GitHub Release 上传 zip 及 `.sha256`；配置 Gitee 发布凭据后，将同一份文件上传到 Gitee Release。两端不分别重建 ZIP，确保包哈希一致。先同步源提交到两端，再推插件 tag。
 

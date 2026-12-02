@@ -7,7 +7,7 @@
 namespace {
 QVariantMap baixiaoshengExample(const QString& pluginId) {
     return {{"id", pluginId}, {"name", QObject::tr("百晓生")}, {"author", QObject::tr("小叽官方")},
-        {"version", "1.1.0"}, {"description", QObject::tr("查看活动日历、地图场次和江湖资讯，可按需开启提醒。")},
+        {"version", "1.0.0"}, {"description", QObject::tr("查看活动日历、地图场次和江湖资讯，可按需开启提醒。")},
         {"source", QObject::tr("官方")}, {"official", true}, {"compatible", true}, {"hasPage", true}, {"hasDriver", false},
         {"hasBackground", true}, {"backgroundMode", "manual"}, {"backgroundEnabled", false},
         {"permissions", QStringList{"ui.page", "ui.notify", "settings.own", "runtime.background", "storage.own"}}};
@@ -53,14 +53,14 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
         usageRuntime_->shutdown(QStringLiteral("updated")); usageRuntime_.reset();
     }
     previewPlugins_ = {
-        QVariantMap{{"id", "xiaoji.driver.xiaoji"}, {"name", tr("小叽驱动")}, {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("默认输入驱动，支持键盘、鼠标与滚轮。")}, {"builtin", true}, {"official", true}, {"enabled", true}, {"hasDriver", true}, {"hasPage", false}, {"source", tr("内置")}, {"installationSource", tr("随程序提供（示例）")}, {"permissions", QStringList{"driver.provide", "device.identify"}}},
-        QVariantMap{{"id", "xiaoji.driver.dd"}, {"name", tr("DD 驱动")}, {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("支持键盘、鼠标移动与滚轮输出。")}, {"builtin", true}, {"official", true}, {"enabled", true}, {"hasDriver", true}, {"hasPage", false}, {"source", tr("内置")}, {"installationSource", tr("随程序提供（示例）")}, {"permissions", QStringList{"driver.provide", "device.identify"}}}
+        QVariantMap{{"id", "xiaoji.driver.xiaoji"}, {"name", tr("小叽驱动")}, {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("默认输入驱动，支持键盘、鼠标与滚轮。")}, {"builtin", true}, {"bundled", true}, {"official", true}, {"enabled", true}, {"hasDriver", true}, {"hasPage", false}, {"source", tr("内置")}, {"installationSource", tr("随程序提供（示例）")}, {"permissions", QStringList{"driver.provide", "device.identify"}}},
+        QVariantMap{{"id", "xiaoji.driver.dd"}, {"name", tr("DD 驱动")}, {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("支持键盘、鼠标移动与滚轮输出。")}, {"builtin", true}, {"bundled", true}, {"official", true}, {"enabled", true}, {"hasDriver", true}, {"hasPage", false}, {"source", tr("内置")}, {"installationSource", tr("随程序提供（示例）")}, {"permissions", QStringList{"driver.provide", "device.identify"}}}
     };
     baixiaoshengContext_.activate();
     baixiaoshengContext_.setSettings({{"demoData", enabled}});
     previewPlugins_.append(QVariantMap{{"id", "xiaoji.page.overlay"}, {"name", tr("状态悬浮窗")},
         {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("随程序提供，沿用显示到浮窗与设置入口，支持独立更新。")},
-        {"builtin", true}, {"official", true}, {"source", tr("随程序提供")}, {"enabled", true}, {"hasDriver", false}, {"hasPage", false},
+        {"builtin", true}, {"bundled", true}, {"official", true}, {"source", tr("随程序提供")}, {"enabled", true}, {"hasDriver", false}, {"hasPage", false},
         {"hasBackground", true}, {"hasWindow", true}, {"backgroundMode", "enabled"},
         {"permissions", QStringList{"runtime.background", "ui.window", "ui.panel", "engine.read", "engine.inspect", "settings.own"}}});
     usageContext_.activate();
@@ -74,7 +74,7 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
     baixiaosheng.insert("enabled", true);
     previewPlugins_.append(baixiaosheng);
     if (enabled) previewPlugins_.append(QVariantMap{{"id", "example.status-page"}, {"name", tr("运行状态面板")},
-        {"author", tr("SDK 示例")}, {"version", "1.0.0"}, {"description", tr("读取运行状态，保存插件自己的显示标题。")},
+        {"author", tr("SDK 示例")}, {"version", "1.0.0"}, {"latestVersion", "1.0.1"}, {"description", tr("读取运行状态，保存插件自己的显示标题。")},
         {"source", tr("本地")}, {"enabled", true}, {"hasPage", true}, {"hasDriver", false}, {"reviewed", false},
         {"permissions", QStringList{"ui.page", "engine.read", "settings.own"}}});
     if (enabled) previewPlugins_.append(QVariantMap{{"id", "xiaoji.pet.xiaoji"}, {"name", tr("小叽 · 江湖桌宠")},
@@ -250,8 +250,7 @@ void PreviewController::refreshPreviewPlugins() {
         const bool installed = row.value("installed", true).toBool();
         row.insert("installed", installed);
         if (!installed) row.insert("enabled", false);
-        const bool bundled = row.value("builtin").toBool() && row.value("version").toString() == QStringLiteral("1.0.0");
-        row.insert("bundled", bundled);
+        const bool bundled = row.value("bundled").toBool();
         const bool publisherVerified = !bundled && !row.value("integrityError").toBool()
             && (row.value("official").toBool() || row.value("publisherVerified").toBool());
         row.insert("publisherVerified", publisherVerified);
@@ -267,12 +266,12 @@ void PreviewController::refreshPreviewPlugins() {
             || row.value("source").toString() == tr("随程序提供")) row.insert("source", tr("插件中心"));
         if (bundled || row.value("integrityError").toBool()) row.insert("reviewed", false);
         row.insert("minHostVersion", baixiaosheng || pet || usage || overlay ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
-        row.insert("latestVersion", baixiaosheng ? QStringLiteral("1.1.0") : pet || usage ? QStringLiteral("1.0.0") : QStringLiteral("1.0.1"));
+        const auto latestVersion = row.value("latestVersion").toString();
+        const bool updateAvailable = installed && demoData_ && !row.value("pending").toBool() && !latestVersion.isEmpty()
+            && Plugins::compareVersions(latestVersion, row.value("version").toString()) > 0;
         row.insert("latestReviewed", false);
-        if (row.value("builtin").toBool()) {
-            row.insert("updateAvailable", installed && demoData_ && !row.value("pending").toBool() && row.value("version").toString() != QStringLiteral("1.0.1"));
-        }
-        if (row.value("updateAvailable").toBool()) row.insert("notes", tr("示例更新：优化连接状态。目标版本未审核，可自行选择是否更新。"));
+        row.insert("updateAvailable", updateAvailable);
+        row.insert("notes", updateAvailable ? tr("SDK 示例更新，优化运行状态显示。") : QString());
         row.insert("currentDriver", row.value("id").toString() == ids[static_cast<int>(driverMode_)]);
         const bool lastBuiltin = row.value("builtin").toBool() && row.value("hasDriver").toBool() && !hasPreviewBuiltin(previewPlugins_, row.value("id").toString());
         row.insert("canDisable", installed && !lastBuiltin);
@@ -329,13 +328,13 @@ void PreviewController::refreshPreviewPlugins() {
     QVariantList discover{
         baixiaoshengExample(baixiaoshengContext_.pluginId()),
         QVariantMap{{"id", "xiaoji.driver.xiaoji"}, {"name", tr("小叽驱动")}, {"author", tr("小叽官方")},
-            {"version", "1.0.1"}, {"description", tr("内置驱动的独立发行版本，可从发现安装或更新。")},
+            {"version", "1.0.0"}, {"description", tr("内置驱动的独立发行版本，可从发现安装或更新。")},
             {"builtin", true}, {"official", true}, {"hasDriver", true}, {"compatible", true}, {"source", tr("官方")}},
         QVariantMap{{"id", "xiaoji.driver.dd"}, {"name", tr("DD 驱动")}, {"author", tr("小叽官方")},
-            {"version", "1.0.1"}, {"description", tr("内置驱动的独立发行版本，可从发现安装或更新。")},
+            {"version", "1.0.0"}, {"description", tr("内置驱动的独立发行版本，可从发现安装或更新。")},
             {"builtin", true}, {"official", true}, {"hasDriver", true}, {"compatible", true}, {"source", tr("官方")}},
         QVariantMap{{"id", "xiaoji.page.overlay"}, {"name", tr("状态悬浮窗")}, {"author", tr("小叽官方")},
-            {"version", "1.0.1"}, {"description", tr("随程序提供，也可独立安装和更新。沿用显示到浮窗与设置入口。")},
+            {"version", "1.0.0"}, {"description", tr("随程序提供，也可独立安装和更新。沿用显示到浮窗与设置入口。")},
             {"builtin", true}, {"official", true}, {"hasDriver", false}, {"hasPage", false}, {"hasBackground", true}, {"hasWindow", true},
             {"backgroundMode", "enabled"}, {"compatible", true}, {"source", tr("官方")},
             {"permissions", QStringList{"runtime.background", "ui.window", "ui.panel", "engine.read", "engine.inspect", "settings.own"}}},

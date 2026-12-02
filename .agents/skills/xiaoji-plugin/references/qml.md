@@ -57,6 +57,7 @@
 | `requestEngine(macro, running)` | `engine.control` | 请求启动或停止连发（`macro` 为 `false`）或循环（`true`）；宿主先向用户确认，结果看 `state` |
 | `log(message)` | `log.write` | 带插件 ID 的宿主日志，最多 2000 字符 |
 | `showMessage(title, message)` | `ui.page` 或 `ui.panel` | 框架消息界面；标题非空且不超过 80 字符，正文不超过 2000 字符；已有插件操作进行时不弹出 |
+| `notify(title, message)` | `ui.notify` | 在后台运行且宿主未休眠时请求系统托盘通知，标题和正文分别为 1–80 和 1–256 字符。宿主显示插件名称，系统决定是否展示。 |
 | `requestConfirmation(requestId, title, message)` | `ui.page` 或 `ui.panel` | 框架确认界面，结果经 `confirmationFinished(requestId, accepted)` 返回；`requestId` 1–64 字符；宿主忙时按拒绝返回 |
 | `request(command, payload)` 返回 string | `messaging.own` | 调用清单命令，返回请求 ID；无权限、参数无效或超速时返回空字符串 |
 | `reply(requestId, ok, result, error)` | `messaging.own` | 后台 QML 回复命令 |

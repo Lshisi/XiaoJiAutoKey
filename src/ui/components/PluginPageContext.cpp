@@ -175,6 +175,13 @@ void PluginPageContext::showMessage(const QString& title, const QString& message
         emit messageRequested(title, message);
 }
 
+void PluginPageContext::notify(const QString& title, const QString& message) {
+    if (active_ && !systemSuspended_ && permissions_.contains(QStringLiteral("ui.notify"))
+        && runtime_.value(QStringLiteral("backgroundRunning")).toBool() && !title.trimmed().isEmpty()
+        && title.size() <= 80 && !message.trimmed().isEmpty() && message.size() <= 256)
+        emit notificationRequested(title, message);
+}
+
 void PluginPageContext::requestConfirmation(const QString& requestId, const QString& title, const QString& message) {
     if (!active_ || (!permissions_.contains(QStringLiteral("ui.page")) && !permissions_.contains(QStringLiteral("ui.panel")))
         || requestId.isEmpty() || requestId.size() > 64

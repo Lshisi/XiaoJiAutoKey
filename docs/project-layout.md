@@ -12,7 +12,7 @@ xiao-ji-auto-key/
 │   ├── driver-xiaoji/          小叽驱动插件、管理及签名组件
 │   ├── driver-dd/              DD 驱动插件、运行库与 INF
 │   ├── driver-usb/             USB 驱动插件与固件资料
-│   ├── page-calendar/          活动日历页面插件，独立分发
+│   ├── page-calendar/          百晓生资料页面与提醒后台，独立分发
 │   ├── page-usage/             使用统计页面与后台插件，独立分发
 │   ├── page-overlay/           状态悬浮窗内置插件，亦可独立分发
 │   └── pet-xiaoji/             小叽桌宠插件、门派皮肤、设计图与待办，独立分发

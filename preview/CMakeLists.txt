@@ -126,8 +126,9 @@ foreach(pet_file IN LISTS PET_PLUGIN_FILES)
     list(APPEND PET_PREVIEW_RESOURCES "${pet_path}")
 endforeach()
 qt_add_resources(XiaoJiPreview preview_pet PREFIX /plugin-examples FILES ${PET_PREVIEW_RESOURCES})
-set(CALENDAR_PLUGIN_FILES Main.qml ui/ActivityGroup.qml ui/ActivityPanel.qml ui/CalendarModel.qml ui/CalendarData.js
-    ui/CalendarRequest.qml ui/MonthNavigator.qml ui/MonthStepButton.qml icons/calendar.svg)
+set(CALENDAR_PLUGIN_FILES Main.qml ui/AlmanacTabs.qml ui/ActivityGroup.qml ui/ActivityPanel.qml ui/CalendarModel.qml ui/CalendarData.js
+    ui/CalendarRequest.qml ui/MonthNavigator.qml ui/MonthStepButton.qml ui/CalendarPane.qml ui/MapSchedule.qml
+    ui/MapList.qml ui/MapAgenda.qml ui/AlmanacData.js ui/LibraryModel.qml ui/LibraryPane.qml ui/ReminderSettings.qml icons/calendar.svg)
 set(CALENDAR_PREVIEW_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/CalendarPreview.qml")
 set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/CalendarPreview.qml" PROPERTIES QT_RESOURCE_ALIAS "CalendarPreview.qml")
 foreach(calendar_file IN LISTS CALENDAR_PLUGIN_FILES)

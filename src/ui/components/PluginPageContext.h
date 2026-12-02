@@ -49,6 +49,7 @@ public:
     Q_INVOKABLE void requestEngine(bool macro, bool running);
     Q_INVOKABLE void log(const QString& message);
     Q_INVOKABLE void showMessage(const QString& title, const QString& message);
+    Q_INVOKABLE void notify(const QString& title, const QString& message);
     Q_INVOKABLE void requestConfirmation(const QString& requestId, const QString& title, const QString& message);
     Q_INVOKABLE QString request(const QString& command, const QVariantMap& payload = {});
     Q_INVOKABLE void reply(const QString& requestId, bool ok, const QVariantMap& result = {}, const QString& error = {});
@@ -72,6 +73,7 @@ signals:
     void engineRequested(bool macro, bool running);
     void logRequested(const QString& message);
     void messageRequested(const QString& title, const QString& message);
+    void notificationRequested(const QString& title, const QString& message);
     void confirmationRequested(const QString& requestId, const QString& title, const QString& message);
     void confirmationFinished(const QString& requestId, bool accepted);
     void runtimeChanged();

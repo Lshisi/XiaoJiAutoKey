@@ -324,6 +324,12 @@ void MainWindowView::initializeTray(QMainWindow* window) {
     });
 }
 
+void MainWindowView::showTrayNotification(QMainWindow* window, const QString& title, const QString& message) {
+    if (!QSystemTrayIcon::isSystemTrayAvailable() || !QSystemTrayIcon::supportsMessages()) return;
+    initializeTray(window);
+    if (trayIcon_) trayIcon_->showMessage(title, message, QSystemTrayIcon::Information);
+}
+
 void MainWindowView::navigateTo(const QString& pageId) {
     if (currentPage_ == pageId) return;
     currentPage_ = pageId;

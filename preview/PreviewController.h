@@ -100,7 +100,8 @@ private:
     PluginCenterModel pluginCenter_;
     SidebarModel sidebar_;
     PluginPageContext pluginContext_{QStringLiteral("example.status-page"), {QStringLiteral("ui.page"), QStringLiteral("engine.read"), QStringLiteral("settings.own")}};
-    PluginPageContext calendarContext_{QStringLiteral("xiaoji.page.calendar"), {QStringLiteral("ui.page")}};
+    PluginPageContext calendarContext_{QStringLiteral("xiaoji.page.calendar"), {QStringLiteral("ui.page"), QStringLiteral("ui.notify"),
+        QStringLiteral("settings.own"), QStringLiteral("runtime.background"), QStringLiteral("storage.own")}};
     PluginPageContext overlayContext_{QStringLiteral("xiaoji.page.overlay"), {QStringLiteral("runtime.background"), QStringLiteral("ui.window"),
         QStringLiteral("ui.panel"), QStringLiteral("engine.read"), QStringLiteral("engine.inspect"), QStringLiteral("settings.own")}};
     PluginPageContext usageContext_{QStringLiteral("xiaoji.page.usage"), {QStringLiteral("ui.page"), QStringLiteral("runtime.background"),

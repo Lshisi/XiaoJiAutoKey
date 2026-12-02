@@ -34,6 +34,8 @@ SDK 位于主仓库 `sdk/`，官方驱动位于 `plugins/driver-xiaoji/`、`plug
 
 ABI 1.0 保持原结构前缀；新增 `handle_request` 与宿主 `reply` / `publish_event`，通过 `XJ_HAS_FIELD` 检查后使用。后台和命令在专属工作线程串行调用，不同步等待 UI；输入/钩子回调仍可能并发。详见运行时文档。
 
+宿主 `1.1.9` 为声明 `ui.notify` 的运行中后台提供 `pluginApi.notify(title, message)`。宿主在 Windows 托盘通知中标注插件名称。实际用例见[百晓生](../plugins/page-calendar/README.md)。
+
 `NativeInput.hpp` 是内置驱动迁移所用的 C++ 实现辅助，不是跨 DLL 的 C++ ABI。`get_text` 返回包含结尾 NUL 的 UTF-8 所需字节数，宿主先查询长度，再提供缓冲区。
 
 驱动页只显示当前插件。`drivers[].diagnostics`、`selfCheck` 声明框架诊断/自检入口；已加载驱动使用 `XJ_TEXT_DIAGNOSTIC` 补充只读说明。包内 `management` 声明安装、修复、卸载工具；卸载插件可默认联动该工具，失败或返回 `3010` 时保留插件及工具并显示继续处理入口，工具不得自行重启电脑。具体约定见开发文档“安装与恢复”。

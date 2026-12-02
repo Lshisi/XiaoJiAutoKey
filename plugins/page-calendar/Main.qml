@@ -1,24 +1,22 @@
 import QtQuick
-import QtQuick.Controls.Basic as Controls
 import QtQuick.Layouts
 import XiaoJi.UI
-import "ui" as CalendarUi
+import "ui" as AlmanacUi
 
 QuietCard {
     id: root
     required property QtObject pluginApi
     property bool previewMode: false
     property var previewPayload: null
-    readonly property int calendarWidth: 224
-    readonly property int columnGap: 16
-    readonly property int dividerWidth: 1
-    readonly property bool wideLayout: availableWidth >= calendarWidth + columnGap * 2 + dividerWidth + 300
+    readonly property var sections: [qsTr("活动日历"), qsTr("科举题库"), qsTr("江湖公告"), qsTr("武学技改"), qsTr("区服状态"), qsTr("奇遇图鉴"), qsTr("心法小药"), qsTr("家园鲜花")]
+    property int section: 0
+    property string dungeon: ""
+    property bool reminders: false
 
-    CalendarUi.CalendarModel {
-        id: calendarModel
-        active: root.visible
-        previewMode: root.previewMode
-        previewPayload: root.previewPayload
+    function openSection(index) {
+        dungeon = ""
+        section = index
+        reminders = false
     }
 
     ColumnLayout {
@@ -26,102 +24,72 @@ QuietCard {
         spacing: Theme.cardGap
         RowLayout {
             Layout.fillWidth: true
-            QuietHeading {
-                Layout.fillWidth: true
-                Layout.alignment: Qt.AlignTop
-                text: qsTr("活动日历")
-                pageTitle: true
-            }
-            QuietLabel {
-                visible: calendarModel.loading
-                text: qsTr("更新中…")
-                color: Theme.muted
-                font.pixelSize: Theme.captionFontSize
-            }
-            ActionButton {
-                visible: !root.wideLayout
-                text: calendarModel.monthLabel
-                hint: qsTr("选择日期")
-                quiet: true
-                compact: true
-                onClicked: monthPopup.open()
+            Layout.minimumHeight: Theme.buttonHeight
+            Layout.maximumHeight: Theme.buttonHeight
+            QuietHeading { Layout.fillWidth: true; pageTitle: true; text: qsTr("百晓生") }
+            QuietCombo {
+                visible: !tabs.visible
+                Layout.preferredWidth: 122
+                model: root.sections
+                currentIndex: root.section
+                Accessible.name: qsTr("栏目")
+                onActivated: index => root.openSection(index)
             }
             ActionButton {
-                text: qsTr("今天")
-                quiet: true
-                compact: true
-                onClicked: calendarModel.selectDate(calendarModel.today)
-            }
-            IconButton {
-                iconName: "refresh"
-                hint: qsTr("刷新活动安排")
-                enabled: !calendarModel.loading
-                onClicked: calendarModel.refresh()
+                compact: true; quiet: true; text: root.reminders ? qsTr("返回栏目") : qsTr("提醒设置")
+                onClicked: root.reminders = !root.reminders
             }
         }
-        RowLayout {
+        AlmanacUi.AlmanacTabs {
+            id: tabs
             Layout.fillWidth: true
+            visible: root.availableWidth >= implicitWidth
+            spread: true
+            labels: root.sections
+            selectedIndex: root.reminders ? -1 : root.section
+            Accessible.name: qsTr("百晓生栏目")
+            onActivated: index => root.openSection(index)
+        }
+        Item {
             Layout.fillHeight: true
-            Layout.minimumHeight: 0
-            spacing: root.columnGap
-            CalendarUi.MonthNavigator {
-                visible: root.wideLayout
-                Layout.fillWidth: false
-                Layout.minimumWidth: root.calendarWidth
-                Layout.preferredWidth: root.calendarWidth
-                Layout.maximumWidth: root.calendarWidth
-                Layout.alignment: Qt.AlignTop
-                calendar: calendarModel
-            }
-            Rectangle {
-                visible: root.wideLayout
-                Layout.fillHeight: true
-                Layout.preferredWidth: root.dividerWidth
-                Layout.minimumWidth: root.dividerWidth
-                Layout.maximumWidth: root.dividerWidth
-                color: Theme.divider
-                Accessible.ignored: true
-            }
-            CalendarUi.ActivityPanel {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumWidth: 0
-                Layout.minimumHeight: 0
-                calendar: calendarModel
-            }
-        }
-        RowLayout {
             Layout.fillWidth: true
-            QuietLabel {
-                Layout.fillWidth: true
-                text: qsTr("北京时间 7 点换日")
-                color: Theme.muted
-                font.pixelSize: Theme.captionFontSize
+            Layout.minimumHeight: 0
+            Layout.minimumWidth: 0
+            Loader {
+                anchors.fill: parent
+                visible: !root.reminders
+                sourceComponent: root.section === 0 ? calendarView : libraryView
             }
-            QuietLabel {
-                text: qsTr("数据来自 JX3API")
-                color: Theme.muted
-                font.pixelSize: Theme.captionFontSize
+            Loader {
+                anchors.fill: parent
+                active: root.reminders
+                visible: active
+                sourceComponent: reminderView
             }
         }
     }
-    Controls.Popup {
-        id: monthPopup
-        parent: Controls.Overlay.overlay
-        width: Math.min(300, parent.width - 32)
-        x: (parent.width - width) / 2
-        y: (parent.height - height) / 2
-        padding: Theme.cardPadding
-        modal: true
-        focus: true
-        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-        background: Rectangle { radius: Theme.dialogRadius; color: Theme.surface; border.color: Theme.border }
-        contentItem: Loader {
-            active: monthPopup.visible
-            sourceComponent: CalendarUi.MonthNavigator {
-                calendar: calendarModel
-                onDateSelected: monthPopup.close()
-            }
+    Component {
+        id: calendarView
+        AlmanacUi.CalendarPane {
+            pluginApi: root.pluginApi
+            previewMode: root.previewMode
+            previewPayload: root.previewPayload
+            onFoodRequested: dungeon => { root.dungeon = dungeon; root.section = 6 }
         }
+    }
+    Component {
+        id: libraryView
+        AlmanacUi.LibraryPane {
+            section: root.section
+            dungeon: root.dungeon
+            pluginApi: root.pluginApi
+            previewMode: root.previewMode
+            samples: root.previewPayload ? root.previewPayload.library : null
+            onWeiboSettingsRequested: root.reminders = true
+        }
+    }
+    Component {
+        id: reminderView
+        AlmanacUi.ReminderSettings { pluginApi: root.pluginApi }
     }
 }

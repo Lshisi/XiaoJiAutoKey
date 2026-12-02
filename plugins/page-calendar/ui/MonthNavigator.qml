@@ -6,14 +6,31 @@ import XiaoJi.UI
 ColumnLayout {
     id: root
     required property QtObject calendar
+    required property bool canReturnToToday
     signal dateSelected()
     spacing: 10
     RowLayout {
         Layout.fillWidth: true
+        Layout.minimumHeight: Theme.buttonHeight
+        Layout.maximumHeight: Theme.buttonHeight
         spacing: 2
         QuietHeading {
             Layout.fillWidth: true
+            Layout.minimumWidth: 0
             text: root.calendar.monthLabel
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+        }
+        ActionButton {
+            visible: root.canReturnToToday
+            text: qsTr("今天")
+            hint: qsTr("回到今天")
+            quiet: true
+            compact: true
+            onClicked: {
+                root.calendar.selectDate(root.calendar.today)
+                root.dateSelected()
+            }
         }
         MonthStepButton {
             label: qsTr("上月")
@@ -35,26 +52,33 @@ ColumnLayout {
         columnSpacing: 4
         rowSpacing: 4
         readonly property real cellSide: Math.max(24, (width - columnSpacing * 6) / 7)
-        Repeater {
-            model: [qsTr("一"), qsTr("二"), qsTr("三"), qsTr("四"), qsTr("五"), qsTr("六"), qsTr("日")]
-            delegate: QuietLabel {
-                required property string modelData
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                Layout.preferredHeight: 24
-                text: modelData
-                color: Theme.muted
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                font.pixelSize: Theme.captionFontSize
-            }
-        }
-        Rectangle {
+        Item {
             Layout.columnSpan: 7
             Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            color: Theme.divider
-            Accessible.ignored: true
+            implicitHeight: Theme.compactButtonHeight
+            RowLayout {
+                anchors.fill: parent
+                spacing: grid.columnSpacing
+                uniformCellSizes: true
+                Repeater {
+                    model: [qsTr("一"), qsTr("二"), qsTr("三"), qsTr("四"), qsTr("五"), qsTr("六"), qsTr("日")]
+                    delegate: QuietLabel {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        text: modelData
+                        color: Theme.muted
+                        horizontalAlignment: Text.AlignHCenter
+                        font.pixelSize: Theme.captionFontSize
+                    }
+                }
+            }
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: Theme.divider
+                Accessible.ignored: true
+            }
         }
         Repeater {
             model: root.calendar.monthCells

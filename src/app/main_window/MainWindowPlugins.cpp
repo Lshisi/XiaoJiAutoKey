@@ -53,6 +53,9 @@ void MainWindow::initializePlugins() {
     connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &MainWindow::prepareForApplicationExit);
     connect(pluginService_.get(), &Plugins::PluginService::saveRequested, this, [this] { configCoordinator_.save(); });
     connect(pluginService_.get(), &Plugins::PluginService::inventoryChanged, this, &MainWindow::syncPluginInventory);
+    connect(pluginService_.get(), &Plugins::PluginService::notificationRequested, this, [this](const QString& title, const QString& message) {
+        view_.showTrayNotification(this, title, message);
+    });
     connect(pluginService_.get(), &Plugins::PluginService::navigationRequested, this, [this](const QString& id) {
         view_.selectPage(id);
         showNormal(); raise(); activateWindow();

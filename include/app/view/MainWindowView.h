@@ -31,6 +31,7 @@ public:
     ~MainWindowView() override;
     bool setup(QMainWindow* window, QObject* onboarding);
     void initializeTray(QMainWindow* window);
+    void showTrayNotification(QMainWindow* window, const QString& title, const QString& message);
     void navigateTo(const QString& pageId);
     void showRepeatPage();
     void showMacroPage();

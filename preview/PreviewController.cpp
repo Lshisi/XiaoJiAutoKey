@@ -77,6 +77,9 @@ PreviewController::PreviewController(QObject* parent)
     });
     connect(this, &PreviewController::themeChanged, &pluginContext_, &PluginPageContext::refreshTheme);
     connect(this, &PreviewController::themeChanged, &calendarContext_, &PluginPageContext::refreshTheme);
+    connect(&calendarContext_, &PluginPageContext::backgroundRequested, this, [this](bool running) {
+        handlePluginAction(QStringLiteral("background"), calendarContext_.pluginId(), running);
+    });
     connect(&driverPage_, &DriverPageModel::providerSelected, this, [this](const QString& id) {
         if (id.startsWith(QStringLiteral("xiaoji.driver.dd/"))) emit driverPage_.driverModeChanged(DriverMode::Legacy);
         else if (id.startsWith(QStringLiteral("xiaoji.driver.usb/"))) emit driverPage_.driverModeChanged(DriverMode::Usb);

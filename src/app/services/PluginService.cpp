@@ -967,6 +967,12 @@ PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {
         emit engineRequested(macro, running);
     }, Qt::QueuedConnection);
     connect(context, &PluginPageContext::logRequested, this, [pluginId](const QString& text) { DiagLog::Write("plugin[" + pluginId.toStdString() + "] " + text.toStdString()); });
+    connect(context, &PluginPageContext::notificationRequested, this, [this, pluginId, context](const QString& title, const QString& message) {
+        const auto record = records_.find(pluginId);
+        if (shuttingDown_ || record == records_.end() || !record->second.enabled || !record->second.error.isEmpty()
+            || !contexts_.contains(pluginId) || contexts_.at(pluginId) != context) return;
+        emit notificationRequested(tr("%1 · %2").arg(record->second.manifest.name, title), message);
+    });
     connect(context, &PluginPageContext::messageRequested, this, [this, pluginId, context](const QString& title, const QString& message) {
         const auto record = records_.find(pluginId);
         if (shuttingDown_ || busy() || record == records_.end() || !record->second.enabled || !record->second.error.isEmpty()

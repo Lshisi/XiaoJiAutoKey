@@ -65,6 +65,7 @@ public:
 signals:
     void saveRequested();
     void navigationRequested(const QString& pageId);
+    void notificationRequested(const QString& title, const QString& message);
     void driverSelectionRequested(const QString& providerId);
     void beforePluginDisabled(const QString& pluginId);
     void restartRequested();

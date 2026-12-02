@@ -43,6 +43,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `device.identify` | 声明 `deviceTokens`，供设备发现与自身输出过滤；条件至少 5 字符，不能填写泛化的所有键盘/鼠标身份 |
 | `device.serial` | 声明串口通信用途，通信细节由插件处理 |
 | `ui.page` | 注册 QML 页面 |
+| `ui.notify` | 运行中的插件后台可请求宿主托盘通知 |
 | `ui.panel` | 向宿主公开插槽注册插件控件，获取该位置的有限状态快照 |
 | `runtime.background` | 声明常驻后台，用户启动后独立于页面运行 |
 | `ui.window` | 声明独立窗口，使用框架窗口管理接口 |
@@ -93,7 +94,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 
 参考 [status-page](../sdk/examples/status-page)，无需原生模块。根对象为可显示的 `Item` 或其派生组件，声明 `required property QtObject pluginApi`。可 `import XiaoJi.UI` 复用 `Theme`、`QuietCard`、`QuietLabel`、`ActionButton`、输入框及滚动条；首版 UI 模块仅承诺本版公开的组件和主题入口，不暴露宿主私有页面模型。
 
-实际页面插件见[活动日历](../plugins/page-calendar/README.md)：仅声明 `ui.page`，使用异步 `XMLHttpRequest` 读取公开日历，不接入驱动或引擎。日期、换日、超时与缓存细则在该插件文档维护；共用预览直接复用其 QML，以内存示例替代联网。
+百晓生使用异步 `XMLHttpRequest` 获取日历和资料，可选后台通过宿主托盘提醒。正式和预览共用页面，预览注入内存示例。[百晓生插件说明](../plugins/page-calendar/README.md)
 
 插件页面与宿主页面同级显示在左侧导航，首次出现时追加到最下方，不再作为插件中心的子菜单。全部标签可拖动排序，宿主按稳定路由 ID 保存顺序；停用、卸载后保留该 ID 的位置，重新出现时恢复。交互和配置规则见 [左侧导航](ui-guidelines.md#左侧导航)。插件清单不控制宿主标签顺序。
 
@@ -123,6 +124,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `requestEngine(macro, running)` | 请求启动/停止对应引擎，需 `engine.control` |
 | `log(message)` | 最多 2000 字符的框架日志，需 `log.write` |
 | `showMessage(title, message)` | 框架消息界面，显示插件来源；标题最多 80 字符，正文最多 2000 字符，已有插件操作时不弹出 |
+| `notify(title, message)` | 需 `ui.notify`，后台运行且宿主未休眠时请求系统通知。标题限 80 字符、正文限 256 字符，宿主注明插件名称。实际展示由系统决定。 |
 | `requestConfirmation(requestId, title, message)` | 框架确认界面，通过 `confirmationFinished(requestId, accepted)` 返回；操作繁忙时返回拒绝 |
 | `runtime` / `setBackgroundRunning(running)` | 本插件后台、窗口、命令与错误状态，及后台启停请求 |
 | `request` / `reply` / `publish` | 插件内部命令与事件；通过 `requestFinished` 和 `eventReceived` 观察 |

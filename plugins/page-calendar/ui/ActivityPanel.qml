@@ -4,20 +4,28 @@ import XiaoJi.UI
 
 ColumnLayout {
     id: root
-    required property QtObject calendar
+    required property CalendarModel calendar
+    required property MapSchedule schedule
+    required property bool compactCalendar
+    property bool showMap: false
     property bool showWeekly: false
+    signal datePickerRequested()
+    signal foodRequested()
     spacing: 10
     RowLayout {
         Layout.fillWidth: true
-        Layout.preferredHeight: Theme.compactIconSize
+        Layout.minimumHeight: Theme.buttonHeight
+        Layout.maximumHeight: Theme.buttonHeight
         spacing: 8
         QuietHeading {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            text: root.calendar.selectedLabel
+            text: root.showMap ? qsTr("地图活动 · 北京时间") : root.calendar.selectedLabel
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
         }
         Rectangle {
-            visible: root.calendar.selectedDate === root.calendar.today
+            visible: !root.showMap && root.calendar.selectedDate === root.calendar.today
             Layout.alignment: Qt.AlignVCenter
             radius: 4
             color: Theme.accentSubtle
@@ -32,63 +40,64 @@ ColumnLayout {
                 wrapMode: Text.NoWrap
             }
         }
-    }
-    Item {
-        Layout.fillWidth: true
-        implicitHeight: tabs.implicitHeight
-        Rectangle {
-            anchors.bottom: parent.bottom
-            width: parent.width
-            height: 1
-            color: Theme.divider
-            Accessible.ignored: true
+        ActionButton {
+            visible: root.compactCalendar
+            text: qsTr("选日期")
+            hint: root.calendar.monthLabel
+            quiet: true
+            compact: true
+            onClicked: root.datePickerRequested()
         }
-        RowLayout {
-            id: tabs
-            anchors.left: parent.left
-            anchors.bottom: parent.bottom
-            spacing: 4
-            Repeater {
-                model: [{ title: qsTr("每日活动"), weekly: false }, { title: qsTr("当周活动"), weekly: true }]
-                delegate: ActionButton {
-                    id: tab
-                    required property var modelData
-                    readonly property bool active: tab.modelData.weekly === root.showWeekly
-                    text: tab.modelData.title
-                    quiet: true
-                    compact: true
-                    leftPadding: 10
-                    rightPadding: 10
-                    onClicked: root.showWeekly = tab.modelData.weekly
-                    contentItem: QuietLabel {
-                        text: tab.text
-                        font.pixelSize: Theme.bodyFontSize
-                        font.weight: tab.active ? Theme.headingWeight : Theme.bodyWeight
-                        color: tab.active ? Theme.accent : Theme.bodyText
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        wrapMode: Text.NoWrap
-                    }
-                    background: Rectangle {
-                        color: tab.down ? Theme.accentSoft : tab.hovered ? Theme.accentSubtle : "transparent"
-                        border.width: tab.visualFocus ? 2 : 0
-                        border.color: Theme.accent
-                        Rectangle {
-                            anchors.bottom: parent.bottom
-                            width: parent.width
-                            height: 2
-                            color: tab.active ? Theme.accent : "transparent"
-                        }
-                    }
-                }
+        ActionButton { visible: !root.showMap && !root.showWeekly; quiet: true; compact: true; text: qsTr("心法小药"); onClicked: root.foodRequested() }
+        IconButton {
+            iconName: "refresh"
+            hint: qsTr("刷新活动安排")
+            compact: true
+            enabled: !root.calendar.loading && !root.schedule.busy
+            onClicked: {
+                root.calendar.refresh()
+                root.schedule.refresh()
             }
         }
     }
-    ActivityGroup {
+    AlmanacTabs {
+        Layout.fillWidth: true
+        labels: [qsTr("每日活动"), qsTr("当周活动"), qsTr("地图活动")]
+        selectedIndex: root.showMap ? 2 : root.showWeekly ? 1 : 0
+        Accessible.name: qsTr("活动分类")
+        onActivated: index => {
+            root.showMap = index === 2
+            root.showWeekly = index === 1
+        }
+    }
+    Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: 0
         Layout.topMargin: 2
-        entries: root.showWeekly ? root.calendar.weeklyActivities : root.calendar.dailyActivities
+        ActivityGroup {
+            anchors.fill: parent
+            visible: !root.showMap
+            entries: root.showWeekly ? root.calendar.weeklyActivities : root.calendar.dailyActivities
+        }
+        Loader {
+            anchors.fill: parent
+            active: root.showMap
+            visible: active
+            sourceComponent: MapList { schedule: root.schedule }
+        }
+    }
+    QuietLabel {
+        Layout.fillWidth: true
+        horizontalAlignment: Text.AlignRight
+        elide: Text.ElideRight
+        wrapMode: Text.NoWrap
+        font.pixelSize: Theme.captionFontSize
+        color: Theme.muted
+        text: {
+            if (root.showMap) return qsTr("数据来自 JX3API")
+            if (root.calendar.loading) return qsTr("更新中…")
+            return qsTr("北京时间 7 点换日 · 数据来自 JX3API")
+        }
     }
 }

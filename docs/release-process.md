@@ -69,7 +69,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-release.ps
 
 ## 应用内安装过程
 
-下载 zip 到 `%TEMP%\XiaoJiAutoKeyUpdate`，由 miniz 解压和校验；若有顶层包目录会自动剥掉。解压兼容 PowerShell 5.1 的反斜杠条目与 GBK 文件名，`config.json` 永不覆盖。
+下载 zip 到 exe 同级的 `plugin-cache/framework-update-<Windows 会话 ID>/`，由 miniz 解压和校验。各登录会话使用独立暂存目录，待安装文件从解压起继承安装位置的权限，适用于管理员登录任务。若有顶层包目录会自动剥掉。解压兼容 PowerShell 5.1 的反斜杠条目与 GBK 文件名，`config.json` 永不覆盖。
 
 用户点击“立即重启更新”后，停止引擎、释放按键、断开驱动；运行中的 exe 改名为 `XiaoJiAutoKey.old.exe`，覆盖安装目录，以 `--restart-wait` 拉起新实例并退出。进程内原生插件仍被引用的 DLL 保留到退出，文件共享冲突可暂存为 `.update-pending`，由新实例启动早期换入。
 

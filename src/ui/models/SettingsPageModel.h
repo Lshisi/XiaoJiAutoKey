@@ -2,6 +2,7 @@
 
 #include "PageModel.h"
 #include "AppTypes.h"
+#include "app/config/AutoStartState.h"
 
 #include <QElapsedTimer>
 #include <QTimer>
@@ -18,7 +19,8 @@ public:
     void setCrispyThemeState(bool unlocked, bool enabled);
     void setGameGateEnabled(bool value) { setValue("gameGateEnabled", value); }
     void setGameGateProcessCount(int count) { setValue("gameGateProcessCount", count); }
-    void setAutoStartEnabled(bool value) { setValue("autoStartEnabled", value); }
+    void setAutoStartState(const AutoStartState& state);
+    void setAutoStartBusy(bool value) { setValue("autoStartBusy", value); }
     void setAutomaticUpdateChecks(bool value) { setValue("automaticUpdateChecks", value); }
     Q_INVOKABLE void selectStartupAction(int value);
     Q_INVOKABLE void selectCloseAction(int value);
@@ -35,6 +37,7 @@ signals:
     void gameGateEnabledChanged(bool enabled);
     void gameGateProcessesEditRequested();
     void autoStartToggled(bool enabled);
+    void autoStartRefreshRequested();
     void automaticUpdateChecksToggled(bool enabled);
     void crispyThemeUnlockRequested();
     void crispyThemeSelected();

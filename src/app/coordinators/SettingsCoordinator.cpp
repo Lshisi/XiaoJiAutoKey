@@ -2,6 +2,7 @@
 
 #include "FactionTheme.h"
 #include "dialogs/GameProcessDialog.h"
+#include "services/AutoStartService.h"
 #include "ui/models/SettingsPageModel.h"
 
 #include <QMainWindow>
@@ -44,11 +45,9 @@ void SettingsCoordinator::bind(Context context) {
         if (context_.applyGameGate) context_.applyGameGate();
     });
     connect(context_.page, &SettingsPageModel::autoStartToggled, this, [this](bool enabled) {
-        context_.config->autoStartEnabled = enabled;
-        context_.page->setAutoStartEnabled(enabled);
-        if (context_.saveConfig) context_.saveConfig();
-        if (context_.applyAutoStart) context_.applyAutoStart();
+        updateAutoStart(enabled);
     });
+    connect(context_.page, &SettingsPageModel::autoStartRefreshRequested, this, &SettingsCoordinator::refreshAutoStart);
     connect(context_.page, &SettingsPageModel::automaticUpdateChecksToggled, this, [this](bool enabled) {
         context_.config->automaticUpdateChecks = enabled;
         context_.page->setAutomaticUpdateChecks(enabled);
@@ -71,6 +70,28 @@ void SettingsCoordinator::bind(Context context) {
         context_.page->setGameGateProcessCount(static_cast<int>(context_.config->gameGateProcesses.size()));
         if (context_.saveConfig) context_.saveConfig();
         if (context_.applyGameGate) context_.applyGameGate();
+    });
+}
+
+void SettingsCoordinator::refreshAutoStart() {
+    updateAutoStart(std::nullopt);
+}
+
+void SettingsCoordinator::updateAutoStart(std::optional<bool> requested) {
+    if (!context_.page || autoStartBusy_) return;
+    autoStartBusy_ = true;
+    context_.page->setAutoStartBusy(true);
+    autoStartWorker_.start([this, requested] {
+        const auto state = AutoStartService::update(requested);
+        QMetaObject::invokeMethod(this, [this, requested, state] {
+            autoStartBusy_ = false;
+            context_.page->setAutoStartState(state);
+            if (requested && state.enabled == requested && state.error.isEmpty()
+                && *requested != context_.config->autoStartEnabled) {
+                context_.config->autoStartEnabled = *requested;
+                if (context_.saveConfig) context_.saveConfig();
+            }
+        }, Qt::QueuedConnection);
     });
 }
 

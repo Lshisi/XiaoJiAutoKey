@@ -280,8 +280,6 @@ bool MainWindow::Initialize() {
         config_.backgroundAutoRun = false;
         configCoordinator_.save(false, 500);
     }
-    // 开机自启：启动时对齐注册表 Run 键，修正 exe 移动或注册表被清理后的漂移。
-    applyAutoStartSettings();
     // 后台兜底清理更新残留的 .old.exe（启动时的同步清理可能因旧进程
     // 未退出或文件被占用而失败）。
     UpdateService::retryOldExeCleanupInBackground(this);
@@ -897,6 +895,7 @@ bool MainWindow::event(QEvent* event) {
     case QEvent::ActivationChange:
         if (isActiveWindow()) {
             checkClipboardForShareText();
+            if (view_.currentPage() == "settings") settingsCoordinator_.refreshAutoStart();
         }
         break;
     default:
@@ -1342,11 +1341,6 @@ void MainWindow::applyGameGateSettings() {
     }
     onForegroundWindowChanged(::GetForegroundWindow());
     onGameForegroundChanged(gameWatcher_.IsGameForeground());
-}
-
-// 开机自启：把注册表 Run 键与配置对齐（开启时写入当前 exe 路径，关闭时删除残留项）。
-void MainWindow::applyAutoStartSettings() {
-    AutoStartService::setEnabled(config_.autoStartEnabled);
 }
 
 void MainWindow::onGameForegroundChanged(bool gameForeground) {

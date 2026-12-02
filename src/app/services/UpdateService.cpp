@@ -1,6 +1,7 @@
 #include "services/UpdateService.h"
 
 #include "AppTypes.h"
+#include "services/AppPaths.h"
 
 #include <QByteArray>
 #include <QCoreApplication>
@@ -57,20 +58,14 @@ QString decodeEntryName(const char* rawName) {
     return local.contains(QChar(0xFFFD)) ? utf8 : local;
 }
 
-// QCoreApplication::applicationDirPath() 在 QApplication 构造之前返回空串，
-// 而启动清理恰好在 main() 里构造之前执行；空路径会让 QDirIterator 退化成
-// 递归扫描当前工作目录（从任务栏启动时是 System32），拖慢启动。这里直接
-// 用 Win32 取 exe 所在目录，任何时机都有效。
-QString executableDirPath() {
-    wchar_t buffer[MAX_PATH + 1] = {};
-    const DWORD length = ::GetModuleFileNameW(nullptr, buffer, MAX_PATH);
-    if (length == 0 || length >= MAX_PATH) {
-        return QCoreApplication::applicationDirPath();
-    }
-    const QString fullPath = QString::fromWCharArray(buffer, static_cast<int>(length));
-    const int slash = qMax(fullPath.lastIndexOf(QLatin1Char('/')),
-        fullPath.lastIndexOf(QLatin1Char('\\')));
-    return slash > 0 ? fullPath.left(slash) : QString();
+// 即将替换登录任务目标的文件从解压起就继承安装位置的权限。各桌面会话各自持有暂存目录。
+QString updateStagingRoot(const QString& exeDir) {
+    DWORD session = 0;
+    if (exeDir.isEmpty() || !ProcessIdToSessionId(GetCurrentProcessId(), &session)) return {};
+    const QFileInfo cache(QDir(exeDir).filePath(QStringLiteral("plugin-cache")));
+    const QFileInfo stage(QDir(cache.filePath()).filePath(QStringLiteral("framework-update-%1").arg(session)));
+    if (cache.isSymLink() || cache.isJunction() || stage.isSymLink() || stage.isJunction()) return {};
+    return stage.filePath();
 }
 
 struct ExtractEntry {
@@ -486,9 +481,8 @@ void UpdateService::checkForUpdate() {
 
 void UpdateService::downloadAndStageUpdate(const QString& assetUrl, const QString& version) {
     runWorker([this, assetUrl, version]() {
-        const QString stagingRoot = QDir::temp().filePath(QStringLiteral("XiaoJiAutoKeyUpdate"));
-        QDir(stagingRoot).removeRecursively();
-        if (!QDir().mkpath(stagingRoot)) {
+        const QString stagingRoot = updateStagingRoot(QCoreApplication::applicationDirPath());
+        if (stagingRoot.isEmpty() || !QDir(stagingRoot).removeRecursively() || !QDir().mkpath(stagingRoot)) {
             emit stageFinished(false,
                 QString::fromWCharArray(L"\u65e0\u6cd5\u521b\u5efa\u4e0b\u8f7d\u4e34\u65f6\u76ee\u5f55"),
                 QString());
@@ -663,7 +657,9 @@ bool UpdateService::applyStagedUpdate(const QString& stagingDir, QString* errorM
 }
 
 void UpdateService::cleanupPreviousUpdateArtifacts() {
-    const QString exeDir = executableDirPath();
+    // 此时 QApplication 尚未构造。
+    const QString exeDir = QDir::fromNativeSeparators(QString::fromStdWString(AppPaths::executablePath().parent_path().wstring()));
+    if (exeDir.isEmpty()) return;
     const QString oldExePath = exeDir + QStringLiteral("/XiaoJiAutoKey.old.exe");
     for (int attempt = 0; attempt < 10 && QFileInfo::exists(oldExePath); ++attempt) {
         if (QFile::remove(oldExePath)) {
@@ -671,7 +667,8 @@ void UpdateService::cleanupPreviousUpdateArtifacts() {
         }
         QThread::msleep(200);
     }
-    QDir(QDir::temp().filePath(QStringLiteral("XiaoJiAutoKeyUpdate"))).removeRecursively();
+    const QString stagingRoot = updateStagingRoot(exeDir);
+    if (!stagingRoot.isEmpty()) QDir(stagingRoot).removeRecursively();
 
     // 换入上次更新时被共享冲突暂存的文件。此时音效尚未加载、旧进程句柄
     // 已随退出释放，目标文件必定可写；个别失败就留到下次启动再试。

@@ -335,6 +335,7 @@ int main(int argc, char *argv[]) {
     HANDLE hMutex = CreateMutexW(nullptr, TRUE, kSingleInstanceMutexName);
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         if (hMutex) CloseHandle(hMutex);
+        if (args.contains(QStringLiteral("--autostart"))) return 0;
         if (!SignalRunningInstanceToShowWindow()) {
             MessageBoxW(nullptr, L"\u5c0f\u53fd\u6309\u952e\u5df2\u5728\u8fd0\u884c\u4e2d\uff0c\u8bf7\u52ff\u91cd\u590d\u6253\u5f00\u3002", L"\u63d0\u793a", MB_OK | MB_ICONINFORMATION);
         }

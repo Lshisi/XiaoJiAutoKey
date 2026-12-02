@@ -231,8 +231,10 @@ bool MainWindow::setupUi() {
             refreshPluginState();
         },
         [this]() { captureCoordinator_.startMainHotkeyCapture(); },
-        [this]() { applyGameGateSettings(); },
-        [this]() { applyAutoStartSettings(); }
+        [this]() { applyGameGateSettings(); }
+    });
+    connect(&view_, &MainWindowView::currentPageChanged, this, [this] {
+        if (view_.currentPage() == "settings") settingsCoordinator_.refreshAutoStart();
     });
     connect(view_.settingsPage(), &SettingsPageModel::crispyThemeReceiptVisibleChanged,
         this, [this, wasDialogOpen = false](bool visible) mutable {

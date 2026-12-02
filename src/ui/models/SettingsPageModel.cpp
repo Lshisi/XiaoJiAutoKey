@@ -6,7 +6,9 @@
 SettingsPageModel::SettingsPageModel(QObject* parent) : PageModel(parent) {
     state_ = {{"hotkey", tr("未设置")}, {"startupAction", 1}, {"closeAction", 0},
         {"gameGateEnabled", false}, {"gameGateProcessCount", 0},
-        {"autoStartEnabled", false}, {"automaticUpdateChecks", true}, {"faction", QStringLiteral("cangjian")},
+        {"autoStartEnabled", false}, {"autoStartKnown", false}, {"autoStartBusy", false},
+        {"autoStartRemovable", false}, {"autoStartNotice", QString()}, {"autoStartError", QString()},
+        {"automaticUpdateChecks", true}, {"faction", QStringLiteral("cangjian")},
         {"crispyThemeUnlocked", false}, {"crispyThemeEnabled", false}, {"crispyThemeReceiptVisible", false}};
     calendarTimer_.setSingleShot(true);
     connect(&calendarTimer_, &QTimer::timeout, this, &SettingsPageModel::refreshCalendar);
@@ -21,11 +23,19 @@ void SettingsPageModel::setConfig(const AppConfig& config) {
     state_.insert("closeAction", static_cast<int>(config.closeAction));
     state_.insert("gameGateEnabled", config.gameGateEnabled);
     state_.insert("gameGateProcessCount", static_cast<int>(config.gameGateProcesses.size()));
-    state_.insert("autoStartEnabled", config.autoStartEnabled);
     state_.insert("automaticUpdateChecks", config.automaticUpdateChecks);
     state_.insert("crispyThemeUnlocked", config.crispyThemeUnlocked);
     state_.insert("crispyThemeEnabled", config.crispyThemeEnabled);
     setFaction(QString::fromStdString(config.faction));
+}
+
+void SettingsPageModel::setAutoStartState(const AutoStartState& state) {
+    state_.insert("autoStartKnown", state.enabled.has_value());
+    state_.insert("autoStartEnabled", state.enabled.value_or(false));
+    state_.insert("autoStartRemovable", state.removable);
+    state_.insert("autoStartNotice", state.notice);
+    state_.insert("autoStartError", state.error);
+    setValue("autoStartBusy", false);
 }
 
 void SettingsPageModel::setFaction(const QString& id) {

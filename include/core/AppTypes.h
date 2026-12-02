@@ -220,7 +220,7 @@ struct AppConfig {
     bool statusOverlayNativeBlur = true;
     RepeatOverlayOptions repeatOverlay;
     MacroOverlayOptions macroOverlay;
-    // 开机自启：登录 Windows 后通过 HKCU Run 注册表键自动运行小叽。
+    // 最近一次在设置页成功保存的自启选择。各账号的实际状态以 Windows 登录任务为准。
     bool autoStartEnabled = false;
     StartupAction startupAction = StartupAction::Window;
     CloseAction closeAction = CloseAction::Ask;

@@ -149,7 +149,39 @@ QuietScrollView {
                 RowLayout {
                     Layout.fillWidth: true
                     QuietLabel { text: qsTr("登录 Windows 后自动运行小叽"); Layout.fillWidth: true }
-                    QuietSwitch { checked: root.page.state.autoStartEnabled; onClicked: root.page.autoStartToggled(checked); Accessible.name: qsTr("开机自启") }
+                    QuietSwitch {
+                        enabled: root.page.state.autoStartKnown && !root.page.state.autoStartBusy
+                        checked: root.page.state.autoStartEnabled
+                        onToggled: {
+                            const requested = checked
+                            // 由系统读回结果更新开关，点击和拖动使用同一条路径。
+                            checked = Qt.binding(() => root.page.state.autoStartEnabled)
+                            root.page.autoStartToggled(requested)
+                        }
+                        Accessible.name: qsTr("开机自启")
+                    }
+                }
+                QuietLabel {
+                    Layout.fillWidth: true
+                    visible: root.page.state.autoStartBusy || root.page.state.autoStartNotice.length > 0
+                    text: root.page.state.autoStartBusy ? qsTr("正在处理 Windows 登录任务…") : root.page.state.autoStartNotice
+                    color: Theme.muted
+                }
+                QuietLabel {
+                    Layout.fillWidth: true
+                    visible: !root.page.state.autoStartBusy && text.length > 0
+                    text: root.page.state.autoStartError
+                    color: Theme.danger
+                }
+                ActionButton {
+                    visible: !root.page.state.autoStartBusy && root.page.state.autoStartRemovable
+                    text: root.page.state.autoStartEnabled ? qsTr("清理旧启动项") : qsTr("移除已有启动项")
+                    onClicked: root.page.autoStartToggled(root.page.state.autoStartEnabled)
+                }
+                ActionButton {
+                    visible: !root.page.state.autoStartBusy && !root.page.state.autoStartKnown && root.page.state.autoStartError.length > 0
+                    text: qsTr("重新读取")
+                    onClicked: root.page.autoStartRefreshRequested()
                 }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }
                 QuietHeading { text: qsTr("软件与插件更新") }

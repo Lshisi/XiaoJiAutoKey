@@ -4,7 +4,9 @@
 
 #include <QObject>
 #include <QString>
+#include <QThreadPool>
 #include <functional>
+#include <optional>
 
 class QMainWindow;
 class SettingsPageModel;
@@ -21,15 +23,18 @@ public:
         std::function<void()> refreshFactionVisuals;
         std::function<void()> editHotkey;
         std::function<void()> applyGameGate;
-        std::function<void()> applyAutoStart;
     };
 
     explicit SettingsCoordinator(QObject* parent = nullptr);
 
     void bind(Context context);
     void setFaction(const QString& factionId);
+    void refreshAutoStart();
 
 private:
     void applyTheme(const QString& factionId, bool crispyTheme);
+    void updateAutoStart(std::optional<bool> requested);
     Context context_;
+    bool autoStartBusy_ = false;
+    QThreadPool autoStartWorker_;
 };

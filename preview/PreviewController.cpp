@@ -31,7 +31,9 @@ PreviewController::PreviewController(QObject* parent)
     connect(&settingsPage_, &SettingsPageModel::startupActionChanged, &settingsPage_, &SettingsPageModel::setStartupAction);
     connect(&settingsPage_, &SettingsPageModel::closeActionChanged, &settingsPage_, &SettingsPageModel::setCloseAction);
     connect(&settingsPage_, &SettingsPageModel::gameGateEnabledChanged, &settingsPage_, &SettingsPageModel::setGameGateEnabled);
-    connect(&settingsPage_, &SettingsPageModel::autoStartToggled, &settingsPage_, &SettingsPageModel::setAutoStartEnabled);
+    connect(&settingsPage_, &SettingsPageModel::autoStartToggled, this, [this](bool enabled) {
+        settingsPage_.setAutoStartState({enabled});
+    });
     connect(&settingsPage_, &SettingsPageModel::automaticUpdateChecksToggled, &settingsPage_, &SettingsPageModel::setAutomaticUpdateChecks);
     connect(&settingsPage_, &SettingsPageModel::crispyThemeUnlockRequested, this, [this] {
         settingsPage_.setCrispyThemeState(true, FactionTheme::instance().crispyThemeEnabled());
@@ -199,6 +201,7 @@ void PreviewController::setDemoData(bool enabled) {
     settings.crispyThemeUnlocked = settingsPage_.state().value("crispyThemeUnlocked").toBool();
     settings.crispyThemeEnabled = FactionTheme::instance().crispyThemeEnabled();
     settingsPage_.setConfig(settings);
+    settingsPage_.setAutoStartState({enabled});
     aboutPage_.setUpdateIdle();
     onboarding_.skip();
     shareBanner_.hideBanner();

@@ -10,7 +10,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTORCC ON)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Network Widgets Svg Qml Quick QuickWidgets QuickControls2 ShaderTools)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Network Widgets Svg Xml Qml Quick QuickWidgets QuickControls2 ShaderTools)
 qt_standard_project_setup(REQUIRES 6.8)
 set(XIAOJI_SIGNED_DRIVER_DIR "" CACHE PATH "Optional trusted signed XiaojiDriver INF/DLL/CAT package")
 set(XIAOJI_PLUGIN_CATALOG_URL "https://github.com/Lshisi/XiaoJiAutoKey/releases/download/catalog/catalog.json" CACHE STRING "Default signed plugin catalog URL")
@@ -151,6 +151,7 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     include/app/input/InputKeyUtils.h
     include/app/input/RawInputManager.h
     include/app/config/ActiveConfigValidator.h
+    include/app/config/AutoStartState.h
     include/app/controllers/ControllerResult.h
     include/app/config/ConfigNormalizer.h
     include/app/diagnostics/DriverDiagnosticReport.h
@@ -238,6 +239,7 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     src/app/view/MainWindowView.cpp
     src/app/controllers/ProfileController.cpp
     src/app/services/AppPaths.cpp
+    src/app/services/AutoStartLocation.cpp
     src/app/services/AutoStartService.cpp
     src/app/services/CodeIntegrityInspector.cpp
     src/app/services/DdRuntimeService.cpp
@@ -440,12 +442,16 @@ target_link_libraries(XiaoJiAutoKey PRIVATE
     Qt6::Widgets
     Qt6::Network
     Qt6::Svg
+    Qt6::Xml
     Qt6::Qml
     Qt6::Quick
     Qt6::QuickWidgets
     Qt6::QuickControls2
     shell32
     ole32
+    oleaut32
+    taskschd
+    uuid
     shlwapi
     winmm
     winhttp

@@ -1,4 +1,5 @@
 import QtQuick
+import "PetAmbient.js" as Ambient
 
 QtObject {
     id: root
@@ -10,11 +11,8 @@ QtObject {
     property bool initialized: false
     property bool finishPending: false
     property double idleSince: Date.now()
-    property double nextAmbient: 0
-    property string lastAmbient: ""
+    readonly property var ambient: new Ambient.Sequence(Date.now())
     property string lastMode: "idle"
-    readonly property var ambientActions: ["listen", "ruffle", "look", "stretch", "blink", "waving"]
-    property var remainingAmbient: []
     property bool yawned: false
     readonly property bool linked: root.pluginApi.settings.linkRunning !== false
     readonly property string engineMode: {
@@ -65,7 +63,7 @@ QtObject {
     }
     function resetIdle() {
         root.idleSince = Date.now()
-        root.nextAmbient = root.idleSince + 18000 + Math.random() * 12000
+        root.ambient.reset(root.idleSince)
         root.yawned = false
     }
     function play(name, interaction = true) {
@@ -97,7 +95,7 @@ QtObject {
         root.resetIdle()
         root.sleeping = false
         if (wasSleeping) root.play("wake", false)
-        else if (root.ambientActions.indexOf(root.gesture) >= 0 || root.gesture === "yawn")
+        else if (Ambient.actions.indexOf(root.gesture) >= 0 || root.gesture === "yawn")
             root.gesture = ""
     }
     function pet() {
@@ -116,14 +114,6 @@ QtObject {
             root.play("land")
         }
     }
-    function pickAmbient() {
-        const pool = root.remainingAmbient.length ? root.remainingAmbient : root.ambientActions
-        const choices = pool.filter(name => name !== root.lastAmbient)
-        const chosen = choices[Math.floor(Math.random() * choices.length)]
-        root.remainingAmbient = pool.filter(name => name !== chosen)
-        root.lastAmbient = chosen
-        return chosen
-    }
     function idleTick() {
         root.noteInput()
         if (root.gesture.length) return
@@ -133,9 +123,9 @@ QtObject {
         else if (elapsed >= 95000 && !root.yawned) {
             root.yawned = true
             root.play("yawn", false)
-        } else if (!root.yawned && now >= root.nextAmbient) {
-            root.nextAmbient = now + 18000 + Math.random() * 16000
-            root.play(root.pickAmbient(), false)
+        } else if (!root.yawned) {
+            const action = root.ambient.take(now)
+            if (action) root.play(action, false)
         }
     }
     onActionChanged: Qt.callLater(root.changed)

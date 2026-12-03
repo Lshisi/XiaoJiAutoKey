@@ -21,5 +21,5 @@ export function swordExample(Board, simulation) {
             time = end
         } while (until - time > 1e-7)
         return pose
-    }, get done() { return time >= 4.2 } }
+    }, get done() { return next === events.length && simulation.sword.phase === 'docked' } }
 }

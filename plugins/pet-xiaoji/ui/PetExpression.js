@@ -31,8 +31,7 @@ Expression.prototype.step = function(time, dt, pet, privacy, motion) {
     return motion ? this.blush : privacy ? .46 : 0
 }
 
-// Keep the selected painting's two resting arcs. Attention opens an aperture
-// over the narrow warm-brown eyes as the upper lid lifts.
+// The upper lids travel down to the painted resting arcs, just below the eye centres.
 var tintPath = 'M-10 0C-10 -5 9 -6 10 -1C11 4 -9 5 -10 0Z'
 var hatchPath = 'M-5 1l2 -3m3 3l2 -3'
 
@@ -40,9 +39,9 @@ function aperture(art, opening) {
     var rect = art.rects.eyesOpen, path = ''
     for (var i = 0; i < art.eyeCenters.length; ++i) {
         var eye = art.eyeCenters[i], x = eye[0] - rect[0], y = eye[1] - rect[1]
-        var halfHeight = 11 * opening
-        path += 'M'+(x-33)+' '+(y-halfHeight)+'Q'+x+' '+(y-2-2*halfHeight)+' '+(x+33)+' '+(y-halfHeight)
-            +'V'+(y+halfHeight)+'Q'+x+' '+(y+2+2*halfHeight)+' '+(x-33)+' '+(y+halfHeight)+'Z'
+        var seam = y + 2, top = seam - 22 * opening, bottom = seam + 16 * opening
+        path += 'M'+(x-20)+' '+top+'Q'+x+' '+(top-2*opening)+' '+(x+20)+' '+top
+            +'V'+bottom+'Q'+x+' '+(bottom+opening)+' '+(x-20)+' '+bottom+'Z'
     }
     return path
 }

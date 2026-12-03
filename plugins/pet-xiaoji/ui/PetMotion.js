@@ -26,7 +26,8 @@ Spring.prototype.step = function(target, dt) {
 var durations = { finish: 0.9, pet: 1.3, land: 0.8, wake: 1.2,
     look: 1.3, listen: 1.3, ruffle: 0.9, stretch: 1.4, yawn: 1.7,
     hop: 0.84, waving: 1.2, blink: 0.4 }
-var blinkDuration = .24
+var blinkDuration = .30
+function nextBlinkDelay() { return 3.2 + Math.random() * 2.2 }
 var releasedKey = { depth: 0, glow: 0 }
 var restingKeyboard = Board.keys.map(function() { return releasedKey })
 function Simulation() {
@@ -58,8 +59,10 @@ function Simulation() {
     this.groovePhase = 0
     this.breathPhase = 0
     this.blinkAt = -10
-    this.nextBlink = 3.6 + Math.random() * 2.6
-    this.eyeRest = .78
+    this.nextBlink = 1.2 + Math.random() * .7
+    this.secondBlink = false
+    this.lookSide = 1
+    this.eyeRest = 1
     this.expression = new Face.Expression()
     this.gestures = { pet: 0, stretch: 0, yawn: 0, finish: 0, look: 0, listen: 0, ruffle: 0, waving: 0, blink: 0, wake: 0 }
     this.mouseLeft = false
@@ -101,9 +104,11 @@ Simulation.prototype.select = function(action, serial) {
     this.actionTime = 0
     this.finished = false
     if (action === "land") this.squash.v += 1.7
+    if (action === "look") this.lookSide = -this.lookSide
     if (action === "blink") {
         this.blinkAt = -10
-        this.nextBlink = this.time + 4.5 + Math.random() * 2.7
+        this.secondBlink = false
+        this.nextBlink = this.time + nextBlinkDelay()
     }
 }
 
@@ -119,7 +124,7 @@ Simulation.prototype.usingMouse = function() {
 }
 
 Simulation.prototype.frameInterval = function() {
-    if (this.sleep < .5 && (this.nextBlink - this.time <= .16
+    if (this.sleep < .5 && (this.action === 'blink' || this.nextBlink - this.time <= .16
         || this.time - this.blinkAt < blinkDuration)) return 22
     if (this.action === 'drag' || (durations[this.action] && !this.finished)
         || this.sword.pending || this.sword.phase !== 'docked' || this.downKeys.length
@@ -366,7 +371,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     this.heat *= Math.exp(-3.2 * dt)
     this.energy += ((typing ? Math.max(0.2, this.heat) : 0) - this.energy) * approach(9, dt)
     this.sleep += ((this.action === "sleep" ? 1 : 0) - this.sleep) * approach(4, dt)
-    var look = Math.sin(this.time * 3.2) * this.gestures.look
+    var look = this.lookSide * this.gestures.look
     var listen = this.gestures.listen * 0.2
     var pet = petting ? this.gestures.pet : 0
     var ruffle = Math.sin(this.time * 34) * this.gestures.ruffle
@@ -416,8 +421,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var deskLean = motion ? this.deskLean.step(atDesk && (typing || mousing) ? 9 : 0, dt) : 0
     this.groovePhase += dt * (4.8 + this.energy * 5.2)
     var groove = Math.sin(this.groovePhase) * this.energy
-    var breathingTilt = Math.sin(this.breathPhase * .5) * .009 * (1 - this.sleep) * (1 - this.energy)
-    var tilt = this.head.step(gaze * 0.030 + look * 0.095 + listen + ruffle * 0.045 + groove * 0.032 + pet * 0.08 + breathingTilt
+    var breathingTilt = Math.sin(this.breathPhase * .5) * .014 * (1 - this.sleep) * (1 - this.energy)
+    var tilt = this.head.step(gaze * .045 + look * .095 + listen + ruffle * .045 + groove * .032 + pet * .08 + breathingTilt
         + (waiting ? Math.sin(this.time * 1.1) * 0.05 : 0), dt)
     var squash = this.squash.step(this.sleep * 0.12 + pet * 0.035 - stretch * 0.1 + hunch * 0.015, dt)
     var lift = this.scruff.step(drag ? 1 : 0, dt)
@@ -427,11 +432,14 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var hopTarget = this.action === "hop" ? Math.max(0, Math.sin(Math.PI * clamp(this.actionTime / 0.65, 0, 1))) * 42 : 0
     var hop = Math.max(0, this.hop.step(hopTarget, dt))
     this.breathPhase += dt * (2.7 - this.sleep * 0.5 - (resting ? 0.5 : 0))
-    var breath = Math.sin(this.breathPhase) * (0.8 + this.sleep * 0.7)
-    if (this.sleep >= 0.5) this.nextBlink = this.time + 4.5
-    if (motion && this.sleep < 0.5 && this.time >= this.nextBlink) {
+    var breath = Math.sin(this.breathPhase) * (2.3 - this.sleep * .6)
+    if (this.sleep >= .5 || resting || waiting || this.privacy) {
+        this.secondBlink = false
+        this.nextBlink = this.time + 1.6
+    } else if (motion && this.time >= this.nextBlink) {
         this.blinkAt = this.time
-        this.nextBlink = this.time + 4.5 + Math.random() * 2.7
+        this.secondBlink = !this.secondBlink && Math.random() < .18
+        this.nextBlink = this.time + (this.secondBlink ? .52 : nextBlinkDelay())
     }
     var blinkTime = (this.time - this.blinkAt) / blinkDuration
     var blink = Rig.smooth(0, .30, blinkTime) * (1 - Rig.smooth(.58, 1, blinkTime))
@@ -440,9 +448,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         blink = Math.max(blink, Rig.smooth(0.04, 0.3, blinkPhase) * (1 - Rig.smooth(0.5, 0.92, blinkPhase)))
     }
     var blush = this.expression.step(this.time, dt, pet, this.privacy, motion)
-    var workingEyes = typing ? (this.expression.tier === 2 ? .70 : .88)
-        : mousing || this.action === 'look' || this.action === 'listen' || this.action === 'wake' ? .93
-        : resting || waiting ? 0 : .78
+    var workingEyes = resting || waiting ? 0 : typing && this.expression.tier === 2 ? .86 : 1
     var eyeTarget = (1 - this.sleep) * (1 - pet * .97) * (1 - yawn * .68) * workingEyes
     this.eyeRest = motion ? this.eyeRest + (eyeTarget - this.eyeRest) * approach(14, dt) : eyeTarget
     var eyeOpen = this.privacy ? 0 : clamp(this.eyeRest * (motion ? 1 - blink : 1), 0, 1)
@@ -465,6 +471,11 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         mouseX: mx, mouseY: my, blush: blush
     }
     pose.plate = Rig.bodyPlate(pose)
+    // Leave room for the two crown tips when stretching or being lifted.
+    var crown = Art.crownBounds
+    var crownTop = Math.min(Rig.scene(pose, crown[0], crown[1]).y,
+        Rig.scene(pose, crown[0] + crown[2], crown[1]).y)
+    pose.originY += Math.max(0, Art.scene.top + 2 - crownTop)
     pose.cloth = { ribbon: Rig.clothMatrix(pose, 'ribbon'), tassel: Rig.clothMatrix(pose, 'tassel') }
     pose.cheeks = blush > .08 ? Art.cheeks.map(function(p) { return Rig.point(pose, p[0], p[1]) }) : []
     for (var i = 0; i < 2; ++i) {
@@ -488,7 +499,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             liftHand = this.mouseLeft || this.mouseRight || this.mouseMiddle || this.time - this.lastMouseClick < .15 ? click.lift * .58 : 4
             pressure = click.pressure; engaged = true
         } else if (atDesk && keyPoint) {
-            var contact = Desk.typingPoint(keyPoint, shoulder, sign)
+            var contact = Desk.typingPoint(keyPoint, shoulder)
             var tap = Desk.stroke(age, !!hand.held, motion, hand.automatic)
             var releaseAt = hand.automatic ? Desk.repeatBeat + .05 : .17
             var weight = hand.held ? 1 : 1 - Rig.smooth(releaseAt, Desk.tapWindow, age)
@@ -499,6 +510,13 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             var wave = left ? this.gestures.waving : 0, phase = Math.max(stretch, wave)
             target.x += (shoulder.x + sign * (64 + 7 * Math.sin(this.time * 15) * wave) - target.x) * phase
             target.y += (shoulder.y + 22 + 9 * Math.cos(this.time * 15) * wave - target.y) * phase
+        } else if (motion && this.action === 'ruffle') {
+            target.x += sign * (7 * this.gestures.ruffle + 3 * ruffle)
+            target.y -= 6 * this.gestures.ruffle + 4 * ruffle
+        } else if (motion && this.action === 'idle' && !typing && !mousing) {
+            var featherBreath = Math.sin(this.breathPhase - .45)
+            target.x += sign * 2.4 * featherBreath
+            target.y -= 1.8 * featherBreath
         } else if (motion && drag) {
             target.x += swing * 24; target.y += 18
         }

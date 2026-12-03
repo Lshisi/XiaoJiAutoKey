@@ -12,7 +12,8 @@ var clearSeat = metal.length + 18
 var sideStep = 42
 var grip = -Art.rects.sword[0] * metal.scale
 var tipToLoop = {x:(metal.loop[0]-metal.length)*metal.scale, y:metal.loop[1]*metal.scale}
-var durations = { draw:.21, release:.09, aim:.24, swing:.22, flight:.28, recover:.18, return:.28, align:.09, sheathe:.22 }
+var deckAngle = Board.deck.tilt * Math.PI / 180
+var durations = { draw:.21, release:.09, aim:.24, swing:.22, flight:.32, recover:.18, return:.28, align:.09, sheathe:.22 }
 
 function mix(a,b,t) { return a+(b-a)*t }
 function angleMix(a,b,t) { return a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*t }
@@ -44,23 +45,33 @@ function besideMouth(mount, side, slip) {
     p.x+=s*sideStep*side*slip; p.y-=c*sideStep*side*slip
     return p
 }
+function launchSide(keySide) { return keySide === 'left' ? 1 : -1 }
 function prepareCast(mount, target) {
-    var zone = Board.handSide(target), side = zone === 'left' ? -1 : 1
+    var keySide = Board.handSide(target), fromSide = launchSide(keySide)
     var reach = Rig.clamp(Math.abs(target.x-Board.deck.centerX)/(Board.deck.width/2),0,1)
     var tilt = 9 + 6*reach + Math.random()*3
     var flick = 17 + reach*7
     var radians = Math.PI / 180, depth = .64
     var rear = Board.deck.centerY - Board.deck.height / 2
-    var x = Board.deck.centerX + side*(Board.deck.width*.35 + reach*22)
+    var x = Board.deck.centerX + fromSide*(Board.deck.width*.35 + reach*22)
     var y = Rig.clamp(mount.y, Art.scene.top+112, rear-bladeLength*depth-16)
-    var end = (90-side*tilt)*radians
-    return { name:zone, side:side, x:x, y:y, depth:depth, end:end, sweep:-side*flick*radians,
-        control:{ x:mix(x,target.x,.65), y:target.y-42-reach*18 } }
+    var end = (90+fromSide*tilt)*radians
+    return { name:keySide, fromSide:fromSide, x:x, y:y, depth:depth, end:end, sweep:fromSide*flick*radians }
 }
 function swingPose(cast, progress) {
     var arc = Math.sin(Math.PI * progress)
-    return place(cast.x + cast.side * 5 * arc, cast.y - 4 * arc,
+    return place(cast.x - cast.fromSide * 5 * arc, cast.y - 4 * arc,
         cast.end - cast.sweep * (1-progress), cast.depth)
+}
+function flightPath(cast, target) {
+    var start = tip(swingPose(cast, 1)), before = tip(swingPose(cast, .98))
+    var sweepAngle = Math.atan2(start.y-before.y, start.x-before.x)
+    var dx = target.x-start.x, dy = target.y-start.y
+    var reach = Rig.clamp(Math.hypot(dx, dy) * .40, 24, 56)
+    var leave = { x:start.x + Math.cos(sweepAngle)*reach, y:start.y + Math.sin(sweepAngle)*reach }
+    var approach = { x:mix(leave.x, target.x, .64), y:target.y - Rig.clamp(dy*.16, 6, 15) }
+    // The tip's sweep bends the path. The crescent faces the chosen key for the whole cast.
+    return { start:start, leave:leave, approach:approach, end:target, facing:Math.atan2(dy, dx) }
 }
 function glide(from,to,u,bowX,bowY) {
     var start=tip(from), end=tip(to), a=angleMix(from.angle,to.angle,u), depth=mix(from.depth,to.depth,u)
@@ -77,9 +88,9 @@ function Motion() {
 }
 Motion.prototype.clear = function() {
     this.phase='docked'; this.clock=0; this.pending=null; this.target=null; this.held=null
-    this.lastHit=-10; this.cast=null; this.waveStart=null
+    this.lastHit=-10; this.cast=null; this.flight=null
     this.pose=place(0,0,metal.angle,1); this.from=this.pose; this.caseDepth=1; this.side=1
-    this.impact={x:0,y:0,age:1,angle:0}; this.silk.points=null
+    this.impact={age:1}; this.silk.points=null
 }
 Motion.prototype.hit = function(key,point,time,automatic) {
     this.pending={index:key.index,x:point.x,y:point.y,automatic:!!automatic}; this.lastHit=time
@@ -89,14 +100,14 @@ Motion.prototype.enter = function(phase,mount) {
     if (phase==='aim') {
         this.target=this.pending; this.pending=null
         this.cast=prepareCast(mount,this.target)
+        this.flight=flightPath(this.cast,this.target)
     }
-    if (phase==='flight') this.waveStart=tip(this.pose)
     if (phase==='docked') this.target=null
 }
 Motion.prototype.step = function(dt,time,pose,enabled) {
     var mount=mountAt(pose), impactIndex=-1
     if (!enabled) this.clear()
-    if (this.phase==='docked' && this.pending) { this.side=sideOf(mount,this.pending); this.enter('draw') }
+    if (this.phase==='docked' && this.pending) { this.side=launchSide(Board.handSide(this.pending)); this.enter('draw') }
     if (this.phase==='return' && this.clock===0) this.side=sideOf(mount,tip(this.pose))
     mount.releaseDepth=releaseDepth(mount,this.side)
     if (this.pending && (this.phase==='hover' || this.phase==='return')) this.enter('aim',mount)
@@ -119,12 +130,16 @@ Motion.prototype.step = function(dt,time,pose,enabled) {
         mount.depth=mix(this.fromCase,returning ? mount.releaseDepth : 1,u)
         next=returning ? 'align' : 'swing'
     } else if (phase==='swing') {
-        p=swingPose(this.cast,u); next='flight'
+        p=swingPose(this.cast,u)
+        var charge=Rig.smooth(.42,1,u)
+        if (charge>0) wave=Fx.gather(tip(p),this.flight.facing,charge)
+        next='flight'
     } else if (phase==='flight') {
         p=swingPose(this.cast,1-.12*u)
-        wave=Fx.wave(this.waveStart,this.cast.control,this.target,t)
+        wave=Fx.wave(this.flight,t)
         if (t>=1) {
-            this.impact={x:this.target.x,y:this.target.y,angle:wave.angle,age:0}; impactIndex=this.target.index
+            impactIndex=this.target.index
+            this.impact={x:this.target.x,y:this.target.y,angle:wave.angle,cap:Board.keys[impactIndex].geometry,age:0}
         }
         next='recover'
     } else if (phase==='recover') {
@@ -136,7 +151,7 @@ Motion.prototype.step = function(dt,time,pose,enabled) {
         if (!this.held && time-this.lastHit>.5) next='return'
     }
     this.pose=p; this.caseDepth=mount.depth
-    var fx=Fx.effects(wave,this.impact)
+    var fx=Fx.effects(wave,this.impact,deckAngle)
     var pin=Rig.rotate(metal.loop[0]*metal.scale*p.depth,metal.loop[1]*metal.scale,p.angle)
     if (next && (t>=1 || phase==='hover')) this.enter(next,mount)
     return {x:p.x,y:p.y,angle:p.angle,depth:p.depth,exposed:opening,mount:mount,front:front,phase:phase,

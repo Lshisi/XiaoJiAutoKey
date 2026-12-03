@@ -50,7 +50,12 @@ function mount() {
     })
     const draw = createRenderer(scene)
     let simulation = new Motion.Simulation()
+    const ambient = new Ambient.Sequence(0)
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const motionChoice = root.querySelector('[data-motion-choice]')
+    const playMotion = motionChoice.querySelector('input')
+    const motionEnabled = () => !reduced.matches || playMotion.checked
+    motionChoice.hidden = !reduced.matches
     const held = new Map()
     let pose = simulation.step(0, 0, 0, false)
     let gazeX = 0, gazeY = 0, cursor = null, pointerMoved = false
@@ -58,7 +63,7 @@ function mount() {
     let demo = null, still = false
 
     function updateStatus() {
-        status.textContent = active ? (reduced.matches ? '正在接收按键 · 系统已减弱动画' : '正在接收按键') : '点一下画面，开始敲键盘'
+        status.textContent = (!motionEnabled() ? '系统已减弱动画 · ' : '') + (active ? '正在接收按键' : '点一下画面，开始敲键盘')
     }
     function frame(time) {
         raf = 0
@@ -67,21 +72,27 @@ function mount() {
         const dt = previousTime === null ? 0 : (time - previousTime) / 1000
         previousTime = time
         if (still) return
-        pose = demo ? demo.advance(Math.min(.05, dt)) : simulation.step(dt, gazeX, gazeY, !reduced.matches)
+        if (!demo && motionEnabled() && simulation.action === 'idle' && !held.size && !simulation.usingMouse()) {
+            const gesture = ambient.take(simulation.time * 1000)
+            if (gesture) simulation.select(gesture, ++serial)
+        }
+        pose = demo ? demo.advance(Math.min(.05, dt)) : simulation.step(dt, gazeX, gazeY, motionEnabled())
         draw(pose)
-        if (demo?.done) { demo = null; updateStatus() }
+        if (demo?.done) { demo = null; ambient.reset(simulation.time * 1000); updateStatus() }
         if (simulation.finished) simulation.select('idle', ++serial)
-        if (!reduced.matches) schedule()
+        if (motionEnabled()) schedule()
     }
     function schedule() {
         if (!raf && inView && !document.hidden) raf = requestAnimationFrame(frame)
     }
     function send(hit = null, wheel = false) {
+        ambient.reset(simulation.time * 1000)
+        if (Ambient.actions.includes(simulation.action)) simulation.select('idle', ++serial)
         const records = new Map()
         for (const code of held.values()) records.set(code, { code, mouse: code <= 4,
             physicalDown: true, physicalHits: code === hit ? 1 : 0, outputDown: false, outputHits: 0 })
         simulation.consume({ keys: Array.from(records.values()), wheel, cursorX: cursor?.x, cursorY: cursor?.y },
-            true, false, !reduced.matches, Art.scene.width, Art.scene.height)
+            true, false, motionEnabled(), Art.scene.width, Art.scene.height)
         schedule()
     }
     function press(source, code) {
@@ -100,13 +111,15 @@ function mount() {
     function stop() {
         active = false; demo = null; still = false
         held.clear(); cursor = null; pointerMoved = false; gazeX = 0; gazeY = 0
-        simulation = new Motion.Simulation()
-        pose = simulation.step(0, 0, 0, false)
+        simulation.clearInput()
+        simulation.select('idle', ++serial)
+        ambient.reset(simulation.time * 1000)
+        pose = simulation.step(0, 0, 0, motionEnabled())
         previousTime = null
         cancelAnimationFrame(raf); raf = 0
         if (inView && !document.hidden) draw(pose)
         updateStatus()
-        if (!reduced.matches) schedule()
+        if (motionEnabled()) schedule()
     }
     function activate() {
         if (active || document.hidden || !inView || document.activeElement !== stage) return
@@ -158,7 +171,10 @@ function mount() {
             press(source, key.vkCodes[0]); return
         }
         if (event.button === 0 && Rig.headContains(pose, point.x, point.y)) {
-            if (alreadyPlaying) simulation.select('pet', ++serial)
+            if (alreadyPlaying) {
+                ambient.reset(simulation.time * 1000)
+                simulation.select('pet', ++serial)
+            }
             schedule(); return
         }
         const mouseCode = [1, 4, 2][event.button]
@@ -181,7 +197,7 @@ function mount() {
         if (!active) return
         held.clear(); pointerMoved = false; cursor = null; previousTime = null
         simulation = new Motion.Simulation()
-        demo = swordExample(Board, simulation); still = reduced.matches
+        demo = swordExample(Board, simulation); still = !motionEnabled()
         pose = demo.advance(still ? 1.15 : 0); draw(pose)
         status.textContent = still ? '飞剑挥出剑气 · 减弱动画静帧' : '仙灵挥剑，剑气飞向回车、左 Ctrl 和小键盘回车'
         schedule()
@@ -190,7 +206,15 @@ function mount() {
     window.addEventListener('focus', activate)
     window.addEventListener('pagehide', stop)
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else { activate(); schedule() } })
-    reduced.addEventListener('change', () => { leaveDemo(); previousTime = null; send(); updateStatus() })
+    function motionChanged() {
+        leaveDemo(); previousTime = null; send(); updateStatus()
+    }
+    playMotion.addEventListener('change', motionChanged)
+    reduced.addEventListener('change', () => {
+        motionChoice.hidden = !reduced.matches
+        playMotion.checked = false
+        motionChanged()
+    })
     new IntersectionObserver(([entry]) => {
         inView = entry.isIntersecting
         if (inView) { activate(); schedule() } else stop()

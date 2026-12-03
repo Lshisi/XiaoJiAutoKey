@@ -1,8 +1,4 @@
-"""Split the refined D painting and place it at the third desktop composition.
-
-The 377-unit coordinate field registers the D composition, its matching bare-body
-underpainting and the complete FluxToken crown, scarf and attentive-eye painting.
-"""
+"""Register the painted crown, round eyes and D scarf on the 377-unit desktop rig."""
 import json
 import math
 from pathlib import Path
@@ -29,10 +25,10 @@ source = load('chunyang-d-attentive.png')
 underpaint = load('chunyang-d-underpaint.png')
 rects = {}
 EYE_CENTERS = [[129, 158], [220, 158]]
-LEFT_PIN = [102, 218]
-LEFT_TIP = [90, 297]
-RIGHT_PIN = [269, 213]
-RIGHT_TIP = [277, 300]
+LEFT_PIN = [94, 207]
+LEFT_TIP = [76, 295]
+RIGHT_PIN = [266, 203]
+RIGHT_TIP = [282, 295]
 
 
 def polygon(points):
@@ -79,38 +75,90 @@ def complete_ribbon():
 
 
 def eyes(body):
-    # Extract the underpainting's resting arcs from the same blue cheek gradient.
-    painting = body.copy()
-    closed = np.zeros_like(painting)
+    # Remove just the old eyelid ink, preserving the blue/cream feather boundary.
+    closed = Image.new('RGBA', (SIZE, SIZE))
     y0, y1 = 149 * DENSITY, 170 * DENSITY
-    for center, _ in EYE_CENTERS:
+    for center, line in EYE_CENTERS:
         columns = slice((center - 21) * DENSITY, (center + 21) * DENSITY)
-        band = painting[y0:y1, columns, :3].astype(float)
-        upper = painting[y0-4:y0, columns, :3].mean(axis=0)
-        lower = painting[y1:y1+4, columns, :3].mean(axis=0)
-        fraction = np.linspace(0, 1, y1-y0)[:, None, None]
-        clean = upper * (1-fraction) + lower * fraction
-        ink = np.clip((clean[:, :, 2] - band[:, :, 2]) / (clean[:, :, 2] - 16), 0, 1)
+        pixels = body[y0:y1, columns, :3].copy()
+        mask = cv2.dilate((pixels[:, :, 2] < 170).astype(np.uint8), np.ones((5,5), np.uint8))
+        clean = cv2.inpaint(pixels, mask, DENSITY, cv2.INPAINT_NS).astype(float)
+        band = pixels.astype(float)
+        ink = np.clip((clean[:, :, 2] - band[:, :, 2]) / np.maximum(1, clean[:, :, 2] - 16), 0, 1)
         ink[ink < .035] = 0
-        closed[y0:y1, columns, :3] = np.clip(
+        lid = np.zeros((*ink.shape, 4), dtype=np.uint8)
+        lid[:, :, :3] = np.clip(
             (band - clean * (1-ink[:, :, None])) / np.maximum(.001, ink[:, :, None]), 0, 255)
-        closed[y0:y1, columns, 3] = np.rint(ink * 255)
+        lid[:, :, 3] = np.rint(ink * 255)
+        arc = Image.fromarray(lid)
+        arc = arc.crop(arc.getchannel('A').getbbox()).resize((23*DENSITY, 5*DENSITY), Image.Resampling.LANCZOS)
+        closed.alpha_composite(arc, (center*DENSITY - arc.width//2, (line+2)*DENSITY - arc.height//2))
         body[y0:y1, columns, :3] = clean
-    return closed
+    return np.array(closed)
 
 
 def body_plate():
-    # The complete bare painting has no old scarf or wing pixels to expose.
-    return underpaint.copy()
+    # Carry the two painted forehead edges across the area hidden by the old brim.
+    # Coordinates here are in the 1024-pixel underpainting, before density scaling.
+    body = underpaint.copy()
+    unit = SIZE / 1024
+    left, right = round(365*unit), round(625*unit)
+    stop_y = round(300*unit)
+    rows = np.arange(stop_y)
+    left_edge, right_edge = body[:stop_y, left-1].copy(), body[:stop_y, right+1].copy()
+    for x in range(left, right+1):
+        t = (x-left) / (right-left)
+        rise = 4*t*(1-t)*29*unit * np.clip((stop_y-rows)/(36*unit), 0, 1)
+        sample = np.minimum(rows + rise, stop_y-1)
+        low = sample.astype(int)
+        high = np.minimum(low+1, stop_y-1)
+        fraction = (sample-low)[:, None]
+        edge = (left_edge[low]*(1-t) + right_edge[low]*t)*(1-fraction)
+        edge += (left_edge[high]*(1-t) + right_edge[high]*t)*fraction
+        blend = np.clip((279*unit-rows)/(17*unit), 0, 1)[:, None]
+        body[:stop_y, x] = np.rint(body[:stop_y, x]*(1-blend) + edge*blend)
+    return body
 
 
-def save_png(name, rgba):
+def crowned_body(body):
+    paint = np.array(Image.open(HERE / 'chunyang-crown.png').convert('RGBA'))
+    # Interpolate the painted shaft edge across the upper pin. The clasp and its pins are below this strip.
+    top_row, bottom_row, shaft_edge = 281, 341, 415
+    paint[top_row:bottom_row+1, :shaft_edge] = np.rint(np.linspace(
+        paint[top_row, :shaft_edge], paint[bottom_row, :shaft_edge], bottom_row-top_row+1))
+    crown = Image.fromarray(paint)
+    bounds = crown.getchannel('A').point(lambda a: 255 if a >= 8 else 0).getbbox()
+    crown = crown.crop(bounds)
+    width, height = 66, 102
+    scale = width / crown.width
+    # Widen the notch and round clasp uniformly. Take the excess height out of the straight shaft.
+    tip_end, clasp_start = 215 - bounds[1], 700 - bounds[1]
+    tip_height = round(tip_end * scale * DENSITY)
+    clasp_y = height*DENSITY - round((crown.height - clasp_start) * scale * DENSITY)
+    fitted = Image.new('RGBA', (width*DENSITY, height*DENSITY))
+    bands = [(0, tip_end, 0, tip_height), (tip_end, clasp_start, tip_height, clasp_y),
+             (clasp_start, crown.height, clasp_y, fitted.height)]
+    for src_top, src_bottom, dst_top, dst_bottom in bands:
+        band = crown.resize((fitted.width, dst_bottom - dst_top), Image.Resampling.LANCZOS,
+                            box=(0, src_top, crown.width, src_bottom))
+        fitted.paste(band, (0, dst_top))
+    # The clasp is in the uniformly scaled bottom band, anchored at (181, 81) on the forehead.
+    left = round(181 - (512 - bounds[0]) * scale)
+    top = round(81 + (bounds[3] - 846) * scale) - height
+    pad = max(0, -top) * DENSITY
+    plate = Image.new('RGBA', (SIZE, SIZE + pad))
+    plate.paste(Image.fromarray(body), (0, pad))
+    plate.alpha_composite(fitted, (left*DENSITY, top*DENSITY + pad))
+    return np.array(plate), [left, top, width, height]
+
+
+def save_png(name, rgba, origin_y=0):
     image = Image.fromarray(rgba)
     x0, y0, x1, y1 = image.getchannel('A').getbbox()
     left, top = x0 // DENSITY, y0 // DENSITY
     width = (x1 + DENSITY - 1) // DENSITY - left
     height = (y1 + DENSITY - 1) // DENSITY - top
-    rects[name] = [left, top, width, height]
+    rects[name] = [left, top + origin_y, width, height]
     image.crop((left*DENSITY, top*DENSITY, (left+width)*DENSITY, (top+height)*DENSITY)).save(
         OUT / (name + '.png'), optimize=True)
 
@@ -124,39 +172,36 @@ def save_svg(name, box, content):
 
 
 def awake_eyes():
-    # Extract the actual FluxToken half-lidded eyes, including their whites.
-    # Sample blue feather pigment above the eyes, clear of the cream bib.
-    painting = load('chunyang-d-attentive.png')
-    result = np.zeros_like(painting)
-    top, bottom = 146*DENSITY, 174*DENSITY
-    for center, _ in EYE_CENTERS:
-        left, right = center - 25, center + 25
-        columns = slice(left*DENSITY, right*DENSITY)
-        band = painting[top:bottom, columns, :3].astype(float)
-        upper = painting[top-8:top-4, columns, :3].mean(axis=0)
-        clean = np.broadcast_to(upper, band.shape)
-        dark = (clean[:, :, 2]-band[:, :, 2]) / (clean[:, :, 2]-20)
-        white = (band[:, :, 0]-clean[:, :, 0]) / (252-clean[:, :, 0])
-        alpha = np.clip(np.maximum(dark, white), 0, 1)
-        alpha[band[:, :, 0] < band[:, :, 2]-15] = 0
-        alpha[alpha < .07] = 0
-        alpha[alpha > .94] = 1
-        _, labels, regions, _ = cv2.connectedComponentsWithStats((alpha > .15).astype(np.uint8), 8)
-        core = np.uint8(labels == 1+np.argmax(regions[1:,cv2.CC_STAT_AREA]))
-        alpha *= cv2.dilate(core, np.ones((3,3), np.uint8))
-        result[top:bottom, columns, :3] = np.clip(
-            (band-clean*(1-alpha[:, :, None])) / np.maximum(.001,alpha[:, :, None]), 0, 255)
-        result[top:bottom, columns, 3] = np.rint(alpha*255)
-    result[result[:, :, 3] == 0] = 0
-    save_png('eyesOpen', result)
+    painting = Image.open(HERE / 'chunyang-gentle.png').convert('RGBA')
+    result = Image.new('RGBA', (SIZE, SIZE))
+    for (center, line), source_x in zip(EYE_CENTERS, (379, 641)):
+        eye = np.array(painting.crop((source_x-40, 370, source_x+40, 473)))
+        # Keep the bright catchlight inside the iris, with a soft matte only at its outer edge.
+        blue = eye[:, :, 2].astype(float)
+        sky = (eye[:, :3, :3].mean(axis=1) + eye[:, -3:, :3].mean(axis=1))[:, None, :] / 2
+        coverage = np.clip((sky[:, :, 2] - blue) / np.maximum(sky[:, :, 2] - 35, 1), 0, 1)
+        contour, _ = cv2.findContours((coverage > .10).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+        shape = np.zeros(blue.shape, np.uint8)
+        cv2.drawContours(shape, [max(contour, key=cv2.contourArea)], -1, 255, cv2.FILLED)
+        inside = cv2.erode(shape, np.ones((5, 5), np.uint8)) > 0
+        matte = np.where(inside, 1, coverage) * (shape > 0)
+        alpha = matte[:, :, None]
+        eye[:, :, :3] = np.clip((eye[:, :, :3]-sky*(1-alpha))/np.maximum(.001, alpha), 0, 255)
+        eye[:, :, 3] = np.rint(matte*255)
+        crop = Image.fromarray(eye)
+        crop = crop.crop(crop.getchannel('A').getbbox())
+        height = 28*DENSITY
+        crop = crop.resize((round(crop.width*height/crop.height), height), Image.Resampling.LANCZOS)
+        result.alpha_composite(crop, (center*DENSITY-crop.width//2, line*DENSITY-height//2))
+    save_png('eyesOpen', np.array(result))
 
 
 def sword_art():
     # x=0 is the guard on the blade and the throat on the sheath.
     for part, filename in [('sword', 'xianling-blade.svg'), ('scabbard', 'xianling-scabbard.svg')]:
-        vector = (HERE / filename).read_text()
+        vector = (HERE / filename).read_text(encoding='utf-8')
         rects[part] = list(map(int, ElementTree.fromstring(vector).get('viewBox').split()))
-        (OUT / (part + '.svg')).write_text(vector)
+        (OUT / (part + '.svg')).write_text(vector, encoding='utf-8')
     bead = ('<g><path stroke="#597385" stroke-width="1.5" fill="#d5eaf0" '
             'd="M0 0Q3.3 2 3.3 5.5L2.7 8Q1.7 10.2 0 11.3Q-3.9 8 -3.5 5Q-3.2 2 0 0Z"/>'
             '<path fill="#fff" d="M-.7 2.1Q1.7 2.5 .4 4.8L-1.4 6Z"/>'
@@ -173,8 +218,9 @@ def export():
     OUT.mkdir(exist_ok=True, parents=True)
     body = body_plate()
     save_png('eyesClosed', eyes(body))
-    for name, image in [('body', body),
-                        ('collar', piece(collar)), ('ribbon', complete_ribbon()), ('tassel', piece(pendant))]:
+    body, crown_bounds = crowned_body(body)
+    save_png('body', body, min(0, crown_bounds[1]))
+    for name, image in [('collar', piece(collar)), ('ribbon', complete_ribbon()), ('tassel', piece(pendant))]:
         save_png(name, image)
     awake_eyes()
     weapon = sword_art()
@@ -187,14 +233,14 @@ def export():
     origin = [292 - (x0+x1)/2 * unit * scale, 402 - 2*488/130 - y1*unit*scale]
     data = dict(profile=[181, 92, 346], origin=origin, scale=scale,
         scene=dict(width=540, height=488, top=-18, statusY=445),
-        headBounds=dict(left=78, top=5, width=204, bottom=224),
+        crownBounds=crown_bounds, headBounds=dict(left=78, top=crown_bounds[1], width=204, bottom=224),
         axes=dict(collar=[205,223], ribbon=[225,231], tassel=[205,244], eyesOpen=[174.5,158],
                   leftHand=LEFT_PIN+LEFT_TIP, rightHand=RIGHT_PIN+RIGHT_TIP),
         eyeCenters=EYE_CENTERS, mouth=[173,169], cheeks=[[113,174],[235,174]], reach=118,
         weapon=weapon, rects=rects)
     (HERE.parent.parent / 'ui/ChunyangData.js').write_text(
-        '.pragma library\n// Generated by design/chunyang-hd/export_rig.py from the refined D painting.\n'
-        + '\n'.join(f'var {key} = {json.dumps(value, ensure_ascii=False)}' for key, value in data.items()) + '\n')
+        '.pragma library\n// Generated by design/chunyang-hd/export_rig.py from the registered paintings.\n'
+        + '\n'.join(f'var {key} = {json.dumps(value, ensure_ascii=False)}' for key, value in data.items()) + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 # 江湖桌宠 · 接下来的确认项
 
-现阶段集中做纯阳这一只啾啾。D 稿与第三种摆位已接入[运行部件](design/chunyang-hd/)、[动作清单](README.md#动作盘点)和[键鼠试玩](design/playground/index.html)。身体遮挡底层、完整飘带与半睁眼神由 FluxToken 补绘，双手采用自然垂落的三瓣圆头轮廓。
+纯阳的造型、手位与对侧飞剑已按浏览器试玩定稿。下一只做七秀，先按仓库原画保留左眼睁、右眼弯、右侧花簪和粉带、左胸花结，再做本派母稿与动作。[制作流程](design/character-workflow.md) · [七秀原画裁片](design/v2-actions/reference/qixiu.png) · [纯阳键鼠试玩](design/playground/index.html)
 
 以下仍需用户在实际宿主确认：
 

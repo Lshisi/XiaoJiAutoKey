@@ -14,9 +14,8 @@ var paint = { ink: '#352a20', top: '#c7eafa', middle: '#bbe2f4', underside: '#9a
 function bias(point) {
     return Rig.clamp((point.x - Board.deck.centerX) / (Board.deck.width * .46), -1, 1)
 }
-function typingPoint(point, shoulder, side) {
-    var home = shoulder.x - side * 7
-    var x = Rig.clamp(point.x, home - 38, home + 38)
+function typingPoint(point, shoulder) {
+    var x = Rig.clamp(point.x, shoulder.x - 38, shoulder.x + 38)
     var edge = Board.rearY(x, 0)
     return { x: x, y: Rig.clamp(point.y, edge + 7, edge + 13) }
 }

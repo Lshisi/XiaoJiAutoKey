@@ -121,8 +121,10 @@ const parts = `<g ><g transform="translate(35 30) scale(.75)">${layer('body')}</
 fs.writeFileSync(path.join(output, 'chunyang-parts-redrawn.svg'), document(parts, '<rect width="540" height="540" fill="#242c35"/>'))
 const details = `<text x="24" y="44" font-family="PingFang SC" font-size="14" fill="#264954">头部与领口连接</text><text x="292" y="44" font-family="PingFang SC" font-size="14" fill="#264954">右侧轮廓与背剑</text><svg x="18" y="65" width="245" height="390" viewBox="147 113 125 188">${scene}</svg><svg x="282" y="65" width="245" height="390" viewBox="326 54 125 200">${scene}</svg>`
 fs.writeFileSync(path.join(output, 'chunyang-neck-details.svg'), document(details, '<rect width="540" height="540" fill="#f4f1e9"/>'))
-const crownCenter = Rig.scene(pose, 181, 47)
-playgroundDetail('chunyang-crown-details', [crownCenter.x-78,crownCenter.y-53,156,106], '#f4f1e9')
+const [crownX, crownY, crownWidth, crownHeight] = Art.crownBounds
+const crownCenter = Rig.scene(pose, crownX + crownWidth/2, crownY + crownHeight/2)
+const crownViewHeight = Math.ceil(crownHeight * Art.scale + 22)
+playgroundDetail('chunyang-crown-details', [crownCenter.x-78, crownCenter.y-crownViewHeight/2, 156, crownViewHeight], '#f4f1e9')
 
 // Static artwork views from the same motion model; no application or animation is started.
 const actions = [
@@ -249,13 +251,13 @@ function swordDetail(time, label, focus, w, h, above) {
     const p=focus(pose.sword)
     return {label, content:artwork(), view:[p.x-w/2,p.y-above,w,h]}
 }
-const socket=s=>s.mount, point=s=>Sword.tip(s)
+const socket=s=>s.mount
 detailStrip('chunyang-socket-details', [
     swordDetail(.20,'佩剑',socket,95,86,66), swordDetail(.35,'半出鞘',socket,95,86,66),
-    swordDetail(.61,'空鞘',socket,95,86,66), swordDetail(3.22,'收剑入鞘',socket,95,86,66)], 212, 184)
+    swordDetail(.61,'空鞘',socket,95,86,66), swordDetail(4.06,'收剑入鞘',socket,95,86,66)], 212, 184)
 detailStrip('chunyang-frost-details', [
-    swordDetail(.35,'出鞘 · 鞘口',socket,100,94,65), swordDetail(.94,'下刺 · 剑气',point,100,94,68),
-    swordDetail(1.69,'横击 · 落键',s=>s.fx.ripple,100,94,53)], 246, 208)
+    swordDetail(.35,'出鞘 · 鞘口',socket,100,94,65), swordDetail(1.18,'离刃 · 月牙',s=>s.fx.wave,110,94,47),
+    swordDetail(1.43,'落键 · 霜环',s=>s.fx.ripple,100,94,53)], 246, 208)
 
 // Show a repeated press in the working position: the second onset, contact,
 // and release use the very same held key, with the same steady desk position.

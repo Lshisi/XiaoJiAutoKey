@@ -17,7 +17,12 @@ class PageIncubationController : public QQmlIncubationController {
 public:
     PageIncubationController() {
         timer_.setInterval(8);
-        QObject::connect(&timer_, &QTimer::timeout, &timer_, [this] { incubateFor(2); });
+        QObject::connect(&timer_, &QTimer::timeout, &timer_, [this] { incubateFor(foreground_ ? 12 : 2); });
+    }
+    void setForeground(bool foreground) {
+        if (foreground_ == foreground) return;
+        foreground_ = foreground;
+        timer_.setInterval(foreground_ ? 1 : 8);
     }
 protected:
     void incubatingObjectCountChanged(int count) override {
@@ -26,6 +31,7 @@ protected:
     }
 private:
     QTimer timer_;
+    bool foreground_ = false;
 };
 }
 
@@ -43,12 +49,16 @@ public:
     ~Page() override { releaseContent(); }
 
     void setSelected(bool selected) {
+        controller_.setForeground(selected);
         if (selected) setSize(stack_->size());
         setVisible(selected);
         setEnabled(selected && stage == Displayable);
     }
     void request(bool open) {
-        if (open) requested_ = true;
+        if (open) {
+            requested_ = true;
+            controller_.setForeground(true);
+        }
         if (stage != Fresh && !(open && stage == Prepared)) return;
         changeStage(Checking);
         // Allow navigation and registration changes to settle before starting work.

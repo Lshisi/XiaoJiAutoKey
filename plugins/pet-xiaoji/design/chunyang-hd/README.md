@@ -11,7 +11,6 @@
 | [chunyang-d-attentive.png](chunyang-d-attentive.png) | 整体重绘母稿，提供完整领圈、飘带与青穗。 |
 | [chunyang-gentle.png](chunyang-gentle.png) | 根据身体底稿与游戏截图生成，提供带高光的暖棕圆眼。[改图要求](crown-eyes-brief.txt) |
 | [chunyang-crown.png](chunyang-crown.png) | 冠饰源画。导出时沿上下相邻笔触接回冠身左缘，去掉上段突出的小环，以太极扣中心定位在额顶。[冠饰要求](crown-detail-brief.txt) |
-| [chunyang-d-scarf.png](chunyang-d-scarf.png) | 早期 D 稿的独立完整围巾参考。当前围巾从整体重绘稿直接拆层。 |
 
 [export_rig.py](export_rig.py) 将源图放在同一套 377 单位坐标内，以每单位 4 像素导出身体、领圈、飘带、颈穗、睁眼和闭眼六张透明 PNG。仙灵剑、剑鞘与穗结使用 SVG。运行素材保存在 [skins/chunyang/hd](../../skins/chunyang/hd/)，裁框、眼线、肩点、围巾挂点与武器挂点统一写入 [ChunyangData.js](../../ui/ChunyangData.js)。
 

@@ -23,7 +23,7 @@
 
 ## 角色素材
 
-当前运行层来自 D 稿与对应的 FluxToken 补绘源图，取景为 540×488，窗口默认 144×130。早期像素稿与四张门派设计原图、21 派身份裁片保留作风格、轮廓和配色参考。[画风与实际尺寸](design/character-workflow.md) · [纯阳拆层](design/chunyang-hd/)
+当前运行层来自 D 稿与对应的 FluxToken 补绘源图，取景为 540×488，窗口默认 144×130。四张门派设计原图和 21 派身份裁片提供各派的轮廓与配色参考。[画风与实际尺寸](design/character-workflow.md) · [纯阳拆层](design/chunyang-hd/)
 
 ## 动作盘点
 

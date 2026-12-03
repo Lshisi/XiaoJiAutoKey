@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
-import "ChunyangData.js" as Art
+import "DeskReach.js" as Desk
 import "PetRig.js" as Rig
 import "PetExpression.js" as Face
 
@@ -10,10 +10,11 @@ Item {
     required property var pose
     readonly property bool failed: collar.failed || eyes.failed
     readonly property bool ready: collar.ready && eyes.ready
-    readonly property var mouthPoint: Rig.point(root.pose, Art.mouth[0], Art.mouth[1])
+    readonly property var mouthPoint: Rig.point(root.pose, root.pose.art.mouth[0], root.pose.art.mouth[1])
+    readonly property var handPaint: root.pose.art.handPaint || Desk.paint
     x: root.pose.originX
     y: root.pose.originY
-    scale: Art.scale
+    scale: root.pose.art.scale
     transformOrigin: Item.TopLeft
     Accessible.ignored: true
     Repeater {
@@ -38,8 +39,8 @@ Item {
         }
     }
     ChunyangEyes { id: eyes; pose: root.pose }
-    ChunyangHand { id: left; hand: root.pose.hands.leftHand }
-    ChunyangHand { id: right; hand: root.pose.hands.rightHand }
+    ChunyangHand { hand: root.pose.hands.leftHand; paint: root.handPaint }
+    ChunyangHand { hand: root.pose.hands.rightHand; paint: root.handPaint }
     ChunyangPaint { id: collar; pose: root.pose; part: "collar" }
     Shape {
         x: root.mouthPoint.x; y: root.mouthPoint.y

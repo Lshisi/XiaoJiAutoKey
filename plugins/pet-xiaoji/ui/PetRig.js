@@ -1,5 +1,4 @@
 .pragma library
-.import "ChunyangData.js" as Art
 
 // The painted body moves as one surface, as in KuroCat's 2D BigFish.
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)) }
@@ -9,7 +8,7 @@ function rotate(x, y, angle) {
     return { x: c * x - s * y, y: s * x + c * y }
 }
 function base(pose, x, y) {
-    var f = Art.profile, s = pose.spine, b = pose.body
+    var f = pose.art.profile, s = pose.spine, b = pose.body
     var t = clamp((y - f[1]) / (f[2] - f[1]), 0, 1), u = 1 - t
     var shear = u * u * (3 - 2 * u)
     x = f[0] + (x - f[0]) * (1 + b[3] * smooth(0.45, 0.9, t))
@@ -19,7 +18,7 @@ function base(pose, x, y) {
     return { x: f[0] + (x - f[0]) * (1 + b[1] * 0.3), y: f[2] + (y - f[2]) * (1 - b[1]) }
 }
 function bodyPlate(pose) {
-    var f = Art.profile, knot = Art.axes.collar
+    var f = pose.art.profile, knot = pose.art.axes.collar
     var neck = base(pose, knot[0], knot[1]), crown = base(pose, knot[0], f[1])
     var dx = crown.x + pose.head[1] - neck.x, dy = neck.y - crown.y - pose.head[2]
     var angle = Math.atan2(dx, dy) + pose.head[0] + pose.head[3]
@@ -37,12 +36,11 @@ function point(pose, x, y) {
 }
 function scene(pose, x, y) {
     var p = point(pose, x, y)
-    return { x: pose.originX + p.x * Art.scale, y: pose.originY + p.y * Art.scale }
+    return { x: pose.originX + p.x * pose.art.scale, y: pose.originY + p.y * pose.art.scale }
 }
-function local(pose, x, y) { return { x: (x - pose.originX) / Art.scale, y: (y - pose.originY) / Art.scale } }
-var headBounds = Art.headBounds
+function local(pose, x, y) { return { x: (x - pose.originX) / pose.art.scale, y: (y - pose.originY) / pose.art.scale } }
 function headContains(pose, x, y) {
-    var p = local(pose, x, y), m = pose.plate.matrix, det = m[0]*m[3]-m[1]*m[2]
+    var headBounds = pose.art.headBounds, p = local(pose, x, y), m = pose.plate.matrix, det = m[0]*m[3]-m[1]*m[2]
     var dx = p.x-m[4], dy = p.y-m[5]
     var px = (m[3]*dx-m[2]*dy)/det, py = (m[0]*dy-m[1]*dx)/det
     return px >= headBounds.left && px <= headBounds.left+headBounds.width && py >= headBounds.top && py <= headBounds.bottom
@@ -50,12 +48,11 @@ function headContains(pose, x, y) {
 
 // The painted ribbons hang from the same transformed collar as the shoulders.
 // Compose local lag after the body transform; their root never separates when leaning.
-function clothMatrix(pose, name) {
-    var axis = Art.axes[name], movement = pose.parts[name], m = pose.plate.matrix
+function clothMatrix(pose, name, parentMatrix) {
+    var axis = pose.art.axes[name], movement = pose.parts[name], m = parentMatrix || pose.plate.matrix
     var angle = movement[0] + movement[1] * .009 * Math.sin(movement[2])
     var c = Math.cos(angle), s = Math.sin(angle)
     var a = m[0]*c + m[2]*s, b = m[1]*c + m[3]*s
     var u = m[2]*c - m[0]*s, v = m[3]*c - m[1]*s
-    var root = point(pose, axis[0], axis[1])
-    return [a,b,u,v, root.x-a*axis[0]-u*axis[1], root.y-b*axis[0]-v*axis[1]]
+    return [a,b,u,v, m[4]+(m[0]-a)*axis[0]+(m[2]-u)*axis[1], m[5]+(m[1]-b)*axis[0]+(m[3]-v)*axis[1]]
 }

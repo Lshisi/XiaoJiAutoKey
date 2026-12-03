@@ -14,7 +14,7 @@ Item {
                              0, 0, 1, 0, 0, 0, 0, 1)
     }
     Accessible.ignored: true
-    ChunyangLayer { id: ink; part: "eyesOpen" }
+    ChunyangLayer { id: ink; art: root.pose.art; part: "eyesOpen" }
     ShaderEffectSource {
         id: pigment
         sourceItem: ink
@@ -38,6 +38,7 @@ Item {
     }
     ChunyangLayer {
         id: closed
+        art: root.pose.art
         part: "eyesClosed"
         x: bounds[0]; y: bounds[1]
         opacity: 1 - Rig.smooth(.04, .22, root.pose.eyeOpen)

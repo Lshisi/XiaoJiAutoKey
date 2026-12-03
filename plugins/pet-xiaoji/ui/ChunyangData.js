@@ -13,3 +13,4 @@ var cheeks = [[113, 174], [235, 174]]
 var reach = 118
 var weapon = {"mount": [280, 158], "angle": 2.059488517353309, "scale": 0.79, "seat": 22, "length": 227, "loop": [-106.46, 3.094], "cordLength": 24, "silkJoints": [41, 40], "cordColor": "#7593a3", "cordWidth": 1.55, "reflection": "M51 -5.6L80 -5.7L100 -4.5L74 -4.7ZM157 -5.3L194 -6.1L207 -3.9L193 -4.8Z"}
 var rects = {"eyesClosed": [117, 157, 115, 6], "body": [60, 1, 243, 361], "collar": [70, 174, 221, 73], "ribbon": [224, 222, 135, 102], "tassel": [190, 243, 35, 57], "eyesOpen": [119, 144, 111, 28], "sword": [-112, -22, 342, 44], "scabbard": [-9, -21, 235, 42], "swordKnot": [-5, -2, 11, 20]}
+var rig = { id: 'chunyang', profile, origin, scale, crownBounds, headBounds, axes, eyeCenters, mouth, cheeks, reach, weapon, rects }

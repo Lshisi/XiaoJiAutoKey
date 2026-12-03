@@ -1,12 +1,11 @@
 import QtQuick
-import "ChunyangData.js" as Art
 
 Item {
     id: root
     required property var pose
     required property string part
-    readonly property var rect: Art.rects[root.part]
-    readonly property var m: root.part === "ribbon" || root.part === "tassel" ? root.pose.cloth[root.part] : root.pose.plate.matrix
+    readonly property var rect: root.pose.art.rects[root.part]
+    readonly property var m: root.pose.cloth[root.part] || root.pose.plate.matrix
     readonly property bool ready: paint.status === Image.Ready
     readonly property bool failed: paint.status === Image.Error
     transform: Matrix4x4 {
@@ -17,6 +16,7 @@ Item {
 
     ChunyangLayer {
         id: paint
+        art: root.pose.art
         part: root.part
         x: root.rect[0]; y: root.rect[1]
     }

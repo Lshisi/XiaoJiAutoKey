@@ -21,14 +21,14 @@ function keyForCode(code) {
     return keysById.get(specialKeys[code])
 }
 
-const root = document.getElementById('chunyang-keyboard-playground')
+const root = document.getElementById(character.id + '-keyboard-playground')
 const stage = root.querySelector('.pet-stage')
 const scene = stage.querySelector('.pet-scene')
 const status = root.querySelector('[data-status]')
-const demoButton = root.querySelector('[data-sword-demo]')
+const demoButton = root.querySelector('[data-demo]')
 
 function mount() {
-    const sizeInput = root.querySelector('#chunyang-pet-width')
+    const sizeInput = root.querySelector('[data-size]')
     const dimensions = root.querySelector('[data-dimensions]')
     function resize(width) {
         sizeInput.value = width
@@ -48,8 +48,8 @@ function mount() {
     sizeInput.addEventListener('change', () => {
         window.openai?.setWidgetState?.({ modelContent: { width: sizeInput.valueAsNumber } })?.catch(() => {})
     })
-    const draw = createRenderer(scene)
-    let simulation = new Motion.Simulation()
+    const draw = createRenderer(scene, character, colors)
+    let simulation = new Motion.Simulation(character)
     const ambient = new Ambient.Sequence(0)
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     const motionChoice = root.querySelector('[data-motion-choice]')
@@ -73,7 +73,7 @@ function mount() {
         previousTime = time
         if (still) return
         if (!demo && motionEnabled() && simulation.action === 'idle' && !held.size && !simulation.usingMouse()) {
-            const gesture = ambient.take(simulation.time * 1000)
+            const gesture = ambient.take(simulation.time * 1000, character.id)
             if (gesture) simulation.select(gesture, ++serial)
         }
         pose = demo ? demo.advance(Math.min(.05, dt)) : simulation.step(dt, gazeX, gazeY, motionEnabled())
@@ -87,7 +87,7 @@ function mount() {
     }
     function send(hit = null, wheel = false) {
         ambient.reset(simulation.time * 1000)
-        if (Ambient.actions.includes(simulation.action)) simulation.select('idle', ++serial)
+        if (Ambient.qixiuActions.includes(simulation.action)) simulation.select('idle', ++serial)
         const records = new Map()
         for (const code of held.values()) records.set(code, { code, mouse: code <= 4,
             physicalDown: true, physicalHits: code === hit ? 1 : 0, outputDown: false, outputHits: 0 })
@@ -196,10 +196,13 @@ function mount() {
         stage.focus({ preventScroll: true }); activate()
         if (!active) return
         held.clear(); pointerMoved = false; cursor = null; previousTime = null
-        simulation = new Motion.Simulation()
-        demo = swordExample(Board, simulation); still = !motionEnabled()
-        pose = demo.advance(still ? 1.15 : 0); draw(pose)
-        status.textContent = still ? '飞剑挥出剑气 · 减弱动画静帧' : '仙灵挥剑，剑气飞向回车、左 Ctrl 和小键盘回车'
+        simulation = new Motion.Simulation(character)
+        const qixiu = character.id === 'qixiu'
+        demo = qixiu ? qixiuExample(Board, simulation) : swordExample(Board, simulation)
+        still = !motionEnabled()
+        pose = demo.advance(still ? (qixiu ? .45 : 1.15) : 0); draw(pose)
+        status.textContent = qixiu ? (still ? '双翼按键 · 减弱动画静帧' : '双翼落键，左翼按鼠标、右翼敲键，然后挥翼踏步')
+            : (still ? '飞剑挥出剑气 · 减弱动画静帧' : '仙灵挥剑，剑气飞向回车、左 Ctrl 和小键盘回车')
         schedule()
     })
     window.addEventListener('blur', stop)

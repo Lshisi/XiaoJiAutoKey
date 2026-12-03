@@ -80,7 +80,7 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
         {"source", tr("本地")}, {"enabled", true}, {"hasPage", true}, {"hasDriver", false}, {"reviewed", false},
         {"permissions", QStringList{"ui.page", "engine.read", "settings.own"}}});
     if (enabled) previewPlugins_.append(QVariantMap{{"id", "xiaoji.pet.xiaoji"}, {"name", tr("小叽 · 江湖桌宠")},
-        {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("纯阳小叽随键盘与鼠标活动互动，连续敲击并跟随连发、循环的实际输出。")},
+        {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("纯阳与七秀小叽随键鼠活动互动，可在桌宠设置中切换角色。")},
         {"source", tr("官方")}, {"official", true}, {"enabled", true}, {"hasPage", true}, {"hasDriver", false}, {"hasBackground", true}, {"hasWindow", true},
         {"backgroundEnabled", false}, {"permissions", QStringList{"ui.page", "ui.window", "runtime.background", "messaging.own", "settings.own", "engine.read", "input.observe"}}});
     if (enabled) previewPlugins_.append(QVariantMap{{"id", "example.broken-page"}, {"name", tr("异常插件（示例）")},

@@ -1,5 +1,7 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import "ChunyangData.js" as Art
+import "QixiuData.js" as Qixiu
 import "PetMotion.js" as Motion
 import "PetSize.js" as Size
 
@@ -13,6 +15,7 @@ Item {
     property string statusText: ""
     property string mode: "idle"
     property bool motionEnabled: true
+    property string characterId: "chunyang"
     property var simulation: new Motion.Simulation()
     property var pose: root.simulation.step(0, 0, 0, root.motionEnabled)
     property bool completed: false
@@ -26,8 +29,12 @@ Item {
     readonly property bool privacy: root.pose.privacy
     property bool physicalInput: true
     property bool outputInput: true
-    readonly property bool failed: back.failed || front.failed || keyboard.failed || sword.failed || sheath.failed
-    readonly property bool ready: back.ready && front.ready && keyboard.ready && sword.ready && sheath.ready
+    readonly property ChunyangSword bladePaint: sword.status === Loader.Ready ? sword.item as ChunyangSword : null
+    readonly property ChunyangScabbard sheathPaint: sheath.status === Loader.Ready ? sheath.item as ChunyangScabbard : null
+    readonly property bool failed: back.failed || front.failed || keyboard.failed || sword.status === Loader.Error || sheath.status === Loader.Error
+        || (root.bladePaint !== null && root.bladePaint.failed) || (root.sheathPaint !== null && root.sheathPaint.failed)
+    readonly property bool ready: back.ready && front.ready && keyboard.ready && (!root.pose.sword
+        || (root.bladePaint !== null && root.sheathPaint !== null && root.bladePaint.ready && root.sheathPaint.ready))
     signal animationFinished(string action, int interactionId)
     signal activityDetected()
     implicitWidth: Size.defaultWidth
@@ -75,6 +82,8 @@ Item {
     function select() {
         root.simulation.select(root.action, root.interactionId)
         root.completed = false
+        if (!root.motionEnabled && root.ready)
+            root.pose = root.simulation.step(0, root.gazeX, root.gazeY, false)
         if (reducedHold.running) reducedHold.restart()
         root.updatePacing()
     }
@@ -85,14 +94,18 @@ Item {
     }
     onActionChanged: if (root.initialized) Qt.callLater(root.select)
     onInteractionIdChanged: if (root.initialized) Qt.callLater(root.select)
+    function resetPose() {
+        root.staticInput = ""
+        root.simulation = new Motion.Simulation(root.characterId === "qixiu" ? Qixiu.rig : Art.rig)
+        root.select()
+        root.pose = root.simulation.step(0, 0, 0, root.motionEnabled)
+        root.consume(false)
+    }
+    onCharacterIdChanged: if (root.initialized) root.resetPose()
     onActiveChanged: {
         if (!root.initialized) return
-        if (!root.active) {
-            root.staticInput = ""
-            root.simulation = new Motion.Simulation()
-            root.select()
-            root.pose = root.simulation.step(0, 0, 0, root.motionEnabled)
-        } else root.consume(false)
+        if (!root.active) root.resetPose()
+        else root.consume(false)
     }
     function replaceInputSources() { root.simulation.clearInput(); root.consume(false) }
     onPhysicalInputChanged: if (root.initialized) root.replaceInputSources()
@@ -100,7 +113,7 @@ Item {
     onMotionEnabledChanged: if (root.initialized) root.consume(false)
     onInputActivityChanged: if (root.initialized && root.active) root.consume(true)
     onReadyChanged: if (root.initialized) root.consume(false)
-    Component.onCompleted: { root.initialized = true; root.select(); root.consume(false) }
+    Component.onCompleted: { root.initialized = true; root.resetPose() }
     Item {
         id: stage
         x: root.sceneX
@@ -123,8 +136,20 @@ Item {
                 Accessible.ignored: true
             }
         }
-        ChunyangScabbard { id: sheath; weapon: root.pose.sword; accent: root.theme.primaryFill; z: -2 }
-        ChunyangSword { id: sword; pose: root.pose; theme: root.theme }
+        Loader {
+            id: sheath
+            anchors.fill: parent
+            active: !!root.pose.sword
+            z: -2
+            sourceComponent: Component { ChunyangScabbard { weapon: root.pose.sword; accent: root.theme.primaryFill } }
+        }
+        Loader {
+            id: sword
+            anchors.fill: parent
+            active: !!root.pose.sword
+            z: root.pose.sword && root.pose.sword.front ? 2 : -1
+            sourceComponent: Component { ChunyangSword { pose: root.pose; theme: root.theme } }
+        }
         ChunyangBack { id: back; pose: root.pose }
         PetKeyboard {
             id: keyboard

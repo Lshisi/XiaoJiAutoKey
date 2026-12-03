@@ -37,7 +37,7 @@ var hatchPath = 'M-5 1l2 -3m3 3l2 -3'
 
 function aperture(art, opening) {
     var rect = art.rects.eyesOpen, path = ''
-    for (var i = 0; i < art.eyeCenters.length; ++i) {
+    for (var i = 0; i < (art.openEyeCount || art.eyeCenters.length); ++i) {
         var eye = art.eyeCenters[i], x = eye[0] - rect[0], y = eye[1] - rect[1]
         var seam = y + 2, top = seam - 22 * opening, bottom = seam + 16 * opening
         path += 'M'+(x-20)+' '+top+'Q'+x+' '+(top-2*opening)+' '+(x+20)+' '+top

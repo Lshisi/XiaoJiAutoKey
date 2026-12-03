@@ -15,7 +15,8 @@ function library(alias, name, exports) {
 }
 
 const modules = [
-    library('Art', 'ChunyangData', 'profile, origin, scale, scene, crownBounds, headBounds, axes, eyeCenters, mouth, cheeks, reach, weapon, rects'),
+    library('Art', 'ChunyangData', 'rig, scene, weapon, rects'),
+    library('Qixiu', 'QixiuData', 'rig'),
     library('Size', 'PetSize', 'minWidth, maxWidth, defaultWidth, heightFor'),
     library('Board', 'KeyboardLayout', 'keys, byCode, center, handSide, contact, deck, bodyCutoff, deskSlope, rearY, mouse, mouseButton, trapezoid'),
     library('Artwork', 'KeyboardArtwork', 'keyboard, keyColors, palette'),
@@ -25,28 +26,43 @@ const modules = [
     library('Feedback', 'KeyBubbles', 'Bubbles, limit, clickLimit, held'),
     library('Desk', 'DeskReach', 'mouseWindow, tapWindow, repeatBeat, mouseShift, typingShift, bias, typingPoint, stroke, Hand, paint'),
     library('Face', 'PetExpression', 'Expression, tintPath, hatchPath, yawnPath, aperture'),
-    library('Ambient', 'PetAmbient', 'Sequence, actions'),
+    library('Ambient', 'PetAmbient', 'Sequence, qixiuActions'),
     library('Motion', 'PetMotion', 'Simulation')
 ]
 const shared = modules.join('\n')
-const { Art, Size, Board, Artwork, Rig, Desk, Fx, Face, Feedback, Motion } = vm.runInNewContext(`${shared}\n;({Art, Size, Board, Artwork, Rig, Desk, Fx, Face, Feedback, Motion})`)
-const scene = sceneMarkup(Art, Board, Artwork, Rig, Desk, Face, paintSources(plugin, Art), new Motion.Simulation().step(0, 0, 0, false), Fx, Feedback.limit + Feedback.clickLimit)
+const { Art, Qixiu, Size, Board, Artwork, Rig, Desk, Fx, Face, Feedback, Motion } = vm.runInNewContext(`${shared}\n;({Art, Qixiu, Size, Board, Artwork, Rig, Desk, Fx, Face, Feedback, Motion})`)
 const license = read(path.join(plugin, 'third_party/kurocat/LICENSE')).trim()
-const code = [`/* ${license} */`, shared,
+const render = [
     read(path.join(here, 'pose-svg.mjs')).replace(/^export /gm, ''),
     read(path.join(here, 'sword-demo.mjs')).replace(/^export /gm, ''),
     read(path.join(here, 'render.js')), read(path.join(here, 'input.js'))].join('\n')
-const stage = read(path.join(here, 'stage.html'))
-    .replaceAll('{{width}}', Size.defaultWidth).replaceAll('{{height}}', Size.heightFor(Size.defaultWidth))
-    .replace('{{min}}', Size.minWidth).replace('{{max}}', Size.maxWidth).replace('{{maxHeight}}', Size.heightFor(Size.maxWidth))
-    .replace('<!-- PET_SCENE -->', () => scene)
-const fragment = `${stage}\n<script>\n(() => {\n'use strict'\n${code.replace(/<\/script/gi, '<\\/script')}\n})()\n</script>\n`
-const page = `<!doctype html>
+const stage = read(path.join(here, 'stage.html')).replaceAll('{{width}}', Size.defaultWidth)
+    .replaceAll('{{height}}', Size.heightFor(Size.defaultWidth)).replace('{{min}}', Size.minWidth)
+    .replace('{{max}}', Size.maxWidth).replace('{{maxHeight}}', Size.heightFor(Size.maxWidth))
+
+function writePlayground(art, name, palette, demo, hint, file, otherFile, otherName) {
+    const colors = Artwork.palette(...palette)
+    const paint = { ...art, scene: Art.scene }
+    const pose = new Motion.Simulation(art).step(0, 0, 0, false)
+    const scene = sceneMarkup(paint, Board, Artwork, Rig, Desk, Face, paintSources(plugin, art), pose, Fx, Feedback.limit + Feedback.clickLimit, colors)
+    const markup = stage.replaceAll('chunyang-', art.id + '-').replaceAll('{{name}}', name)
+        .replace('{{hint}}', hint).replace('{{demo}}', demo).replace('<!-- PET_SCENE -->', () => scene)
+    const model = art.id === 'qixiu' ? 'Qixiu.rig' : 'Art.rig'
+    const code = `/* ${license} */\n${shared}\nconst character = ${model}\nconst colors = Artwork.palette(...${JSON.stringify(palette)})\n${render}`
+    const fragment = `${markup}\n<script>\n(() => {\n'use strict'\n${code.replace(/<\/script/gi, '<\\/script')}\n})()\n</script>\n`
+    const page = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark"><title>纯阳键盘试玩 · 小叽</title>
+<meta name="color-scheme" content="light dark"><title>${name}键盘试玩 · 小叽</title>
 <style>:root{color-scheme:light dark;--foreground:#24424c;--muted-foreground:#4f676d;--ring:#3b7b8c;background:#f4f1e9}
 @media(prefers-color-scheme:dark){:root{--foreground:#e3eeee;--muted-foreground:#b6c9ca;--ring:#8ac3d0;background:#242c35}}
-*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;padding:1.25rem}main{width:min(100%,640px)}.text-small{font-size:.875rem}</style>
-</head><body><main>${fragment}</main></body></html>\n`
-fs.writeFileSync(path.join(here, 'index.html'), page)
-if (process.argv[2]) fs.writeFileSync(process.argv[2], fragment)
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:1.25rem}main{width:min(100%,640px)}.text-small{font-size:.875rem}nav{text-align:center;margin-top:1rem}nav a{color:var(--ring)}</style>
+</head><body><main>${fragment}</main><nav><a href="${otherFile}">切换到${otherName}</a></nav></body></html>\n`
+    fs.writeFileSync(path.join(here, file), page)
+    return fragment
+}
+
+const chunyang = writePlayground(Art.rig, '纯阳', ['#3b7b8c','#306472','#ffffff'], '演示飞剑 · 仙灵',
+    '静看一会儿，纯阳会眨眼、张望或抖羽。交替敲 <kbd>F</kbd> 和 <kbd>↑</kbd> 看双翼，按住这两键再敲 <kbd>回车</kbd> 看飞剑。浏览器缩放设为 100% 可对照桌宠大小。', 'index.html','qixiu.html','七秀')
+writePlayground(Qixiu.rig, '七秀', ['#af6a95','#8f567a','#ffffff'], '演示双翼敲键与绸舞',
+    '点击画面中的键帽，或交替按 <kbd>F</kbd> 和 <kbd>↑</kbd> 看两只翼落键。移动鼠标后按 <kbd>F</kbd>，左翼搭鼠标，右翼接键。点击头顶可以摸头。', 'qixiu.html','index.html','纯阳')
+if (process.argv[2]) fs.writeFileSync(process.argv[2], chunyang)

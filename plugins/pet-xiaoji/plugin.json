@@ -6,7 +6,7 @@
   "apiVersion": 1,
   "minHostVersion": "1.1.9",
   "author": "小叽官方",
-  "description": "纯阳小叽陪你敲键、侧身用鼠标，双手忙碌时飞剑会挥出剑气。支持摸头、拖动和休息，键盘跟随当前门派配色。",
+  "description": "可选纯阳和七秀小叽，随键盘和鼠标互动。纯阳以仙灵飞剑接键，七秀闲时挥翼踏步、轻摆粉带。支持摸头、拖动和休息。",
   "platforms": [
     "windows-x64"
   ],
@@ -52,6 +52,7 @@
   "resources": [
     "ui",
     "skins/chunyang/hd",
+    "skins/qixiu/hd",
     "skins/keyboard",
     "third_party/kurocat"
   ]

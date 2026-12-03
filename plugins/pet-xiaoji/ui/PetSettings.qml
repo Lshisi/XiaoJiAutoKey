@@ -9,7 +9,13 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         QuietLabel { text: qsTr("当前角色"); Layout.fillWidth: true }
-        QuietLabel { text: qsTr("纯阳小叽") }
+        QuietCombo {
+            Layout.preferredWidth: 140
+            model: [qsTr("纯阳小叽"), qsTr("七秀小叽")]
+            currentIndex: root.pluginApi.settings.character === "qixiu" ? 1 : 0
+            Accessible.name: qsTr("当前角色")
+            onActivated: index => root.pluginApi.saveSetting("character", index === 1 ? "qixiu" : "chunyang")
+        }
     }
     RowLayout {
         Layout.fillWidth: true

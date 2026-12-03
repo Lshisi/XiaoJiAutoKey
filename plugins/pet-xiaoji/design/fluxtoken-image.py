@@ -15,15 +15,20 @@ API = 'https://api.fluxtoken.ai/v1/images'
 def request(key, endpoint, payload=None):
     result = subprocess.run(
         ['curl', '-q', '--silent', '--show-error', '--max-time', '120', '--header', '@-',
-         *(['--json', json.dumps(payload, ensure_ascii=False)] if payload is not None else []),
+         *(['--json', json.dumps(payload)] if payload is not None else []),
          '--write-out', '\n%{http_code}', API + endpoint],
-        input='Authorization: Bearer ' + key + '\n', text=True, capture_output=True)
+        input=f'Authorization: Bearer {key}\n'.encode('utf-8'), capture_output=True)
     if result.returncode:
         raise SystemExit(f'请求中断（curl {result.returncode}）。已收到任务号时，请用同一任务号继续查询。')
-    body, _, status = result.stdout.rpartition('\n')
+    body, _, code = result.stdout.rpartition(b'\n')
+    status = code.decode('ascii')
     if not status.startswith('2'):
-        raise SystemExit(f'FluxToken HTTP {status}\n{body[:800].replace(key, "***")}')
-    return json.loads(body)
+        detail = body.decode('utf-8-sig', errors='replace').replace(key, '***')
+        raise SystemExit(f'FluxToken HTTP {status}\n{detail[:800]}')
+    try:
+        return json.loads(body)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise SystemExit(f'FluxToken HTTP {status}，响应正文无法解析为 JSON。') from None
 
 
 def upload_reference(key, image):
@@ -32,7 +37,7 @@ def upload_reference(key, image):
     upload = subprocess.run(
         ['curl', '-q', '--silent', '--show-error', '--fail', '--max-time', '120', '--proto', '=https',
          '--header', 'Content-Type: image/png', '--upload-file', str(image), '--config', '-'],
-        input='url = ' + json.dumps(slot['upload_url']) + '\n', text=True, capture_output=True)
+        input=('url = ' + json.dumps(slot['upload_url']) + '\n').encode('utf-8'), capture_output=True)
     if upload.returncode:
         raise SystemExit(f'参考图 {image.name} 上传失败（curl {upload.returncode}）。')
     return {'image_url': slot['image_url']}

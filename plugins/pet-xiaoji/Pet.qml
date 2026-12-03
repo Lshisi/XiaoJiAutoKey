@@ -1,6 +1,5 @@
 import QtQuick
 import "ui" as Pet
-import "ui/ChunyangData.js" as Art
 import "ui/PetRig.js" as Rig
 import "ui/PetSize.js" as Size
 
@@ -25,6 +24,7 @@ Item {
         id: petScene
         anchors.fill: parent
         theme: root.pluginApi.theme
+        characterId: root.pluginApi.settings.character === "qixiu" ? "qixiu" : "chunyang"
         inputActivity: root.pluginApi.inputActivity
         physicalInput: root.pluginApi.settings.observeTyping !== false
         outputInput: root.pluginApi.settings.linkRunning !== false
@@ -39,19 +39,20 @@ Item {
     }
     Item {
         id: headArea
-        readonly property real artScale: Art.scale * petScene.sceneScale
-        readonly property var corner: Rig.scene(petScene.pose, Rig.headBounds.left, Rig.headBounds.top)
+        readonly property var bounds: petScene.pose.art.headBounds
+        readonly property real artScale: petScene.pose.art.scale * petScene.sceneScale
+        readonly property var corner: Rig.scene(petScene.pose, headArea.bounds.left, headArea.bounds.top)
         readonly property var plate: petScene.pose.plate.matrix
         x: petScene.sceneX + headArea.corner.x * petScene.sceneScale
         y: petScene.sceneY + headArea.corner.y * petScene.sceneScale
-        width: Rig.headBounds.width * artScale
-        height: (Rig.headBounds.bottom - Rig.headBounds.top) * artScale
+        width: headArea.bounds.width * artScale
+        height: (headArea.bounds.bottom - headArea.bounds.top) * artScale
         transform: Matrix4x4 {
             matrix: Qt.matrix4x4(headArea.plate[0], headArea.plate[2], 0, 0, headArea.plate[1], headArea.plate[3], 0, 0,
                                  0, 0, 1, 0, 0, 0, 0, 1)
         }
         Accessible.role: Accessible.Button
-        Accessible.name: qsTr("纯阳小叽，点击摸头，拖动移动")
+        Accessible.name: petScene.characterId === "qixiu" ? qsTr("七秀小叽，点击摸头，拖动移动") : qsTr("纯阳小叽，点击摸头，拖动移动")
         Accessible.description: petSession.statusText
         DragHandler {
             id: move

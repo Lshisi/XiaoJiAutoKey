@@ -1,4 +1,4 @@
-function createRenderer(svg) {
+function createRenderer(svg, Art, colors) {
     const get = name => svg.querySelector(`[data-${name}]`)
     const list = name => Array.from(svg.querySelectorAll(`[data-${name}]`))
     const actors = list('actor'), ribbons = list('cloth'), mouth = get('yawn')
@@ -16,7 +16,6 @@ function createRenderer(svg) {
     const mouseLeft = get('mouse-left'), mouseRight = get('mouse-right'), wheel = get('wheel')
     const bubbles = list('bubble')
     const cheeks = list('cheek')
-    const colors = Artwork.palette('#3b7b8c', '#306472', '#ffffff')
     const show = (node, visible) => node.setAttribute('display', visible ? 'inline' : 'none')
     function eyes(pose) {
         show(eyeballs, pose.eyeOpen > .02)
@@ -88,7 +87,9 @@ function createRenderer(svg) {
         }
         show(mouth, pose.yawn > .025)
         if (pose.yawn > .025) mouth.setAttribute('d', Face.yawnPath(pose.yawn))
-        eyes(pose); blade(pose.sword); floating(pose.bubbles)
+        eyes(pose)
+        if (pose.sword) blade(pose.sword)
+        floating(pose.bubbles)
         mouse.setAttribute('transform', `translate(${pose.mouseX} ${pose.mouseY}) rotate(${Board.mouse.rotation * 180 / Math.PI})`)
         board.setAttribute('transform', `translate(${Board.deck.centerX} ${Board.deck.centerY + pose.keyboardBounce}) rotate(${Board.deck.tilt})`)
         for (let i = 0; i < caps.length; ++i) {
@@ -104,6 +105,6 @@ function createRenderer(svg) {
             cap.face.setAttribute('transform', `translate(0 ${depth * 2})`)
         }
         mouseLeft.setAttribute('opacity', pose.mouseLeft); mouseRight.setAttribute('opacity', pose.mouseRight)
-        wheel.setAttribute('fill', Math.max(pose.wheel, pose.mouseMiddle) > .12 ? '#3b7b8c' : '#6b6f78')
+        wheel.setAttribute('fill', Math.max(pose.wheel, pose.mouseMiddle) > .12 ? colors.accentTop : '#6b6f78')
     }
 }

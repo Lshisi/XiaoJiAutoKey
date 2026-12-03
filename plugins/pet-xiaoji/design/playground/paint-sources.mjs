@@ -3,7 +3,7 @@ import path from 'node:path'
 
 // Embed the exact smooth PNG and SVG layers used by Qt, in their drawing coordinates.
 export function paintSources(plugin, Art) {
-    const dir = path.join(plugin, 'skins/chunyang/hd')
+    const dir = path.join(plugin, 'skins', Art.id || 'chunyang', 'hd')
     const vectors = new Set(['sword', 'scabbard', 'swordKnot'])
     const sources = {}
     for (const [name, [x, y, w, h]] of Object.entries(Art.rects)) {

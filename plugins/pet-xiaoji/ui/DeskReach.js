@@ -1,6 +1,5 @@
 .pragma library
 .import "KeyboardLayout.js" as Board
-.import "ChunyangData.js" as Art
 .import "PetRig.js" as Rig
 
 // BigFish's 108-key layout: the body travels to the mouse, each hand works
@@ -35,10 +34,10 @@ function stroke(age, held, motion, automatic) {
         pressure: Math.max(pressure, held ? .46 * Rig.smooth(.085, .14, age) : 0) }
 }
 
-function Hand(part, side) {
+function Hand(part, side, axis) {
     this.part = part
     this.side = side
-    this.axis = Art.axes[part]
+    this.axis = axis
     this.held = null
     this.lastPoint = null
     this.hitAt = -10
@@ -57,10 +56,10 @@ function n(value) { return Math.round(value * 20) / 20 }
 Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, engaged, dt, motion) {
     var root = Rig.local(pose, shoulder.x, shoulder.y)
     var follow = motion ? 1 - Math.exp(-26 * dt) : 1
-    this.dx += ((target.x - shoulder.x) / Art.scale - this.dx) * follow
-    this.dy += ((target.y - shoulder.y - lift) / Art.scale - this.dy) * follow
+    this.dx += ((target.x - shoulder.x) / pose.art.scale - this.dx) * follow
+    this.dy += ((target.y - shoulder.y - lift) / pose.art.scale - this.dy) * follow
     this.pressure += (pressure - this.pressure) * (motion ? 1 - Math.exp(-44 * dt) : 1)
-    this.limit += ((engaged ? Art.reach : this.restSpan) - this.limit) * follow
+    this.limit += ((engaged ? pose.art.reach : this.restSpan) - this.limit) * follow
     var angle = Math.atan2(-this.dx, this.dy), span = Math.round(Rig.clamp(Math.hypot(this.dx, this.dy), 34, this.limit) * 4) / 4
     var press = Math.round(this.pressure * 28) / 28
     var fold = Math.round((1 - Rig.smooth(this.restSpan + 4, this.restSpan + 28, span)) * 24) / 24

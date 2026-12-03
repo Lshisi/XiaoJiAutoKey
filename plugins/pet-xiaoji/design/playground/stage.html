@@ -12,18 +12,18 @@
     #chunyang-keyboard-playground .pet-hint { color: var(--muted-foreground, inherit); }
     #chunyang-keyboard-playground kbd { font: inherit; white-space: nowrap; font-weight: 500; }
   </style>
-  <h2 id="chunyang-play-title">纯阳键盘试玩</h2>
+  <h2 id="chunyang-play-title">{{name}}键盘试玩</h2>
   <div class="pet-desk" style="--desk-height: {{maxHeight}}px">
-    <button type="button" class="pet-stage cursor-interaction" style="--pet-width: {{width}}px" aria-label="纯阳敲键试玩区，按 Tab 可离开" aria-describedby="chunyang-play-hint" disabled>
+    <button type="button" class="pet-stage cursor-interaction" style="--pet-width: {{width}}px" aria-label="{{name}}敲键试玩区，按 Tab 可离开" aria-describedby="chunyang-play-hint" disabled>
       <!-- PET_SCENE -->
     </button>
   </div>
   <label class="form-label pet-size" for="chunyang-pet-width">
     <span>桌宠大小 · <output for="chunyang-pet-width" data-dimensions>{{width}} × {{height}} px</output></span>
-    <input class="form-range" id="chunyang-pet-width" type="range" min="{{min}}" max="{{max}}" value="{{width}}" step="1" aria-label="桌宠宽度（逻辑像素）">
+    <input class="form-range" id="chunyang-pet-width" data-size type="range" min="{{min}}" max="{{max}}" value="{{width}}" step="1" aria-label="桌宠宽度（逻辑像素）">
   </label>
   <p role="status" aria-live="polite" data-status>请在浏览器中打开此页以启用互动</p>
   <label data-motion-choice hidden><input type="checkbox"> 播放动作</label>
-  <button type="button" class="btn" data-sword-demo disabled>演示飞剑 · 仙灵</button>
-  <p id="chunyang-play-hint" class="pet-hint text-small">静看一会儿，纯阳会眨眼、张望或抖羽。交替敲 <kbd>F</kbd> 和 <kbd>↑</kbd> 看双翼，按住这两键再敲 <kbd>回车</kbd> 看飞剑。浏览器缩放设为 100% 可对照桌宠大小。</p>
+  <button type="button" class="btn" data-demo disabled>{{demo}}</button>
+  <p id="chunyang-play-hint" class="pet-hint text-small">{{hint}}</p>
 </section>

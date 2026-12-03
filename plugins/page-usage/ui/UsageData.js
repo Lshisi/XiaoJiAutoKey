@@ -23,6 +23,17 @@ function validDocument(data) {
             Number.isSafeInteger(data.dailyUsageMs[key] + (data.legacyDailyUsageMs[key] || 0)))
 }
 
+function emptyDocument() {
+    return {schemaVersion: 1, legacyImportVersion: 1, legacyDailyUsageMs: {}, dailyUsageMs: {}}
+}
+
+// A missing file is a fresh start; only an existing file can be invalid.
+function documentFrom(result) {
+    if (!result.ok) return null
+    if (!result.exists) return emptyDocument()
+    return validDocument(result.data) ? result.data : null
+}
+
 function combinedDays(data) {
     const days = Object.assign({}, data.legacyDailyUsageMs || {})
     Object.keys(data.dailyUsageMs || {}).forEach(key => days[key] = (days[key] || 0) + data.dailyUsageMs[key])

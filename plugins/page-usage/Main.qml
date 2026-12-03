@@ -22,11 +22,12 @@ Item {
 
     function load() {
         const result = pluginApi.readData("usage")
-        if (!result.ok || !result.exists || !UsageData.validDocument(result.data)) {
+        const data = UsageData.documentFrom(result)
+        if (!data) {
             loadError = result.error || qsTr("统计文件格式无效，已保留原文件，请备份后检查。")
             return
         }
-        document = result.data
+        document = data
         loadError = ""
         if (backgroundRunning && !pendingRequest.length) pendingRequest = pluginApi.request("snapshot")
     }

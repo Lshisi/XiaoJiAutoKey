@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Request one FluxToken concept or reference edit and download its original PNG."""
+import argparse
+import getpass
+import json
+import subprocess
+import time
+from pathlib import Path
+from urllib.parse import quote
+
+MODEL = 'gpt-image-2.6-sunburst'
+API = 'https://api.fluxtoken.ai/v1/images'
+
+
+def request(key, endpoint, payload=None):
+    result = subprocess.run(
+        ['curl', '-q', '--silent', '--show-error', '--max-time', '120', '--header', '@-',
+         *(['--json', json.dumps(payload, ensure_ascii=False)] if payload is not None else []),
+         '--write-out', '\n%{http_code}', API + endpoint],
+        input='Authorization: Bearer ' + key + '\n', text=True, capture_output=True)
+    if result.returncode:
+        raise SystemExit(f'请求中断（curl {result.returncode}）。已收到任务号时，请用同一任务号继续查询。')
+    body, _, status = result.stdout.rpartition('\n')
+    if not status.startswith('2'):
+        raise SystemExit(f'FluxToken HTTP {status}\n{body[:800].replace(key, "***")}')
+    return json.loads(body)
+
+
+def upload_reference(key, image):
+    slot = request(key, '/upload-url', {'content_type': 'image/png', 'size': image.stat().st_size})
+    # The signed storage URL accepts just the image bytes, without the FluxToken key.
+    upload = subprocess.run(
+        ['curl', '-q', '--silent', '--show-error', '--fail', '--max-time', '120', '--proto', '=https',
+         '--header', 'Content-Type: image/png', '--upload-file', str(image), '--config', '-'],
+        input='url = ' + json.dumps(slot['upload_url']) + '\n', text=True, capture_output=True)
+    if upload.returncode:
+        raise SystemExit(f'参考图 {image.name} 上传失败（curl {upload.returncode}）。')
+    return {'image_url': slot['image_url']}
+
+
+def main():
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument('--brief', type=Path, required=True)
+    args.add_argument('--name', required=True)
+    args.add_argument('--image', type=Path, action='append', default=[])
+    args.add_argument('task', nargs='?', help='仅查询已提交的任务，不再次生成')
+    options = args.parse_args()
+    key = getpass.getpass('FluxToken API Key（输入时隐藏）：').strip()
+    if not key:
+        raise SystemExit('需要 FluxToken API Key。')
+    task = options.task
+    if not task:
+        fields = dict(model=MODEL, n=1, size='1024x1024', output_format='png', background='transparent',
+                      prompt=options.brief.read_text(encoding='utf-8'))
+        if options.image:
+            fields['images'] = [upload_reference(key, image) for image in options.image]
+            job = request(key, '/edits/async', payload=fields)
+        else:
+            job = request(key, '/generations/async', payload=fields)
+        task = job['task_id']
+    print(f'FluxToken 任务号 {task}。中断后可将任务号作为脚本参数继续。', flush=True)
+    while True:
+        job = request(key, '/tasks/' + quote(task, safe=''))
+        if job['status'] == 'completed':
+            break
+        if job['status'] != 'processing':
+            raise SystemExit(f'{job["status"]}（任务 {task}）\n{str(job.get("error", ""))[:800].replace(key, "***")}')
+        time.sleep(3)
+    url = job.get('image_url') or job['result']['data'][0]['url']
+    output = Path.home() / 'Downloads' / (options.name + '-' + quote(task, safe='') + '.png')
+    # The result is served from storage, which never receives the API key.
+    subprocess.run(['curl', '-q', '--fail', '--silent', '--show-error', '--location',
+                    '--proto', '=https', '--proto-redir', '=https', '--max-time', '180',
+                    '--remove-on-error', '--output', str(output), '--', url], check=True)
+    print(f'候选母稿已保存到 {output}')
+
+
+if __name__ == '__main__':
+    main()

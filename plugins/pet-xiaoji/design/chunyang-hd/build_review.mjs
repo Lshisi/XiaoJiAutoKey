@@ -50,12 +50,9 @@ function layer(part) {
     if (pose.hands[part]) return handGroup(part, pose.hands[part], Desk.paint)
     if (pose.cloth[part]) return `<g transform="matrix(${pose.cloth[part].join(' ')})">${paths}</g>`
     const matrix = bodyMatrix(pose)
-    if (part === 'eyesOpen') {
-        if (pose.eyeOpen <= .02) return ''
-        return `<g transform="${matrix}">${eyeGroup(Art, pose, paths)}</g>`
-    }
-    const opacity = part === 'eyesClosed' ? 1 - Rig.smooth(.04, .22, pose.eyeOpen) : part === 'eyeWash' ? pose.eyeOpen : 1
-    return `<g transform="${matrix}" opacity="${opacity}">${paths}</g>`
+    const content = part === 'eyesOpen' ? eyeGroup(Art, pose, paths) : paths
+    const opacity = part === 'eyesClosed' ? 1 - Rig.smooth(.04, .22, pose.eyeOpen) : 1
+    return `<g transform="${matrix}" opacity="${opacity}">${content}</g>`
 }
 function actor(parts) {
     return `<g transform="translate(${pose.originX} ${pose.originY}) scale(${Art.scale})">${parts.map(layer).join('')}</g>`
@@ -65,7 +62,11 @@ function artwork() {
     const sheath = scabbardGroup(Art, Fx, pose.sword, paint.scabbard, colors.accentTop)
     const back = actor(['body', 'ribbon', 'tassel'])
     const cheeks = pose.cheeks.map(p => `<g transform="translate(${pair(p)}) rotate(${pose.plate.angle * 180 / Math.PI})" opacity="${pose.blush * .52}"><path fill="#e49a94" d="${Face.tintPath}"/><path fill="none" stroke="#c37e79" opacity="${Math.max(0, (pose.blush - .52) / .48)}" d="${Face.hatchPath}"/></g>`).join('')
-    const front = `<g transform="translate(${pose.originX} ${pose.originY}) scale(${Art.scale})">${cheeks}</g>` + actor(['eyeWash', 'eyesOpen', 'eyesClosed', 'leftHand', 'rightHand', 'collar'])
+    const handParts = ['leftHand', 'rightHand']
+    const lowerHands = handParts.filter(part => !pose.hands[part].front)
+    const upperHands = handParts.filter(part => pose.hands[part].front)
+    const front = `<g transform="translate(${pose.originX} ${pose.originY}) scale(${Art.scale})">${cheeks}</g>`
+        + actor(['eyesOpen', 'eyesClosed', ...lowerHands, 'collar', ...upperHands])
     const bubbles = pose.bubbles.map(b => {
         const h = b.button ? 19 : 24, x = -b.width / 2, y = -h / 2
         const fill = b.button === 1 ? colors.pressedTop : b.button ? colors.accentTop : '#fff'
@@ -77,8 +78,7 @@ function artwork() {
 }
 function expression() {
     if (pose.yawn <= .025) return ''
-    const mouth = Rig.point(pose, 151.5, 167)
-    return `<g transform="translate(${pose.originX} ${pose.originY}) scale(${Art.scale})"><path transform="translate(${pair(mouth)}) rotate(${pose.plate.angle * 180 / Math.PI})" fill="#3c2d24" d="M-5 0C-7 ${12 * pose.yawn} 7 ${12 * pose.yawn} 5 0Q0 ${-4 * pose.yawn} -5 0Z"/></g>`
+    return `<g transform="translate(${pose.originX} ${pose.originY}) scale(${Art.scale})"><g transform="${bodyMatrix(pose)}"><path transform="translate(${Art.mouth.join(' ')})" fill="#3c2d24" d="${Face.yawnPath(pose.yawn)}"/></g></g>`
 }
 function keyboard() {
     const board = Artwork.keyboard(colors, pose.keys).replace(/<svg[^>]*>/, '').replace('</svg>', '')
@@ -121,8 +121,8 @@ const parts = `<g ><g transform="translate(35 30) scale(.75)">${layer('body')}</
 fs.writeFileSync(path.join(output, 'chunyang-parts-redrawn.svg'), document(parts, '<rect width="540" height="540" fill="#242c35"/>'))
 const details = `<text x="24" y="44" font-family="PingFang SC" font-size="14" fill="#264954">头部与领口连接</text><text x="292" y="44" font-family="PingFang SC" font-size="14" fill="#264954">右侧轮廓与背剑</text><svg x="18" y="65" width="245" height="390" viewBox="147 113 125 188">${scene}</svg><svg x="282" y="65" width="245" height="390" viewBox="326 54 125 200">${scene}</svg>`
 fs.writeFileSync(path.join(output, 'chunyang-neck-details.svg'), document(details, '<rect width="540" height="540" fill="#f4f1e9"/>'))
-const crown = `<svg x="22" y="28" width="496" height="470" viewBox="243 17 120 114">${scene}</svg>`
-fs.writeFileSync(path.join(output, 'chunyang-crown-details.svg'), document(crown, '<rect width="540" height="540" fill="#f4f1e9"/>'))
+const crownCenter = Rig.scene(pose, 181, 47)
+playgroundDetail('chunyang-crown-details', [crownCenter.x-78,crownCenter.y-53,156,106], '#f4f1e9')
 
 // Static artwork views from the same motion model; no application or animation is started.
 const actions = [
@@ -157,7 +157,7 @@ fs.writeFileSync(path.join(output, 'chunyang-wave-phases.svg'), document(waveFra
 const waveDetails = `<text x="22" y="40" font-family="PingFang SC" font-size="14" fill="#264954">抬手：肩部连接</text><text x="292" y="40" font-family="PingFang SC" font-size="14" fill="#264954">收手：肩部连接</text><svg x="18" y="60" width="245" height="430" viewBox="91 102 167 250">${waveScenes[2]}</svg><svg x="282" y="60" width="245" height="430" viewBox="91 102 167 250">${waveScenes[4]}</svg>`
 fs.writeFileSync(path.join(output, 'chunyang-wave-shoulders.svg'), document(waveDetails, '<rect width="540" height="540" fill="#f4f1e9"/>'))
 
-const eyeStates = [['idle', .6, '待机闭眼'], ['typing', .2, '敲键盘'], ['rest', .6, '休息闭眼'],
+const eyeStates = [['idle', .6, '待机观察'], ['typing', .2, '敲键盘'], ['rest', .6, '休息闭眼'],
     ['blink', .16, '完整眨眼'], ['sleep', 1.5, '睡眠闭眼'], ['wake', .6, '醒来睁眼']]
 const eyes = eyeStates.map(([action, time, label], index) => {
     const content = actionScene(action, time)
@@ -193,7 +193,7 @@ function advance(seconds) {
 function captureDesk(name, label) {
     const content = artwork()
     fs.writeFileSync(path.join(output, `chunyang-desk-${name}.svg`), desktopPose(content, '#f4f1e9'))
-    const face=Rig.scene(pose,153,146)
+    const face=Rig.scene(pose,...Art.axes.eyesOpen)
     deskFrames.push({content, label, view:[face.x-77,face.y-37,154,74]})
 }
 advance(.1); captureDesk('idle', '待机')
@@ -202,10 +202,13 @@ captureDesk('dsa', '连敲 D、S、A')
 advance(1); inputFrame('esc'); advance(.17); captureDesk('esc', '按住边角的 Esc')
 inputFrame(null); advance(.9); heldMouse = true; inputFrame(null, true); advance(.10); captureDesk('travel', '向鼠标侧移中')
 inputFrame('f'); advance(.25); captureDesk('mouse-key', '左手按鼠标 · 右手敲 F')
-const leftCheek = Rig.scene(pose, 68, 170)
+const leftCheek = Rig.scene(pose, ...Art.cheeks[0])
 playgroundDetail('chunyang-turn-face', [Math.floor(leftCheek.x - 22), Math.floor(leftCheek.y - 102), 318, 153], '#ffffff')
 heldMouse = false; inputFrame(null); advance(1.6); captureDesk('return', '松开并回位')
 detailStrip('chunyang-gaze-details', [deskFrames[0], deskFrames[3], deskFrames[2]], 264, 124)
+deskSim.consume({privacy: true}, true, false, true, Art.scene.width, Art.scene.height)
+advance(.4)
+fs.writeFileSync(path.join(output, 'chunyang-privacy.svg'), desktopPose(artwork(), '#f4f1e9'))
 const deskSheet = deskFrames.map(({ content, label }, i) => {
     const x = i % 3 * 400, y = Math.floor(i / 3) * 326
     return `<text x="${x + 18}" y="${y + 26}" fill="#264954" font-family="PingFang SC,sans-serif" font-size="17">${label}</text><svg x="${x}" y="${y + 22}" width="400" height="302" viewBox="0 ${Art.scene.top} ${Art.scene.width} ${Art.scene.height}">${content}</svg>`

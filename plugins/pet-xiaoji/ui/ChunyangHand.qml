@@ -7,12 +7,13 @@ Item {
     required property var hand
     readonly property var artwork: root.hand.art
     x: root.hand.x; y: root.hand.y
+    z: root.hand.front ? 1 : 0
     rotation: root.hand.angle
     transformOrigin: Item.TopLeft
     Accessible.ignored: true
 
     Shape {
-        width: 52; height: 112
+        width: 52; height: root.artwork.span + 4
         transform: Scale { xScale: root.hand.side }
         preferredRendererType: Shape.CurveRenderer
         ShapePath {

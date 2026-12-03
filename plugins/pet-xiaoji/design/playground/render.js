@@ -3,11 +3,13 @@ function createRenderer(svg) {
     const list = name => Array.from(svg.querySelectorAll(`[data-${name}]`))
     const actors = list('actor'), ribbons = list('cloth'), mouth = get('yawn')
     const hands = list('hand').map(node => ({ node, gradient: node.querySelector('linearGradient'),
-        paths: Array.from(node.querySelectorAll('[data-paint]')), previous: null }))
+        path: node.querySelector('[data-paint]'), previous: null }))
+    const lowerHands = get('hands-back'), upperHands = get('hands-front')
+    const eyeballs = get('eyes'), closed = get('closed')
+    const lid = get('eye-aperture'), ink = get('eye-ink')
     const plates = list('plate'), metal = get('blade'), cord = get('cord'), knot = get('knot')
     const silk = get('silk'), silkShade = get('silk-shade'), thread = get('thread'), light = get('steel-light')
-    const eyeballs = get('eyes'), wash = get('eye-wash'), lid = get('eye-aperture'), ink = get('eye-ink')
-    const closed = get('closed'), board = get('board'), mouse = get('mouse')
+    const board = get('board'), mouse = get('mouse')
     const caps = list('cap').map(node => ({ face: node.firstElementChild, previous: 0 }))
     const sword = get('sword'), back = get('back'), badges = get('badges'), sheath = get('case'), opening = get('blade-window')
     const marks = list('mark')
@@ -17,10 +19,10 @@ function createRenderer(svg) {
     const colors = Artwork.palette('#3b7b8c', '#306472', '#ffffff')
     const show = (node, visible) => node.setAttribute('display', visible ? 'inline' : 'none')
     function eyes(pose) {
-        wash.setAttribute('opacity', pose.eyeOpen)
         show(eyeballs, pose.eyeOpen > .02)
         if (pose.eyeOpen > .02) {
-            lid.setAttribute('d', pose.lidPath); ink.setAttribute('transform', eyeOffset(Art, pose))
+            lid.setAttribute('d', pose.lidPath)
+            ink.setAttribute('transform', eyeOffset(Art, pose))
         }
         closed.setAttribute('opacity', 1 - Rig.smooth(.04, .22, pose.eyeOpen))
         cheeks.forEach((node, i) => {
@@ -76,17 +78,16 @@ function createRenderer(svg) {
         for (const node of ribbons) node.setAttribute('transform', `matrix(${pose.cloth[node.dataset.cloth].join(' ')})`)
         for (const item of hands) {
             const hand = pose.hands[item.node.dataset.hand]
+            const layer = hand.front ? upperHands : lowerHands
+            if (item.node.parentNode !== layer) layer.appendChild(item.node)
             item.node.setAttribute('transform', handTransform(hand))
             if (item.previous === hand.art) continue
-            item.previous = hand.art; item.gradient.setAttribute('y2', hand.art.span)
-            for (const path of item.paths) path.setAttribute('d', hand.art[path.dataset.paint])
+            item.previous = hand.art
+            item.gradient.setAttribute('y2', hand.art.span)
+            item.path.setAttribute('d', hand.art.shape)
         }
-        mouth.setAttribute('opacity', pose.yawn > .025 ? 1 : 0)
-        if (pose.yawn > .025) {
-            const p = Rig.point(pose, 151.5, 167)
-            mouth.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${pose.plate.angle * 180 / Math.PI})`)
-            mouth.setAttribute('d', `M-5 0C-7 ${12*pose.yawn} 7 ${12*pose.yawn} 5 0Q0 ${-4*pose.yawn} -5 0Z`)
-        }
+        show(mouth, pose.yawn > .025)
+        if (pose.yawn > .025) mouth.setAttribute('d', Face.yawnPath(pose.yawn))
         eyes(pose); blade(pose.sword); floating(pose.bubbles)
         mouse.setAttribute('transform', `translate(${pose.mouseX} ${pose.mouseY}) rotate(${Board.mouse.rotation * 180 / Math.PI})`)
         board.setAttribute('transform', `translate(${Board.deck.centerX} ${Board.deck.centerY + pose.keyboardBounce}) rotate(${Board.deck.tilt})`)

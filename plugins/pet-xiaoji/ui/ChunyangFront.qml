@@ -10,10 +10,9 @@ Item {
     required property var pose
     readonly property bool failed: collar.failed || eyes.failed
     readonly property bool ready: collar.ready && eyes.ready
-    readonly property var mouthPoint: Rig.point(root.pose, 151.5, 167)
+    readonly property var mouthPoint: Rig.point(root.pose, Art.mouth[0], Art.mouth[1])
     x: root.pose.originX
     y: root.pose.originY
-    width: 377; height: 377
     scale: Art.scale
     transformOrigin: Item.TopLeft
     Accessible.ignored: true
@@ -39,21 +38,19 @@ Item {
         }
     }
     ChunyangEyes { id: eyes; pose: root.pose }
-    ChunyangHand { hand: root.pose.hands.leftHand }
-    ChunyangHand { hand: root.pose.hands.rightHand }
+    ChunyangHand { id: left; hand: root.pose.hands.leftHand }
+    ChunyangHand { id: right; hand: root.pose.hands.rightHand }
     ChunyangPaint { id: collar; pose: root.pose; part: "collar" }
     Shape {
         x: root.mouthPoint.x; y: root.mouthPoint.y
         width: 16; height: 16
         transformOrigin: Item.TopLeft
         rotation: root.pose.plate.angle * 180 / Math.PI
-        visible: root.pose.yawn > 0.025
+        visible: root.pose.yawn > .025
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeWidth: 0; fillColor: "#3c2d24"
-            startX: -5; startY: 0
-            PathCubic { control1X: -7; control1Y: 12 * root.pose.yawn; control2X: 7; control2Y: 12 * root.pose.yawn; x: 5; y: 0 }
-            PathQuad { controlX: 0; controlY: -4 * root.pose.yawn; x: -5; y: 0 }
+            PathSvg { path: Face.yawnPath(root.pose.yawn) }
         }
     }
 }

@@ -48,7 +48,7 @@ function prepareCast(mount, target) {
     var zone = Board.handSide(target), side = zone === 'left' ? -1 : 1
     var reach = Rig.clamp(Math.abs(target.x-Board.deck.centerX)/(Board.deck.width/2),0,1)
     var tilt = 9 + 6*reach + Math.random()*3
-    var flick = 4 + Math.random()*3
+    var flick = 17 + reach*7
     var radians = Math.PI / 180, depth = .64
     var rear = Board.deck.centerY - Board.deck.height / 2
     var x = Board.deck.centerX + side*(Board.deck.width*.35 + reach*22)
@@ -59,7 +59,7 @@ function prepareCast(mount, target) {
 }
 function swingPose(cast, progress) {
     var arc = Math.sin(Math.PI * progress)
-    return place(cast.x + cast.side * 7 * arc, cast.y - 6 * arc,
+    return place(cast.x + cast.side * 5 * arc, cast.y - 4 * arc,
         cast.end - cast.sweep * (1-progress), cast.depth)
 }
 function glide(from,to,u,bowX,bowY) {

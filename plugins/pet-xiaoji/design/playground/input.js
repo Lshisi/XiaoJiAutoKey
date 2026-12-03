@@ -28,6 +28,26 @@ const status = root.querySelector('[data-status]')
 const demoButton = root.querySelector('[data-sword-demo]')
 
 function mount() {
+    const sizeInput = root.querySelector('#chunyang-pet-width')
+    const dimensions = root.querySelector('[data-dimensions]')
+    function resize(width) {
+        sizeInput.value = width
+        stage.style.setProperty('--pet-width', width + 'px')
+        const label = `${width} × ${Size.heightFor(width)} px`
+        dimensions.value = label
+        sizeInput.setAttribute('aria-valuetext', label)
+    }
+    function restoreSize(state) {
+        const width = state?.modelContent?.width
+        if (Number.isInteger(width) && width >= Size.minWidth && width <= Size.maxWidth) resize(width)
+    }
+    resize(Size.defaultWidth)
+    restoreSize(window.openai?.widgetState)
+    window.addEventListener('openai:set_globals', event => restoreSize(event.detail.globals.widgetState))
+    sizeInput.addEventListener('input', () => resize(sizeInput.valueAsNumber))
+    sizeInput.addEventListener('change', () => {
+        window.openai?.setWidgetState?.({ modelContent: { width: sizeInput.valueAsNumber } })?.catch(() => {})
+    })
     const draw = createRenderer(scene)
     let simulation = new Motion.Simulation()
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -47,11 +67,11 @@ function mount() {
         const dt = previousTime === null ? 0 : (time - previousTime) / 1000
         previousTime = time
         if (still) return
-        pose = demo ? demo.advance(Math.min(.05, dt)) : simulation.step(dt, gazeX, gazeY, active && !reduced.matches)
+        pose = demo ? demo.advance(Math.min(.05, dt)) : simulation.step(dt, gazeX, gazeY, !reduced.matches)
         draw(pose)
         if (demo?.done) { demo = null; updateStatus() }
         if (simulation.finished) simulation.select('idle', ++serial)
-        if (active && !reduced.matches) schedule()
+        if (!reduced.matches) schedule()
     }
     function schedule() {
         if (!raf && inView && !document.hidden) raf = requestAnimationFrame(frame)
@@ -86,6 +106,7 @@ function mount() {
         cancelAnimationFrame(raf); raf = 0
         if (inView && !document.hidden) draw(pose)
         updateStatus()
+        if (!reduced.matches) schedule()
     }
     function activate() {
         if (active || document.hidden || !inView || document.activeElement !== stage) return
@@ -177,6 +198,7 @@ function mount() {
     draw(pose)
     stage.disabled = false; demoButton.disabled = false
     updateStatus()
+    schedule()
 }
 try { mount() }
 catch (error) {

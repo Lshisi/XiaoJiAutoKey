@@ -1,18 +1,19 @@
 import QtQuick
 import QtQuick.Layouts
 import XiaoJi.UI
+import "PetSize.js" as Size
 
 RowLayout {
     id: root
     required property QtObject pluginApi
+    required property int sceneWidth
     spacing: Theme.cardGap
     PetSession { id: petSession; pluginApi: root.pluginApi; active: root.visible }
-    PetSizing { id: sizing; storedSize: root.pluginApi.settings.size }
     PetSprite {
         id: character
         theme: root.pluginApi.theme
-        Layout.preferredWidth: Math.round(sizing.windowSize.width / 2)
-        Layout.preferredHeight: Layout.preferredWidth * character.implicitHeight / character.implicitWidth
+        Layout.preferredWidth: root.sceneWidth
+        Layout.preferredHeight: Size.heightFor(root.sceneWidth)
         inputActivity: character.active ? root.pluginApi.inputActivity : ({})
         physicalInput: root.pluginApi.settings.observeTyping !== false
         outputInput: root.pluginApi.settings.linkRunning !== false

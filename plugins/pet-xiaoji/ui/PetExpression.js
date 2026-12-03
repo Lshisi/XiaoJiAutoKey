@@ -31,20 +31,22 @@ Expression.prototype.step = function(time, dt, pet, privacy, motion) {
     return motion ? this.blush : privacy ? .46 : 0
 }
 
-// Soft cheek tint below the outer corners of the painted eyelids.
-var cheeks = [[96, 162], [209, 162]]
+// Keep the selected painting's two resting arcs. Attention opens an aperture
+// over the narrow warm-brown eyes as the upper lid lifts.
 var tintPath = 'M-10 0C-10 -5 9 -6 10 -1C11 4 -9 5 -10 0Z'
 var hatchPath = 'M-5 1l2 -3m3 3l2 -3'
 
-// The upper lid travels farther than the lower. At closure the two curves
-// meet along the arc of the painted resting eye; the ink and its glint stay round.
 function aperture(art, opening) {
-    var rect=art.rects.eyesOpen, edge=139-rect[1], arch=155-rect[1]
-    var top=edge-8*opening, upper=arch-29*opening, bottom=edge+14*opening, lower=arch+14*opening
-    var path=''
-    for (var i=0;i<art.eyeCenters.length;i++) {
-        var x=art.eyeCenters[i]-rect[0], l=x-18, r=x+18
-        path+='M'+l+' '+top+'Q'+x+' '+upper+' '+r+' '+top+'V'+bottom+'Q'+x+' '+lower+' '+l+' '+bottom+'Z'
+    var rect = art.rects.eyesOpen, path = ''
+    for (var i = 0; i < art.eyeCenters.length; ++i) {
+        var eye = art.eyeCenters[i], x = eye[0] - rect[0], y = eye[1] - rect[1]
+        var halfHeight = 11 * opening
+        path += 'M'+(x-33)+' '+(y-halfHeight)+'Q'+x+' '+(y-2-2*halfHeight)+' '+(x+33)+' '+(y-halfHeight)
+            +'V'+(y+halfHeight)+'Q'+x+' '+(y+2+2*halfHeight)+' '+(x-33)+' '+(y+halfHeight)+'Z'
     }
     return path
+}
+
+function yawnPath(amount) {
+    return 'M-5 0C-7 '+(12*amount)+' 7 '+(12*amount)+' 5 0Q0 '+(-4*amount)+' -5 0Z'
 }

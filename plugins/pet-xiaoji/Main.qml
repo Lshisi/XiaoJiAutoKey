@@ -22,11 +22,11 @@ QuietCard {
                 id: content
                 width: scroll.availableWidth
                 spacing: Theme.cardGap
-                Pet.PetOverview { pluginApi: root.pluginApi; Layout.fillWidth: true }
+                Pet.PetOverview { pluginApi: root.pluginApi; sceneWidth: windowSettings.previewWidth; Layout.fillWidth: true }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }
                 Pet.PetSettings { pluginApi: root.pluginApi; Layout.fillWidth: true }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }
-                Pet.PetWindowSettings { pluginApi: root.pluginApi; Layout.fillWidth: true }
+                Pet.PetWindowSettings { id: windowSettings; pluginApi: root.pluginApi; Layout.fillWidth: true }
                 QuietLabel {
                     Layout.fillWidth: true
                     visible: text.length > 0

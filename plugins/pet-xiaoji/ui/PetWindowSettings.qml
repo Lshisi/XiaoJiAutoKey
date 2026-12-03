@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import XiaoJi.UI
+import "PetSize.js" as Size
 
 ColumnLayout {
     id: root
@@ -11,17 +12,33 @@ ColumnLayout {
             if (windows[i].id === "pet") return windows[i]
         return { open: false, visible: false, topmost: true, clickThrough: false }
     }
-    PetSizing { id: sizing; storedSize: root.pluginApi.settings.size }
+    readonly property int previewWidth: Math.round(sizeSlider.value)
+    function saveSize() {
+        if (root.previewWidth !== Size.widthFor(root.pluginApi.settings.size))
+            root.pluginApi.saveSetting("size", root.previewWidth / Size.pixelsPerUnit)
+    }
     spacing: 12
     RowLayout {
         Layout.fillWidth: true
         QuietLabel { text: qsTr("桌宠大小"); Layout.fillWidth: true }
-        QuietCombo {
-            Layout.preferredWidth: 160
-            model: [qsTr("小"), qsTr("中"), qsTr("大")]
-            currentIndex: sizing.selectedIndex
+        QuietSlider {
+            id: sizeSlider
+            Layout.preferredWidth: 150
+            from: Size.minWidth
+            to: Size.maxWidth
+            stepSize: 1
+            value: Size.widthFor(root.pluginApi.settings.size)
             Accessible.name: qsTr("桌宠大小")
-            onActivated: index => root.pluginApi.saveSetting("size", sizing.sizes[index])
+            onMoved: {
+                if (!pressed) root.saveSize()
+                else if (root.petWindow.visible)
+                    root.pluginApi.configureWindow("pet", { width: root.previewWidth, height: Size.heightFor(root.previewWidth) })
+            }
+            onPressedChanged: if (!pressed) root.saveSize()
+        }
+        QuietLabel {
+            text: qsTr("%1 × %2").arg(root.previewWidth).arg(Size.heightFor(root.previewWidth))
+            Accessible.name: qsTr("桌宠窗口尺寸，单位为逻辑像素")
         }
     }
     RowLayout {

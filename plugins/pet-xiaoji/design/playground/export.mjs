@@ -15,26 +15,31 @@ function library(alias, name, exports) {
 }
 
 const modules = [
-    library('Art', 'ChunyangData', 'profile, origin, scale, scene, axes, eyeCenters, weapon, rects'),
+    library('Art', 'ChunyangData', 'profile, origin, scale, scene, headBounds, axes, eyeCenters, mouth, cheeks, reach, weapon, rects'),
+    library('Size', 'PetSize', 'minWidth, maxWidth, defaultWidth, heightFor'),
     library('Board', 'KeyboardLayout', 'keys, byCode, center, handSide, contact, deck, bodyCutoff, deskSlope, rearY, mouse, mouseButton, trapezoid'),
     library('Artwork', 'KeyboardArtwork', 'keyboard, keyColors, palette'),
     library('Rig', 'PetRig', 'clamp, bodyPlate, point, local, scene, headContains, smooth, rotate, clothMatrix'),
     library('Fabric', 'SwordSilk', 'Silk, drop'), library('Fx', 'SwordFx', 'art, frost, glint, quiet, mouth, wave, effects'),
     library('Sword', 'PetSword', 'Motion'),
     library('Feedback', 'KeyBubbles', 'Bubbles, limit, clickLimit, held'),
-    library('Desk', 'DeskReach', 'mouseWindow, tapWindow, repeatBeat, mouseShift, typingShift, bodyCenter, bias, typingPoint, paint, stroke, Hand'),
-    library('Face', 'PetExpression', 'Expression, cheeks, tintPath, hatchPath, aperture'),
+    library('Desk', 'DeskReach', 'mouseWindow, tapWindow, repeatBeat, mouseShift, typingShift, bias, typingPoint, stroke, Hand, paint'),
+    library('Face', 'PetExpression', 'Expression, tintPath, hatchPath, yawnPath, aperture'),
     library('Motion', 'PetMotion', 'Simulation')
 ]
 const shared = modules.join('\n')
-const { Art, Board, Artwork, Rig, Desk, Fx, Face, Feedback, Motion } = vm.runInNewContext(`${shared}\n;({Art, Board, Artwork, Rig, Desk, Fx, Face, Feedback, Motion})`)
+const { Art, Size, Board, Artwork, Rig, Desk, Fx, Face, Feedback, Motion } = vm.runInNewContext(`${shared}\n;({Art, Size, Board, Artwork, Rig, Desk, Fx, Face, Feedback, Motion})`)
 const scene = sceneMarkup(Art, Board, Artwork, Rig, Desk, Face, paintSources(plugin, Art), new Motion.Simulation().step(0, 0, 0, false), Fx, Feedback.limit + Feedback.clickLimit)
 const license = read(path.join(plugin, 'third_party/kurocat/LICENSE')).trim()
 const code = [`/* ${license} */`, shared,
     read(path.join(here, 'pose-svg.mjs')).replace(/^export /gm, ''),
     read(path.join(here, 'sword-demo.mjs')).replace(/^export /gm, ''),
     read(path.join(here, 'render.js')), read(path.join(here, 'input.js'))].join('\n')
-const fragment = `${read(path.join(here, 'stage.html')).replace('<!-- PET_SCENE -->', () => scene)}\n<script>\n(() => {\n'use strict'\n${code.replace(/<\/script/gi, '<\\/script')}\n})()\n</script>\n`
+const stage = read(path.join(here, 'stage.html'))
+    .replaceAll('{{width}}', Size.defaultWidth).replaceAll('{{height}}', Size.heightFor(Size.defaultWidth))
+    .replace('{{min}}', Size.minWidth).replace('{{max}}', Size.maxWidth).replace('{{maxHeight}}', Size.heightFor(Size.maxWidth))
+    .replace('<!-- PET_SCENE -->', () => scene)
+const fragment = `${stage}\n<script>\n(() => {\n'use strict'\n${code.replace(/<\/script/gi, '<\\/script')}\n})()\n</script>\n`
 const page = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><title>纯阳键盘试玩 · 小叽</title>

@@ -1,6 +1,7 @@
 import QtQuick
 import "ChunyangData.js" as Art
 import "PetMotion.js" as Motion
+import "PetSize.js" as Size
 
 Item {
     id: root
@@ -29,8 +30,8 @@ Item {
     readonly property bool ready: back.ready && front.ready && keyboard.ready && sword.ready && sheath.ready
     signal animationFinished(string action, int interactionId)
     signal activityDetected()
-    implicitWidth: 203
-    implicitHeight: Math.round(implicitWidth * Art.scene.height / Art.scene.width)
+    implicitWidth: Size.defaultWidth
+    implicitHeight: Size.heightFor(implicitWidth)
     Accessible.ignored: true
 
     function consume(animate) {

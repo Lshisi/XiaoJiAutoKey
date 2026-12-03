@@ -2,22 +2,21 @@ import QtQuick
 import "ui" as Pet
 import "ui/ChunyangData.js" as Art
 import "ui/PetRig.js" as Rig
+import "ui/PetSize.js" as Size
 
 Item {
     id: root
     required property QtObject pluginApi
     required property string windowId
     readonly property bool windowVisible: Window.window !== null && Window.window.visible && Window.window.visibility !== Window.Minimized
+    readonly property int sceneWidth: Size.widthFor(root.pluginApi.settings.size)
     function applySize() {
         if (!root.windowVisible) return
-        const size = sizing.windowSize
-        root.pluginApi.configureWindow(root.windowId, { width: size.width, height: size.height })
+        const height = Size.heightFor(root.sceneWidth)
+        if (root.Window.window.width !== root.sceneWidth || root.Window.window.height !== height)
+            root.pluginApi.configureWindow(root.windowId, { width: root.sceneWidth, height: height })
     }
-    Pet.PetSizing {
-        id: sizing
-        storedSize: root.pluginApi.settings.size
-        onWindowSizeChanged: root.applySize()
-    }
+    onSceneWidthChanged: root.applySize()
     Pet.PetSession { id: petSession; pluginApi: root.pluginApi }
     onWindowVisibleChanged: {
         if (root.windowVisible) { petSession.refresh(); root.applySize() }
@@ -41,12 +40,12 @@ Item {
     Item {
         id: headArea
         readonly property real artScale: Art.scale * petScene.sceneScale
-        readonly property var corner: Rig.scene(petScene.pose, Art.rects.body[0], Art.rects.body[1])
+        readonly property var corner: Rig.scene(petScene.pose, Rig.headBounds.left, Rig.headBounds.top)
         readonly property var plate: petScene.pose.plate.matrix
         x: petScene.sceneX + headArea.corner.x * petScene.sceneScale
         y: petScene.sceneY + headArea.corner.y * petScene.sceneScale
-        width: Art.rects.body[2] * artScale
-        height: (Art.axes.collar[1] - Art.rects.body[1]) * artScale
+        width: Rig.headBounds.width * artScale
+        height: (Rig.headBounds.bottom - Rig.headBounds.top) * artScale
         transform: Matrix4x4 {
             matrix: Qt.matrix4x4(headArea.plate[0], headArea.plate[2], 0, 0, headArea.plate[1], headArea.plate[3], 0, 0,
                                  0, 0, 1, 0, 0, 0, 0, 1)

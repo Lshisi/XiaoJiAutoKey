@@ -8,12 +8,15 @@ export function sceneMarkup(Art, Board, Artwork, Rig, Desk, Face, sources, pose,
     const plate = content => `<g data-plate="" transform="${bodyMatrix(pose)}">${content}</g>`
     const cloth = name => `<g data-cloth="${name}" transform="matrix(${pose.cloth[name].join(' ')})">${inner(sources[name])}</g>`
     const back = `<g data-back=""><g data-actor="" transform="${actor}">${plate(inner(sources.body))}${cloth('ribbon')}${cloth('tassel')}</g></g>`
-    const cheeks = Face.cheeks.map(() => `<g data-cheek="" opacity="0"><path fill="#e49a94" d="${Face.tintPath}"/><path fill="none" stroke="#c37e79" d="${Face.hatchPath}"/></g>`).join('')
+    const cheeks = Art.cheeks.map(() => `<g data-cheek="" opacity="0"><path fill="#e49a94" d="${Face.tintPath}"/><path fill="none" stroke="#c37e79" d="${Face.hatchPath}"/></g>`).join('')
     const collar = plate(inner(sources.collar))
-    const open = `<g data-eye-wash="" opacity="${pose.eyeOpen}">${inner(sources.eyeWash)}</g>${eyeGroup(Art, pose, inner(sources.eyesOpen))}`
-    const hands = Object.entries(pose.hands).map(([name, hand]) => handGroup(name, hand, Desk.paint)).join('')
-    const mouth = `<path data-yawn="" fill="#3c2d24" opacity="0"/>`
-    const front = `<g data-actor="" transform="${actor}">${cheeks}${plate(open)}<g opacity="${1 - Rig.smooth(.04, .22, pose.eyeOpen)}" data-closed="">${plate(inner(sources.eyesClosed))}</g>${hands}${collar}${mouth}</g>`
+    const eyes = eyeGroup(Art, pose, inner(sources.eyesOpen))
+    const closed = `<g data-closed="" opacity="${1 - Rig.smooth(.04, .22, pose.eyeOpen)}">${inner(sources.eyesClosed)}</g>`
+    const hands = Object.entries(pose.hands)
+    const lowerHands = hands.filter(([, hand]) => !hand.front).map(([name, hand]) => handGroup(name, hand, Desk.paint)).join('')
+    const upperHands = hands.filter(([, hand]) => hand.front).map(([name, hand]) => handGroup(name, hand, Desk.paint)).join('')
+    const mouth = `<path data-yawn="" transform="translate(${Art.mouth.join(' ')})" d="${Face.yawnPath(pose.yawn)}" fill="#3c2d24" display="${pose.yawn > .025 ? 'inline' : 'none'}"/>`
+    const front = `<g data-actor="" transform="${actor}">${cheeks}${plate(eyes + closed)}<g data-hands-back="">${lowerHands}</g>${collar}<g data-hands-front="">${upperHands}</g>${plate(mouth)}</g>`
     const sheath = scabbardGroup(Art, Fx, pose.sword, inner(sources.scabbard), colors.accentTop)
     const sword = swordGroup(Art, Fx, pose.sword, inner(sources.sword), inner(sources.swordKnot), colors.accentTop)
     const board = `<g data-board="" transform="translate(${Board.deck.centerX} ${Board.deck.centerY}) rotate(${Board.deck.tilt})">${inner(Artwork.keyboard(colors, pose.keys, true))}</g>`

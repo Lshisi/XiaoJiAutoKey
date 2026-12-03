@@ -15,4 +15,4 @@
 
 原图和[纯阳像素确认稿](reference/chunyang-outline.svg)保留作对照，旧运行图集已移除。当前运行纯阳改用[高清母稿与仙灵](../chunyang-hd/)，双手、108 键、鼠标与飞剑共用实际输入分工；不启用旧练功入口。桌面、设置页与预览共用实现。静态姿态与实机播放分别记录，见[插件说明](../../README.md)。
 
-当前制作顺序见[后续门派制作](../character-workflow.md)，早期失败原因见[动画复盘](../animation-postmortem.md)。
+当前纯阳 D 稿、第三种摆位与既有门派制作记录见[角色制作](../character-workflow.md)，早期动作问题见[动画复盘](../animation-postmortem.md)。

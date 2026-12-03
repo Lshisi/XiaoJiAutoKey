@@ -1,7 +1,8 @@
 .pragma library
 
 // Three layers of pigment per mark: faction ink, frost blue, and a white edge.
-// All geometry faces +x. Only the transforms and opacity change during a stroke.
+// Marks face +x. The leading point of the travelling cut is (0, 0), so its
+// edge leaves the steel and reaches the key at the same coordinates as the hit.
 var frost = '#9ee3ef', glint = '#f1fcff'
 var art = {
     mouth: [
@@ -9,9 +10,9 @@ var art = {
         'M-13 -10L-4 -10L-2 -16L0 -11L6 -10L0 -8L-2 -4L-4 -8Z M-6 9L-3 7L-2 3L0 7L4 8L0 9L-2 13L-3 10Z',
         'M-11 -10L-3 -10.8L-2 -14L-1.5 -10.7L3 -10L-1.4 -9.2L-2 -6L-3 -9.2Z'],
     wave: [
-        'M-20 -35Q22 -14 14 8Q8 24 -20 34Q3 15 4 1Q3 -14 -20 -35Z M-10 -18Q-1 -12 0 -5L-17 -15Z',
-        'M-17 -32Q16 -13 11 7Q6 20 -13 29Q3 13 7 2Q7 -12 -17 -32Z',
-        'M-13 -27Q9 -14 11 -2Q7 -15 -13 -27Z M8 8Q4 18 -7 24Q1 16 8 8Z'],
+        'M0 0C-7.5 2.5 -22 3 -43 -12C-33 -2 -16.5 11.5 -5 7Q-1.8 4.8 0 0Z',
+        'M-.8 1C-10 5 -25 .5 -39 -9C-26 1.8 -13.5 8.6 -5.4 5.9Z M-18 9Q-27 8 -36 1Q-29 9 -18 9Z',
+        'M-1.3 1.2Q-12 6.6 -30 -3.9Q-15.2 6.7 -5.8 4.5Z'],
     ripple: [
         'M-9 -3C-6 -12 6 -13 10 -4C4 -10 -3 -10 -9 -3Z M10 2C7 12 -6 13 -10 4C-4 10 5 9 10 2Z',
         'M-10 1Q-12 -5 -6 -9Q-10 -4 -10 1Z M9 5Q6 11 0 11Q6 10 9 5Z',
@@ -30,16 +31,16 @@ function mouth(mount, u, drawing) {
 function wave(start, control, target, t) {
     var u = 1-t, a = {x:u*start.x+t*control.x, y:u*start.y+t*control.y}
     var b = {x:u*control.x+t*target.x, y:u*control.y+t*target.y}
-    var size = .54 + .48*Math.sin(t*Math.PI)
-    return mark(u*a.x+t*b.x, u*a.y+t*b.y, Math.atan2(b.y-a.y,b.x-a.x), size, size,
-        Math.min(1,t*9) * (1 - .45*t*t))
+    var unfurl = Math.min(1, t*4), trail = 1-(1-unfurl)*(1-unfurl)
+    return mark(u*a.x+t*b.x, u*a.y+t*b.y, Math.atan2(b.y-a.y,b.x-a.x), .18+.85*trail, .56+.48*Math.sin(t*Math.PI),
+        Math.min(1,t*12) * (1 - .24*t*t))
 }
 function effects(projectile, hit) {
-    var t = Math.min(1,hit.age/.30), ring = quiet, shards = quiet
+    var t = Math.min(1,hit.age/.26), ring = quiet, shards = quiet
     if (t < 1) {
         var spread = 1-(1-t)*(1-t)
-        ring = mark(hit.x,hit.y,hit.angle,.36+1.16*spread,.35+1.24*spread,(1-t)*(1-t))
-        shards = mark(hit.x,hit.y,hit.angle,.45+1.02*spread,.5+.92*spread,1-t)
+        ring = mark(hit.x,hit.y,0,.32+1.05*spread,.20+.45*spread,(1-t)*(1-t))
+        shards = mark(hit.x,hit.y,hit.angle,.35+.76*spread,.36+.70*spread,1-t)
     }
     return { wave:projectile, ripple:ring, shards:shards }
 }

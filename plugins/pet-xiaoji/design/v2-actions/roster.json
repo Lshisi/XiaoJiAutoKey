@@ -128,25 +128,25 @@
    ],
    "reference": "reference/qixiu.png",
    "referenceSize": [
-    363,
-    363
+    380,
+    380
    ],
    "sourceBox": [
-    149,
-    527,
+    154,
     511,
-    886
+    533,
+    890
    ],
    "bodyBox": [
-    163,
-    541,
-    511,
-    880
+    164,
+    542,
+    523,
+    876
    ],
-   "height": 340,
-   "width": 349,
-   "feetY": 353,
-   "centerX": 188
+   "height": 335,
+   "width": 360,
+   "feetY": 365,
+   "centerX": 190
   },
   {
    "id": "wanhua",

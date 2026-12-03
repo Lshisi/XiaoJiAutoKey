@@ -1,6 +1,6 @@
 # 江湖桌宠 · 接下来的确认项
 
-纯阳的造型、手位与对侧飞剑已按浏览器试玩定稿。下一只做七秀，先按仓库原画保留左眼睁、右眼弯、右侧花簪和粉带、左胸花结，再做本派母稿与动作。[制作流程](design/character-workflow.md) · [七秀原画裁片](design/v2-actions/reference/qixiu.png) · [纯阳键鼠试玩](design/playground/index.html)
+纯阳的造型、手位与对侧飞剑已按浏览器试玩定稿。七秀已整理完整原画、首稿要求和图层设计，首张透明母稿将用于登记本派挂点。[七秀母稿制作](design/qixiu-hd/README.md) · [共用制作流程](design/character-workflow.md) · [纯阳键鼠试玩](design/playground/index.html)
 
 以下仍需用户在实际宿主确认：
 

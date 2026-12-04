@@ -2,6 +2,7 @@ import QtQuick
 import "ui" as Pet
 import "ui/PetRig.js" as Rig
 import "ui/PetSize.js" as Size
+import "ui/PetCharacters.js" as Characters
 
 Item {
     id: root
@@ -24,7 +25,7 @@ Item {
         id: petScene
         anchors.fill: parent
         theme: root.pluginApi.theme
-        characterId: root.pluginApi.settings.character === "qixiu" ? "qixiu" : "chunyang"
+        characterId: root.pluginApi.settings.character || "chunyang"
         inputActivity: root.pluginApi.inputActivity
         physicalInput: root.pluginApi.settings.observeTyping !== false
         outputInput: root.pluginApi.settings.linkRunning !== false
@@ -52,7 +53,7 @@ Item {
                                  0, 0, 1, 0, 0, 0, 0, 1)
         }
         Accessible.role: Accessible.Button
-        Accessible.name: petScene.characterId === "qixiu" ? qsTr("七秀小叽，点击摸头，拖动移动") : qsTr("纯阳小叽，点击摸头，拖动移动")
+        Accessible.name: qsTr("%1，点击摸头，拖动移动").arg(Characters.byId[petScene.characterId].name)
         Accessible.description: petSession.statusText
         DragHandler {
             id: move

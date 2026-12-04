@@ -1,7 +1,8 @@
 .pragma library
+.import "PetCharacters.js" as Characters
 
 var actions = ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving']
-var qixiuActions = actions.concat('dance')
+var interruptible = actions.concat('dance')
 
 function Sequence(now) {
     this.remaining = []
@@ -17,7 +18,7 @@ Sequence.prototype.take = function(now, character) {
     if (now < this.next) return ''
     if (!this.remaining.length || character !== this.character) {
         this.character = character
-        this.remaining = (character === 'qixiu' ? qixiuActions : actions).slice()
+        this.remaining = Characters.byId[character].ambient.slice()
     }
     var choices = this.remaining.filter(name => name !== this.last)
     var chosen = choices[Math.floor(Math.random() * choices.length)]

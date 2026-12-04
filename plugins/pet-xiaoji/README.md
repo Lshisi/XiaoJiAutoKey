@@ -1,12 +1,14 @@
 # 小叽 · 江湖桌宠
 
-当前开发版本 1.0.0。「当前角色」可在纯阳小叽与七秀小叽之间切换，桌面与设置预览一起换装。首次使用和已有设置缺少角色选项时默认显示纯阳。
+当前开发版本 1.0.0。「当前角色」可在纯阳、七秀与像素风万花小叽之间切换，桌面与设置预览一起换装。首次使用和已有设置缺少角色选项时默认显示纯阳。
 
-七秀的左眼单独眨动，画面右眼保持原稿的笑眼。双翼从胸前领圈两侧伸出，键鼠分工沿用纯阳的落键动作，闲时能短挥翼、踏舞步。试玩页可以点键帽，或用「演示双翼敲键与绸舞」连续查看。[七秀键盘试玩](design/playground/qixiu.html) · [七秀原稿与分层](design/qixiu-hd/README.md)
+各派共用躯干尺寸与足底基准、七秀风格的黑亮圆眼和自然双眼眨动；各自保留与嘴、领口相配的眼位和肩点。七秀采用重新生成的完整胸腹底图与领花，领圈覆盖双翼肩根。双绸缎贴着画面右侧延出，小拱形的根部对齐围巾右端，大拱形贴着脸部右缘，保留原画的大小两个拱形、穿插和褶皱。它是随身体整体移动的静态完整素材，不参与攻击。双翼负责键鼠互动，闲时保留舞步。试玩页可以点键帽，或用「演示双翼敲键与舞步」查看。[七秀键盘试玩](design/playground/qixiu.html) · [七秀原稿与分层](design/qixiu-hd/README.md)
+
+万花保留细像素风：身体与衣物使用 FluxToken 收细轮廓，头饰压低并贴合头顶。两只圆润小手和轻扶毛笔的姿态直接沿用原始正面稿，保持比例，空着的右手只做身侧小幅动作。`handParts` 与共用键鼠姿态连接，接近桌面时由身体前倾补足距离，不拉长笔杆。键盘、鼠标和文字继续清晰绘制，待机不持续微变形。[万花像素试玩](design/playground/wanhua.html) · [万花源图、提示词与接入](design/wanhua-hd/README.md)
 
 在 Mac 或 Windows 打开[纯阳键盘试玩](design/playground/index.html)，静看可见眨眼、张望、侧耳和抖羽。点画面后交替敲 **F** 和 **↑** 看双翼，移动鼠标再敲 F 看键鼠分工。点 **演示飞剑** 或按住 F 和 ↑ 再敲回车，可看到仙灵出鞘挥剑、剑气从刃尖飞到键帽。
 
-纯阳采用 D 稿与第三种桌面摆位。FluxToken 按游戏参考图重绘了深墨蓝道冠与暖棕圆眼，配合三瓣圆头的动态翼形。桌面、设置页和 Qt 预览共用 `PetSprite.qml`。插件 ID 为 `xiaoji.pet.xiaoji`。[纯阳源图与拆层](design/chunyang-hd/README.md) · [仙灵图鉴](https://www.jx3box.com/community/859#directory-4)
+纯阳采用 D 稿与第三种桌面摆位。深墨蓝道冠保留原画，双眼改用两派共用的七秀黑亮圆眼，配合三瓣圆头的动态翼形。桌面、设置页和 Qt 预览共用 `PetSprite.qml`。插件 ID 为 `xiaoji.pet.xiaoji`。[纯阳源图与拆层](design/chunyang-hd/README.md) · [仙灵图鉴](https://www.jx3box.com/community/859#directory-4)
 
 ## 当前已接入的能力
 
@@ -21,20 +23,28 @@
 - 桌面与设置页共用 `PetSprite`；预览承载复用相同场景，只注入内存示例事件，不监听本机或发送按键。
 - 清醒时圆眼带一点高光，敲键、用鼠标和张望时，视线先移，头部随后轻转。空闲时自然眨眼，偶尔连眨两下。快打时略收眼睑、脸颊渐暖，摸头和哈欠时眯眼，休息、睡眠和输入保护时闭眼。减弱动画时显示当前输入或休息表情。[眨眼与空闲动作节奏](design/chunyang-hd/README.md#桌面摆位与动作)
 - 「桌宠大小」可逐像素调节窗口宽度，范围为 96～216 个逻辑像素，默认 144×130。拖动时设置页和已显示的桌宠一起缩放，松开保存。旧小、中、大偏好分别对应 108、144、180 像素宽。Mac 试玩按相同逻辑尺寸绘制，浏览器缩放设为 100% 即可对照。角色、键鼠、飞剑和浮标整体等比缩放。
-- 双翼从领圈两侧自然下垂，掌尖在键盘后沿随呼吸轻动，接键时从各自肩前舒展。遮眼时整段手臂翻到领圈前方，松开后回到两侧。身体侧移和侧倾带小幅回弹，衣物下方保有完整羽色。
+- 双翼从领圈两侧自然下垂，纯阳和七秀的掌尖在键盘后沿随呼吸轻动；像素风万花待机保持轮廓稳定。接键时从各自肩前舒展。遮眼时整段手臂翻到领圈前方，松开后回到两侧。身体侧移和侧倾带小幅回弹，衣物下方保有完整羽色。
 
 ## 角色素材
 
-两派共用 540×488 舞台，窗口默认 144×130。纯阳运行层来自 D 稿与对应的 FluxToken 补绘源图。七秀采用单独的透明正面母稿、胸腹底层、粉色手形和绸带挂点。四张门派设计原图和 21 派身份裁片提供各派的轮廓与配色参考。[画风与实际尺寸](design/character-workflow.md) · [纯阳拆层](design/chunyang-hd/) · [七秀拆层](design/qixiu-hd/)
+`PetAnatomy.register()` 将各母稿的躯干等比放入 `[60,92,243,254]`，水平居中并对齐足底。头饰和长带不计入躯干框；嘴、双眼、双肩、掌尖和衣料挂点随整张原画进行同一个变换，保持相互位置。共用 540×488 舞台，窗口默认 144×130。纯阳运行层来自 D 稿与对应的 FluxToken 补绘源图。七秀的身体与领圈使用独立透明素材，侧边双绸缎通过 SVG 裁切沿用高清首稿；导出只裁图并登记坐标，不再从脸颊或腹部取色补洞。四张门派设计原图和 21 派身份裁片提供各派的轮廓与配色参考。[画风与实际尺寸](design/character-workflow.md) · [纯阳拆层](design/chunyang-hd/) · [七秀拆层](design/qixiu-hd/)
+
+## 门派共用框架
+
+`PetCharacters.js` 是角色登记入口，设置页、桌面窗口、空闲动作和浏览器试玩都读取同一登记。`PetAnatomy.js` 把各母稿的躯干框注册到公共坐标，饰件保留各自挂点。`PetBodyBack/Front`、`PetHand`、`PetEyes`、键鼠、输入保护和帧调度由所有门派共用。`handParts` 可登记完整原画小手的根点与接触点，`heldHand` 指明持物侧；没有登记原画小手的角色继续使用共用翼形。`pixelArt` 保留源图请求与稳定待机轮廓，键鼠保持清晰绘制。
+
+`PetAttacks.js` 按登记的攻击类型创建动作，`attack: null` 表示该角色没有攻击能力。纯阳选择 `PetSword`，`PetMotion` 统一决定双翼或飞剑接管键位。攻击动作接收 `hit/held`、支持 `clear/step`，命中返回实际键位索引；输入保护、关闭动画、拖动、睡眠与清空输入均会清理攻击状态。七秀只由双翼响应，左翼使用鼠标时由右翼接键，多键同时按下仍显示全部真实键帽与浮标。
+
+接入新门派需提供素材与挂点数据、登记母稿躯干框、选择攻击能力及空闲动作；新武器才增加对应攻击实现和绘制器。无需复制输入分工、双翼、眨眼、键鼠或另写一套门派页面。[制作与接入流程](design/character-workflow.md)
 
 ## 动作盘点
 
-以下状态已连接到 `PetController` → `PetSession` → `PetSprite`。纯阳造型和浏览器试玩已获用户确认。眼部使用完整睁眼与闭眼图层，开合随头部坐标变化。Windows 独立窗口与真实输入联动仍待实机确认。
+以下状态已连接到 `PetController` → `PetSession` → `PetSprite`。用户已确认七秀当前静态双绸缎与残片修复后的造型；万花像素试稿待确认。眼部使用共用圆眼素材和双眼闭合曲线，开合随头部坐标变化。Windows 独立窗口与真实输入联动仍待实机确认。
 
 | 名称 | 当前状态 |
 | --- | --- |
 | `typing` | 真实键位按压、双手点按、长按、换键与回收，身体轻微侧倾，饰件跟随 |
-| `idle`、`rest`、`waiting` | 待机呼吸；暂停时轻沉与较慢呼吸；等待游戏时小幅侧首，不虚构敲击 |
+| `idle`、`rest`、`waiting` | 纯阳和七秀待机呼吸；像素风万花取消持续微变形；暂停时轻沉，等待游戏时小幅侧首，不虚构敲击 |
 | `finish`、`pet`、`drag`、`land` | 停止后轻低头收势；点击后歪头与轻压缩；拖起／摆动；放下回弹 |
 | `sleep`、`wake`、`yawn` | 空闲 95 秒后哈欠，120 秒后低伏睡眠与 Z 标记；输入或点击唤醒，连续输入不立刻取消醒来动作 |
 | `look`、`listen`、`ruffle`、`stretch`、`waving`、`blink` | 空闲时原地轮换张望、侧耳、抖羽、伸展、挥翼和眨眼，输入打断空闲动作。`hop` 保留为设计稿中的显式动作 |
@@ -64,11 +74,12 @@ Windows UI Automation `IsPassword` 与原生 Edit 的 `ES_PASSWORD` 用于探测
 
 - `ui/KeyboardLayout.js`、`KeyboardArtwork.js`、`PetKeyboard.qml` 和 `PetMouse.qml` 共同维护键盘布局、外壳轮廓、门派配色与键鼠反馈。
 - `design/keyboard/` 保存 KuroCat 键鼠来源及原版配色对照图的导出工具，`skins/keyboard/` 提供鼠标底图。
-- `ui/PetMotion.js`、`DeskReach.js`、`PetExpression.js`、`PetRig.js`：输入分工、手的轮廓与抬落、身体和表情。`ChunyangHand.qml` 与试玩共享手形；肩根由前景领圈遮住。
+- `ui/PetMotion.js`、`DeskReach.js`、`PetExpression.js`、`PetRig.js`：输入分工、手的轮廓与抬落、身体和表情。`PetHand.qml` 与试玩共享手形；肩根由前景领圈遮住。
 - `ui/PetSword.js`、`SwordSilk.js`、`SwordFx.js`、`ChunyangScabbard.qml`、`ChunyangSword.qml`：长剑出击、选向、命中与归位；穗子悬在剑首，按重力、挂点位移和惯性弯曲。出击时整把剑在手和键盘前景。
-- `ChunyangBack.qml`、`ChunyangFront.qml`、`ChunyangEyes.qml`、`ChunyangPaint.qml`、`ChunyangLayer.qml`：身体、眼睛、围巾和纹理缓存。角色绘色、裁图与坐标由 `design/chunyang-hd/export_rig.py` 统一导出。
+- `PetBodyBack.qml`、`PetBodyFront.qml`、`PetEyes.qml`、`PetPaint.qml`、`PetLayer.qml`：共用身体、眼睛、围巾和纹理缓存。各角色的 `design/<角色>-hd/export_rig.py` 导出自己的素材和坐标。
+- 七秀 `skins/qixiu/hd/ribbon.svg` 内嵌高清首稿并裁出完整静态双绸缎，原画的描边、穿插与明暗保留；`vectorParts` 指定 SVG 图层，`ribbonBehindBody: false` 将它画在身体侧缘、领圈与翼的下方，根部对齐围巾右端；`ribbonStatic` 使它与身体共用变换。正式桌宠和试玩共用该图及登记坐标。
 - `third_party/kurocat/`：原版 MIT 许可和具体移植范围。
 
-此前已做 QML lint、JS／Python 语法、JSON／SVG、资源路径与代表性动作姿态的静态核对。QML lint 对声明为 `QtObject` 的动态 `pluginApi` 保留成员提示。源码导入与图层类型已按当前资源核对。静态素材图不能代替着色器编译、Windows 驱动联动、真实 DPI 和连续播放确认。
+此前版本的静态核对记录不代表本轮通过编译或运行验证。QML lint 对声明为 `QtObject` 的动态 `pluginApi` 保留成员提示。源码导入与图层类型已按当前资源核对。静态素材图不能代替着色器编译、Windows 驱动联动、真实 DPI 和连续播放确认。
 
 `1.0.0` 本地包中的鼠标 `L`、`R` 标记使用 8 像素，键盘输入保护提示使用 12 像素。这三处 `font.pixelSize` 均为整数，已逐项核对包内 QML 与源码。未编写或运行测试，未编译或启动宿主及预览服务。

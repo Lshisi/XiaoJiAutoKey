@@ -17,8 +17,8 @@ Item {
         transformOrigin: Item.TopLeft
         Item {
             transform: Scale { xScale: Art.weapon.scale * root.mount.depth; yScale: Art.weapon.scale }
-            ChunyangLayer { id: sheath; part: "scabbard"; x: bounds[0]; y: bounds[1] }
+            PetLayer { id: sheath; part: "scabbard"; x: bounds[0]; y: bounds[1] }
         }
     }
-    ChunyangSwordEffect { mark: root.weapon.mouth; motif: "mouth"; accent: root.accent }
+    PetAttackMark { mark: root.weapon.mouth; motif: "mouth"; accent: root.accent }
 }

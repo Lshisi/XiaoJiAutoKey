@@ -21,7 +21,12 @@ function library(name, imports = {}) {
     vm.runInContext(source, context)
     return context
 }
-const Art = library('ChunyangData')
+const Chunyang = library('ChunyangData')
+const Qixiu = library('QixiuData')
+const Wanhua = library('WanhuaData')
+const Anatomy = library('PetAnatomy')
+const Characters = library('PetCharacters', { Chunyang, Qixiu, Wanhua, Anatomy })
+const Art = { ...Characters.byId.chunyang.art, scene: Anatomy.scene }
 const Board = library('KeyboardLayout')
 const Artwork = library('KeyboardArtwork', { Board })
 const colors = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], 'utf8')) : Artwork.palette('#3b7b8c', '#306472', '#ffffff')
@@ -32,14 +37,15 @@ const Sword = library('PetSword', { Art, Board, Rig, Fabric, Fx })
 const Feedback = library('KeyBubbles', { Board })
 const Desk = library('DeskReach', { Art, Board, Rig })
 const Face = library('PetExpression', { Rig })
-const Motion = library('PetMotion', { Art, Board, Rig, Sword, Feedback, Desk, Face })
+const Attacks = library('PetAttacks', { Sword })
+const Motion = library('PetMotion', { Anatomy, Characters, Board, Rig, Attacks, Feedback, Desk, Face })
 let pose = new Motion.Simulation().step(0, 0, 0, false)
 const number = n => Number(n.toFixed(3))
 const pair = p => `${number(p.x)} ${number(p.y)}`
 const children = file => fs.readFileSync(file, 'utf8').replace(/<svg[^>]*>/, '').replace('</svg>', '')
 let drawingId = 0
 
-const sources = paintSources(plugin, Art)
+const sources = paintSources(plugin, Art, Face)
 const paint = Object.fromEntries(Object.entries(sources).map(([part, svg]) =>
     [part, svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>'))]))
 function flyingSword() {
@@ -47,7 +53,7 @@ function flyingSword() {
 }
 function layer(part) {
     const paths = paint[part]
-    if (pose.hands[part]) return handGroup(part, pose.hands[part], Desk.paint)
+    if (pose.hands[part]) return handGroup(part, pose.hands[part], Desk.paint, Art, '')
     if (pose.cloth[part]) return `<g transform="matrix(${pose.cloth[part].join(' ')})">${paths}</g>`
     const matrix = bodyMatrix(pose)
     const content = part === 'eyesOpen' ? eyeGroup(Art, pose, paths) : paths

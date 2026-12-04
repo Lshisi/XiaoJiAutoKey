@@ -8,8 +8,8 @@ import "PetExpression.js" as Face
 Item {
     id: root
     required property var pose
-    readonly property bool failed: collar.failed || eyes.failed
-    readonly property bool ready: collar.ready && eyes.ready
+    readonly property bool failed: collar.failed || eyes.failed || leftWing.failed || rightWing.failed
+    readonly property bool ready: collar.ready && eyes.ready && leftWing.ready && rightWing.ready
     readonly property var mouthPoint: Rig.point(root.pose, root.pose.art.mouth[0], root.pose.art.mouth[1])
     readonly property var handPaint: root.pose.art.handPaint || Desk.paint
     x: root.pose.originX
@@ -38,10 +38,18 @@ Item {
             }
         }
     }
-    ChunyangEyes { id: eyes; pose: root.pose }
-    ChunyangHand { hand: root.pose.hands.leftHand; paint: root.handPaint }
-    ChunyangHand { hand: root.pose.hands.rightHand; paint: root.handPaint }
-    ChunyangPaint { id: collar; pose: root.pose; part: "collar" }
+    PetEyes { id: eyes; pose: root.pose }
+    PetHand {
+        id: leftWing
+        hand: root.pose.hands.leftHand; paint: root.handPaint; art: root.pose.art
+        skin: root.pose.art.handParts.leftHand || null
+    }
+    PetHand {
+        id: rightWing
+        hand: root.pose.hands.rightHand; paint: root.handPaint; art: root.pose.art
+        skin: root.pose.art.handParts.rightHand || null
+    }
+    PetPaint { id: collar; pose: root.pose; part: "collar" }
     Shape {
         x: root.mouthPoint.x; y: root.mouthPoint.y
         width: 16; height: 16

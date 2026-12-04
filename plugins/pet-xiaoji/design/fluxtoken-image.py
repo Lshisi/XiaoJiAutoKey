@@ -55,7 +55,7 @@ def main():
         raise SystemExit('需要 FluxToken API Key。')
     task = options.task
     if not task:
-        fields = dict(model=MODEL, n=1, size='1024x1024', output_format='png', background='transparent',
+        fields = dict(model=MODEL, n=1, size='1024x1024', quality='high', output_format='png', background='transparent',
                       prompt=options.brief.read_text(encoding='utf-8'))
         if options.image:
             fields['images'] = [upload_reference(key, image) for image in options.image]

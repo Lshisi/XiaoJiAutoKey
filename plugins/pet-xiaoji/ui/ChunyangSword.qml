@@ -25,7 +25,7 @@ Item {
                 x: root.rect[0]; y: root.rect[1]
                 width: root.weapon.exposed - root.rect[0]; height: root.rect[3]
                 clip: !root.weapon.front
-                ChunyangLayer { id: artwork; part: "sword" }
+                PetLayer { id: artwork; part: "sword" }
                 Shape {
                     x: -root.rect[0]; y: -root.rect[1]
                     opacity: root.weapon.sheen
@@ -35,7 +35,7 @@ Item {
             }
         }
     }
-    ChunyangSwordEffect { mark: root.weapon.fx.wave; motif: "wave"; accent: root.theme.primaryFill }
-    ChunyangSwordEffect { mark: root.weapon.fx.ripple; motif: "ripple"; accent: root.theme.primaryFill }
-    ChunyangSwordEffect { mark: root.weapon.fx.shards; motif: "shards"; accent: root.theme.primaryFill }
+    PetAttackMark { mark: root.weapon.fx.wave; motif: "wave"; accent: root.theme.primaryFill }
+    PetAttackMark { mark: root.weapon.fx.ripple; motif: "ripple"; accent: root.theme.primaryFill }
+    PetAttackMark { mark: root.weapon.fx.shards; motif: "shards"; accent: root.theme.primaryFill }
 }

@@ -14,7 +14,7 @@ Item {
     }
     Accessible.ignored: true
 
-    ChunyangLayer {
+    PetLayer {
         id: paint
         art: root.pose.art
         part: root.part

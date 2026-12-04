@@ -63,10 +63,25 @@ Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, engaged,
     var angle = Math.atan2(-this.dx, this.dy), span = Math.round(Rig.clamp(Math.hypot(this.dx, this.dy), 34, this.limit) * 4) / 4
     var press = Math.round(this.pressure * 28) / 28
     var fold = Math.round((1 - Rig.smooth(this.restSpan + 4, this.restSpan + 28, span)) * 24) / 24
-    if (!this.drawing || this.drawing.span !== span || this.drawing.pressure !== press || this.drawing.fold !== fold)
-        this.drawing = featherPalm(span, press, fold)
-    pose.hands[this.part] = { x: root.x, y: root.y, angle: angle * 180 / Math.PI,
-        side: this.side, front: this.dy < 0, art: this.drawing }
+    var skin = pose.art.handParts[this.part]
+    var hand = { x: root.x, y: root.y, angle: angle * 180 / Math.PI,
+        side: this.side, front: this.dy < 0 }
+    if (skin) {
+        hand.paint = handMatrix(skin)
+    } else {
+        if (!this.drawing || this.drawing.span !== span || this.drawing.pressure !== press || this.drawing.fold !== fold)
+            this.drawing = featherPalm(span, press, fold)
+        hand.art = this.drawing
+    }
+    pose.hands[this.part] = hand
+}
+
+// Align the complete painted hand's root and contact point with the shared reach.
+function handMatrix(skin) {
+    var dx = skin.tip[0] - skin.root[0], dy = skin.tip[1] - skin.root[1]
+    var length = Math.hypot(dx, dy)
+    var a = dy / length, b = dx / length, c = -dx / length, d = dy / length
+    return [a, b, c, d, -a*skin.root[0]-c*skin.root[1], -b*skin.root[0]-d*skin.root[1]]
 }
 
 // Two shallow clefts make three rounded fingertips on one contact surface.

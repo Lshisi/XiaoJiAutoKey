@@ -4,13 +4,17 @@ export function swordExample(Board, simulation) {
     const hands = ['np_5', 'f']
     const events = [[0,hands,hands], [.24,[...hands,'enter'],['enter']], [1.09,hands,[]],
         [1.20,[...hands,'lctrl'],['lctrl']], [1.86,hands,[]], [2.01,[...hands,'np_ent'],['np_ent']], [2.71,[],[]]]
-    return playExample(Board, simulation, events, () => simulation.sword.phase === 'docked')
+    return playExample(Board, simulation, events, () => simulation.attack.phase === 'docked')
 }
 
 export function qixiuExample(Board, simulation) {
-    const events = [[0,['f'],['f']], [.23,['f','up'],['up']], [.66,[],[]],
-        [.92,['mouse-left'],['mouse-left']], [1.18,['mouse-left','f'],['f']], [1.85,[],[]],
-        [2.95,[],[],'waving'], [4.25,[],[],'dance'], [6.05,[],[],'idle']]
+    return handsExample(Board, simulation, 'dance')
+}
+
+export function handsExample(Board, simulation, gesture = 'waving') {
+    const hands = ['np_5', 'f']
+    const events = [[0,hands,hands], [.24,[...hands,'enter'],['enter']], [1.10,[],[]],
+        [1.45,['mouse-left','f'],['mouse-left','f']], [2.20,[],[]], [2.60,[],[],gesture], [4.40,[],[],'idle']]
     return playExample(Board, simulation, events, () => true)
 }
 

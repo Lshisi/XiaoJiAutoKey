@@ -37,13 +37,28 @@ var hatchPath = 'M-5 1l2 -3m3 3l2 -3'
 
 function aperture(art, opening) {
     var rect = art.rects.eyesOpen, path = ''
-    for (var i = 0; i < (art.openEyeCount || art.eyeCenters.length); ++i) {
+    var w = art.eyeSize[0], h = art.eyeSize[1]
+    for (var i = 0; i < art.eyeCenters.length; ++i) {
         var eye = art.eyeCenters[i], x = eye[0] - rect[0], y = eye[1] - rect[1]
-        var seam = y + 2, top = seam - 22 * opening, bottom = seam + 16 * opening
-        path += 'M'+(x-20)+' '+top+'Q'+x+' '+(top-2*opening)+' '+(x+20)+' '+top
-            +'V'+bottom+'Q'+x+' '+(bottom+opening)+' '+(x-20)+' '+bottom+'Z'
+        var seam = y + h*.065, top = seam - h*.71*opening, bottom = seam + h*.516*opening
+        path += 'M'+(x-w*.667)+' '+top+'Q'+x+' '+(top-2*opening)+' '+(x+w*.667)+' '+top
+            +'V'+bottom+'Q'+x+' '+(bottom+opening)+' '+(x-w*.667)+' '+bottom+'Z'
     }
     return path
+}
+
+function eyeAperture(art, opening) {
+    var w = art.eyeSize[0], h = art.eyeSize[1], seam = h*.565
+    var top = seam - h*.71*opening, bottom = seam + h*.516*opening
+    return 'M'+(-w/6)+' '+top+'Q'+w/2+' '+(top-2*opening)+' '+w*7/6+' '+top
+        +'V'+bottom+'Q'+w/2+' '+(bottom+opening)+' '+(-w/6)+' '+bottom+'Z'
+}
+
+function closedEyes(art) {
+    var radius = art.eyeSize[0]*.367, bend = art.eyeSize[1]*.226
+    return art.eyeCenters.map(function(p) {
+        return 'M'+(p[0]-radius)+' '+p[1]+'Q'+p[0]+' '+(p[1]+bend)+' '+(p[0]+radius)+' '+p[1]
+    }).join(' ')
 }
 
 function yawnPath(amount) {

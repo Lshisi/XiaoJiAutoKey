@@ -3,7 +3,7 @@ function createRenderer(svg, Art, colors) {
     const list = name => Array.from(svg.querySelectorAll(`[data-${name}]`))
     const actors = list('actor'), ribbons = list('cloth'), mouth = get('yawn')
     const hands = list('hand').map(node => ({ node, gradient: node.querySelector('linearGradient'),
-        path: node.querySelector('[data-paint]'), previous: null }))
+        path: node.querySelector('[data-paint]'), skin: node.querySelector('[data-hand-skin]'), previous: null }))
     const lowerHands = get('hands-back'), upperHands = get('hands-front')
     const eyeballs = get('eyes'), closed = get('closed')
     const lid = get('eye-aperture'), ink = get('eye-ink')
@@ -74,12 +74,18 @@ function createRenderer(svg, Art, colors) {
         for (const actor of actors) actor.setAttribute('transform', `translate(${pose.originX} ${pose.originY}) scale(${Art.scale})`)
         const transform = bodyMatrix(pose)
         for (const plate of plates) plate.setAttribute('transform', transform)
-        for (const node of ribbons) node.setAttribute('transform', `matrix(${pose.cloth[node.dataset.cloth].join(' ')})`)
+        for (const node of ribbons) {
+            node.setAttribute('transform', `matrix(${pose.cloth[node.dataset.cloth].join(' ')})`)
+        }
         for (const item of hands) {
             const hand = pose.hands[item.node.dataset.hand]
             const layer = hand.front ? upperHands : lowerHands
             if (item.node.parentNode !== layer) layer.appendChild(item.node)
             item.node.setAttribute('transform', handTransform(hand))
+            if (item.skin) {
+                item.skin.setAttribute('transform', handSkinTransform(hand))
+                continue
+            }
             if (item.previous === hand.art) continue
             item.previous = hand.art
             item.gradient.setAttribute('y2', hand.art.span)

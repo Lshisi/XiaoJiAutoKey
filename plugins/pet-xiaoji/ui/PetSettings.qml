@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import XiaoJi.UI
+import "PetCharacters.js" as Characters
 
 ColumnLayout {
     id: root
@@ -11,10 +12,10 @@ ColumnLayout {
         QuietLabel { text: qsTr("当前角色"); Layout.fillWidth: true }
         QuietCombo {
             Layout.preferredWidth: 140
-            model: [qsTr("纯阳小叽"), qsTr("七秀小叽")]
-            currentIndex: root.pluginApi.settings.character === "qixiu" ? 1 : 0
+            model: Characters.characters.map(character => character.name)
+            currentIndex: Characters.characters.findIndex(character => character.id === (root.pluginApi.settings.character || "chunyang"))
             Accessible.name: qsTr("当前角色")
-            onActivated: index => root.pluginApi.saveSetting("character", index === 1 ? "qixiu" : "chunyang")
+            onActivated: index => root.pluginApi.saveSetting("character", Characters.characters[index].id)
         }
     }
     RowLayout {

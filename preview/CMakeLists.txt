@@ -122,7 +122,9 @@ set(PET_PLUGIN_ROOT "${PROJECT_ROOT}/plugins/pet-xiaoji")
 file(GLOB_RECURSE PET_PLUGIN_RESOURCES CONFIGURE_DEPENDS RELATIVE "${PET_PLUGIN_ROOT}"
     "${PET_PLUGIN_ROOT}/ui/*.qml" "${PET_PLUGIN_ROOT}/ui/*.js" "${PET_PLUGIN_ROOT}/icons/*.svg"
     "${PET_PLUGIN_ROOT}/skins/chunyang/hd/*.png" "${PET_PLUGIN_ROOT}/skins/chunyang/hd/*.svg"
-    "${PET_PLUGIN_ROOT}/skins/qixiu/hd/*.png" "${PET_PLUGIN_ROOT}/skins/keyboard/*.svg")
+    "${PET_PLUGIN_ROOT}/skins/common/*.png" "${PET_PLUGIN_ROOT}/skins/qixiu/hd/*.png" "${PET_PLUGIN_ROOT}/skins/qixiu/hd/*.svg"
+    "${PET_PLUGIN_ROOT}/skins/wanhua/hd/*.png" "${PET_PLUGIN_ROOT}/skins/wanhua/hd/*.svg"
+    "${PET_PLUGIN_ROOT}/skins/keyboard/*.svg")
 set(PET_PLUGIN_FILES plugin.json Main.qml Background.qml Pet.qml ${PET_PLUGIN_RESOURCES})
 set(PET_PREVIEW_RESOURCES)
 foreach(pet_file IN LISTS PET_PLUGIN_FILES)

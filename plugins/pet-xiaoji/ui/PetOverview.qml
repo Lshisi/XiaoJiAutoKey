@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import XiaoJi.UI
 import "PetSize.js" as Size
+import "PetCharacters.js" as Characters
 
 RowLayout {
     id: root
@@ -12,7 +13,7 @@ RowLayout {
     PetSprite {
         id: character
         theme: root.pluginApi.theme
-        characterId: root.pluginApi.settings.character === "qixiu" ? "qixiu" : "chunyang"
+        characterId: root.pluginApi.settings.character || "chunyang"
         Layout.preferredWidth: root.sceneWidth
         Layout.preferredHeight: Size.heightFor(root.sceneWidth)
         inputActivity: character.active ? root.pluginApi.inputActivity : ({})
@@ -31,7 +32,7 @@ RowLayout {
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
-        QuietHeading { text: character.characterId === "qixiu" ? qsTr("七秀小叽") : qsTr("纯阳小叽"); Layout.fillWidth: true }
+        QuietHeading { text: Characters.byId[character.characterId].name; Layout.fillWidth: true }
         QuietLabel {
             Layout.fillWidth: true
             text: petSession.running ? petSession.statusText || qsTr("陪你待着") : qsTr("准备好陪你闯江湖了")
@@ -42,8 +43,9 @@ RowLayout {
             wrapMode: Text.WordWrap
             color: character.failed ? Theme.accent : Theme.muted
             text: character.failed ? qsTr("桌宠渲染失败，请检查插件和应用版本。")
-                : character.characterId === "qixiu" ? qsTr("七秀用双翼敲键，左翼按鼠标时右翼仍可敲键。空闲时会眨眼、挥翼，或踏着小舞步轻摆粉带。")
-                : qsTr("打字时纯阳用双手敲键，动鼠标时侧身伸手。双手忙碌时，飞剑会挥出剑气点亮键帽。键盘跟随当前门派配色，可拖动摆放。")
+                : qsTr("%1用双翼敲键、侧身按鼠标。%2平时双眼睁开，自然眨眼。键盘跟随当前门派配色，可拖动摆放。")
+                    .arg(Characters.byId[character.characterId].name)
+                    .arg(Characters.byId[character.characterId].detail)
         }
         ActionButton {
             Layout.alignment: Qt.AlignLeft

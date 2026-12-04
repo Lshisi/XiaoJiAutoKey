@@ -1,5 +1,5 @@
 .pragma library
-.import "ChunyangData.js" as Art
+.import "PetAnatomy.js" as Art
 
 var minWidth = 96
 var maxWidth = 216

@@ -41,7 +41,7 @@ Item {
         x: root.tassel.knotX; y: root.tassel.knotY
         rotation: root.tassel.angle * 180 / Math.PI
         transformOrigin: Item.TopLeft
-        ChunyangLayer {
+        PetLayer {
             id: knot
             part: "swordKnot"
             x: root.knotRect[0] * Art.weapon.scale

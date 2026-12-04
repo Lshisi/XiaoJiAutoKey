@@ -50,6 +50,7 @@ function headContains(pose, x, y) {
 // Compose local lag after the body transform; their root never separates when leaning.
 function clothMatrix(pose, name, parentMatrix) {
     var axis = pose.art.axes[name], movement = pose.parts[name], m = parentMatrix || pose.plate.matrix
+    if (name === 'ribbon' && pose.art.ribbonStatic) return m
     var angle = movement[0] + movement[1] * .009 * Math.sin(movement[2])
     var c = Math.cos(angle), s = Math.sin(angle)
     var a = m[0]*c + m[2]*s, b = m[1]*c + m[3]*s

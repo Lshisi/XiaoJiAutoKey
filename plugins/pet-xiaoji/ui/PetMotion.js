@@ -1,8 +1,9 @@
 .pragma library
 .import "KeyboardLayout.js" as Board
-.import "ChunyangData.js" as Art
+.import "PetAnatomy.js" as Anatomy
+.import "PetCharacters.js" as Characters
 .import "PetRig.js" as Rig
-.import "PetSword.js" as Sword
+.import "PetAttacks.js" as Attacks
 .import "KeyBubbles.js" as Feedback
 .import "DeskReach.js" as Desk
 .import "PetExpression.js" as Face
@@ -31,7 +32,7 @@ function nextBlinkDelay() { return 3.2 + Math.random() * 2.2 }
 var releasedKey = { depth: 0, glow: 0 }
 var restingKeyboard = Board.keys.map(function() { return releasedKey })
 function Simulation(art) {
-    this.art = art || Art.rig
+    this.art = art || Characters.byId.chunyang.art
     this.time = 0
     this.action = "idle"
     this.serial = 0
@@ -46,8 +47,9 @@ function Simulation(art) {
     this.heat = 0
     this.travel = new Spring(0, 2.01, .71)
     this.deskLean = new Spring(0, 2.9, 1)
+    this.handLean = new Spring(0, 2.9, 1)
     this.roll = new Spring(0, 2.14, .63)
-    this.lastSwordBeat = -10
+    this.lastAttackBeat = -10
     this.automaticStroke = false
     this.lastKeyPoint = null
     this.lastOwner = ''
@@ -78,7 +80,7 @@ function Simulation(art) {
     this.pressOrder = 0
     this.bubbles = new Feedback.Bubbles()
     this.lastBias = 0
-    this.sword = this.art.weapon ? new Sword.Motion() : null
+    this.attack = Attacks.create(this.art.attack, this.art)
     this.keys = Board.keys.map(function() { return { down: false, depth: 0, side: '', order: 0 } })
     this.movingKeys = new Set()
     this.keyPoses = restingKeyboard
@@ -92,7 +94,6 @@ function Simulation(art) {
     this.gaze = new Spring(0, 9.5, 0.96)
     this.gazeY = new Spring(0, 9.5, 0.96)
     this.ribbon = new Spring(0, 3.1, 0.38)
-    this.ribbonTip = this.art.axes.ribbonTip ? new Spring(0, 2.2, .55) : null
     this.scruff = new Spring(0, 5, 0.72)
     this.swing = new Spring(0, 2.9, 0.24)
     this.hop = new Spring(0, 5, 0.72)
@@ -129,7 +130,7 @@ Simulation.prototype.frameInterval = function() {
     if (this.sleep < .5 && (this.action === 'blink' || this.nextBlink - this.time <= .16
         || this.time - this.blinkAt < blinkDuration)) return 22
     if (this.action === 'drag' || (durations[this.action] && !this.finished)
-        || (this.sword && (this.sword.pending || this.sword.phase !== 'docked')) || this.downKeys.length
+        || Attacks.busy(this.attack) || this.downKeys.length
         || this.bubbles.items.length || this.bubbles.buttons.length
         || this.time - this.lastInput < Desk.tapWindow || this.time - this.lastMouseClick < Desk.tapWindow
         || this.mouseLeft || this.mouseRight || this.mouseMiddle) return 33
@@ -140,11 +141,11 @@ Simulation.prototype.frameInterval = function() {
 
 Simulation.prototype.owner = function(spec) {
     var side = Board.handSide(Board.center(spec))
-    if (side === 'left' && this.usingMouse()) return this.sword ? 'sword' : 'right'
-    if (!this.sword) return side
+    if (this.attack === null) return side === 'left' && this.usingMouse() ? 'right' : side
+    if (side === 'left' && this.usingMouse()) return 'attack'
     for (var i = 0; i < this.keys.length; ++i) {
         var key = this.keys[i]
-        if (i !== spec.index && key.down && key.side === side) return 'sword'
+        if (i !== spec.index && key.down && key.side === side) return 'attack'
     }
     return side
 }
@@ -160,13 +161,13 @@ Simulation.prototype.hit = function(spec, count, owner, automatic) {
     this.lastInput = this.time
     this.expression.press(this.time, count)
     this.heat = Math.min(1.2, this.heat + Math.min(count, 4) * 0.18)
-    if (side === "sword") this.sword.hit(spec, point, this.time, automatic)
-    var lastBeat = side === "sword" ? this.lastSwordBeat : hand.hitAt
+    if (side === "attack") this.attack.hit(spec, point, this.time, automatic)
+    var lastBeat = side === "attack" ? this.lastAttackBeat : hand.hitAt
     if (automatic && this.time - lastBeat < Desk.repeatBeat) return
-    if (side === "sword") this.lastSwordBeat = this.time
+    if (side === "attack") this.lastAttackBeat = this.time
     this.automaticStroke = !!automatic
     this.keyboardBounce = Math.min(1, this.keyboardBounce + (automatic ? .14 : .45))
-    if (side !== "sword") {
+    if (side !== "attack") {
         hand.lastPoint = point
         hand.hitAt = this.time
         hand.automatic = !!automatic
@@ -200,7 +201,7 @@ Simulation.prototype.clearInput = function() {
     this.lastKeyPoint = null
     this.lastBias = 0
     this.mouseAimX = this.mouseAimY = 0
-    this.lastSwordBeat = -10
+    this.lastAttackBeat = -10
     this.automaticStroke = this.automaticClick = false
     this.expression.clear()
     this.heat = 0
@@ -211,7 +212,7 @@ Simulation.prototype.clearInput = function() {
     this.right.hitAt = -10
     this.left.automatic = this.right.automatic = false
     this.left.lastPoint = this.right.lastPoint = null
-    if (this.sword) this.sword.clear()
+    if (this.attack !== null) this.attack.clear()
     this.movingKeys.clear()
     this.keyPoses = restingKeyboard
     this.pressedKeys = []
@@ -231,13 +232,13 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
         return
     }
     if (!animate) {
-        if (this.sword) this.sword.clear()
+        if (this.attack !== null) this.attack.clear()
         this.bubbles.clear()
         this.expression.clear()
         this.lastKeyPoint = null
         this.lastMouseClick = this.lastMouse = this.lastInput = -10
         this.left.hitAt = this.right.hitAt = -10
-        this.lastSwordBeat = -10
+        this.lastAttackBeat = -10
         this.left.automatic = this.right.automatic = false
         this.automaticStroke = this.automaticClick = false
     }
@@ -262,7 +263,7 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
     this.mouseMiddle = false
     this.left.held = null
     this.right.held = null
-    if (this.sword) this.sword.held = null
+    if (this.attack !== null) this.attack.held = null
     var records = frame.keys || []
     if (!records.length && !this.downKeys.length) return
     this.downKeys = []
@@ -316,7 +317,7 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
         if (!state.side) {
             state.side = this.owner(entry.spec)
             state.order = ++this.pressOrder
-        } else if (!this.sword) state.side = this.owner(entry.spec)
+        }
         if (animate && entry.hits > 0) this.hit(entry.spec, entry.hits, state.side, entry.automatic)
     }
     for (var k = 0; k < Board.keys.length; ++k) {
@@ -326,7 +327,7 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
         }
         else { this.keys[k].side = ''; this.keys[k].order = 0 }
     }
-    var latest = { left: -1, right: -1, sword: -1 }
+    var latest = { left: -1, right: -1, attack: -1 }
     for (var k = 0; k < this.downKeys.length; ++k) {
         var held = this.downKeys[k], state = this.keys[held.index], side = state.side
         if (state.order > latest[side]) {
@@ -372,7 +373,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var petting = this.action === 'pet' && this.lastInput <= this.time - this.actionTime
     var atDesk = !this.privacy && !drag && this.action !== 'sleep' && !petting
     var mousing = atDesk && (motion ? this.usingMouse() : this.mouseLeft || this.mouseRight || this.mouseMiddle)
-    var dance = motion && art.id === 'qixiu' && this.action === 'dance' && !this.privacy && !typing && !mousing
+    var dance = motion && Characters.byId[art.id].ambient.indexOf('dance') >= 0 && this.action === 'dance' && !this.privacy && !typing && !mousing
         ? env * Math.sin(2 * Math.PI * clamp(this.actionTime / duration, 0, 1)) : 0
     this.heat *= Math.exp(-3.2 * dt)
     this.energy += ((typing ? Math.max(0.2, this.heat) : 0) - this.energy) * approach(9, dt)
@@ -416,7 +417,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     } else if (atDesk && typing) {
         deskX = this.lastBias * Desk.typingShift
         deskTilt = this.lastBias * .095
-        if (this.lastOwner === 'sword') {
+        if (this.lastOwner === 'attack') {
             deskX = this.lastBias >= 0 ? -7 : 8
             deskTilt = this.lastBias >= 0 ? -.075 : .055
         }
@@ -428,7 +429,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var deskLean = motion ? this.deskLean.step(atDesk && (typing || mousing) ? 9 : 0, dt) : 0
     this.groovePhase += dt * (4.8 + this.energy * 5.2)
     var groove = Math.sin(this.groovePhase) * this.energy
-    var breathingTilt = Math.sin(this.breathPhase * .5) * .014 * (1 - this.sleep) * (1 - this.energy)
+    var breathingTilt = art.pixelArt ? 0 : Math.sin(this.breathPhase * .5) * .014 * (1 - this.sleep) * (1 - this.energy)
     var tilt = this.head.step(gaze * .045 + look * .095 + listen + ruffle * .045 + groove * .032 + pet * .08 + breathingTilt
         + (waiting ? Math.sin(this.time * 1.1) * 0.05 : 0), dt)
     var squash = this.squash.step(this.sleep * 0.12 + pet * 0.035 - stretch * 0.1 + hunch * 0.015, dt)
@@ -439,7 +440,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var hopTarget = this.action === "hop" ? Math.max(0, Math.sin(Math.PI * clamp(this.actionTime / 0.65, 0, 1))) * 42 : 0
     var hop = Math.max(0, this.hop.step(hopTarget + Math.abs(dance)*11, dt))
     this.breathPhase += dt * (2.7 - this.sleep * 0.5 - (resting ? 0.5 : 0))
-    var breath = Math.sin(this.breathPhase) * (2.3 - this.sleep * .6)
+    var breath = art.pixelArt ? 0 : Math.sin(this.breathPhase) * (2.3 - this.sleep * .6)
     if (this.sleep >= .5 || resting || waiting || this.privacy) {
         this.secondBlink = false
         this.nextBlink = this.time + 1.6
@@ -478,33 +479,55 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         mouseX: mx, mouseY: my, blush: blush
     }
     pose.plate = Rig.bodyPlate(pose)
+    // Painted hands retain their proportions; the body leans into their reach.
+    var handDrop = 0
+    for (var arm of [this.left, this.right]) {
+        var skin = art.handParts[arm.part]
+        if (!skin || !atDesk) continue
+        var shoulder = Rig.scene(pose, arm.axis[0], arm.axis[1]), contact = null
+        if (arm === this.left && mousing) contact = button
+        else if (arm.held || (motion && this.time - arm.hitAt < Desk.tapWindow && arm.lastPoint)) {
+            contact = Desk.typingPoint(arm.held || arm.lastPoint, shoulder)
+            contact.y += 2
+        }
+        if (!contact) continue
+        var radius = Math.hypot(skin.tip[0]-skin.root[0], skin.tip[1]-skin.root[1]) * art.scale
+        var distanceX = contact.x - shoulder.x - (deskX - bodyShift)
+        if (Math.abs(distanceX) < radius)
+            handDrop = Math.max(handDrop, contact.y-shoulder.y-Math.sqrt(radius*radius-distanceX*distanceX))
+    }
+    pose.originY += motion ? this.handLean.step(handDrop, dt) : handDrop
     // Leave room for the two crown tips when stretching or being lifted.
     var crown = art.crownBounds
     var crownTop = Math.min(Rig.scene(pose, crown[0], crown[1]).y,
         Rig.scene(pose, crown[0] + crown[2], crown[1]).y)
-    pose.originY += Math.max(0, Art.scene.top + 2 - crownTop)
-    pose.cloth = { ribbon: Rig.clothMatrix(pose, 'ribbon'), tassel: Rig.clothMatrix(pose, 'tassel') }
-    if (this.ribbonTip) {
-        var tipAngle = this.ribbonTip.step(ribbon, dt)
-        pose.parts.ribbonTip = [motion ? clamp((tipAngle-ribbon)*1.6, -.14, .14) : 0, 0, 0]
-        pose.cloth.ribbonTip = Rig.clothMatrix(pose, 'ribbonTip', pose.cloth.ribbon)
+    pose.originY += Math.max(0, Anatomy.scene.top + 2 - crownTop)
+    pose.cloth = {}
+    for (var cloth of ['ribbon', 'tassel']) {
+        if (art.rects[cloth]) pose.cloth[cloth] = Rig.clothMatrix(pose, cloth)
     }
     pose.cheeks = blush > .08 ? art.cheeks.map(function(p) { return Rig.point(pose, p[0], p[1]) }) : []
     for (var i = 0; i < 2; ++i) {
         var left = i === 0, hand = left ? this.left : this.right, axis = hand.axis, sign = hand.side
+        var expressive = hand.part !== art.heldHand, wavingHand = art.heldHand ? expressive : left
         var shoulder = Rig.scene(pose, axis[0], axis[1]), rest = Rig.scene(pose, axis[2], axis[3])
         var target = { x: rest.x, y: rest.y }, liftHand = 0, pressure = 0, engaged = false
         var age = this.time - hand.hitAt
         if (age >= Desk.tapWindow) hand.lastPoint = null
         var keyPoint = motion && hand.automatic && age < Desk.repeatBeat ? hand.lastPoint
             : hand.held || (motion ? hand.lastPoint : null)
-        if (this.privacy) {
+        if (this.privacy && expressive) {
             var eyeCenter = art.eyeCenters[i]
             target = Rig.scene(pose, eyeCenter[0], eyeCenter[1])
             engaged = true
-        } else if (motion && pet > .01) {
-            target.x += (shoulder.x + sign * 38 - target.x) * pet
-            target.y += (shoulder.y + 28 + sign * Math.sin(this.time * 16) * 5 - target.y) * pet
+        } else if (motion && pet > .01 && expressive) {
+            if (art.handParts[hand.part]) {
+                target.x += sign * 3 * pet
+                target.y -= 5 * pet
+            } else {
+                target.x += (shoulder.x + sign * 38 - target.x) * pet
+                target.y += (shoulder.y + 28 + sign * Math.sin(this.time * 16) * 5 - target.y) * pet
+            }
         } else if (left && mousing) {
             target = button
             var click = Desk.stroke(this.time - this.lastMouseClick, this.mouseLeft || this.mouseRight || this.mouseMiddle, motion, this.automaticClick)
@@ -521,15 +544,19 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         } else if (dance) {
             target.x += sign * Math.abs(dance) * 14
             target.y -= Math.max(0, sign*dance) * 25
-        } else if (motion && (stretch || (!typing && left && this.gestures.waving > .01))) {
-            var wave = left ? this.gestures.waving : 0, phase = Math.max(stretch, wave)
-            target.x += (shoulder.x + sign * (64 + 7 * Math.sin(this.time * 15) * wave) - target.x) * phase
-            var waveHeight = art.id === 'qixiu' ? -13 : 22
-            target.y += (shoulder.y + waveHeight + 9 * Math.cos(this.time * 15) * wave - target.y) * phase
-        } else if (motion && this.action === 'ruffle') {
+        } else if (motion && expressive && (stretch || (!typing && wavingHand && this.gestures.waving > .01))) {
+            var wave = wavingHand ? this.gestures.waving : 0, phase = Math.max(stretch, wave)
+            if (art.handParts[hand.part]) {
+                target.x += sign * (5 + 2 * Math.sin(this.time * 15) * wave) * phase
+                target.y -= 7 * phase
+            } else {
+                target.x += (shoulder.x + sign * (64 + 7 * Math.sin(this.time * 15) * wave) - target.x) * phase
+                target.y += (shoulder.y + 8 + 9 * Math.cos(this.time * 15) * wave - target.y) * phase
+            }
+        } else if (motion && this.action === 'ruffle' && expressive) {
             target.x += sign * (7 * this.gestures.ruffle + 3 * ruffle)
             target.y -= 6 * this.gestures.ruffle + 4 * ruffle
-        } else if (motion && this.action === 'idle' && !typing && !mousing) {
+        } else if (motion && !art.pixelArt && this.action === 'idle' && !typing && !mousing) {
             var featherBreath = Math.sin(this.breathPhase - .45)
             target.x += sign * 2.4 * featherBreath
             target.y -= 1.8 * featherBreath
@@ -538,10 +565,12 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         }
         hand.solve(pose, shoulder, target, liftHand, pressure, engaged, dt, motion)
     }
-    pose.sword = this.sword && this.sword.step(dt, this.time, pose, motion && !this.privacy && !drag && this.sleep < 0.5)
-    if (pose.sword && pose.sword.impactIndex >= 0) {
-        this.keys[pose.sword.impactIndex].depth = 1
-        this.movingKeys.add(pose.sword.impactIndex)
+    var attack = this.attack === null ? null
+        : this.attack.step(dt, this.time, pose, motion && !this.privacy && !drag && this.sleep < 0.5)
+    pose.sword = art.attack === 'sword' ? attack : null
+    if (attack !== null && attack.impactIndex >= 0) {
+        this.keys[attack.impactIndex].depth = 1
+        this.movingKeys.add(attack.impactIndex)
         this.keyboardBounce = Math.min(1, this.keyboardBounce + 0.35)
     }
     this.updateKeyPoses(dt, motion)

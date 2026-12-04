@@ -15,7 +15,7 @@ QtObject {
     property string lastMode: "idle"
     property bool yawned: false
     readonly property bool linked: root.pluginApi.settings.linkRunning !== false
-    readonly property bool qixiu: root.pluginApi.settings.character === "qixiu"
+    readonly property string characterId: root.pluginApi.settings.character || "chunyang"
     readonly property string engineMode: {
         const state = root.pluginApi.state
         if (!state.repeatRunning && !state.macroRunning) return "idle"
@@ -97,7 +97,7 @@ QtObject {
         root.resetIdle()
         root.sleeping = false
         if (wasSleeping) root.play("wake", false)
-        else if (Ambient.qixiuActions.indexOf(root.gesture) >= 0 || root.gesture === "yawn")
+        else if (Ambient.interruptible.indexOf(root.gesture) >= 0 || root.gesture === "yawn")
             root.gesture = ""
     }
     function pet() {
@@ -126,12 +126,12 @@ QtObject {
             root.yawned = true
             root.play("yawn", false)
         } else if (!root.yawned) {
-            const action = root.ambient.take(now, root.qixiu ? "qixiu" : "chunyang")
+            const action = root.ambient.take(now, root.characterId)
             if (action) root.play(action, false)
         }
     }
     onActionChanged: Qt.callLater(root.changed)
-    onQixiuChanged: if (!root.qixiu && root.gesture === "dance") root.gesture = ""
+    onCharacterIdChanged: { root.gesture = ""; root.ambient.reset(Date.now()) }
     onInteractionIdChanged: Qt.callLater(root.changed)
     onStatusTextChanged: Qt.callLater(root.changed)
     onEngineModeChanged: {

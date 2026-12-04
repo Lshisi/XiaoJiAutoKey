@@ -1,11 +1,13 @@
 // Shared by the first frame, interactive page, and still artwork.
 export function bodyMatrix(pose) { return `matrix(${pose.plate.matrix.join(' ')})` }
 
-export function handTransform(hand) { return `translate(${hand.x} ${hand.y}) rotate(${hand.angle}) scale(${hand.side} 1)` }
-export function handGroup(name, hand, paint) {
+export function handTransform(hand) { return `translate(${hand.x} ${hand.y}) rotate(${hand.angle})` }
+export function handSkinTransform(hand) { return `matrix(${hand.paint.join(' ')})` }
+export function handGroup(name, hand, paint, source) {
+    if (source) return `<g data-hand="${name}" transform="${handTransform(hand)}"><g data-hand-skin="" transform="${handSkinTransform(hand)}">${source}</g></g>`
     const id = 'cy-palm-' + name
     const a = hand.art
-    return `<g data-hand="${name}" transform="${handTransform(hand)}"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="-6" y1="12" x2="12" y2="${a.span}"><stop stop-color="${paint.top}"/><stop offset=".69" stop-color="${paint.middle}"/><stop offset="1" stop-color="${paint.underside}"/></linearGradient></defs><path data-paint="shape" d="${a.shape}" fill="url(#${id})" stroke="${paint.ink}" stroke-width="3.2" stroke-linejoin="round"/></g>`
+    return `<g data-hand="${name}" transform="${handTransform(hand)}"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="-6" y1="12" x2="12" y2="${a.span}"><stop stop-color="${paint.top}"/><stop offset=".69" stop-color="${paint.middle}"/><stop offset="1" stop-color="${paint.underside}"/></linearGradient></defs><path data-paint="shape" transform="scale(${hand.side} 1)" d="${a.shape}" fill="url(#${id})" stroke="${paint.ink}" stroke-width="3.2" stroke-linejoin="round"/></g>`
 }
 export function eyeOffset(Art, pose) {
     return `translate(${pose.parts.eyesOpen[1] - Art.rects.eyesOpen[0]} ${pose.parts.eyesOpen[2] - Art.rects.eyesOpen[1]})`
@@ -14,7 +16,6 @@ export function eyeGroup(Art, pose, ink) {
     const [x, y] = Art.rects.eyesOpen
     return `<g data-eyes="" transform="translate(${x} ${y})" display="${pose.eyeOpen > .02 ? 'inline' : 'none'}"><defs><clipPath id="cy-lids"><path data-eye-aperture="" d="${pose.lidPath}"/></clipPath></defs><g clip-path="url(#cy-lids)"><g data-eye-ink="" transform="${eyeOffset(Art, pose)}">${ink}</g></g></g>`
 }
-
 function transform(x, y, angle, sx, sy) {
     return `translate(${x} ${y}) rotate(${angle * 180 / Math.PI}) scale(${sx} ${sy})`
 }

@@ -87,7 +87,7 @@ function mount() {
     }
     function send(hit = null, wheel = false) {
         ambient.reset(simulation.time * 1000)
-        if (Ambient.qixiuActions.includes(simulation.action)) simulation.select('idle', ++serial)
+        if (Ambient.interruptible.includes(simulation.action)) simulation.select('idle', ++serial)
         const records = new Map()
         for (const code of held.values()) records.set(code, { code, mouse: code <= 4,
             physicalDown: true, physicalHits: code === hit ? 1 : 0, outputDown: false, outputHits: 0 })
@@ -126,7 +126,7 @@ function mount() {
         active = true; previousTime = null; updateStatus(); schedule()
     }
     function location(event) {
-        const bounds = scene.getBoundingClientRect()
+        const bounds = stage.getBoundingClientRect()
         return { x: (event.clientX - bounds.left) / bounds.width * Art.scene.width,
             y: Art.scene.top + (event.clientY - bounds.top) / bounds.height * Art.scene.height }
     }
@@ -197,12 +197,14 @@ function mount() {
         if (!active) return
         held.clear(); pointerMoved = false; cursor = null; previousTime = null
         simulation = new Motion.Simulation(character)
-        const qixiu = character.id === 'qixiu'
-        demo = qixiu ? qixiuExample(Board, simulation) : swordExample(Board, simulation)
+        const armed = character.attack !== null
+        const gesture = Characters.byId[character.id].ambient.includes('dance') ? 'dance' : 'waving'
+        demo = armed ? swordExample(Board, simulation) : handsExample(Board, simulation, gesture)
         still = !motionEnabled()
-        pose = demo.advance(still ? (qixiu ? .45 : 1.15) : 0); draw(pose)
-        status.textContent = qixiu ? (still ? '双翼按键 · 减弱动画静帧' : '双翼落键，左翼按鼠标、右翼敲键，然后挥翼踏步')
-            : (still ? '飞剑挥出剑气 · 减弱动画静帧' : '仙灵挥剑，剑气飞向回车、左 Ctrl 和小键盘回车')
+        pose = demo.advance(still ? (armed ? 1.15 : .62) : 0); draw(pose)
+        status.textContent = armed
+            ? (still ? '飞剑挥出剑气 · 减弱动画静帧' : '仙灵挥剑，剑气飞向回车、左 Ctrl 和小键盘回车')
+            : (still ? '双翼敲键 · 减弱动画静帧' : '双翼敲键、左翼搭鼠标，再' + (gesture === 'dance' ? '轻踏舞步' : '挥翼招手'))
         schedule()
     })
     window.addEventListener('blur', stop)

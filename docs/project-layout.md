@@ -26,7 +26,7 @@ xiao-ji-auto-key/
 └── docs/                      按需读取的需求、开发规范与操作说明
 ```
 
-桌宠插件在 `plugins/pet-xiaoji/` 维护设置页、后台、透明窗口与门派素材。`skins/chunyang/hd/` 存放纯阳高清运行部件；`ui/` 中的 `PetMotion`、`DeskReach`、`PetSword` 和 `SwordSilk` 共用输入及绘制坐标，`KeyboardLayout` 与 `KeyboardArtwork` 提供 108 键、鼠标及主题反馈。高清母稿、裁层与静帧导出见 `design/chunyang-hd/`，原始门派裁片与确认稿在 `design/v2-actions/reference/`，原版键鼠对照在 `design/keyboard/`，均不进入运行包。桌面、设置页与 Qt 预览共用实现，离线试玩共用姿态及图层。插件独立分发，许可副本随插件保留。详见[桌宠说明](../plugins/pet-xiaoji/README.md)。
+桌宠插件在 `plugins/pet-xiaoji/` 维护设置页、后台、透明窗口与门派素材。`skins/chunyang/hd/`、`skins/qixiu/hd/`、`skins/wanhua/hd/` 存放各派运行部件；`ui/` 中的 `PetCharacters` 与 `PetAnatomy` 维护门派登记、公共身体与翼上持物，`PetMotion`、`DeskReach`、`PetEyes` 共用输入、双翼与双眼，`PetAttacks` 登记可选攻击能力，纯阳使用 `PetSword`，七秀和本轮像素风万花不使用攻击。`KeyboardLayout` 与 `KeyboardArtwork` 提供 108 键、鼠标及主题反馈。母稿、裁层与坐标导出见 `design/chunyang-hd/`、`design/qixiu-hd/`、`design/wanhua-hd/`；共用场景和静帧导出在 `design/playground/`，原始门派裁片与确认稿在 `design/v2-actions/reference/`，原版键鼠对照在 `design/keyboard/`，设计资料均不进入运行包。桌面、设置页与 Qt 预览共用实现，离线试玩共用姿态及图层。插件独立分发，许可副本随插件保留。详见[桌宠说明](../plugins/pet-xiaoji/README.md)。
 
 ## 源码命名
 

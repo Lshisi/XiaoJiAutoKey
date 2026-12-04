@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
-import "ChunyangData.js" as Art
-import "QixiuData.js" as Qixiu
+import "PetAnatomy.js" as Art
+import "PetCharacters.js" as Characters
 import "PetMotion.js" as Motion
 import "PetSize.js" as Size
 
@@ -33,7 +33,8 @@ Item {
     readonly property ChunyangScabbard sheathPaint: sheath.status === Loader.Ready ? sheath.item as ChunyangScabbard : null
     readonly property bool failed: back.failed || front.failed || keyboard.failed || sword.status === Loader.Error || sheath.status === Loader.Error
         || (root.bladePaint !== null && root.bladePaint.failed) || (root.sheathPaint !== null && root.sheathPaint.failed)
-    readonly property bool ready: back.ready && front.ready && keyboard.ready && (!root.pose.sword
+    readonly property bool ready: back.ready && front.ready && keyboard.ready
+        && (!root.pose.sword
         || (root.bladePaint !== null && root.sheathPaint !== null && root.bladePaint.ready && root.sheathPaint.ready))
     signal animationFinished(string action, int interactionId)
     signal activityDetected()
@@ -96,7 +97,7 @@ Item {
     onInteractionIdChanged: if (root.initialized) Qt.callLater(root.select)
     function resetPose() {
         root.staticInput = ""
-        root.simulation = new Motion.Simulation(root.characterId === "qixiu" ? Qixiu.rig : Art.rig)
+        root.simulation = new Motion.Simulation(Characters.byId[root.characterId].art)
         root.select()
         root.pose = root.simulation.step(0, 0, 0, root.motionEnabled)
         root.consume(false)
@@ -150,7 +151,7 @@ Item {
             z: root.pose.sword && root.pose.sword.front ? 2 : -1
             sourceComponent: Component { ChunyangSword { pose: root.pose; theme: root.theme } }
         }
-        ChunyangBack { id: back; pose: root.pose }
+        PetBodyBack { id: back; pose: root.pose }
         PetKeyboard {
             id: keyboard
             anchors.fill: parent
@@ -165,7 +166,7 @@ Item {
                 root.activityDetected()
             }
         }
-        ChunyangFront { id: front; pose: root.pose; z: 1 }
+        PetBodyFront { id: front; pose: root.pose; z: 1 }
         PetKeyBubbles { anchors.fill: parent; z: 3; bubbles: root.pose.bubbles; palette: keyboard.palette; visible: root.active && !root.privacy }
         PetSleepMarks {
             x: 411; y: 48; width: 110; height: 120

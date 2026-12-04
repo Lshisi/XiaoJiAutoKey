@@ -7,6 +7,8 @@ Item {
     required property var mark
     required property string motif
     required property color accent
+    property color frost: Fx.frost
+    property color glint: Fx.glint
     readonly property var paths: Fx.art[root.motif]
     x: root.mark.x; y: root.mark.y
     rotation: root.mark.angle * 180 / Math.PI
@@ -19,7 +21,7 @@ Item {
         transform: Scale { xScale: root.mark.sx; yScale: root.mark.sy }
         preferredRendererType: Shape.CurveRenderer
         ShapePath { strokeWidth: -1; fillColor: root.accent; PathSvg { path: root.paths[0] } }
-        ShapePath { strokeWidth: -1; fillColor: Fx.frost; PathSvg { path: root.paths[1] } }
-        ShapePath { strokeWidth: -1; fillColor: Fx.glint; PathSvg { path: root.paths[2] } }
+        ShapePath { strokeWidth: -1; fillColor: root.frost; PathSvg { path: root.paths[1] } }
+        ShapePath { strokeWidth: -1; fillColor: root.glint; PathSvg { path: root.paths[2] } }
     }
 }

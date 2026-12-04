@@ -5,17 +5,19 @@ const inner = svg => svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>')).
 export function sceneMarkup(Art, Board, Artwork, Rig, Desk, Face, sources, pose, Fx, bubbleLimit, colors = Artwork.palette('#3b7b8c', '#306472', '#ffffff')) {
     const actor = `translate(${pose.originX} ${pose.originY}) scale(${Art.scale})`
     const plate = content => `<g data-plate="" transform="${bodyMatrix(pose)}">${content}</g>`
-    const cloth = name => `<g data-cloth="${name}" transform="matrix(${pose.cloth[name].join(' ')})">${inner(sources[name])}</g>`
-    const body = plate(inner(sources.body)), ribbon = (sources.ribbonTip ? cloth('ribbonTip') : '') + cloth('ribbon')
-    const back = `<g data-back=""><g data-actor="" transform="${actor}">${Art.id === 'qixiu' ? ribbon + body : body + ribbon}${cloth('tassel')}</g></g>`
+    const cloth = name => sources[name] ? `<g data-cloth="${name}" transform="matrix(${pose.cloth[name].join(' ')})">${inner(sources[name])}</g>` : ''
+    const body = plate(inner(sources.body)), ribbon = cloth('ribbon')
+    const back = `<g data-back=""><g data-actor="" transform="${actor}">${Art.ribbonBehindBody ? ribbon + body : body + ribbon}${cloth('tassel')}</g></g>`
     const cheeks = Art.cheeks.map(() => `<g data-cheek="" opacity="0"><path fill="#e49a94" d="${Face.tintPath}"/><path fill="none" stroke="#c37e79" d="${Face.hatchPath}"/></g>`).join('')
     const collar = plate(inner(sources.collar))
     const eyes = eyeGroup(Art, pose, inner(sources.eyesOpen))
     const closed = `<g data-closed="" opacity="${1 - Rig.smooth(.04, .22, pose.eyeOpen)}">${inner(sources.eyesClosed)}</g>`
     const hands = Object.entries(pose.hands)
     const handPaint = Art.handPaint || Desk.paint
-    const lowerHands = hands.filter(([, hand]) => !hand.front).map(([name, hand]) => handGroup(name, hand, handPaint)).join('')
-    const upperHands = hands.filter(([, hand]) => hand.front).map(([name, hand]) => handGroup(name, hand, handPaint)).join('')
+    const drawHand = ([name, hand]) => handGroup(name, hand, handPaint,
+        Art.handParts[name] ? inner(sources[Art.handParts[name].part]) : '')
+    const lowerHands = hands.filter(([, hand]) => !hand.front).map(drawHand).join('')
+    const upperHands = hands.filter(([, hand]) => hand.front).map(drawHand).join('')
     const mouth = `<path data-yawn="" transform="translate(${Art.mouth.join(' ')})" d="${Face.yawnPath(pose.yawn)}" fill="#3c2d24" display="${pose.yawn > .025 ? 'inline' : 'none'}"/>`
     const front = `<g data-actor="" transform="${actor}">${cheeks}${plate(eyes + closed)}<g data-hands-back="">${lowerHands}</g>${collar}<g data-hands-front="">${upperHands}</g>${plate(mouth)}</g>`
     const sheath = pose.sword ? scabbardGroup(Art, Fx, pose.sword, inner(sources.scabbard), colors.accentTop) : ''

@@ -4,10 +4,13 @@ export function bodyMatrix(pose) { return `matrix(${pose.plate.matrix.join(' ')}
 export function handTransform(hand) { return `translate(${hand.x} ${hand.y}) rotate(${hand.angle})` }
 export function handSkinTransform(hand) { return `matrix(${hand.paint.join(' ')})` }
 export function handGroup(name, hand, paint, source) {
-    if (source) return `<g data-hand="${name}" transform="${handTransform(hand)}"><g data-hand-skin="" transform="${handSkinTransform(hand)}">${source}</g></g>`
+    if (source) {
+        const matrix = handSkinTransform(hand)
+        return `<g data-hand="${name}" transform="${handTransform(hand)}"><g data-hand-skin="" transform="${matrix}">${source}</g></g>`
+    }
     const id = 'cy-palm-' + name
     const a = hand.art
-    return `<g data-hand="${name}" transform="${handTransform(hand)}"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="-6" y1="12" x2="12" y2="${a.span}"><stop stop-color="${paint.top}"/><stop offset=".69" stop-color="${paint.middle}"/><stop offset="1" stop-color="${paint.underside}"/></linearGradient></defs><path data-paint="shape" transform="scale(${hand.side} 1)" d="${a.shape}" fill="url(#${id})" stroke="${paint.ink}" stroke-width="3.2" stroke-linejoin="round"/></g>`
+    return `<g data-hand="${name}" transform="${handTransform(hand)}"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="-6" y1="12" x2="12" y2="${a.shadeSpan}"><stop stop-color="${paint.top}"/><stop offset=".69" stop-color="${paint.middle}"/><stop offset="1" stop-color="${paint.underside}"/></linearGradient></defs><path data-paint="shape" transform="scale(${hand.side} 1)" d="${a.shape}" fill="url(#${id})" stroke="${paint.ink}" stroke-width="${paint.strokeWidth || 3.2}" stroke-linejoin="round"/></g>`
 }
 export function eyeOffset(Art, pose) {
     return `translate(${pose.parts.eyesOpen[1] - Art.rects.eyesOpen[0]} ${pose.parts.eyesOpen[2] - Art.rects.eyesOpen[1]})`

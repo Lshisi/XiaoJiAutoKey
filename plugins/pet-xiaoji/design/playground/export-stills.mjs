@@ -39,10 +39,10 @@ function advance(simulation, until) {
     for (let time = 0; time < until; time += 1/60) pose = simulation.step(Math.min(1/60, until-time), 0, 0, true)
     return pose
 }
-function input(simulation, ids) {
+function input(simulation, ids, pressed = true) {
     simulation.consume({ keys: ids.map(key => ({
         code: key === 'mouse-left' ? 1 : Board.keys.find(k => k.id === key).vkCodes[0],
-        mouse: key === 'mouse-left', physicalDown: true, physicalHits: 1, outputDown: false, outputHits: 0
+        mouse: key === 'mouse-left', physicalDown: pressed, physicalHits: 1, outputDown: false, outputHits: 0
     })) }, true, false, true, 540, 488)
 }
 save('idle', new Motion.Simulation(character.art).step(0, 0, 0, false))
@@ -58,7 +58,17 @@ for (const [name, keys] of [['typing', ['f','np_5']], ['mouse', ['mouse-left','f
     input(simulation, keys)
     save(name, advance(simulation, .22))
 }
-for (const time of [.12, .62, 1.7, 3.2]) {
+if (art.axes.brushGrip) {
+    const phases = [['prepare', .04], ['contact', .10], ['recover', .18],
+        ['ready', .40], ['return', .80], ['rest', 1.05]]
+    for (const [phase, time] of phases) {
+        const simulation = new Motion.Simulation(character.art)
+        input(simulation, ['f', 'np_5'], false)
+        save('stroke-' + phase, advance(simulation, time))
+    }
+}
+const demoTimes = art.axes.brushGrip ? [.25, .65, .86, 1.60, 2.70, 3.30, 4.50, 5.40, 6.55] : [.12, .62, 1.7, 3.2]
+for (const time of demoTimes) {
     const simulation = new Motion.Simulation(character.art)
     const example = character.attack === null ? handsExample(Board, simulation,
         character.ambient.includes('dance') ? 'dance' : 'waving') : swordExample(Board, simulation)

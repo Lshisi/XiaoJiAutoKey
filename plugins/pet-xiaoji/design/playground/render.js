@@ -76,6 +76,7 @@ function createRenderer(svg, Art, colors) {
         for (const plate of plates) plate.setAttribute('transform', transform)
         for (const node of ribbons) {
             node.setAttribute('transform', `matrix(${pose.cloth[node.dataset.cloth].join(' ')})`)
+            if (node.dataset.cloth === 'brush') node.setAttribute('opacity', pose.brushOpacity)
         }
         for (const item of hands) {
             const hand = pose.hands[item.node.dataset.hand]
@@ -83,12 +84,13 @@ function createRenderer(svg, Art, colors) {
             if (item.node.parentNode !== layer) layer.appendChild(item.node)
             item.node.setAttribute('transform', handTransform(hand))
             if (item.skin) {
-                item.skin.setAttribute('transform', handSkinTransform(hand))
+                const matrix = handSkinTransform(hand)
+                item.skin.setAttribute('transform', matrix)
                 continue
             }
             if (item.previous === hand.art) continue
             item.previous = hand.art
-            item.gradient.setAttribute('y2', hand.art.span)
+            item.gradient.setAttribute('y2', hand.art.shadeSpan)
             item.path.setAttribute('d', hand.art.shape)
         }
         show(mouth, pose.yawn > .025)

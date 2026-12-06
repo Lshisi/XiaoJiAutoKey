@@ -6,7 +6,7 @@
 
 纯阳和七秀的试玩页可直接在浏览器打开。点击画面即可敲键、点键帽或移动鼠标，观察左翼按鼠标和右翼打字。纯阳可演示仙灵飞剑，七秀可演示双翼敲键与舞步，双绸缎从画面右侧围巾边缘延出，保留原画的静态造型，不参与攻击。系统开启减弱动画时，可勾选「播放动作」临时观看。网页在本机计算输入和动作，Qt 预览使用示例事件。[纯阳键盘试玩](../plugins/pet-xiaoji/design/playground/index.html) · [七秀键盘试玩](../plugins/pet-xiaoji/design/playground/qixiu.html)
 
-万花采用细像素风试稿：FluxToken 身体与披肩收细轮廓、压低头饰，两只圆润小手通过 SVG 裁显原始正面稿，保留轻扶毛笔的姿态。`handParts` 登记根点与接触点，完整小手保持比例，由身体前倾配合键鼠；`heldHand` 将身侧小幅动作交给空手侧。`pixelArt` 关闭持续待机微变形，Qt 使用平滑与 mipmap，HTML 使用普通图像采样，键盘、鼠标、文字和浮标继续清晰绘制。公共姿态供 Qt、HTML 共用，预览收集 `skins/wanhua/hd` 下的 PNG／SVG。[万花像素试玩](../plugins/pet-xiaoji/design/playground/wanhua.html) · [素材与坐标](../plugins/pet-xiaoji/design/wanhua-hd/README.md)
+万花采用用户选定的 C1 母稿，左右腋下修为自然圆弧，待机左翼夹笔、右翼垂下。两翼使用纯阳、七秀的 `featherPalm()` 圆头轮廓、肩根衔接及 `DeskReach` 敲键节拍，按统一的 C1 紫色渐变和像素边缘绘制。左翼在持笔和落键间连续折展，毛笔跟随握点。HTML 与 Qt 使用同一翼形、姿态和持物状态，眨眼和输入保护共用原实现。`pixelArt` 保留稳定待机，缩放使用平滑采样。连续动作和宿主表现由用户确认。[万花试玩](../plugins/pet-xiaoji/design/playground/wanhua.html) · [独立双翼与毛笔](../plugins/pet-xiaoji/design/wanhua-hd/actions.md)
 
 ## 可以查看的内容
 

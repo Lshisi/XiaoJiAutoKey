@@ -74,6 +74,6 @@ const chunyang = writePlayground(Characters.byId.chunyang.art, '纯阳', ['#3b7b
     '静看一会儿，纯阳会眨眼、张望或抖羽。交替敲 <kbd>F</kbd> 和 <kbd>↑</kbd> 看双翼，按住这两键再敲 <kbd>回车</kbd> 看飞剑。浏览器缩放设为 100% 可对照桌宠大小。', 'index.html')
 writePlayground(Characters.byId.qixiu.art, '七秀', ['#af6a95','#8f567a','#ffffff'], '演示双翼敲键与舞步',
     '点击画面中的键帽，或交替按 <kbd>F</kbd> 和 <kbd>↑</kbd> 看两只翼落键。移动鼠标后按 <kbd>F</kbd>，左翼搭鼠标，右翼接键。右侧双绸缎从围巾侧边延出，保留原画造型。点击头顶可以摸头。', 'qixiu.html')
-writePlayground(Characters.byId.wanhua.art, '万花 · 像素版', ['#86649c','#654778','#ffffff'], '演示执笔敲键与挥翼',
-    '左手轻扶毛笔，右肩披着花纹短披肩。点击键帽，或交替按 <kbd>F</kbd> 和 <kbd>↑</kbd> 看小手敲键；移动鼠标后按 <kbd>F</kbd> 看键鼠分工。空着的右手负责挥手，点击头顶可以摸头。', 'wanhua.html')
+writePlayground(Characters.byId.wanhua.art, '万花 · 像素版', ['#86649c','#654778','#ffffff'], '演示双翼敲键',
+    '待机时左翼夹笔。交替按 <kbd>F</kbd> 和 <kbd>↑</kbd>，看双翼收笔、轻提落键及恢复持笔。移动鼠标后按 <kbd>F</kbd> 看键鼠分工。', 'wanhua.html')
 if (process.argv[2]) fs.writeFileSync(process.argv[2], chunyang)

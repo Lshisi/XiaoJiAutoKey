@@ -28,7 +28,7 @@ function register(art) {
         result.axes[name] = pin.length === 4 ? point(pin).concat(point(pin.slice(2))) : point(pin)
     }
     result.eyeCenters = art.eyeCenters.map(point)
-    result.eyeSize = eyeSize.map(function(n) { return n*unit })
+    result.eyeSize = (art.eyeSize || eyeSize).map(function(n) { return n*unit })
     result.axes.eyesOpen = [(result.eyeCenters[0][0]+result.eyeCenters[1][0])/2,
         (result.eyeCenters[0][1]+result.eyeCenters[1][1])/2]
     result.reach = art.reach*unit
@@ -42,7 +42,7 @@ function register(art) {
     if (art.handParts) {
         for (var hand in art.handParts) {
             var skin = art.handParts[hand]
-            result.handParts[hand] = { part: skin.part, root: point(skin.root), tip: point(skin.tip) }
+            result.handParts[hand] = { part: skin.part, root: point(skin.root), tip: point(skin.tip), mirror: !!skin.mirror }
         }
     }
     var eyes = result.eyeCenters, width = result.eyeSize[0], height = result.eyeSize[1]

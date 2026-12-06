@@ -9,6 +9,7 @@ Item {
     required property var pose
     readonly property var m: root.pose.plate.matrix
     readonly property var gaze: root.pose.parts.eyesOpen
+    readonly property var sourceSize: root.pose.art.eyePart ? root.pose.art.sourceSizes[root.pose.art.eyePart] : [120, 124]
     readonly property bool ready: ink.status === Image.Ready
     readonly property bool failed: ink.status === Image.Error
     transform: Matrix4x4 {
@@ -19,8 +20,10 @@ Item {
     Image {
         id: ink
         width: root.pose.art.eyeSize[0]; height: root.pose.art.eyeSize[1]
-        source: Qt.resolvedUrl("../skins/common/eye.png")
-        sourceSize: Qt.size(120, 124)
+        source: root.pose.art.eyePart
+            ? Qt.resolvedUrl("../skins/" + root.pose.art.id + "/hd/" + root.pose.art.eyePart + ".png")
+            : Qt.resolvedUrl("../skins/common/eye.png")
+        sourceSize: Qt.size(root.sourceSize[0], root.sourceSize[1])
         asynchronous: true
         smooth: true
         mipmap: true

@@ -13,7 +13,13 @@ export function qixiuExample(Board, simulation) {
 
 export function handsExample(Board, simulation, gesture = 'waving') {
     const hands = ['np_5', 'f']
-    const events = [[0,hands,hands], [.24,[...hands,'enter'],['enter']], [1.10,[],[]],
+    const events = simulation.art.axes.brushGrip ? [
+        [.55,['f'],['f']], [.67,[],[]], [.73,['np_5'],['np_5']], [.85,[],[]],
+        [.91,['f'],['f']], [1.03,[],[]], [1.09,['np_5'],['np_5']], [1.21,[],[]],
+        [1.33,hands,hands], [1.94,[],[]],
+        [2.92,['mouse-left','f'],['mouse-left','f']], [3.65,[],[]],
+        [4.80,[],[],gesture], [6.10,[],[],'idle'], [6.60,[],[]]
+    ] : [[0,hands,hands], [.24,[...hands,'enter'],['enter']], [1.10,[],[]],
         [1.45,['mouse-left','f'],['mouse-left','f']], [2.20,[],[]], [2.60,[],[],gesture], [4.40,[],[],'idle']]
     return playExample(Board, simulation, events, () => true)
 }

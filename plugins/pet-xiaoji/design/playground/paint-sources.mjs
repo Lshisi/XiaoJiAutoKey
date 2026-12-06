@@ -22,7 +22,8 @@ export function paintSources(plugin, Art, Face) {
         const png = fs.readFileSync(path.join(dir, name + '.png')).toString('base64')
         sources[name] = `<svg><image x="${x}" y="${y}" width="${w}" height="${h}" xlink:href="data:image/png;base64,${png}"/></svg>`
     }
-    const iris = fs.readFileSync(path.join(plugin, 'skins/common/eye.png')).toString('base64')
+    const iris = fs.readFileSync(Art.eyePart ? path.join(dir, Art.eyePart + '.png')
+        : path.join(plugin, 'skins/common/eye.png')).toString('base64')
     const [eyeWidth, eyeHeight] = Art.eyeSize
     sources.eyesOpen = '<svg>' + Art.eyeCenters.map(([x,y]) => `<image x="${x-eyeWidth/2}" y="${y-eyeHeight/2}" width="${eyeWidth}" height="${eyeHeight}" xlink:href="data:image/png;base64,${iris}"/>`).join('') + '</svg>'
     sources.eyesClosed = `<svg><path d="${Face.closedEyes(Art)}" fill="none" stroke="#35231f" stroke-width="3.1" stroke-linecap="round"/></svg>`

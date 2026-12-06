@@ -9,6 +9,10 @@ Item {
     required property var art
     property var skin: null
     readonly property PetLayer handPaint: painted.status === Loader.Ready ? painted.item as PetLayer : null
+    readonly property var m: root.hand.paint
+    readonly property matrix4x4 paintMatrix: root.m ? Qt.matrix4x4(root.m[0], root.m[2], 0, root.m[4],
+        root.m[1], root.m[3], 0, root.m[5], 0, 0, 1, 0, 0, 0, 0, 1)
+        : Qt.matrix4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
     readonly property bool ready: (!painted.active || (root.handPaint !== null && root.handPaint.status === Image.Ready))
         && (!procedural.active || procedural.status === Loader.Ready)
     readonly property bool failed: painted.status === Loader.Error || procedural.status === Loader.Error
@@ -23,14 +27,7 @@ Item {
         id: painted
         active: root.skin !== null
         asynchronous: true
-        transform: Matrix4x4 {
-            id: placement
-            readonly property var m: root.hand.paint
-            matrix: root.skin ? Qt.matrix4x4(placement.m[0], placement.m[2], 0, placement.m[4],
-                                            placement.m[1], placement.m[3], 0, placement.m[5],
-                                            0, 0, 1, 0, 0, 0, 0, 1)
-                             : Qt.matrix4x4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
-        }
+        transform: Matrix4x4 { matrix: root.paintMatrix }
         sourceComponent: Component {
             PetLayer {
                 id: handImage
@@ -42,25 +39,27 @@ Item {
     Loader {
         id: procedural
         active: root.skin === null
-        sourceComponent: Component {
-            Item {
-                LinearGradient {
-                    id: featherFill
-                    x1: -6; y1: 12; x2: 12; y2: root.hand.art.span
-                    GradientStop { position: 0; color: root.paint.top }
-                    GradientStop { position: .69; color: root.paint.middle }
-                    GradientStop { position: 1; color: root.paint.underside }
-                }
-                Shape {
-                    width: 52; height: root.hand.art.span + 4
-                    transform: Scale { xScale: root.hand.side }
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        strokeColor: root.paint.ink; strokeWidth: 3.2
-                        joinStyle: ShapePath.RoundJoin
-                        fillColor: "transparent"; fillGradient: featherFill
-                        PathSvg { path: root.hand.art.shape }
-                    }
+        sourceComponent: smoothPalm
+    }
+    Component {
+        id: smoothPalm
+        Item {
+            LinearGradient {
+                id: featherFill
+                x1: -6; y1: 12; x2: 12; y2: root.hand.art.shadeSpan
+                GradientStop { position: 0; color: root.paint.top }
+                GradientStop { position: .69; color: root.paint.middle }
+                GradientStop { position: 1; color: root.paint.underside }
+            }
+            Shape {
+                width: 52; height: root.hand.art.span + 4
+                transform: Scale { xScale: root.hand.side }
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeColor: root.paint.ink; strokeWidth: root.paint.strokeWidth || 3.2
+                    joinStyle: ShapePath.RoundJoin
+                    fillColor: "transparent"; fillGradient: featherFill
+                    PathSvg { path: root.hand.art.shape }
                 }
             }
         }

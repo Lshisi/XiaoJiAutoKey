@@ -3,13 +3,21 @@ function createRenderer(svg, Art, colors) {
     const list = name => Array.from(svg.querySelectorAll(`[data-${name}]`))
     const actors = list('actor'), ribbons = list('cloth'), mouth = get('yawn')
     const hands = list('hand').map(node => ({ node, gradient: node.querySelector('linearGradient'),
-        path: node.querySelector('[data-paint]'), skin: node.querySelector('[data-hand-skin]'), previous: null }))
+        path: node.querySelector('[data-paint]'),
+        armGroup: node.querySelector('[data-chubby="armGroup"]'),
+        blobs: Array.from(node.querySelectorAll('[data-blob]')).map(el => ({
+            el, layer: el.dataset.blob, joint: Number(el.dataset.joint)
+        })),
+        palmGroup: node.querySelector('[data-chubby="palmGroup"]'),
+        previous: null }))
     const lowerHands = get('hands-back'), upperHands = get('hands-front')
+    const gripWing = get('wing-grip')
     const eyeballs = get('eyes'), closed = get('closed')
     const lid = get('eye-aperture'), ink = get('eye-ink')
     const plates = list('plate'), metal = get('blade'), cord = get('cord'), knot = get('knot')
     const silk = get('silk'), silkShade = get('silk-shade'), thread = get('thread'), light = get('steel-light')
     const board = get('board'), mouse = get('mouse')
+    const brush = get('brush'), front = get('front')
     const caps = list('cap').map(node => ({ face: node.firstElementChild, previous: 0 }))
     const sword = get('sword'), back = get('back'), badges = get('badges'), sheath = get('case'), opening = get('blade-window')
     const marks = list('mark')
@@ -18,12 +26,14 @@ function createRenderer(svg, Art, colors) {
     const cheeks = list('cheek')
     const show = (node, visible) => node.setAttribute('display', visible ? 'inline' : 'none')
     function eyes(pose) {
-        show(eyeballs, pose.eyeOpen > .02)
-        if (pose.eyeOpen > .02) {
-            lid.setAttribute('d', pose.lidPath)
-            ink.setAttribute('transform', eyeOffset(Art, pose))
+        if (eyeballs) {
+            show(eyeballs, pose.eyeOpen > .02)
+            if (pose.eyeOpen > .02) {
+                lid.setAttribute('d', pose.lidPath)
+                ink.setAttribute('transform', eyeOffset(Art, pose))
+            }
+            closed.setAttribute('opacity', 1 - Rig.smooth(.04, .22, pose.eyeOpen))
         }
-        closed.setAttribute('opacity', 1 - Rig.smooth(.04, .22, pose.eyeOpen))
         cheeks.forEach((node, i) => {
             const p = pose.cheeks[i]
             node.setAttribute('opacity', p ? pose.blush * .52 : 0)
@@ -74,25 +84,38 @@ function createRenderer(svg, Art, colors) {
         for (const actor of actors) actor.setAttribute('transform', `translate(${pose.originX} ${pose.originY}) scale(${Art.scale})`)
         const transform = bodyMatrix(pose)
         for (const plate of plates) plate.setAttribute('transform', transform)
-        for (const node of ribbons) {
+        for (const node of ribbons)
             node.setAttribute('transform', `matrix(${pose.cloth[node.dataset.cloth].join(' ')})`)
-            if (node.dataset.cloth === 'brush') node.setAttribute('opacity', pose.brushOpacity)
+        if (brush) {
+            const layer = pose.brushParked ? board : front
+            if (brush.nextElementSibling !== layer) svg.insertBefore(brush, layer)
         }
         for (const item of hands) {
             const hand = pose.hands[item.node.dataset.hand]
             const layer = hand.front ? upperHands : lowerHands
             if (item.node.parentNode !== layer) layer.appendChild(item.node)
             item.node.setAttribute('transform', handTransform(hand))
-            if (item.skin) {
-                const matrix = handSkinTransform(hand)
-                item.skin.setAttribute('transform', matrix)
-                continue
-            }
             if (item.previous === hand.art) continue
             item.previous = hand.art
-            item.gradient.setAttribute('y2', hand.art.shadeSpan)
-            item.path.setAttribute('d', hand.art.shape)
+            if (item.palmGroup && hand.art && hand.art.chubby) {
+                const a = hand.art
+                show(item.armGroup, !!a.hasArm)
+                if (a.hasArm) {
+                    const [lox, loy] = a.lightOffset
+                    for (const b of item.blobs) {
+                        const [jx, jy] = a.joints[b.joint]
+                        const ox = b.layer === 'light' ? lox : b.layer === 'shade' ? -lox : 0
+                        const oy = b.layer === 'light' ? loy : b.layer === 'shade' ? -loy : 0
+                        b.el.setAttribute('transform', `translate(${jx + ox} ${jy + oy})`)
+                    }
+                }
+                item.palmGroup.setAttribute('transform', `translate(${a.palmX} ${a.palmY}) scale(${a.palmSx} ${a.palmSy})`)
+            } else if (item.path && hand.art) {
+                item.gradient.setAttribute('y2', hand.art.shadeSpan)
+                item.path.setAttribute('d', hand.art.shape)
+            }
         }
+        if (gripWing) gripWing.setAttribute('opacity', pose.hands.leftHand.grip.overlap)
         show(mouth, pose.yawn > .025)
         if (pose.yawn > .025) mouth.setAttribute('d', Face.yawnPath(pose.yawn))
         eyes(pose)

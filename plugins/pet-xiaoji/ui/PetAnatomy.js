@@ -15,9 +15,40 @@ function register(art) {
     var point = function(p) { return [tx+p[0]*unit, ty+p[1]*unit] }
     var rect = function(r) { return point(r).concat([r[2]*unit, r[3]*unit]) }
     var result = Object.assign({}, art)
-    result.origin = origin
+    result.origin = art.deskOffset ? [origin[0] + art.deskOffset[0], origin[1] + art.deskOffset[1]] : origin
     result.scale = scale
     result.unit = unit
+    result.bodyOrigin = point([0, 0])
+    if (art.handShape) {
+        var shape = art.handShape
+        var offset = function(n) { return n * unit }
+        var curves = function(outline) {
+            return outline.map(function(c) { return [c[0]].concat(c.slice(1).map(offset)) })
+        }
+        result.handShape = Object.assign({}, shape, {
+            width: shape.width * unit,
+            pixelStep: shape.pixelStep * unit,
+            hold: {
+                curves: curves(shape.hold.curves),
+                palm: shape.hold.palm.map(offset)
+            },
+            foldedRight: curves(shape.foldedRight)
+        })
+    }
+    if (art.chubbyArm) {
+        var chubby = art.chubbyArm
+        result.chubbyArm = {
+            pixelStep: (chubby.pixelStep || 1) * unit,
+            strokeWidth: (chubby.strokeWidth || 1.75) * unit,
+            armShoulderR: (chubby.armShoulderR || 3.4) * unit,
+            armMidR: (chubby.armMidR || 3.8) * unit,
+            armWristR: (chubby.armWristR || 3.4) * unit,
+            armCurve: (chubby.armCurve || 1.6) * unit,
+            palmScale: chubby.palmScale || 1,
+            palmPattern: chubby.palmPattern || null,
+            colors: chubby.colors
+        }
+    }
     result.profile = [tx+art.profile[0]*unit, ty+art.profile[1]*unit, ty+art.profile[2]*unit]
     result.crownBounds = rect(art.crownBounds)
     var head = art.headBounds, start = point([head.left, head.top])
@@ -31,7 +62,8 @@ function register(art) {
     result.eyeSize = (art.eyeSize || eyeSize).map(function(n) { return n*unit })
     result.axes.eyesOpen = [(result.eyeCenters[0][0]+result.eyeCenters[1][0])/2,
         (result.eyeCenters[0][1]+result.eyeCenters[1][1])/2]
-    result.reach = art.reach*unit
+    if (art.reach !== undefined) result.reach = art.reach * unit
+    if (art.mouseReach !== undefined) result.mouseReach = art.mouseReach * unit
     result.mouth = point(art.mouth)
     result.cheeks = art.cheeks.map(point)
     result.rects = {}
@@ -42,7 +74,22 @@ function register(art) {
     if (art.handParts) {
         for (var hand in art.handParts) {
             var skin = art.handParts[hand]
-            result.handParts[hand] = { part: skin.part, root: point(skin.root), tip: point(skin.tip), mirror: !!skin.mirror }
+            var axis = art.axes[hand], bounds = art.rects[skin.part]
+            var pivotX = (skin.pivot[0] - bounds[0]) * unit, pivotY = (skin.pivot[1] - bounds[1]) * unit
+            var dx = skin.contact[0] - skin.pivot[0], dy = skin.contact[1] - skin.pivot[1]
+            var alongX = axis[2] - axis[0], alongY = axis[3] - axis[1]
+            var length = Math.hypot(dx, dy), reach = Math.hypot(alongX, alongY)
+            // Align the painted root with the hand's local Y axis and fit its length once.
+            var stretch = reach / length
+            var a = dy / length, c = -dx / length
+            var b = dx / length * stretch, d = dy / length * stretch
+            result.rects[skin.part] = [0, 0, bounds[2] * unit, bounds[3] * unit]
+            result.handParts[hand] = {
+                part: skin.part,
+                span: reach * unit,
+                restAngle: Math.atan2(alongY, alongX),
+                matrix: [a, b, c, d, -a * pivotX - c * pivotY, -b * pivotX - d * pivotY]
+            }
         }
     }
     var eyes = result.eyeCenters, width = result.eyeSize[0], height = result.eyeSize[1]

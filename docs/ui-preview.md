@@ -6,9 +6,11 @@
 
 纯阳和七秀的试玩页可直接在浏览器打开。点击画面即可敲键、点键帽或移动鼠标，观察左翼按鼠标和右翼打字。纯阳可演示仙灵飞剑，七秀可演示双翼敲键与舞步，双绸缎从画面右侧围巾边缘延出，保留原画的静态造型，不参与攻击。系统开启减弱动画时，可勾选「播放动作」临时观看。网页在本机计算输入和动作，Qt 预览使用示例事件。[纯阳键盘试玩](../plugins/pet-xiaoji/design/playground/index.html) · [七秀键盘试玩](../plugins/pet-xiaoji/design/playground/qixiu.html)
 
-万花采用用户选定的 C1 母稿，左右腋下修为自然圆弧，待机左翼夹笔、右翼垂下。两翼使用纯阳、七秀的 `featherPalm()` 圆头轮廓、肩根衔接及 `DeskReach` 敲键节拍，按统一的 C1 紫色渐变和像素边缘绘制。左翼在持笔和落键间连续折展，毛笔跟随握点。HTML 与 Qt 使用同一翼形、姿态和持物状态，眨眼和输入保护共用原实现。`pixelArt` 保留稳定待机，缩放使用平滑采样。连续动作和宿主表现由用户确认。[万花试玩](../plugins/pet-xiaoji/design/playground/wanhua.html) · [独立双翼与毛笔](../plugins/pet-xiaoji/design/wanhua-hd/actions.md)
+万花的体型、配色和收翼持笔取自 C1，展开用用户给出的手形。右翼单独敲键或挥翼时，左翼仍在颈带前夹笔。左翼接键鼠前把笔搁到键盘左后角，腾出后伸翼取笔、折回原姿势。试玩里的「演示放笔、敲键与展翼」用内置示例输入自动展示整段动作。HTML 与 Qt 共用翼形、时序、握点及毛笔遮挡。已核对离线静帧，连续动作和宿主表现待实机确认。[万花试玩](../plugins/pet-xiaoji/design/playground/wanhua.html) · [独立双翼与毛笔](../plugins/pet-xiaoji/design/wanhua-hd/actions.md)
 
 ## 可以查看的内容
+
+少林键鼠试玩与插件共用 `86×98` 原生像素主体与统一 `chubbyArm`（KuroCat 式静态 `9×9` 像素圆团链短臂＋固定 `12×12` 像素圆球小手）引擎。袈裟右下角暗棕里衬保留在底层，前景 `collar.png` 仅留念珠与莲纹披肩前景金边，右手夹在袈裟内部自然探出、不穿模；小臂与圆掌均为静态烘焙像素部件，运动时仅平移与落键压扁，既全程呈现横平竖直的像素边缘又无像素点闪烁。默认尺寸为 144×130。[少林试玩](../plugins/pet-xiaoji/design/playground/shaolin.html)
 
 Qt 预览中的江湖桌宠复用正式窗口的动画时钟、睡眠标记和键盘缓存。[桌宠刷新策略](../plugins/pet-xiaoji/README.md#动画与-cpu-占用)
 

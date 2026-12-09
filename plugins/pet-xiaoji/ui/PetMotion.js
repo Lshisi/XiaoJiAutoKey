@@ -28,6 +28,11 @@ var durations = { finish: 0.9, pet: 1.3, land: 0.8, wake: 1.2,
     look: 1.3, listen: 1.3, ruffle: 0.9, stretch: 1.4, yawn: 1.7,
     hop: 0.84, waving: 1.2, blink: 0.4, dance: 1.65 }
 var blinkDuration = .30
+var wingOpenTime = .20
+var wingFoldTime = .36
+var brushWorkTime = .43
+var brushReturnTime = .48
+var brushDockAt = .29 / brushWorkTime
 function nextBlinkDelay() { return 3.2 + Math.random() * 2.2 }
 var releasedKey = { depth: 0, glow: 0 }
 var restingKeyboard = Board.keys.map(function() { return releasedKey })
@@ -40,9 +45,9 @@ function Simulation(art) {
     this.finished = false
     this.lastInput = -10
     this.lastMouse = -10
-    this.restAfter = -10
-    this.handsBusy = false
-    this.brushHold = this.art.axes.brushGrip ? 1 : 0
+    this.brushProgress = 0
+    this.brushRestAfter = -10
+    this.rightReady = 0
     this.lastCursor = null
     this.cursorVelocity = 0
     this.privacy = false
@@ -57,6 +62,7 @@ function Simulation(art) {
     this.lastKeyPoint = null
     this.lastOwner = ''
     this.lastMouseClick = -10
+    this.mouseStrokeAt = -10
     this.automaticClick = false
     this.mouseOffsetX = 0
     this.mouseOffsetY = 0
@@ -132,11 +138,17 @@ Simulation.prototype.usingMouse = function() {
 Simulation.prototype.frameInterval = function() {
     if (this.sleep < .5 && (this.action === 'blink' || this.nextBlink - this.time <= .16
         || this.time - this.blinkAt < blinkDuration)) return 22
+    if (this.art.axes.brushGrip && ((this.brushProgress > 0 && this.brushProgress < 1)
+        || (this.rightReady > 0 && this.rightReady < 1)
+        || (this.brushProgress < 1 && (this.left.held || this.left.lastPoint || this.usingMouse()))
+        || (this.rightReady < 1 && (this.right.held || this.right.lastPoint)))) return 22
+    if ((this.art.handParts.leftHand || this.art.chubbyArm) && (this.time - this.lastInput < Desk.tapWindow
+        || this.time - this.lastMouseClick < Desk.tapWindow || this.usingMouse())) return 22
     if (this.action === 'drag' || (durations[this.action] && !this.finished)
         || Attacks.busy(this.attack) || this.downKeys.length
         || this.bubbles.items.length || this.bubbles.buttons.length
         || this.time - this.lastInput < Desk.tapWindow || this.time - this.lastMouseClick < Desk.tapWindow
-        || (this.art.axes.brushGrip && (this.time < this.restAfter || (this.brushHold > 0 && this.brushHold < 1)))
+        || (this.art.axes.brushGrip && this.time - Math.max(this.left.strokeAt, this.right.strokeAt) < Desk.tapWindow)
         || this.mouseLeft || this.mouseRight || this.mouseMiddle) return 33
     if (this.action === 'sleep' && this.sleep > .95) return 100
     if (this.time - this.lastMouse < Desk.mouseWindow + .35 || this.action === 'sleep') return 44
@@ -152,6 +164,14 @@ Simulation.prototype.owner = function(spec) {
         if (i !== spec.index && key.down && key.side === side) return 'attack'
     }
     return side
+}
+
+Simulation.prototype.strokeTime = function(hand) {
+    if (!this.art.axes.brushGrip) return this.time
+    // Feedback is immediate. A brief tap stays queued until its own wing can land.
+    var travel = hand === this.left ? (1 - this.brushProgress) * brushWorkTime
+        : (1 - this.rightReady) * wingOpenTime
+    return this.time + Math.max(0, travel - Desk.tapContact)
 }
 
 Simulation.prototype.hit = function(spec, count, owner, automatic) {
@@ -174,7 +194,9 @@ Simulation.prototype.hit = function(spec, count, owner, automatic) {
     if (side !== "attack") {
         hand.lastPoint = point
         hand.hitAt = this.time
+        hand.strokeAt = this.strokeTime(hand)
         hand.automatic = !!automatic
+        hand.squash = automatic ? .72 : 1
     }
     this.bubbles.press(spec, point.x, this.time, automatic)
     this.lastKeyPoint = point
@@ -202,6 +224,7 @@ Simulation.prototype.clearInput = function() {
     this.lastMouse = -10
     this.lastCursor = null
     this.lastMouseClick = -10
+    this.mouseStrokeAt = -10
     this.lastKeyPoint = null
     this.lastBias = 0
     this.mouseAimX = this.mouseAimY = 0
@@ -214,7 +237,9 @@ Simulation.prototype.clearInput = function() {
     this.right.held = null
     this.left.hitAt = -10
     this.right.hitAt = -10
+    this.left.strokeAt = this.right.strokeAt = -10
     this.left.automatic = this.right.automatic = false
+    this.left.squash = this.right.squash = 0
     this.left.lastPoint = this.right.lastPoint = null
     if (this.attack !== null) this.attack.clear()
     this.movingKeys.clear()
@@ -241,7 +266,9 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
         this.expression.clear()
         this.lastKeyPoint = null
         this.lastMouseClick = this.lastMouse = this.lastInput = -10
+        this.mouseStrokeAt = -10
         this.left.hitAt = this.right.hitAt = -10
+        this.left.strokeAt = this.right.strokeAt = -10
         this.lastAttackBeat = -10
         this.left.automatic = this.right.automatic = false
         this.automaticStroke = this.automaticClick = false
@@ -260,6 +287,7 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
     }
     if (frame.wheel && (physical || output) && animate) {
         this.wheel = 1; this.lastMouse = this.lastMouseClick = this.time
+        this.mouseStrokeAt = this.strokeTime(this.left)
     }
     if (frame.pointerMoved && output && animate) this.lastMouse = this.time
     this.mouseLeft = false
@@ -300,6 +328,8 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
                     this.automaticClick = automatic
                     if (!automatic) this.squash.v += .35
                     this.lastMouseClick = this.time
+                    this.mouseStrokeAt = this.strokeTime(this.left)
+                    this.left.squash = automatic ? .72 : 1
                     this.bubbles.mouse(record.code, Board.mouse.centerX + this.mouseOffsetX, Board.mouse.centerY + this.mouseOffsetY, this.time)
                 }
             }
@@ -369,15 +399,24 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var env = duration ? Math.sin(Math.PI * clamp(this.actionTime / duration, 0, 1)) : 0
     var art = this.art
     var compactHands = !!art.axes.brushGrip
+    var anchoredHands = !!art.handParts.leftHand
+    var chubbyHands = !!art.chubbyArm
+    var shortHands = compactHands || anchoredHands
     for (var name in this.gestures)
         this.gestures[name] += ((this.action === name ? env : 0) - this.gestures[name]) * approach(12, dt)
     if (duration && this.actionTime >= duration) this.finished = true
     var holding = this.downKeys.length > 0
-    var typing = !this.privacy && (holding || (motion && this.time - this.lastInput < .55))
+    var lastStroke = Math.max(this.left.strokeAt, this.right.strokeAt)
+    var typing = !this.privacy && (holding || (motion && (this.time - this.lastInput < .55
+        || (compactHands && this.time - lastStroke < Desk.tapWindow))))
     var drag = this.action === 'drag'
     var petting = this.action === 'pet' && this.lastInput <= this.time - this.actionTime
     var atDesk = !this.privacy && !drag && this.action !== 'sleep' && !petting
     var mousing = atDesk && (motion ? this.usingMouse() : this.mouseLeft || this.mouseRight || this.mouseMiddle)
+    var hands = [this.left, this.right]
+    var keyPoints = [this.left.keyPoint(this.time, motion), this.right.keyPoint(this.time, motion)]
+    var leftWorking = mousing || (atDesk && !!keyPoints[0])
+    var rightWorking = atDesk && !!keyPoints[1]
     var dance = motion && Characters.byId[art.id].ambient.indexOf('dance') >= 0 && this.action === 'dance' && !this.privacy && !typing && !mousing
         ? env * Math.sin(2 * Math.PI * clamp(this.actionTime / duration, 0, 1)) : 0
     this.heat *= Math.exp(-3.2 * dt)
@@ -391,16 +430,25 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var stretch = this.gestures.stretch
     var yawn = this.gestures.yawn
     var finish = this.gestures.finish
-    var handsBusy = typing || mousing || this.privacy || drag || petting || this.action === 'sleep'
-        || (motion && (stretch > .01 || this.gestures.waving > .01 || this.gestures.ruffle > .01))
+    var dock = null, placed = 0, leftReach = 1, rightReach = 1
     if (compactHands) {
-        if (this.handsBusy && !handsBusy) this.restAfter = this.time + .14
-        this.handsBusy = handsBusy
-        var holdTarget = !handsBusy && (!motion || this.time >= this.restAfter)
-        this.brushHold = motion ? clamp(this.brushHold + (holdTarget ? dt/.25 : -dt/.14), 0, 1)
-            : holdTarget ? 1 : 0
+        var leftBusy = leftWorking || this.privacy || drag || petting || this.action === 'sleep'
+            || (motion && (stretch > .01 || this.gestures.ruffle > .01))
+        if (leftBusy) this.brushRestAfter = this.time + .13
+        var needsFreeWing = leftBusy || (motion && this.time < this.brushRestAfter)
+        // A single reversible path keeps the brush in the same place at release and pickup.
+        this.brushProgress = motion && !this.privacy
+            ? clamp(this.brushProgress + (needsFreeWing ? dt/brushWorkTime : -dt/brushReturnTime), 0, 1)
+            : leftBusy ? 1 : 0
+        placed = Rig.smooth(0, brushDockAt, this.brushProgress)
+        leftReach = Rig.smooth(brushDockAt, 1, this.brushProgress)
+        dock = { x: art.brushDock[0], y: art.brushDock[1] - 11 * Math.sin(Math.PI * placed),
+            weight: placed * (1 - leftReach) }
+        this.rightReady = motion
+            ? clamp(this.rightReady + (rightWorking ? dt/wingOpenTime : -dt/wingFoldTime), 0, 1)
+            : rightWorking ? 1 : 0
+        rightReach = Rig.smooth(0, 1, this.rightReady)
     }
-    var grip = Rig.smooth(0, 1, this.brushHold)
     var waiting = this.action === "waiting" && !typing && !mousing
     var resting = this.action === "rest" && !typing && !mousing
     this.mouseAimX = mousing && motion ? clamp(gazeX, -1, 1) * 3.5 : 0
@@ -411,6 +459,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var mx = Board.mouse.centerX + (motion ? this.mouseOffsetX : 0)
     var my = Board.mouse.centerY + (motion ? this.mouseOffsetY : 0)
     var button = Board.mouseButton(mx, my, this.mouseLeft, this.mouseRight)
+    var mouseContact = anchoredHands ? { x: button.x + 2, y: button.y - 4 } : button
     if (!holding && this.time - this.lastInput >= .95) this.lastKeyPoint = null
     var lookAt = this.lastKeyPoint && this.lastInput >= this.lastMouseClick ? this.lastKeyPoint : mousing ? button : null
     var gx = gazeX, gy = gazeY
@@ -427,12 +476,24 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var lean = this.spine.step(atDesk ? this.lastBias * this.energy * .13 : 0, dt)
     var deskX = 0, deskTilt = 0
     if (mousing) {
-        deskX = (compactHands ? mx + 16 - (art.origin[0] + art.axes.leftHand[0] * art.scale) : Desk.mouseShift)
-            + clamp(gazeX, -1, 1) * 2
-        deskTilt = -.045
+        deskX = Desk.mouseShift
+        if (shortHands || chubbyHands) {
+            var leftAxis = art.axes.leftHand
+            var shoulderX = art.origin[0] + leftAxis[0] * art.scale
+            var targetShoulderX = chubbyHands ? mx + 48 : mx + 16
+            if (anchoredHands) {
+                var armLength = art.handParts.leftHand.span * art.scale
+                targetShoulderX = mouseContact.x + armLength * .48
+            }
+            deskX = targetShoulderX - shoulderX
+        }
+        deskX += clamp(gazeX, -1, 1) * 2
+        var mouseTravel = compactHands ? Rig.smooth(.16, .85, this.brushProgress) : 1
+        deskX *= mouseTravel
+        deskTilt = (chubbyHands ? -.055 : -.045) * mouseTravel
     } else if (atDesk && typing) {
-        deskX = this.lastBias * (compactHands ? 12 : Desk.typingShift)
-        deskTilt = this.lastBias * (compactHands ? .035 : .095)
+        deskX = this.lastBias * (shortHands ? 12 : chubbyHands ? 18 : Desk.typingShift)
+        deskTilt = this.lastBias * (shortHands ? .035 : chubbyHands ? .065 : .095)
         if (this.lastOwner === 'attack') {
             deskX = this.lastBias >= 0 ? -7 : 8
             deskTilt = this.lastBias >= 0 ? -.075 : .055
@@ -441,8 +502,10 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     }
     var bodyShift = motion ? this.travel.step(deskX + dance * 16, dt) : deskX
     var bodyTilt = motion ? this.roll.step(deskTilt + dance * .11, dt) : deskTilt
-    // The resting palms already hang near the desk; lean accompanies the strike.
-    var deskLean = motion ? this.deskLean.step(atDesk && (typing || mousing) ? (compactHands ? 4 : 9) : 0, dt) : 0
+    // Bring the hands over the rear row with a slight bow.
+    var deskDrop = 0
+    if (atDesk && (typing || mousing)) deskDrop = anchoredHands ? 12 : chubbyHands ? 13 : shortHands ? 4 : 9
+    var deskLean = motion ? this.deskLean.step(deskDrop, dt) : (anchoredHands || chubbyHands) ? deskDrop : 0
     this.groovePhase += dt * (4.8 + this.energy * 5.2)
     var groove = Math.sin(this.groovePhase) * this.energy
     var breathingTilt = art.pixelArt ? 0 : Math.sin(this.breathPhase * .5) * .014 * (1 - this.sleep) * (1 - this.energy)
@@ -495,31 +558,28 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         mouseX: mx, mouseY: my, blush: blush
     }
     pose.plate = Rig.bodyPlate(pose)
-    // Let the body lean slightly when a bounded wing reaches the desk.
+    // Let the body lean slightly while the brush-holding character reaches the desk.
     var handDrop = 0
-    var hands = [this.left, this.right]
-    var keyPoints = []
-    for (var i = 0; i < hands.length; ++i) {
-        var arm = hands[i]
-        var keyPoint = arm.keyPoint(this.time, motion)
-        keyPoints.push(keyPoint)
-        var skin = art.handParts[arm.part]
-        if ((!skin && !compactHands) || !atDesk) continue
-        var shoulder = Rig.scene(pose, arm.axis[0], arm.axis[1]), contact = null
-        if (arm === this.left && mousing) contact = compactHands
-            ? { x: clamp(button.x, shoulder.x - 20, shoulder.x + 10), y: button.y } : button
-        else if (keyPoint) {
-            contact = Desk.typingPoint(keyPoint, shoulder, compactHands ? arm.side : 0)
-            contact.y += 2
+    if (compactHands && atDesk) {
+        for (var i = 0; i < hands.length; ++i) {
+            var arm = hands[i]
+            var keyPoint = keyPoints[i]
+            var shoulder = Rig.scene(pose, arm.axis[0], arm.axis[1]), contact = null
+            if (arm === this.left && mousing)
+                contact = { x: clamp(button.x, shoulder.x - 20, shoulder.x + 10), y: button.y }
+            else if (keyPoint) {
+                contact = Desk.typingPoint(keyPoint, shoulder, arm.side)
+                contact.y += 2
+            }
+            if (!contact) continue
+            var radius = art.reach * art.scale
+            var distanceX = contact.x - shoulder.x
+            var reach = i === 0 ? leftReach : rightReach
+            if (Math.abs(distanceX) < radius)
+                handDrop = Math.max(handDrop, (contact.y-shoulder.y-Math.sqrt(radius*radius-distanceX*distanceX)) * reach)
         }
-        if (!contact) continue
-        var radius = (compactHands ? art.reach
-            : Math.hypot(skin.tip[0]-skin.root[0], skin.tip[1]-skin.root[1])) * art.scale
-        var distanceX = contact.x - shoulder.x - (compactHands ? 0 : deskX - bodyShift)
-        if (Math.abs(distanceX) < radius)
-            handDrop = Math.max(handDrop, contact.y-shoulder.y-Math.sqrt(radius*radius-distanceX*distanceX))
     }
-    if (compactHands) handDrop = Math.min(handDrop, 8)
+    handDrop = Math.min(handDrop, 8)
     pose.originY += motion ? this.handLean.step(handDrop, dt) : handDrop
     // Leave room for the two crown tips when stretching or being lifted.
     var crown = art.crownBounds
@@ -533,53 +593,73 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     pose.cheeks = blush > .08 ? art.cheeks.map(function(p) { return Rig.point(pose, p[0], p[1]) }) : []
     for (var i = 0; i < hands.length; ++i) {
         var left = i === 0, hand = hands[i], axis = hand.axis, sign = hand.side
+        var painted = art.handParts[hand.part]
+        var reach = left ? 1 : rightReach
+        var wave = (compactHands ? !left : left) ? this.gestures.waving : 0
         var shoulder = Rig.scene(pose, axis[0], axis[1]), rest = Rig.scene(pose, axis[2], axis[3])
-        if (compactHands && atDesk && (typing || mousing))
-            rest.y = Board.rearY(rest.x, this.keyboardBounce * 1.1) - 2
-        if (!left && grip && art.axes.rightIdle) {
-            var idle = Rig.scene(pose, art.axes.rightIdle[0], art.axes.rightIdle[1])
-            rest.x += (idle.x - rest.x) * grip
-            rest.y += (idle.y - rest.y) * grip
+        if (compactHands) {
+            var ready = left ? (leftWorking ? leftReach : 0) : rightReach
+            rest.y += (Board.rearY(rest.x, this.keyboardBounce * 1.1) - 2 - rest.y) * ready
         }
         var target = { x: rest.x, y: rest.y }, liftHand = 0, pressure = 0, engaged = false
-        var age = this.time - hand.hitAt
+        var age = this.time - hand.strokeAt
         var keyPoint = keyPoints[i]
+        var maxReach = art.reach
         if (this.privacy) {
             var eyeCenter = art.eyeCenters[i]
             target = Rig.scene(pose, eyeCenter[0], eyeCenter[1])
+            if (chubbyHands && motion) target.y += sign * Math.sin(this.time * 8) * 2
             engaged = true
         } else if (motion && pet > .01) {
-            if (compactHands || art.handParts[hand.part]) {
+            if (compactHands || painted) {
                 target.x += sign * 3 * pet
                 target.y -= 5 * pet
+            } else if (chubbyHands) {
+                target.x += (shoulder.x + sign * 56 - target.x) * pet
+                target.y += (shoulder.y + 4 + sign * Math.sin(this.time * 16) * 8 - target.y) * pet
             } else {
                 target.x += (shoulder.x + sign * 38 - target.x) * pet
                 target.y += (shoulder.y + 28 + sign * Math.sin(this.time * 16) * 5 - target.y) * pet
             }
         } else if (left && mousing) {
-            target = compactHands ? { x: clamp(button.x, shoulder.x - 20, shoulder.x + 10), y: button.y } : button
+            var contact = compactHands ? { x: clamp(button.x, shoulder.x - 20, shoulder.x + 10), y: button.y } : mouseContact
             var mouseHeld = this.mouseLeft || this.mouseRight || this.mouseMiddle
-            var clickAge = this.time - this.lastMouseClick
+            var pressOff = chubbyHands && mouseHeld ? 2.5 : 0
+            target.x += (contact.x - rest.x) * reach
+            target.y += (contact.y + pressOff - rest.y) * reach
+            var clickAge = this.time - this.mouseStrokeAt
             var click = Desk.stroke(clickAge, mouseHeld, motion, this.automaticClick)
-            liftHand = mouseHeld || clickAge < .15 ? click.lift * .58 : 4
-            pressure = click.pressure; engaged = true
+            liftHand = (mouseHeld || clickAge < .15 ? click.lift * .58 : 4) * reach
+            pressure = click.pressure * reach; engaged = true
+            if (chubbyHands && art.mouseReach) maxReach = art.mouseReach
         } else if (atDesk && keyPoint) {
-            var contact = Desk.typingPoint(keyPoint, shoulder, compactHands ? sign : 0)
+            var contact = painted ? Desk.paintedContact(keyPoint, shoulder, painted.span * art.scale, this.keyboardBounce * 1.1)
+                : chubbyHands ? Desk.chubbyTypingPoint(keyPoint, shoulder, sign, this.keyboardBounce * 1.1)
+                : Desk.typingPoint(keyPoint, shoulder, compactHands ? sign : 0)
             var tap = Desk.stroke(age, !!hand.held, motion, hand.automatic)
             var releaseAt = hand.automatic ? Desk.repeatBeat + .05 : .17
-            var weight = hand.held ? 1 : 1 - Rig.smooth(releaseAt, Desk.tapWindow, age)
+            var weight = (hand.held ? 1 : 1 - Rig.smooth(releaseAt, Desk.tapWindow, age)) * reach
+            if (painted && motion && !hand.automatic) weight *= Rig.smooth(.012, .068, age)
             target.x += (contact.x - rest.x) * weight
-            target.y += (contact.y + 2 + this.keyboardBounce * 1.1 - rest.y) * weight
+            target.y += (contact.y + (painted || chubbyHands ? 0 : 2 + this.keyboardBounce * 1.1) - rest.y) * weight
             liftHand = tap.lift * weight * (compactHands ? 1.6 : 1)
-            pressure = tap.pressure; engaged = true
+            pressure = tap.pressure * reach; engaged = true
         } else if (dance) {
             target.x += sign * Math.abs(dance) * 14
             target.y -= Math.max(0, sign*dance) * 25
-        } else if (motion && (stretch > .01 || (!typing && left && this.gestures.waving > .01))) {
-            var wave = left ? this.gestures.waving : 0, phase = Math.max(stretch, wave)
-            if (compactHands || art.handParts[hand.part]) {
+        } else if (motion && (stretch > .01 || (!typing && wave > .01))) {
+            var phase = Math.max(stretch, wave)
+            if (compactHands) {
+                target.x += (shoulder.x + sign * (94 + 4 * Math.sin(this.time * 15) * wave) - target.x) * phase
+                target.y += (shoulder.y - 36 + 8 * Math.cos(this.time * 15) * wave - target.y) * phase
+                engaged = true
+            } else if (painted) {
                 target.x += sign * (5 + 2 * Math.sin(this.time * 15) * wave) * phase
                 target.y -= 7 * phase
+            } else if (chubbyHands) {
+                target.x += (shoulder.x + sign * (56 + 8 * Math.sin(this.time * 15) * wave) - target.x) * phase
+                target.y += (shoulder.y - 10 + 10 * Math.cos(this.time * 15) * wave - target.y) * phase
+                engaged = true
             } else {
                 target.x += (shoulder.x + sign * (64 + 7 * Math.sin(this.time * 15) * wave) - target.x) * phase
                 target.y += (shoulder.y + 8 + 9 * Math.cos(this.time * 15) * wave - target.y) * phase
@@ -594,14 +674,22 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         } else if (motion && drag) {
             target.x += swing * 24; target.y += 18
         }
-        hand.solve(pose, shoulder, target, liftHand, pressure, engaged, dt, motion, left ? grip : 0)
+        var tuck = 0
+        if (compactHands) {
+            var gesture = motion ? Math.max(pet, stretch, typing ? 0 : wave, this.gestures.ruffle, lift) : 0
+            tuck = left ? 1 - placed : 1 - Math.max(rightReach, this.privacy ? 1 : Rig.smooth(.01, .65, gesture))
+        }
+        hand.solve(pose, shoulder, target, liftHand, pressure, engaged, dt, motion, tuck, left ? dock : null,
+            !!painted && !left && atDesk && !!keyPoint, maxReach)
     }
     if (compactHands) {
-        var leftWing = pose.hands.leftHand, palm = leftWing.grip, anchor = art.axes.brushGrip
-        var brushAngle = leftWing.angle * Math.PI / 180 - (1-palm.amount)*.25
+        pose.brushParked = this.brushProgress >= brushDockAt
+        var palm = pose.brushParked ? Rig.local(pose, art.brushDock[0], art.brushDock[1])
+            : pose.hands.leftHand.grip
+        var anchor = art.axes.brushGrip
+        var brushAngle = pose.plate.angle + (art.brushDock[2] - pose.plate.angle) * placed
         var c = Math.cos(brushAngle), s = Math.sin(brushAngle)
         pose.cloth.brush = [c,s,-s,c,palm.x-c*anchor[0]+s*anchor[1],palm.y-s*anchor[0]-c*anchor[1]]
-        pose.brushOpacity = Rig.smooth(.48, .96, palm.amount)
     }
     var attack = this.attack === null ? null
         : this.attack.step(dt, this.time, pose, motion && !this.privacy && !drag && this.sleep < 0.5)

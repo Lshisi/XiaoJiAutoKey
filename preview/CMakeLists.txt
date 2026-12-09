@@ -124,6 +124,7 @@ file(GLOB_RECURSE PET_PLUGIN_RESOURCES CONFIGURE_DEPENDS RELATIVE "${PET_PLUGIN_
     "${PET_PLUGIN_ROOT}/skins/chunyang/hd/*.png" "${PET_PLUGIN_ROOT}/skins/chunyang/hd/*.svg"
     "${PET_PLUGIN_ROOT}/skins/common/*.png" "${PET_PLUGIN_ROOT}/skins/qixiu/hd/*.png" "${PET_PLUGIN_ROOT}/skins/qixiu/hd/*.svg"
     "${PET_PLUGIN_ROOT}/skins/wanhua/hd/*.png" "${PET_PLUGIN_ROOT}/skins/wanhua/hd/*.svg"
+    "${PET_PLUGIN_ROOT}/skins/shaolin/hd/*.png"
     "${PET_PLUGIN_ROOT}/skins/keyboard/*.svg")
 set(PET_PLUGIN_FILES plugin.json Main.qml Background.qml Pet.qml ${PET_PLUGIN_RESOURCES})
 set(PET_PREVIEW_RESOURCES)

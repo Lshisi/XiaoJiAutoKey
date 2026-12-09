@@ -56,18 +56,21 @@ for (const [name, keys] of [['typing', ['f','np_5']], ['mouse', ['mouse-left','f
     ['left-edge', ['esc']], ['right-edge', ['np_ent']]]) {
     const simulation = new Motion.Simulation(character.art)
     input(simulation, keys)
-    save(name, advance(simulation, .22))
+    save(name, advance(simulation, art.axes.brushGrip ? .46 : .22))
 }
 if (art.axes.brushGrip) {
-    const phases = [['prepare', .04], ['contact', .10], ['recover', .18],
-        ['ready', .40], ['return', .80], ['rest', 1.05]]
+    const rightOnly = new Motion.Simulation(character.art)
+    input(rightOnly, ['f'])
+    save('right-only', advance(rightOnly, .24))
+    const phases = [['prepare', .12], ['brush-down', .31], ['contact', .46],
+        ['return', .91], ['pickup', 1.04], ['rest', 1.35]]
     for (const [phase, time] of phases) {
         const simulation = new Motion.Simulation(character.art)
-        input(simulation, ['f', 'np_5'], false)
+        input(simulation, ['up'], false)
         save('stroke-' + phase, advance(simulation, time))
     }
 }
-const demoTimes = art.axes.brushGrip ? [.25, .65, .86, 1.60, 2.70, 3.30, 4.50, 5.40, 6.55] : [.12, .62, 1.7, 3.2]
+const demoTimes = art.axes.brushGrip ? [.25, .62, 1.39, 1.90, 2.70, 3.14, 4.18, 5.32, 6.45] : [.12, .62, 1.7, 3.2]
 for (const time of demoTimes) {
     const simulation = new Motion.Simulation(character.art)
     const example = character.attack === null ? handsExample(Board, simulation,

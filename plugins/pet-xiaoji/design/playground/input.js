@@ -201,10 +201,16 @@ function mount() {
         const gesture = Characters.byId[character.id].ambient.includes('dance') ? 'dance' : 'waving'
         demo = armed ? swordExample(Board, simulation) : handsExample(Board, simulation, gesture)
         still = !motionEnabled()
-        pose = demo.advance(still ? (armed ? 1.15 : .62) : 0); draw(pose)
-        status.textContent = armed
+        const chubbyDemo = !!(character.chubbyArm || character.handParts.leftHand)
+        const stillTime = chubbyDemo ? 4.12 : armed ? 1.15 : character.axes.brushGrip ? 1.90 : .62
+        pose = demo.advance(still ? stillTime : 0); draw(pose)
+        if (chubbyDemo) {
+            status.textContent = still ? '左手搭鼠标、右手敲 F · 减弱动画静帧' : '单敲 ↑ 和 F、交替打字、左手搭鼠标时右手敲 F'
+        } else status.textContent = armed
             ? (still ? '飞剑挥出剑气 · 减弱动画静帧' : '仙灵挥剑，剑气飞向回车、左 Ctrl 和小键盘回车')
-            : (still ? '双翼敲键 · 减弱动画静帧' : '双翼敲键、左翼搭鼠标，再' + (gesture === 'dance' ? '轻踏舞步' : '挥翼招手'))
+            : character.axes.brushGrip
+                ? (still ? '毛笔搁在桌边 · 减弱动画静帧' : '右翼独敲、左翼放笔敲键、取笔和展翼')
+                : (still ? '双翼敲键 · 减弱动画静帧' : '双翼敲键、左翼搭鼠标，再' + (gesture === 'dance' ? '轻踏舞步' : '挥翼招手'))
         schedule()
     })
     window.addEventListener('blur', stop)

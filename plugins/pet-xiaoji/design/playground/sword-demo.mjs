@@ -12,13 +12,26 @@ export function qixiuExample(Board, simulation) {
 }
 
 export function handsExample(Board, simulation, gesture = 'waving') {
+    if (simulation.art.chubbyArm || simulation.art.handParts.leftHand) {
+        const events = [
+            [.55, ['up'], ['up']], [.67, [], []],
+            [1.26, ['f'], ['f']], [1.38, [], []],
+            [2.00, ['up'], ['up']], [2.13, [], []], [2.24, ['f'], ['f']], [2.37, [], []],
+            [2.48, ['up'], ['up']], [2.61, [], []], [2.72, ['f'], ['f']], [2.85, [], []],
+            [3.52, ['mouse-left'], ['mouse-left']], [4.00, ['mouse-left', 'f'], ['f']],
+            [4.16, ['mouse-left'], []], [4.45, ['mouse-left', 'f'], ['f']], [4.59, ['mouse-left'], []],
+            [4.78, [], []], [6.25, [], []]
+        ]
+        return playExample(Board, simulation, events, () => true)
+    }
     const hands = ['np_5', 'f']
     const events = simulation.art.axes.brushGrip ? [
-        [.55,['f'],['f']], [.67,[],[]], [.73,['np_5'],['np_5']], [.85,[],[]],
-        [.91,['f'],['f']], [1.03,[],[]], [1.09,['np_5'],['np_5']], [1.21,[],[]],
-        [1.33,hands,hands], [1.94,[],[]],
-        [2.92,['mouse-left','f'],['mouse-left','f']], [3.65,[],[]],
-        [4.80,[],[],gesture], [6.10,[],[],'idle'], [6.60,[],[]]
+        [.35,['f'],['f']], [.75,[],[]],
+        [1.10,['up'],['up']], [1.23,[],[]],
+        [1.68,['up','f'],['up','f']], [1.91,['up','f'],['f']], [2.08,['up','f'],['up']],
+        [2.25,['f'],[]], [3.28,[],[]],
+        [3.68,['mouse-left','f'],['mouse-left','f']], [4.38,[],[]],
+        [5.72,[],[],gesture], [7.02,[],[],'idle'], [7.35,[],[]]
     ] : [[0,hands,hands], [.24,[...hands,'enter'],['enter']], [1.10,[],[]],
         [1.45,['mouse-left','f'],['mouse-left','f']], [2.20,[],[]], [2.60,[],[],gesture], [4.40,[],[],'idle']]
     return playExample(Board, simulation, events, () => true)

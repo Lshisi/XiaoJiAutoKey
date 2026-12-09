@@ -31,9 +31,12 @@ Item {
     property bool outputInput: true
     readonly property ChunyangSword bladePaint: sword.status === Loader.Ready ? sword.item as ChunyangSword : null
     readonly property ChunyangScabbard sheathPaint: sheath.status === Loader.Ready ? sheath.item as ChunyangScabbard : null
+    readonly property PetPaint brushPaint: brush.status === Loader.Ready ? brush.item as PetPaint : null
     readonly property bool failed: back.failed || front.failed || keyboard.failed || sword.status === Loader.Error || sheath.status === Loader.Error
         || (root.bladePaint !== null && root.bladePaint.failed) || (root.sheathPaint !== null && root.sheathPaint.failed)
+        || brush.status === Loader.Error || (root.brushPaint !== null && root.brushPaint.failed)
     readonly property bool ready: back.ready && front.ready && keyboard.ready
+        && (!brush.active || (root.brushPaint !== null && root.brushPaint.ready))
         && (!root.pose.sword
         || (root.bladePaint !== null && root.sheathPaint !== null && root.bladePaint.ready && root.sheathPaint.ready))
     signal animationFinished(string action, int interactionId)
@@ -152,6 +155,17 @@ Item {
             sourceComponent: Component { ChunyangSword { pose: root.pose; theme: root.theme } }
         }
         PetBodyBack { id: back; pose: root.pose }
+        Loader {
+            id: brush
+            active: !!root.pose.art.rects.brush
+            asynchronous: true
+            x: root.pose.originX
+            y: root.pose.originY
+            scale: root.pose.art.scale
+            transformOrigin: Item.TopLeft
+            z: root.pose.brushParked ? 0 : 1
+            sourceComponent: Component { PetPaint { pose: root.pose; part: "brush" } }
+        }
         PetKeyboard {
             id: keyboard
             anchors.fill: parent

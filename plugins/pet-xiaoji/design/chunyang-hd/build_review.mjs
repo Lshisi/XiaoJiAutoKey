@@ -53,7 +53,7 @@ function flyingSword() {
 }
 function layer(part) {
     const paths = paint[part]
-    if (pose.hands[part]) return handGroup(part, pose.hands[part], Desk.paint, Art, '')
+    if (pose.hands[part]) return handGroup(part, pose.hands[part], Desk.paint, '', Art.pixelArt)
     if (pose.cloth[part]) return `<g transform="matrix(${pose.cloth[part].join(' ')})">${paths}</g>`
     const matrix = bodyMatrix(pose)
     const content = part === 'eyesOpen' ? eyeGroup(Art, pose, paths) : paths

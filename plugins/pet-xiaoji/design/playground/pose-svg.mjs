@@ -2,15 +2,36 @@
 export function bodyMatrix(pose) { return `matrix(${pose.plate.matrix.join(' ')})` }
 
 export function handTransform(hand) { return `translate(${hand.x} ${hand.y}) rotate(${hand.angle})` }
-export function handSkinTransform(hand) { return `matrix(${hand.paint.join(' ')})` }
-export function handGroup(name, hand, paint, source) {
+export function handGroup(name, hand, paint, source, pixelArt, skin, chubbyArm) {
+    if (chubbyArm && hand.art && hand.art.chubby) {
+        const c = chubbyArm.colors, a = hand.art, p = a.palm, b = a.blob
+        const disp = a.hasArm ? 'inline' : 'none'
+        const inkId = `px-bi-${name}`, baseId = `px-bb-${name}`, pipId = `px-bp-${name}`
+        const [lox, loy] = a.lightOffset
+        const uses = (ref, fill, ox, oy, layer) => a.joints.map(([x, y], i) =>
+            `<use data-blob="${layer}" data-joint="${i}" xlink:href="#${ref}" fill="${fill}" transform="translate(${x + ox} ${y + oy})"/>`).join('')
+        const arm = `<defs><path id="${inkId}" d="${b.ink}"/><path id="${baseId}" d="${b.base}"/><path id="${pipId}" d="${b.pip}"/></defs>`
+            + `<g data-chubby="armGroup" display="${disp}">`
+            + uses(inkId, c.ink, 0, 0, 'ink')
+            + uses(baseId, c.armBase, 0, 0, 'base')
+            + uses(pipId, c.armLight, lox, loy, 'light')
+            + uses(pipId, c.armShade, -lox, -loy, 'shade')
+            + `</g>`
+        const palm = `<g data-chubby="palmGroup" transform="translate(${a.palmX} ${a.palmY}) scale(${a.palmSx} ${a.palmSy})">`
+            + `<path fill="${c.ink}" d="${p.ink}"/>`
+            + `<path fill="${c.palmBase}" d="${p.base}"/>`
+            + `<path fill="${c.palmLight}" d="${p.light}"/>`
+            + `<path fill="${c.palmShade}" d="${p.shade}"/>`
+            + `</g>`
+        return `<g data-hand="${name}" transform="${handTransform(hand)}">${arm}${palm}</g>`
+    }
     if (source) {
-        const matrix = handSkinTransform(hand)
-        return `<g data-hand="${name}" transform="${handTransform(hand)}"><g data-hand-skin="" transform="${matrix}">${source}</g></g>`
+        return `<g data-hand="${name}" transform="${handTransform(hand)}"><g transform="matrix(${skin.matrix.join(' ')})">${source}</g></g>`
     }
     const id = 'cy-palm-' + name
     const a = hand.art
-    return `<g data-hand="${name}" transform="${handTransform(hand)}"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="-6" y1="12" x2="12" y2="${a.shadeSpan}"><stop stop-color="${paint.top}"/><stop offset=".69" stop-color="${paint.middle}"/><stop offset="1" stop-color="${paint.underside}"/></linearGradient></defs><path data-paint="shape" transform="scale(${hand.side} 1)" d="${a.shape}" fill="url(#${id})" stroke="${paint.ink}" stroke-width="${paint.strokeWidth || 3.2}" stroke-linejoin="round"/></g>`
+    const grip = hand.grip ? ' id="pet-grip-wing"' : ''
+    return `<g data-hand="${name}"${grip} transform="${handTransform(hand)}"><defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="-6" y1="12" x2="12" y2="${a.shadeSpan}"><stop stop-color="${paint.top}"/><stop offset=".69" stop-color="${paint.middle}"/><stop offset="1" stop-color="${paint.underside}"/></linearGradient></defs><path data-paint="shape" transform="scale(${hand.side} 1)" d="${a.shape}" fill="url(#${id})" stroke="${paint.ink}" stroke-width="${paint.strokeWidth || 3.2}" stroke-linejoin="${pixelArt ? 'miter' : 'round'}"/></g>`
 }
 export function eyeOffset(Art, pose) {
     return `translate(${pose.parts.eyesOpen[1] - Art.rects.eyesOpen[0]} ${pose.parts.eyesOpen[2] - Art.rects.eyesOpen[1]})`

@@ -2,6 +2,7 @@
 .import "ChunyangData.js" as Chunyang
 .import "QixiuData.js" as Qixiu
 .import "WanhuaData.js" as Wanhua
+.import "ShaolinData.js" as Shaolin
 .import "PetAnatomy.js" as Anatomy
 
 var characters = [
@@ -12,7 +13,10 @@ var characters = [
         detail: '右侧的双绸缎保留原画造型。',
         ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving', 'dance'] },
     { id: 'wanhua', name: '万花小叽', skill: '双翼敲键', art: Anatomy.register(Wanhua.rig), attack: null,
-        detail: '待机左翼夹笔，像素双翼收笔后在键鼠附近敲键。',
+        detail: '待机左翼夹笔。左翼接键鼠前把笔搁到桌边，空出来再拿回。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'shaolin', name: '少林小叽', skill: '双手敲键', art: Anatomy.register(Shaolin.rig), attack: null,
+        detail: '左手垂在身侧，右手从披风下落键。左手搭鼠标时，右手仍可敲键。',
         ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] }
 ]
 var byId = {}

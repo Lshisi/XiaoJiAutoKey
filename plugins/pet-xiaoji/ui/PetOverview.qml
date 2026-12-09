@@ -43,7 +43,7 @@ RowLayout {
             wrapMode: Text.WordWrap
             color: character.failed ? Theme.accent : Theme.muted
             text: character.failed ? qsTr("桌宠渲染失败，请检查插件和应用版本。")
-                : qsTr("%1用双翼敲键、侧身按鼠标。%2平时双眼睁开，自然眨眼。键盘跟随当前门派配色，可拖动摆放。")
+                : qsTr("%1用双翼敲键、侧身按鼠标。%2键盘跟随当前门派配色，可拖动摆放。")
                     .arg(Characters.byId[character.characterId].name)
                     .arg(Characters.byId[character.characterId].detail)
         }

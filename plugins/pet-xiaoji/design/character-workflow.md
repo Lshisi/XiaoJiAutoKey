@@ -1,29 +1,56 @@
-# 从纯阳定稿制作下一只门派桌宠
+# 门派桌宠的素材与动作（像素母版规范）
 
-2026-12-03 曾确认纯阳旧版造型与动作。此后统一公共体型及七秀风格黑亮圆眼，七秀恢复双眼自然睁闭，围巾右侧使用完整静态双绸缎并取消绸带攻击；用户已于 2026-12-04 确认当前七秀造型及残片修复。下一派万花按用户要求试用像素风，保留毛笔、右侧花簪和花纹披肩。新门派沿用共用身体、桌面尺寸、键鼠输入与审图流程，按自己的原画确定饰件和专属动作。Windows 宿主的 DPI、输入联动和生命周期按各自的实机结果记录。[纯阳试玩](playground/index.html) · [万花像素试玩](playground/wanhua.html) · [尺寸与动作](chunyang-hd/README.md)
+2026-12-09 用户已确认**少林小叽**作为像素风门派的**统一母版与后续制作规则**。后续新增的十几个门派及旧门派（纯阳、七秀、万花）翻新，均按本规范统一制作，共用同一套像素拆层口径、三层防穿模夹层与 KuroCat 式静态像素手部引擎（`chubbyArm`）。[少林母版详述](shaolin/README.md) · [少林数据模板](../ui/ShaolinData.js) · [少林离线试玩](playground/shaolin.html)
 
-## 每个门派的制作顺序
+## 一、核心原则（必须遵守）
 
-1. **查原画，标明画面左右。** 从 `roster.json` 的稳定 ID 找到身份裁片，再回到所属总图核对轮廓、呆毛、开闭眼、饰件数量、持物翼和飘带末端。记录时统一用观看者的左右。裁片碰边时，先从总图取全，再交给生图工具。[门派名单与原画索引](v2-actions/roster.json)
-2. **先画一张透明正面母稿。** 用 FluxToken `gpt-image-2.6-sunburst` 的参考图编辑接口，以该派原画为第一参考。可用纯阳 D 稿对照圆润线条、羽色过渡和描边粗细。提示词写具体的比例、眼型和侧别。先画完整角色，四周给头饰、脚和长带留出透明边距，键盘由场景绘制。局部不合适时，优先修对应部件或锚点。保留实际入选的母稿及补绘来源。[FluxToken 请求工具](fluxtoken-image.py) · [纯阳画风参考](chunyang-hd/chunyang-d.png)
-3. **给活动部件留出完整底图。** 抬翼后能看见连续的脸颊和腹部，飘带挪开能露出完整领口。固定饰件可以合在身体上，睁闭眼、双翼、活动衣料与道具按动作需要拆开。用同一套原画坐标记录眼中心、双肩、两侧掌尖、脚底、缝点与握点，裁框允许负坐标。纯阳改冠时固定太极扣中心，只调整上方直段和宽度。[图层与坐标导出](chunyang-hd/export_rig.py)
-4. **放回真实键盘调整比例。** 舞台 540×488，先看默认 144×130，再看 96 和 216 像素宽。依次看正面待机、肩前敲键、左手按鼠标加右手打字、双翼遮眼。把肩根藏在领口，检查抬手后接缝以及头饰和飘带是否出框。远键由键帽和浮标指出，掌尖按本派翼长活动。[键鼠布局与分工](keyboard/README.md)
-5. **同一副身体连续驱动。** 自然眨眼独立计时，视线先于头部移动，活动衣料从缝点稍晚跟随。空闲动作轮换，真实输入打断待机。按原画和用户确认安排饰件与专属动作：七秀的侧边双绸缎保持静态造型，只随身体整体移动；舞步驱动身体与翼，不改变绸缎结构。段氏可用握点带动同一把扇子。纯阳的仙灵用对侧剑尖出招，弧光朝向固定，命中实际键心。[待机动作](../ui/PetAmbient.js) · [共用输入和姿态](../ui/PetMotion.js)
-6. **用浏览器审动作，再接宿主。** 独立 HTML 内嵌同一份图层、姿态、按键映射和光效。桌面窗口、设置页与 Qt 预览共用角色组件。分开记录母稿选择、浏览器确认、静态资源核对和用户的 Windows 实机结果。静帧和未选中的试稿放仓库外。[浏览器导出](playground/export.mjs) · [纯阳桌宠组件](../ui/PetSprite.qml)
+1. **只拆原生 1:1 像素网格的两张图**：每个像素门派的运行目录 `skins/<门派 id>/hd/` 原则上只需要 **`body.png`（无手主体）** 与 **`collar.png`（前景衣领／念珠／披肩）** 两张同尺寸、零半透明杂边的原生像素 PNG（参考少林 `86×98`，体积仅十余 KB），开启 `pixelArt: true` 与 `nearestNeighbor: true`。
+2. **绝不手工裁切刚性贴图手，也绝不每帧重光栅化像素手**：
+   - 刚性贴图手无法随 108 键位伸展压扁；
+   - 每帧按粗像素格重算会在运动时产生像素点闪烁（pixel crawling）；
+   - 平滑矢量斜线小臂会与像素主体画风割裂。
+   - **唯一统一做法**：采用 `DeskReach.js` 的 **`chubbyArm` 静态像素部件装配方案**——初始化时按 `body.png` 原生像素格一次性静态烘焙 **`12×12` 像素圆球手掌** 与 **`9×9` 像素圆团链短臂（10 颗紧排＋偏移高光／阴影像素块）**；运行时只做平滑平移与落键压扁（`scale`），不旋转、不逐帧重采样，做到 **100% 像素风统一、0% 闪烁、0% 光滑斜线**。
+3. **三层防穿模夹层（重点规范）**：
+   - 渲染从后到前的固定层序为：
+     `PetBodyBack（body.png，含脸部与披肩／衣领折到背后的暗色里衬）` → `键盘／鼠标` → `PetBodyFront` 的 `hands-back（双臂与圆球掌）` → `collar.png（衣领／念珠／披肩前景面）`。
+   - **关键拆层要求**：
+     - `collar.png` 必须彻底清除深棕描边外侧的肚皮／羽毛残边；
+     - 披肩或宽袖**折到背后的暗色里衬**必须从 `collar.png` 剥离，只留在底层的 `body.png` 上；
+     - 这样手臂就会自然**夹在衣领／披肩里面**（暗色里衬前方、前景金边／领口后方），待机、敲键、搭鼠标、摸头、密码框双手捂眼全程 `front: false`，肩根永不穿帮，捂眼时双掌稳稳盖在眼睛前方。
+4. **KuroCat 键鼠交互与比例**：
+   - 沿用 KuroCat 5.1.8 大肥鱼分工与手感（[键盘与大肥鱼对照](keyboard/README.md)）：左区键由画面左手接管，右区键由画面右手接管；鼠标活动 900 ms 窗口内身体平滑左移微倾、左手搭鼠标按压、右手独立敲键盘；敲键和点击瞬间触发圆掌压扁弹性（`squash`）。
+   - 控制短胖萌感比例：通过 `deskOffset` 让主体靠近键盘后沿，配合 `reach`（约 26 像素格）与 `mouseReach`（约 32 像素格），伸手敲键时不必拉成细长棍。
 
-## 新门派落地时的文件
+## 二、新门派制作与接入步骤
 
-`design/<门派 id>-hd/` 存母稿、参考图用法、坐标来源和需要的导出工具。`skins/<门派 id>/` 存宿主使用的部件。接入时沿用同一个门派 ID，将素材列入插件清单和 Qt 预览资源，再从同一数据生成浏览器试玩。落键、长按、减弱动画与输入保护沿用共用逻辑，眼睑、左右翼轮廓和饰件的运动绑定到本派图层。[插件资源清单](../plugin.json) · [预览资源入口](../../../preview/CMakeLists.txt)
+按以下 6 步推进每个新门派（或翻新旧门派）：
 
-## 公共身体与攻击接入
+1. **查原画定特征**
+   - 从 [roster.json](v2-actions/roster.json) 找到稳定门派 ID 与 [reference/](v2-actions/reference/) 身份裁片，对照 `factions-01..04.png` 核对头饰、呆毛、笑眼／圆眼、念珠／围巾／披肩与配色。记录一律按**观看者左右**。
+2. **准备三份像素源图（放 `design/<id>/`）**
+   - `reference-arms.png`：带双臂与圆球小手的完整像素标杆图（用于核对肩点、待机掌位和袖／臂／掌色阶）。
+   - `body-grid.png`：整倍像素网格（如 `8×`）的无手、无手持武器主体透明 PNG（保留完整胸腹、披肩背后暗色里衬；笑眼门派保留原画笑眼并设 `paintedEyes: true`，睁闭眼门派留空眼位并复用共用圆眼）。
+   - `collar-grid.png`：同尺寸、同网格的前景衣领／念珠／披肩透明 PNG。
+   - 需要用 FluxToken `gpt-image-2.6-sunburst` 补图或去武器时使用 [fluxtoken-image.py](fluxtoken-image.py)；确认入选后**及时删除未选中的废试稿与废弃提示词**，不把大体积草稿留在仓库里。
+3. **编写可复现的 `design/<id>/export_rig.py`**
+   - 参考 [shaolin/export_rig.py](shaolin/export_rig.py)：按整倍网格下采样导出原生 1:1 像素的 `skins/<id>/hd/body.png` 与 `collar.png`；
+   - 自动清理 `collar.png` 描边外侧的肚皮／羽毛残边，并将任何折到手臂后方的衣领／披肩暗色里衬从 `collar.png` 剥离（由 `body.png` 底层承载）。
+4. **新建 `ui/<Id>Data.js` 并登记角色**
+   - 以 [ShaolinData.js](../ui/ShaolinData.js) 为模板，按原生像素网格填写：
+     - `anatomy: [躯干左, 躯干顶, 宽, 高]`（不含头顶呆毛与装饰）、`deskOffset`、`profile`、`headBounds`、`crownBounds`、`eyeCenters`、`mouth`、`cheeks`；
+     - `axes.leftHand / rightHand`：`[肩点x, 肩点y, 待机掌心x, 待机掌心y]`（肩点落在衣领／披肩后方）；
+     - `reach`、`mouseReach`、`chubbyArm`（`pixelStep: 1`、`palmScale`、`armShoulderR`、`armCurve` 与门派专属 `colors: { ink, armLight, armBase, armShade, palmLight, palmBase, palmShade }`，有特殊袖／掌形状可覆写 `palmPattern` / `armBlobPattern`）；
+     - `pixelArt: true`、`nearestNeighbor: true`、`rects` 与 `sourceSizes`（仅登记 `body`、`collar`）。
+   - 在 [PetCharacters.js](../ui/PetCharacters.js) 注册门派条目，并将 `skins/<id>/hd` 登记到 [plugin.json](../plugin.json) 与 [preview/CMakeLists.txt](../../../preview/CMakeLists.txt)。
+5. **接入离线试玩并逐帧静图验收**
+   - 在 [playground/export.mjs](playground/export.mjs) 中加入门派的 `library()`、页面配色与提示文案，运行 `node plugins/pet-xiaoji/design/playground/export.mjs` 生成 `playground/<id>.html`。
+   - 至少静态核对以下 6 帧（含 `144×130` 默认浅／深色背景与 `216×195` 大尺寸）：**待机、单手敲键、双手敲键、左手搭鼠标＋右手敲 F、密码框双手捂眼、摸头**；重点检查手臂边缘是否为纯像素锯齿、运动有无闪烁、披肩／衣领前后夹层是否穿模、待机双掌是否压到键盘边框。
+6. **在浏览器连续确认并同步文档**
+   - 由用户在离线试玩确认连续手感，再做 Windows 宿主实机确认（DPI、真实键鼠、隐私保护、生命周期）。
+   - 源码完成、静态核对、编译通过与宿主实机结果必须分开记录。
 
-- 数据只描述母稿：`anatomy: [躯干左, 躯干顶, 宽, 高]`，不把冠、呆毛和后绸带算入体型；`rects`、`axes` 与头部点击区域仍登记原画坐标。
-- `PetAnatomy.register()` 等比适配公共躯干框、水平居中并对齐足底。嘴、双眼、肩点、掌尖与衣物统一变换，保留本派原画内的比例和位置，不能用另一派的眼位或肩点覆盖。`PetCharacters.js` 登记稳定 ID、名称、素材数据、攻击类型和空闲动作。设置页、窗口、状态控制和试玩读取同一登记。
-- 默认双眼睁开，复用同一闭合曲线及自然眨眼计时；默认素材为 `skins/common/eye.png`，`eyePart` 和 `eyeSize` 可登记母稿自己的圆眼图及尺寸，万花 C1 沿用已确认原眼。身体底图不包含眼球、固定 wink 或闭眼线，不为每个门派复制眼神逻辑。
-- 所有门派使用 `PetBodyBack/Front`、`PetPaint`、`PetLayer`、`PetHand`、`PetEyes`。母稿翼应完整拆掉，活动肩根进入领圈下方，遮眼时才切到前景。
-- 双翼复用 `DeskReach`、`PetHand` 与共用输入动作。纯阳、七秀、万花使用 `featherPalm()` 和 `handPaint`。万花的 `handShape` 调节翼宽、翼根和像素轮廓，肩点接在围巾下方，使翼根沿身体自然延伸。待机和工作使用同一身体与双翼，持物翼通过对应曲线连续折展，独立的 `brush` 图层随握点移动。Qt 和 HTML 读取同一翼形、位置与显示状态。
-- 像素风角色先确认母稿，再制作完整身体与衣物；已确认的头饰、色阶及手型沿用原稿，不能在拆层时顺带重设计。万花已选定 C1，长弯呆毛与头是一体的，不缩短或拆成独立晃动饰件；仅缺失表面使用 FluxToken 补画。`pixelArt` 关闭持续待机微变形，`sourceSizes` 保留源图尺寸请求；缩放使用平滑采样，不用最近邻或 `crispEdges`。键盘、鼠标、文字及浮标继续清晰绘制。[万花 C1 拆层](wanhua-hd/README.md)
-- `PetAttacks` 创建登记的攻击动作；`attack: null` 明确表示没有攻击能力，键鼠反馈由双翼、键帽与浮标完成。新攻击实现 `hit(key, point, time, automatic)`、`clear()` 和 `step(dt,time,pose,enabled)`，公开 `held/pending/phase`，结果以 `impactIndex` 指出命中的真实键帽。只保留最新待处理目标；隐私、关闭动画、拖动和睡眠必须清理状态。
-- 纯阳 `PetSword` 保留仙灵出鞘、对侧剑气与归鞘。七秀的侧边绸缎直接沿用 FluxToken 高清首稿，静态 `ribbon.svg` 内嵌原始 PNG 并裁掉旧身体，保留两个拱形、前后穿插和原画明暗；`vectorParts: ['ribbon']` 指定 SVG 素材，`ribbonBehindBody: false` 将它画在身体侧缘、领圈与翼的下方，小拱形根部对齐围巾右端，大拱形贴着脸部右缘；`ribbonStatic: true` 与身体共用变换，`dance` 仍是独立的闲时动作。Qt 与 HTML 按同一 SVG 的 `viewBox` 映射登记矩形，共用前后层。身体或衣料缺少完整底画时重新生成对应素材，不用采样邻近颜色修补脸颊和接缝，也不叠加程序色块伪造原画褶皱。
+## 三、共用框架与旧门派历史记录
 
-母稿确认、拆层静态核对、连续播放和宿主运行分别记录。用户已选定万花 C1 继续拆解；新的手部动作仍需观看确认。任何静态造型的确认都不代表 Windows 输入、DPI 或连续播放已经验证。
+- `PetAnatomy.register()` 将各母稿躯干等比适配到公共框 `[60, 92, 243, 254]`，水平居中并对齐足底；`PetBodyBack/Front`、`PetHand`、`PetEyes`、`PetMotion`、`DeskReach`、`PetAttacks` 与 108 键桌面全门派共用。
+- `PetAttacks` 统一管理可选门派武器攻击（`attack: null` 表示纯键鼠双臂交互）；新门派优先完成标准空手键鼠与交互，专属武器／练功动作后续按需独立接入。
+- **历史旧门派（待按少林母版翻新）**：早期已接入的纯阳（D 稿＋仙灵飞剑，[chunyang-hd/](chunyang-hd/)）、七秀（静态双绸缎，[qixiu-hd/](qixiu-hd/)）与万花像素试稿（持笔＋放笔，[wanhua-hd/](wanhua-hd/)）仍保留运行兼容；其中万花早期未用的废试稿已清理，后续将按本少林母版规范依次重做以统一全门派画风与手部方案。

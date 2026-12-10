@@ -6,11 +6,9 @@
 
 七秀已按少林像素标杆完成重建，采用 `95×98` 原生像素 `body.png` 与 `collar.png`、`chubbyArm` 樱粉像素圆团链短臂与 `12×12` 像素圆掌，并沿用定稿默认 `• ◠` 像素表情（`paintedEyes: true`）。右侧双绸缎收归身体底层，肩根隐入玫瑰粉领圈下方；试玩页可点键帽，或用「演示双手敲键与鼠标」查看。[七秀键盘试玩](design/playground/qixiu.html) · [七秀拆层与挂点](design/qixiu-hd/README.md)
 
-万花以 C1 持笔图为体型和配色参考，展翼使用用户给出的手形。待机时左翼在颈带前夹笔，右翼垂在披肩下。右翼可以单独敲键或展翼，左翼接键鼠前会把笔放在桌边，腾出后再拿回来。键帽与浮标指明输入。[万花试玩](design/playground/wanhua.html) · [独立双翼与毛笔](design/wanhua-hd/actions.md)
+万花已按少林像素标杆完成重建，采用 `80×98` 原生像素 `body.png` 与 `collar.png`、`chubbyArm` 浅紫像素圆团链短臂与 `12×12` 像素圆掌，保留默认 `• •` 像素圆眼（`paintedEyes: true`）与纯键鼠双臂交互（`attack: null`）。左臂自紫领带后伸出，右臂自花瓣披肩内探出；试玩页可点键帽，或用「演示双手敲键与鼠标」查看。[万花试玩](design/playground/wanhua.html) · [万花拆层与挂点](design/wanhua-hd/README.md)
 
-在 Mac 或 Windows 打开[纯阳键盘试玩](design/playground/index.html)，静看可见眨眼、张望、侧耳和抖羽。点画面后交替敲 **F** 和 **↑** 看双翼，移动鼠标再敲 F 看键鼠分工。点 **演示飞剑** 或按住 F 和 ↑ 再敲回车，可看到仙灵出鞘挥剑、剑气从刃尖飞到键帽。
-
-纯阳采用 D 稿与第三种桌面摆位。深墨蓝道冠保留原画，双眼改用两派共用的七秀黑亮圆眼，配合三瓣圆头的动态翼形。桌面、设置页和 Qt 预览共用 `PetSprite.qml`。插件 ID 为 `xiaoji.pet.xiaoji`。[纯阳源图与拆层](design/chunyang-hd/README.md) · [仙灵图鉴](https://www.jx3box.com/community/859#directory-4)
+纯阳已按少林像素标杆完成重建，采用 `88×98` 原生像素 `body.png` 与 `collar.png`、`chubbyArm` 冰蓝像素圆团链短臂与 `12×12` 像素圆掌，保留默认 `— —` 淡定闭眼（`paintedEyes: true`）与背剑白穗，并按用户要求移除「仙灵飞剑」改为纯键鼠双臂交互（`attack: null`）。在 Mac 或 Windows 打开[纯阳键盘试玩](design/playground/index.html)，点画面后交替敲 **F** 和 **↑** 看双手落键，移动鼠标再敲 **F** 看键鼠分工。插件 ID 为 `xiaoji.pet.xiaoji`。[纯阳拆层与挂点](design/chunyang-hd/README.md)
 
 ## 当前已接入的能力
 
@@ -29,19 +27,19 @@
 
 ## 角色素材
 
-`PetAnatomy.register()` 将各母稿的躯干等比放入 `[60,92,243,254]`，水平居中并对齐足底。头饰和长带不计入躯干框；嘴、双眼、双肩、掌尖和衣料挂点随整张原画进行同一个变换，保持相互位置。共用 540×488 舞台，窗口默认 144×130。少林（`86×98`）与七秀（`95×98`）均使用 8× 源网格导出的纯像素双图层（`body.png`＋`collar.png`），不再保留独立 `ribbon.svg`／`tassel.png`；纯阳旧版与万花像素试稿暂留兼容，已定稿的新版像素母稿正按同规推进。四张门派设计原图和 21 派身份裁片提供各派的轮廓与配色参考。[像素母版制作规范](design/character-workflow.md) · [少林拆层](design/shaolin/) · [七秀拆层](design/qixiu-hd/) · [纯阳拆层](design/chunyang-hd/)
+`PetAnatomy.register()` 将各母稿的躯干等比放入 `[60,92,243,254]`，水平居中并对齐足底。头饰和长带不计入躯干框；嘴、双眼、双肩、掌尖和衣料挂点随整张原画进行同一个变换，保持相互位置。共用 540×488 舞台，窗口默认 144×130。少林（`86×98`）、七秀（`95×98`）、万花（`80×98`）与纯阳（`88×98`）均使用 8× 源网格导出的纯像素双图层（`body.png`＋`collar.png`），统一采用 `chubbyArm` 一体连通像素手臂与 `attack: null`。四张门派设计原图和 21 派身份裁片提供各派的轮廓与配色参考。[像素母版制作规范](design/character-workflow.md) · [少林拆层](design/shaolin/) · [七秀拆层](design/qixiu-hd/) · [万花拆层](design/wanhua-hd/) · [纯阳拆层](design/chunyang-hd/)
 
 ## 门派共用框架
 
 `PetCharacters.js` 是角色登记入口，设置页、桌面窗口、空闲动作和浏览器试玩都读取同一登记。`PetAnatomy.js` 把各母稿的躯干框注册到公共坐标，饰件保留各自挂点。`PetBodyBack/Front`、`PetHand`、`PetEyes`、键鼠、输入保护和帧调度由所有门派共用。万花的 `pixelPalm()` 按 C1 像素间隔绘制动态翼，独立的 `brush` 图层在左翼握点和桌边之间交接。`eyePart` 可保留母稿自己的圆眼，`pixelArt` 保留源图请求与稳定待机轮廓。
 
-`PetAttacks.js` 按登记的攻击类型创建动作，`attack: null` 表示该角色没有攻击能力。目前少林与七秀采用纯键鼠像素双臂互动，左臂搭鼠标时由右臂接键，多键同时按下仍显示全部真实键帽与浮标；纯阳新版像素改造时也将移除「仙灵飞剑」（统一改为 `attack: null`）。
+`PetAttacks.js` 按登记的攻击类型创建动作，`attack: null` 表示该角色没有攻击能力。目前少林、七秀、万花与纯阳全部采用纯键鼠像素双臂互动（`attack: null`），左臂搭鼠标时由右臂接键，多键同时按下仍显示全部真实键帽与浮标。
 
 接入新门派需提供素材与挂点数据、登记母稿躯干框、选择攻击能力及空闲动作；新武器才增加对应攻击实现和绘制器。无需复制输入分工、双翼、眨眼、键鼠或另写一套门派页面。[制作与接入流程](design/character-workflow.md)
 
 ## 动作盘点
 
-以下状态已连接到 `PetController` → `PetSession` → `PetSprite`。少林与七秀已按像素母版落地：少林保留原画笑眼，七秀保留默认左圆右弯像素眼；万花与纯阳的新版像素母稿已由用户确认，待依次导出接入。Windows 独立窗口与真实输入联动仍待实机确认。
+以下状态已连接到 `PetController` → `PetSession` → `PetSprite`。少林、七秀、万花与纯阳已全部按像素母版落地：少林保留原画笑眼，七秀保留默认左圆右弯像素眼，万花保留默认圆眼，纯阳保留默认淡定闭眼与背剑白穗。Windows 独立窗口与真实输入联动仍待实机确认。
 
 | 名称 | 当前状态 |
 | --- | --- |
@@ -79,10 +77,11 @@ Windows UI Automation `IsPassword` 与原生 Edit 的 `ES_PASSWORD` 用于探测
 - `ui/PetMotion.js`、`DeskReach.js`、`PetExpression.js`、`PetRig.js`：输入分工、手的轮廓与抬落、身体和表情。`PetHand.qml` 与试玩共享手形；肩根由前景领圈遮住。
 - `ui/PetSword.js`、`SwordSilk.js`、`SwordFx.js`、`ChunyangScabbard.qml`、`ChunyangSword.qml`：长剑出击、选向、命中与归位；穗子悬在剑首，按重力、挂点位移和惯性弯曲。出击时整把剑在手和键盘前景。
 - `PetBodyBack.qml`、`PetBodyFront.qml`、`PetEyes.qml`、`PetPaint.qml`、`PetLayer.qml`：共用身体、眼睛、围巾和纹理缓存。各角色的 `design/<角色>-hd/export_rig.py` 导出自己的素材和坐标。
-- 万花复用 `DeskReach` 与 `PetHand`，`PetMotion` 按左右翼的分工计算连续的工作和取笔姿势。`PetSprite` 与 HTML 使用同一桌边落点及毛笔前后层级。已核对离线静帧，连续动作与宿主表现待实机确认。
+- 万花 `skins/wanhua/hd/body.png` 与 `collar.png` 为 `design/wanhua-hd/export_rig.py` 从 `80×98`（8× 网格 `640×784`）导出的原生像素图，左臂自紫领带后伸出、右臂自花瓣披肩内探出；`paintedEyes: true` 保留母稿 `• •` 像素圆眼，`chubbyArm` 渲染浅紫像素短臂与固定圆掌。
+- 纯阳 `skins/chunyang/hd/body.png` 与 `collar.png` 为 `design/chunyang-hd/export_rig.py` 从 `88×98`（8× 网格 `704×784`）导出的原生像素图，背剑柄白穗与围巾背后飘尾置于身体底层，前景青绿围巾、太极玉佩与垂穗遮住双肩根；`paintedEyes: true` 保留母稿 `— —` 淡定闭眼，`attack: null`，`chubbyArm` 渲染冰蓝像素短臂与固定圆掌。
 - 七秀 `skins/qixiu/hd/body.png` 与 `collar.png` 为 `design/qixiu-hd/export_rig.py` 从 `95×98`（8× 网格 `760×784`）导出的原生像素图，双绸缎置于身体层，由前景蝴蝶结领圈遮住肩根；`paintedEyes: true` 保留母稿默认 `• ◠` 像素表情，`chubbyArm` 渲染像素短臂与固定圆掌，正式桌宠与试玩页共用。
 - `third_party/kurocat/`：原版 MIT 许可和具体移植范围。
 
-此前版本的静态核对记录不代表本轮通过编译或运行验证。本轮已执行七秀精灵图导出、离线 HTML 生成、全四门派 `Simulation`／`pixelRigArm` JS 核对与静帧 PNG 目视检查，未执行 QML lint，未编译、打包或启动宿主及预览服务。静态图不能代替着色器编译、Windows 驱动联动、真实 DPI 和连续播放确认。
+此前版本的静态核对记录不代表本轮通过编译或运行验证。本轮已执行万花、纯阳精灵图导出、离线 HTML 生成、全四门派 `Simulation`／`pixelRigArm` JS 核对与静帧 PNG 目视检查，未执行 QML lint，未编译、打包或启动宿主及预览服务。静态图不能代替着色器编译、Windows 驱动联动、真实 DPI 和连续播放确认。
 
 `1.0.0` 本地包中的鼠标 `L`、`R` 标记使用 8 像素，键盘输入保护提示使用 12 像素。这三处 `font.pixelSize` 均为整数，已逐项核对包内 QML 与源码。未编写或运行测试，未编译或启动宿主及预览服务。

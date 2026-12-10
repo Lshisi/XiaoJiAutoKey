@@ -1,43 +1,31 @@
-# 纯阳母稿与运行图层
+# 纯阳桌宠 · 像素拆层与挂点说明
 
-当前形象沿用 D 稿的头身、围巾与第三种桌面摆位。FluxToken `gpt-image-2.6-sunburst` 根据原版小鸟截图分别绘制了正视圆眼和道冠。运行图层中的道冠宽 66、高 102 个原画单位。冠顶的浅凹与底部的太极扣等比放大，中间的直段缩短，扣心仍贴着额顶。冠身保留暗红竖线，两段短横饰位于太极扣两侧。[D 综合微调稿](chunyang-d.png)
+纯阳门派严格遵循 [少林像素母版](../../design/shaolin/README.md) 与 [像素母版制作规范](../character-workflow.md) 重建，采用统一 `1:1` 像素网格、`chubbyArm` 静态烘焙像素短臂＋固定 `12×12` 像素圆球小手，并保留定稿母画中的淡定闭眼（`— —`，`paintedEyes: true`），同时按用户决定移除仙灵飞剑，统一改为纯键鼠双臂交互（`attack: null`）。
 
-## 源图与运行部件
+## 母版与分层（`88×98` 原生像素）
 
-| 源图 | 用途 |
-| --- | --- |
-| [chunyang-d.png](chunyang-d.png) | 确认的原始 D 母稿，保留为设计参考并提供第三种摆位的尺寸依据。 |
-| [chunyang-d-underpaint.png](chunyang-d-underpaint.png) | 原身体底稿，提供头、胸腹、脚和闭眼笔触。换冠时沿原来的额羽轮廓补齐遮挡区。 |
-| [chunyang-d-attentive.png](chunyang-d-attentive.png) | 整体重绘母稿，提供完整领圈、飘带与青穗。 |
-| [chunyang-gentle.png](chunyang-gentle.png) | 早期暖棕眼参考稿；本轮运行眼神统一改用 `skins/common/eye.png`。[改图要求](crown-eyes-brief.txt) |
-| [chunyang-crown.png](chunyang-crown.png) | 冠饰源画。导出时沿上下相邻笔触接回冠身左缘，去掉上段突出的小环，以太极扣中心定位在额顶。[冠饰要求](crown-detail-brief.txt) |
+| 文件 | 用途 | 尺寸与层级 |
+| --- | --- | --- |
+| `reference-arms.png` | 经比例校准、对齐少林 2px 粗描边与像素颗粒的定稿母稿（含参考手势与背剑） | `1024×1024`（设计归档，不进运行包） |
+| `body-grid.png` | 无双臂的纯身形、冰蓝发珠、闭眼表情、背剑柄白穗与围巾背后飘尾 8× 像素底稿 | `704×784`（`88×98 × 8`） |
+| `collar-grid.png` | 前景青绿围巾（上段领圈）、太极玉佩与垂穗的独立 8× 像素前景稿 | `704×784`（`88×98 × 8`） |
+| `export_rig.py` | 按 `8×` 中心像素采样至 `88×98`，清理孤立杂点并输出纯不透明二进制像素 PNG | 输出至 `skins/chunyang/hd/` |
 
-[export_rig.py](export_rig.py) 将源图放在同一套 377 单位坐标内，以每单位 4 像素导出身体、领圈、飘带、颈穗、睁眼和闭眼六张透明 PNG。仙灵剑、剑鞘与穗结使用 SVG。运行素材保存在 [skins/chunyang/hd](../../skins/chunyang/hd/)，裁框、眼线、肩点、围巾挂点与武器挂点统一写入 [ChunyangData.js](../../ui/ChunyangData.js)。
+运行成品仅保留两张对称同框的原生像素图（均 `88×98`，`nearestNeighbor: true`）：
+1. `skins/chunyang/hd/body.png`（底层 `PetBodyBack`）：头冠、冰蓝发珠垂穗、`— —` 像素淡定闭眼、圆喙、冰蓝侧绒、带底影暖奶白肚皮、金色双足、背后斜插剑柄与白穗，以及青绿围巾向右下延伸的背后飘尾。
+2. `skins/chunyang/hd/collar.png`（前景 `PetBodyFront`）：跨胸上段青绿围巾、太极玉佩与胸前青绿垂穗；清晰遮住左、右臂肩根，而右臂在敲键与搭鼠标时可自然走在背后飘尾前方，不被斜向飘带截断手腕。
 
-领圈、太极扣、青穗和飘带直接从同一张完整重绘稿提取，各部件在原稿中的位置和轮廓共同确定佩戴关系。身体底层完整绘制，活动部件抬起后露出连续羽色与胸腹。图层边缘的透明像素保持干净，提取眼睛时只保留各眼所在的连通部件。
+## 数据定义与手部参数
 
-## 桌面摆位与动作
+- 配置定义见 [ChunyangData.js](../../ui/ChunyangData.js)，躯干锚点框 `anatomy: [0, 14, 70, 83]`、`deskOffset: [8, 22]`，与少林 `86×98` 在共享 `540×488` 舞台中严格同比例对齐。
+- `chubbyArm` 保持与少林一致的几何比例（`pixelStep: 1`、`palmScale: 1.04`、`armShoulderR: 3.4`、`armCurve: 2.0`、`reach: 26`、`mouseReach: 32`）与一体连通逻辑（肩根 `i = 0` 留空无封口线、腕口无切断黑线、常态由前景 `collar.png` 逐像素精准遮挡不闪烁，输入保护挡眼时沿 `privacyShoulders` 切至 `front: true` 从青绿围巾与太极玉佩上方盖向双眼）；配色取自纯阳定稿原画冰蓝：`ink: '#011219'`、`armLight: '#daf3fc'`、`armBase: '#c6eaf7'`、`armShade: '#a8d9ea'`、`palmLight: '#e3f7fd'`、`palmBase: '#c6eaf7'`、`palmShade: '#a6d8e9'`。
+- 已清理早期 D 稿与飞剑遗留的 `eyesOpen.png`、`eyesClosed.png`、`ribbon.png`、`tassel.png`、`sword.svg`、`scabbard.svg`、`swordKnot.svg`、`build_review.mjs` 及旧多稿源图与提示词。
 
-- 第三种摆位在 540×488 舞台上使用 `327 × 1.08` 的角色高度依据，脚底相对旧构图抬高两个默认窗口逻辑像素。角色与键鼠整体随 96～216 像素宽度缩放，默认 144×130。键鼠保持所选第三种摆位的尺寸。
-- 运行版改用七秀风格共用黑亮圆眼，清醒待机时双眼全开，视线先移、头部随后轻转。进入可见动画后首次自然眨眼约在 1.2～1.9 秒，之后通常间隔 3.2～5.4 秒，偶尔连眨两下。一次闭合、停留与张开约 300 毫秒。休息、睡眠和输入保护时，两道短眼弧对齐原眼中心。
-- 待机时，左肩与右肩分别落在 (94, 207) 和 (266, 203)，顺着领圈两侧的斜边衔接。两侧掌尖分别落在 (76, 295) 和 (282, 295)，等高垂在键盘后沿，伸展上限为 118 个原画单位。掌尖随呼吸轻摆，抖羽时双翼外展，敲键时落在各自肩前，遮眼时翻到领圈前方。
-- 领圈固定在身体变换上，飘带和颈穗从各自缝点摆动。提取飘带时使用完整补绘层，上缘在手移动后仍完整可见。
-- 仙灵从目标键的对侧出剑。画面左侧的键由右侧剑尖挥向左侧，右侧的键由左侧剑尖挥向右侧。月牙成形时就按出剑点到目标键心的连线确定朝向，飞行中保持这个角度，命中后在键心闪出小霜环。[剑身](xianling-blade.svg) · [剑鞘](xianling-scabbard.svg)
+## 导出与离线核对
 
-## 共用实现
+```bash
+python3 plugins/pet-xiaoji/design/chunyang-hd/export_rig.py
+node plugins/pet-xiaoji/design/playground/export.mjs
+```
 
-桌面和浏览器共用空闲动作序列。静置 4.5～6.5 秒后可触发第一次动作，以后每隔 8.5～14 秒从张望、侧耳、抖羽、伸展、眨眼和挥翼中取一个，一轮内各取一次。输入会打断动作并重新计时，自然眨眼独立计时。[PetAmbient.js](../../ui/PetAmbient.js) · [PetMotion.js](../../ui/PetMotion.js)
-
-手形和落键由 `DeskReach.js` 计算，眼睑和脸颊由 `PetExpression.js` 驱动。仙灵轨迹、剑穗与光效分别由 `PetSword.js`、`SwordSilk.js` 和 `SwordFx.js` 提供。
-
-桌面、设置页与 Qt 预览共用 [PetSprite.qml](../../ui/PetSprite.qml)。[离线试玩](../playground/index.html)和[静帧导出](build_review.mjs)使用同一份姿态、手形、资源、手臂前后顺序、眼睑、剑鞘开口和光效路径。试玩页可见时播放待机与眨眼，获得画面焦点后接收交互输入。键鼠来源及主题配色见[键盘说明](../keyboard/README.md)。
-
-## 更新素材
-
-在插件目录执行 `python3 design/chunyang-hd/export_rig.py` 更新运行图层，执行 `node design/playground/export.mjs` 刷新双击可用的试玩页。`node design/chunyang-hd/build_review.mjs <仓库外目录>` 导出动作静帧，用于查看待机、敲键、鼠标分工、遮眼、挥手、哈欠与飞剑阶段的接缝。对比稿和静帧放在仓库外。
-
-通用 [FluxToken 请求脚本](../fluxtoken-image.py) 接受说明文件与参考图，交互输入 API Key 后提交和查询任务。凭据在运行时输入，源图留在设计目录，插件发布资源由清单单独声明。
-
-纯阳造型和浏览器试玩已于 2026-12-03 获用户确认。Windows 宿主的着色器渲染、输入联动与实际 DPI 待实机确认。[供其他门派沿用的制作流程](../character-workflow.md)
-
-本轮纯阳与七秀共用 `PetAnatomy` 的躯干尺寸与足底基准，嘴、双眼、肩点和掌尖保持各自原画内的相对位置，整体等比缩放；眼神已改动，需重新确认浏览器观感。共用 QML 身体组件已改名为 `PetBodyBack/Front`、`PetEyes`、`PetPaint`、`PetLayer`、`PetHand`；仙灵武器保留门派专属组件。
+导出后可在 Mac／浏览器打开 [纯阳离线试玩](../playground/index.html)，核对敲键 `↑`／`F`、左臂搭鼠标＋右臂敲 `F`、摸头与输入保护捂眼效果。

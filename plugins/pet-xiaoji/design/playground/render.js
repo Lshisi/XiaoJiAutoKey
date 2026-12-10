@@ -23,8 +23,9 @@ function createRenderer(svg, Art, colors) {
     const peEyes = pixelEyes ? list('pe-eye').map(node => ({
         node,
         ink: node.querySelector('[data-pe-ink]'),
+        iris: node.querySelector('[data-pe-iris]'),
         white: node.querySelector('[data-pe-white]'),
-        prevInk: null, prevWhite: null, prevXf: '', prevWxf: ''
+        prevInk: null, prevIris: null, prevWhite: null, prevXf: '', prevWxf: ''
     })) : []
     const plates = list('plate'), metal = get('blade'), cord = get('cord'), knot = get('knot')
     const silk = get('silk'), silkShade = get('silk-shade'), thread = get('thread'), light = get('steel-light')
@@ -43,6 +44,7 @@ function createRenderer(svg, Art, colors) {
             for (let i = 0; i < peEyes.length; ++i) {
                 const slot = peEyes[i], e = list[i]
                 if (slot.prevInk !== e.ink) { slot.prevInk = e.ink; slot.ink.setAttribute('d', e.ink) }
+                if (slot.iris && slot.prevIris !== (e.iris || '')) { slot.prevIris = e.iris || ''; slot.iris.setAttribute('d', slot.prevIris) }
                 if (slot.prevWhite !== e.white) { slot.prevWhite = e.white; slot.white.setAttribute('d', e.white) }
                 const xf = `translate(${e.cx} ${e.cy}) scale(${e.sx} ${e.sy})`
                 if (slot.prevXf !== xf) { slot.prevXf = xf; slot.node.setAttribute('transform', xf) }

@@ -1,10 +1,16 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><title>万花键盘试玩 · 小叽</title>
-<style>:root{color-scheme:light dark;--foreground:#24424c;--muted-foreground:#4f676d;--ring:#3b7b8c;background:#f4f1e9}
-@media(prefers-color-scheme:dark){:root{--foreground:#e3eeee;--muted-foreground:#b6c9ca;--ring:#8ac3d0;background:#242c35}}
-*{box-sizing:border-box}body{margin:0;min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:1.25rem}main{width:min(100%,640px)}.text-small{font-size:.875rem}nav{text-align:center;margin-top:1rem}nav a{color:var(--ring)}</style>
-</head><body><main><section id="wanhua-keyboard-playground" lang="zh-CN" aria-labelledby="wanhua-play-title">
+<style>:root{color-scheme:light dark;--foreground:#24424c;--muted-foreground:#4f676d;--ring:#3b7b8c;--surface:#fbf9f4;--border:rgba(36,66,76,.18);background:#f4f1e9}
+@media(prefers-color-scheme:dark){:root{--foreground:#e3eeee;--muted-foreground:#b6c9ca;--ring:#8ac3d0;--surface:#2d3742;--border:rgba(227,238,238,.2);background:#242c35}}
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:1.25rem;color:var(--foreground)}main{width:min(100%,640px)}.text-small{font-size:.875rem}
+.sect-nav{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:.6rem;margin-bottom:1rem;font-size:.9rem}
+.sect-picker{display:inline-flex;align-items:center;gap:.45rem;color:var(--muted-foreground)}
+.sect-picker select{appearance:auto;padding:.38rem .7rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--foreground);font:inherit;font-weight:600;cursor:pointer}
+.sect-picker select:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.sect-step{padding:.38rem .7rem;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ring);text-decoration:none;font-weight:500}
+.sect-step:hover{border-color:var(--ring)}</style>
+</head><body><nav class="sect-nav" aria-label="切换门派"><a class="sect-step" href="qixiu.html" title="上一个：七秀">← 七秀</a><label class="sect-picker"><span>门派</span><select aria-label="选择门派" onchange="if(this.value)location.href=this.value"><option value="index.html">1/21 纯阳</option><option value="qixiu.html">2/21 七秀</option><option value="wanhua.html" selected>3/21 万花</option><option value="shaolin.html">4/21 少林</option><option value="cangjian.html">5/21 藏剑</option><option value="tiance.html">6/21 天策</option><option value="changge.html">7/21 长歌</option><option value="wudu.html">8/21 五毒</option><option value="tangmen.html">9/21 唐门</option><option value="mingjiao.html">10/21 明教</option><option value="gaibang.html">11/21 丐帮</option><option value="cangyun.html">12/21 苍云</option><option value="badao.html">13/21 霸刀</option><option value="penglai.html">14/21 蓬莱</option><option value="lingxuege.html">15/21 凌雪阁</option><option value="yantianzong.html">16/21 衍天宗</option><option value="yaozong.html">17/21 北天药宗</option><option value="daozong.html">18/21 刀宗</option><option value="wanling.html">19/21 万灵山庄</option><option value="duanshi.html">20/21 段氏</option><option value="wuxianglou.html">21/21 无相楼</option></select></label><a class="sect-step" href="shaolin.html" title="下一个：少林">少林 →</a></nav><main><section id="wanhua-keyboard-playground" lang="zh-CN" aria-labelledby="wanhua-play-title">
   <style>
     #wanhua-keyboard-playground { color: var(--foreground, CanvasText); font-family: Inter, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; text-align: center; }
     #wanhua-keyboard-playground h2 { margin: 0; font-weight: 500; }
@@ -31,7 +37,7 @@
   <ellipse rx="18.5" ry="23" fill="url(#palm)"/>
   <path d="M-18 -.8Q0 1.8 18 -.8C18 12 10.3 22.5 0 22.5S-18 12 -18 -.8Z" fill="#f7f7f3"/>
   <ellipse rx="18.5" ry="23" fill="none" stroke="#363a40" stroke-width="1.5"/>
-<path data-mouse-left="" opacity="0" d="M0 .5Q9.62 .4 18 -.8A18 22.5 0 0 1 0 22.5Z" fill="#cfc1d7"/><path data-mouse-right="" opacity="0" d="M0 .5Q-9.62 .4 -18 -.8A18 22.5 0 0 0 0 22.5Z" fill="#86649c"/><path d="M-18 -.8Q0 1.8 18 -.8M0 .6V22.5" stroke="#686a6d" stroke-width="1.25" fill="none"/><rect x="-2.5" y="4.2" width="5" height="9.4" rx="2.5" fill="#2d2f36"/><rect data-wheel="" x="-1.7" y="5" width="3.4" height="7.6" rx="1.7" fill="#6b6f78"/><g font-size="7.6" text-anchor="middle" fill="#687074"><text x="8" y="16">L</text><text x="-8" y="16">R</text></g></g><g data-front="" data-actor="" transform="translate(103.75716157205238 46.98274437353035) scale(1.0472120741778927)"><g data-cheek="" opacity="0"><path fill="#e49a94" d="M-10 0C-10 -5 9 -6 10 -1C11 4 -9 5 -10 0Z"/><path fill="none" stroke="#c37e79" d="M-5 1l2 -3m3 3l2 -3"/></g><g data-cheek="" opacity="0"><path fill="#e49a94" d="M-10 0C-10 -5 9 -6 10 -1C11 4 -9 5 -10 0Z"/><path fill="none" stroke="#c37e79" d="M-5 1l2 -3m3 3l2 -3"/></g><g data-plate="" transform="matrix(1 0 0 0.9999999999999999 0 2.842170943040401e-14)"><g data-pixel-eyes=""><g data-pe-eye="0" transform="translate(134.06626506024097 163.91566265060243) scale(1 1)"><path data-pe-ink="" fill="#0e0d0d" d="M-7.65 -13.77H7.65V-10.71H10.71V-4.59H13.77V1.53H10.71V7.65H7.65V10.71H4.59V13.77H-4.59V10.71H-10.71V4.59H-13.77V-4.59H-10.71V-10.71H-7.65ZM1.53 -10.71H-1.53V-7.65H-4.59V-1.53H1.53Z"/><path data-pe-white="" fill="#ffffff" transform="translate(0 0)" d="M-1.53 -10.71H1.53V-1.53H-4.59V-7.65H-1.53Z"/></g><g data-pe-eye="1" transform="translate(213.63253012048193 163.91566265060243) scale(1 1)"><path data-pe-ink="" fill="#0e0d0d" d="M-7.65 -13.77H7.65V-10.71H10.71V-4.59H13.77V4.59H10.71V10.71H4.59V13.77H-4.59V10.71H-7.65V7.65H-10.71V1.53H-13.77V-4.59H-10.71V-10.71H-7.65ZM1.53 -10.71H-1.53V-7.65H-4.59V-1.53H1.53Z"/><path data-pe-white="" fill="#ffffff" transform="translate(0 0)" d="M-1.53 -10.71H1.53V-1.53H-4.59V-7.65H-1.53Z"/></g></g></g><g data-hands-back=""><g data-hand="leftHand" transform="translate(97.34337349397593 205.2289156626506) rotate(0)"><defs><path id="px-be-leftHand" d="M-4.59 -7.65H4.59V-4.59H7.65V4.59H4.59V7.65H-4.59V4.59H-7.65V-4.59H-4.59Z"/><path id="px-bb-leftHand" d="M-4.59 -7.65H4.59V-4.59H7.65V4.59H4.59V7.65H-4.59V4.59H-7.65V-4.59H-4.59Z"/><path id="px-bp-leftHand" d="M-3.52 -3.52H3.52V3.52H-3.52Z"/></defs><g data-chubby="edgeGroup" display="inline"><use data-edge="0" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-7.15 -1.9)"/><use data-edge="1" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(0.15 7.2)"/><use data-edge="2" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-10.65 1.15)"/><use data-edge="3" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-2.75 9.65)"/><use data-edge="4" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-13.85 4.3)"/><use data-edge="5" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-5.35 12.2)"/><use data-edge="6" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-16.7 7.7)"/><use data-edge="7" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-7.6 14.9)"/><use data-edge="8" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-19.3 11.2)"/><use data-edge="9" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-9.6 17.6)"/><use data-edge="10" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-21.55 14.9)"/><use data-edge="11" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-11.35 20.5)"/><use data-edge="12" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-23.4 18.75)"/><use data-edge="13" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-12.8 23.45)"/><use data-edge="14" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-25 22.7)"/><use data-edge="15" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-14 26.5)"/><use data-edge="16" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-26.2 26.85)"/><use data-edge="17" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-14.9 29.65)"/></g><g data-chubby="palmInkGroup" transform="translate(-24.5 33.65) scale(1 1)"><path fill="#20071c" d="M-6.37 -19.1H6.37V-15.91H12.73V-12.73H15.91V-6.37H19.1V6.37H15.91V12.73H12.73V15.91H6.37V19.1H-6.37V15.91H-12.73V12.73H-15.91V6.37H-19.1V-6.37H-15.91V-12.73H-12.73V-15.91H-6.37Z"/></g><g data-chubby="armGroup" display="inline"><use data-blob="base" data-joint="0" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(0 0)"/><use data-blob="base" data-joint="1" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-3.5 2.65)"/><use data-blob="base" data-joint="2" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-6.7 5.4)"/><use data-blob="base" data-joint="3" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-9.6 8.25)"/><use data-blob="base" data-joint="4" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-12.15 11.3)"/><use data-blob="base" data-joint="5" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-14.45 14.4)"/><use data-blob="base" data-joint="6" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-16.45 17.7)"/><use data-blob="base" data-joint="7" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-18.1 21.1)"/><use data-blob="base" data-joint="8" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-19.5 24.6)"/><use data-blob="base" data-joint="9" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-20.55 28.25)"/><use data-blob="light" data-joint="1" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-5.8 1)"/><use data-blob="light" data-joint="2" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-9 3.7500000000000004)"/><use data-blob="light" data-joint="3" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-11.899999999999999 6.6)"/><use data-blob="light" data-joint="4" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-14.45 9.65)"/><use data-blob="light" data-joint="5" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-16.75 12.75)"/><use data-blob="light" data-joint="6" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-18.75 16.05)"/><use data-blob="light" data-joint="7" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-20.400000000000002 19.450000000000003)"/><use data-blob="light" data-joint="8" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-21.8 22.950000000000003)"/><use data-blob="light" data-joint="9" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-22.85 26.6)"/><use data-blob="shade" data-joint="1" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-1.2000000000000002 4.3)"/><use data-blob="shade" data-joint="2" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-4.4 7.050000000000001)"/><use data-blob="shade" data-joint="3" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-7.3 9.9)"/><use data-blob="shade" data-joint="4" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-9.850000000000001 12.950000000000001)"/><use data-blob="shade" data-joint="5" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-12.149999999999999 16.05)"/><use data-blob="shade" data-joint="6" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-14.149999999999999 19.349999999999998)"/><use data-blob="shade" data-joint="7" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-15.8 22.75)"/><use data-blob="shade" data-joint="8" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-17.2 26.25)"/><use data-blob="shade" data-joint="9" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-18.25 29.9)"/></g><g data-chubby="palmGroup" transform="translate(-24.5 33.65) scale(1 1)"><path fill="#e4cfe9" d="M-6.37 -12.73H6.37V-9.55H9.55V-6.37H12.73V6.37H9.55V9.55H6.37V12.73H-6.37V9.55H-9.55V6.37H-12.73V-6.37H-9.55V-9.55H-6.37Z"/><path fill="#f0e2f4" d="M-6.37 -12.73H6.37V-9.55H-3.18V-6.37H-9.55V-9.55H-6.37ZM-9.55 -6.37V-3.18H-12.73V-6.37Z"/><path fill="#d4b8dc" d="M-12.73 3.18H-9.55V6.37H-12.73ZM-9.55 6.37H9.55V9.55H6.37V12.73H-6.37V9.55H-9.55ZM9.55 3.18H12.73V6.37H9.55Z"/></g></g><g data-hand="rightHand" transform="translate(261.066265060241 220.53012048192772) rotate(0)"><defs><path id="px-be-rightHand" d="M-4.59 -7.65H4.59V-4.59H7.65V4.59H4.59V7.65H-4.59V4.59H-7.65V-4.59H-4.59Z"/><path id="px-bb-rightHand" d="M-4.59 -7.65H4.59V-4.59H7.65V4.59H4.59V7.65H-4.59V4.59H-7.65V-4.59H-4.59Z"/><path id="px-bp-rightHand" d="M-3.52 -3.52H3.52V3.52H-3.52Z"/></defs><g data-chubby="edgeGroup" display="inline"><use data-edge="0" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(0.3 7.3)"/><use data-edge="1" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(7.3 -2)"/><use data-edge="2" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(3.55 9.9)"/><use data-edge="3" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(11.05 1)"/><use data-edge="4" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(6.45 12.5)"/><use data-edge="5" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(14.55 4.2)"/><use data-edge="6" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(9.05 15.25)"/><use data-edge="7" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(17.75 7.55)"/><use data-edge="8" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(11.35 18.05)"/><use data-edge="9" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(20.65 11.05)"/><use data-edge="10" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(13.35 20.95)"/><use data-edge="11" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(23.15 14.75)"/><use data-edge="12" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(15.1 23.95)"/><use data-edge="13" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(25.4 18.55)"/><use data-edge="14" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(16.6 27.05)"/><use data-edge="15" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(27.3 22.55)"/><use data-edge="16" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(17.8 30.3)"/><use data-edge="17" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(28.8 26.7)"/></g><g data-chubby="palmInkGroup" transform="translate(27.55 33.65) scale(1 1)"><path fill="#20071c" d="M-6.37 -19.1H6.37V-15.91H12.73V-12.73H15.91V-6.37H19.1V6.37H15.91V12.73H12.73V15.91H6.37V19.1H-6.37V15.91H-12.73V12.73H-15.91V6.37H-19.1V-6.37H-15.91V-12.73H-12.73V-15.91H-6.37Z"/></g><g data-chubby="armGroup" display="inline"><use data-blob="base" data-joint="0" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(0 0)"/><use data-blob="base" data-joint="1" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(3.8 2.65)"/><use data-blob="base" data-joint="2" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(7.3 5.45)"/><use data-blob="base" data-joint="3" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(10.5 8.35)"/><use data-blob="base" data-joint="4" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(13.4 11.4)"/><use data-blob="base" data-joint="5" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(16 14.55)"/><use data-blob="base" data-joint="6" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(18.25 17.85)"/><use data-blob="base" data-joint="7" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(20.25 21.25)"/><use data-blob="base" data-joint="8" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(21.95 24.8)"/><use data-blob="base" data-joint="9" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(23.3 28.5)"/><use data-blob="light" data-joint="1" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(6 0.8499999999999999)"/><use data-blob="light" data-joint="2" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(9.5 3.6500000000000004)"/><use data-blob="light" data-joint="3" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(12.7 6.55)"/><use data-blob="light" data-joint="4" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(15.600000000000001 9.6)"/><use data-blob="light" data-joint="5" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(18.2 12.75)"/><use data-blob="light" data-joint="6" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(20.45 16.05)"/><use data-blob="light" data-joint="7" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(22.45 19.45)"/><use data-blob="light" data-joint="8" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(24.15 23)"/><use data-blob="light" data-joint="9" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(25.5 26.7)"/><use data-blob="shade" data-joint="1" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(1.5999999999999996 4.45)"/><use data-blob="shade" data-joint="2" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(5.1 7.25)"/><use data-blob="shade" data-joint="3" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(8.3 10.15)"/><use data-blob="shade" data-joint="4" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(11.2 13.200000000000001)"/><use data-blob="shade" data-joint="5" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(13.8 16.35)"/><use data-blob="shade" data-joint="6" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(16.05 19.650000000000002)"/><use data-blob="shade" data-joint="7" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(18.05 23.05)"/><use data-blob="shade" data-joint="8" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(19.75 26.6)"/><use data-blob="shade" data-joint="9" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(21.1 30.3)"/></g><g data-chubby="palmGroup" transform="translate(27.55 33.65) scale(1 1)"><path fill="#e4cfe9" d="M-6.37 -12.73H6.37V-9.55H9.55V-6.37H12.73V6.37H9.55V9.55H6.37V12.73H-6.37V9.55H-9.55V6.37H-12.73V-6.37H-9.55V-9.55H-6.37Z"/><path fill="#f0e2f4" d="M-6.37 -12.73H6.37V-9.55H-3.18V-6.37H-9.55V-9.55H-6.37ZM-9.55 -6.37V-3.18H-12.73V-6.37Z"/><path fill="#d4b8dc" d="M-12.73 3.18H-9.55V6.37H-12.73ZM-9.55 6.37H9.55V9.55H6.37V12.73H-6.37V9.55H-9.55ZM9.55 3.18H12.73V6.37H9.55Z"/></g></g></g><g data-plate="" transform="matrix(1 0 0 0.9999999999999999 0 2.842170943040401e-14)"><image x="74.39156626506025" y="49.15662650602411" width="244.8192771084337" height="299.90361445783134" preserveAspectRatio="none" style="image-rendering:pixelated" xlink:href="data:image/png;base64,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"/></g><g data-hands-front=""></g><g data-plate="" transform="matrix(1 0 0 0.9999999999999999 0 2.842170943040401e-14)"><path data-yawn="" transform="translate(175.37951807228916 173.0963855421687)" d="M-5 0C-7 0 7 0 5 0Q0 0 -5 0Z" fill="#3c2d24" display="none"/></g></g><g data-badges=""><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g></g></svg>
+<path data-mouse-left="" opacity="0" d="M0 .5Q9.62 .4 18 -.8A18 22.5 0 0 1 0 22.5Z" fill="#cfc1d7"/><path data-mouse-right="" opacity="0" d="M0 .5Q-9.62 .4 -18 -.8A18 22.5 0 0 0 0 22.5Z" fill="#86649c"/><path d="M-18 -.8Q0 1.8 18 -.8M0 .6V22.5" stroke="#686a6d" stroke-width="1.25" fill="none"/><rect x="-2.5" y="4.2" width="5" height="9.4" rx="2.5" fill="#2d2f36"/><rect data-wheel="" x="-1.7" y="5" width="3.4" height="7.6" rx="1.7" fill="#6b6f78"/><g font-size="7.6" text-anchor="middle" fill="#687074"><text x="8" y="16">L</text><text x="-8" y="16">R</text></g></g><g data-front="" data-actor="" transform="translate(103.75716157205238 46.98274437353035) scale(1.0472120741778927)"><g data-cheek="" opacity="0"><path fill="#e49a94" d="M-10 0C-10 -5 9 -6 10 -1C11 4 -9 5 -10 0Z"/><path fill="none" stroke="#c37e79" d="M-5 1l2 -3m3 3l2 -3"/></g><g data-cheek="" opacity="0"><path fill="#e49a94" d="M-10 0C-10 -5 9 -6 10 -1C11 4 -9 5 -10 0Z"/><path fill="none" stroke="#c37e79" d="M-5 1l2 -3m3 3l2 -3"/></g><g data-plate="" transform="matrix(1 0 0 0.9999999999999999 0 2.842170943040401e-14)"><g data-pixel-eyes=""><g data-pe-eye="0" transform="translate(134.06626506024097 163.91566265060243) scale(1 1)"><path data-pe-ink="" fill="#0e0d0d" d="M-7.65 -13.77H7.65V-10.71H10.71V-4.59H13.77V1.53H10.71V7.65H7.65V10.71H4.59V13.77H-4.59V10.71H-10.71V4.59H-13.77V-4.59H-10.71V-10.71H-7.65ZM1.53 -10.71H-1.53V-7.65H-4.59V-1.53H1.53Z"/><path data-pe-iris="" fill="#0e0d0d" d=""/><path data-pe-white="" fill="#ffffff" transform="translate(0 0)" d="M-1.53 -10.71H1.53V-1.53H-4.59V-7.65H-1.53Z"/></g><g data-pe-eye="1" transform="translate(213.63253012048193 163.91566265060243) scale(1 1)"><path data-pe-ink="" fill="#0e0d0d" d="M-7.65 -13.77H7.65V-10.71H10.71V-4.59H13.77V4.59H10.71V10.71H4.59V13.77H-4.59V10.71H-7.65V7.65H-10.71V1.53H-13.77V-4.59H-10.71V-10.71H-7.65ZM1.53 -10.71H-1.53V-7.65H-4.59V-1.53H1.53Z"/><path data-pe-iris="" fill="#0e0d0d" d=""/><path data-pe-white="" fill="#ffffff" transform="translate(0 0)" d="M-1.53 -10.71H1.53V-1.53H-4.59V-7.65H-1.53Z"/></g></g></g><g data-hands-back=""><g data-hand="leftHand" transform="translate(97.34337349397593 205.2289156626506) rotate(0)"><defs><path id="px-be-leftHand" d="M-4.59 -7.65H4.59V-4.59H7.65V4.59H4.59V7.65H-4.59V4.59H-7.65V-4.59H-4.59Z"/><path id="px-bb-leftHand" d="M-4.59 -7.65H4.59V-4.59H7.65V4.59H4.59V7.65H-4.59V4.59H-7.65V-4.59H-4.59Z"/><path id="px-bp-leftHand" d="M-3.52 -3.52H3.52V3.52H-3.52Z"/></defs><g data-chubby="edgeGroup" display="inline"><use data-edge="0" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-7.15 -1.9)"/><use data-edge="1" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(0.15 7.2)"/><use data-edge="2" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-10.65 1.15)"/><use data-edge="3" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-2.75 9.65)"/><use data-edge="4" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-13.85 4.3)"/><use data-edge="5" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-5.35 12.2)"/><use data-edge="6" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-16.7 7.7)"/><use data-edge="7" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-7.6 14.9)"/><use data-edge="8" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-19.3 11.2)"/><use data-edge="9" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-9.6 17.6)"/><use data-edge="10" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-21.55 14.9)"/><use data-edge="11" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-11.35 20.5)"/><use data-edge="12" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-23.4 18.75)"/><use data-edge="13" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-12.8 23.45)"/><use data-edge="14" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-25 22.7)"/><use data-edge="15" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-14 26.5)"/><use data-edge="16" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-26.2 26.85)"/><use data-edge="17" xlink:href="#px-be-leftHand" fill="#20071c" transform="translate(-14.9 29.65)"/></g><g data-chubby="palmInkGroup" transform="translate(-24.5 33.65) scale(1 1)"><path fill="#20071c" d="M-6.37 -19.1H6.37V-15.91H12.73V-12.73H15.91V-6.37H19.1V6.37H15.91V12.73H12.73V15.91H6.37V19.1H-6.37V15.91H-12.73V12.73H-15.91V6.37H-19.1V-6.37H-15.91V-12.73H-12.73V-15.91H-6.37Z"/></g><g data-chubby="armGroup" display="inline"><use data-blob="base" data-joint="0" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(0 0)"/><use data-blob="base" data-joint="1" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-3.5 2.65)"/><use data-blob="base" data-joint="2" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-6.7 5.4)"/><use data-blob="base" data-joint="3" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-9.6 8.25)"/><use data-blob="base" data-joint="4" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-12.15 11.3)"/><use data-blob="base" data-joint="5" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-14.45 14.4)"/><use data-blob="base" data-joint="6" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-16.45 17.7)"/><use data-blob="base" data-joint="7" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-18.1 21.1)"/><use data-blob="base" data-joint="8" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-19.5 24.6)"/><use data-blob="base" data-joint="9" xlink:href="#px-bb-leftHand" fill="#e4cfe9" transform="translate(-20.55 28.25)"/><use data-blob="light" data-joint="1" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-5.8 1)"/><use data-blob="light" data-joint="2" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-9 3.7500000000000004)"/><use data-blob="light" data-joint="3" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-11.899999999999999 6.6)"/><use data-blob="light" data-joint="4" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-14.45 9.65)"/><use data-blob="light" data-joint="5" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-16.75 12.75)"/><use data-blob="light" data-joint="6" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-18.75 16.05)"/><use data-blob="light" data-joint="7" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-20.400000000000002 19.450000000000003)"/><use data-blob="light" data-joint="8" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-21.8 22.950000000000003)"/><use data-blob="light" data-joint="9" xlink:href="#px-bp-leftHand" fill="#ecdbf0" transform="translate(-22.85 26.6)"/><use data-blob="shade" data-joint="1" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-1.2000000000000002 4.3)"/><use data-blob="shade" data-joint="2" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-4.4 7.050000000000001)"/><use data-blob="shade" data-joint="3" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-7.3 9.9)"/><use data-blob="shade" data-joint="4" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-9.850000000000001 12.950000000000001)"/><use data-blob="shade" data-joint="5" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-12.149999999999999 16.05)"/><use data-blob="shade" data-joint="6" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-14.149999999999999 19.349999999999998)"/><use data-blob="shade" data-joint="7" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-15.8 22.75)"/><use data-blob="shade" data-joint="8" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-17.2 26.25)"/><use data-blob="shade" data-joint="9" xlink:href="#px-bp-leftHand" fill="#d5b9dd" transform="translate(-18.25 29.9)"/></g><g data-chubby="palmGroup" transform="translate(-24.5 33.65) scale(1 1)"><path fill="#e4cfe9" d="M-6.37 -12.73H6.37V-9.55H9.55V-6.37H12.73V6.37H9.55V9.55H6.37V12.73H-6.37V9.55H-9.55V6.37H-12.73V-6.37H-9.55V-9.55H-6.37Z"/><path fill="#f0e2f4" d="M-6.37 -12.73H6.37V-9.55H-3.18V-6.37H-9.55V-9.55H-6.37ZM-9.55 -6.37V-3.18H-12.73V-6.37Z"/><path fill="#d4b8dc" d="M-12.73 3.18H-9.55V6.37H-12.73ZM-9.55 6.37H9.55V9.55H6.37V12.73H-6.37V9.55H-9.55ZM9.55 3.18H12.73V6.37H9.55Z"/></g></g><g data-hand="rightHand" transform="translate(261.066265060241 220.53012048192772) rotate(0)"><defs><path id="px-be-rightHand" d="M-4.59 -7.65H4.59V-4.59H7.65V4.59H4.59V7.65H-4.59V4.59H-7.65V-4.59H-4.59Z"/><path id="px-bb-rightHand" d="M-4.59 -7.65H4.59V-4.59H7.65V4.59H4.59V7.65H-4.59V4.59H-7.65V-4.59H-4.59Z"/><path id="px-bp-rightHand" d="M-3.52 -3.52H3.52V3.52H-3.52Z"/></defs><g data-chubby="edgeGroup" display="inline"><use data-edge="0" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(0.3 7.3)"/><use data-edge="1" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(7.3 -2)"/><use data-edge="2" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(3.55 9.9)"/><use data-edge="3" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(11.05 1)"/><use data-edge="4" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(6.45 12.5)"/><use data-edge="5" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(14.55 4.2)"/><use data-edge="6" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(9.05 15.25)"/><use data-edge="7" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(17.75 7.55)"/><use data-edge="8" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(11.35 18.05)"/><use data-edge="9" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(20.65 11.05)"/><use data-edge="10" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(13.35 20.95)"/><use data-edge="11" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(23.15 14.75)"/><use data-edge="12" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(15.1 23.95)"/><use data-edge="13" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(25.4 18.55)"/><use data-edge="14" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(16.6 27.05)"/><use data-edge="15" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(27.3 22.55)"/><use data-edge="16" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(17.8 30.3)"/><use data-edge="17" xlink:href="#px-be-rightHand" fill="#20071c" transform="translate(28.8 26.7)"/></g><g data-chubby="palmInkGroup" transform="translate(27.55 33.65) scale(1 1)"><path fill="#20071c" d="M-6.37 -19.1H6.37V-15.91H12.73V-12.73H15.91V-6.37H19.1V6.37H15.91V12.73H12.73V15.91H6.37V19.1H-6.37V15.91H-12.73V12.73H-15.91V6.37H-19.1V-6.37H-15.91V-12.73H-12.73V-15.91H-6.37Z"/></g><g data-chubby="armGroup" display="inline"><use data-blob="base" data-joint="0" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(0 0)"/><use data-blob="base" data-joint="1" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(3.8 2.65)"/><use data-blob="base" data-joint="2" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(7.3 5.45)"/><use data-blob="base" data-joint="3" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(10.5 8.35)"/><use data-blob="base" data-joint="4" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(13.4 11.4)"/><use data-blob="base" data-joint="5" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(16 14.55)"/><use data-blob="base" data-joint="6" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(18.25 17.85)"/><use data-blob="base" data-joint="7" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(20.25 21.25)"/><use data-blob="base" data-joint="8" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(21.95 24.8)"/><use data-blob="base" data-joint="9" xlink:href="#px-bb-rightHand" fill="#e4cfe9" transform="translate(23.3 28.5)"/><use data-blob="light" data-joint="1" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(6 0.8499999999999999)"/><use data-blob="light" data-joint="2" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(9.5 3.6500000000000004)"/><use data-blob="light" data-joint="3" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(12.7 6.55)"/><use data-blob="light" data-joint="4" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(15.600000000000001 9.6)"/><use data-blob="light" data-joint="5" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(18.2 12.75)"/><use data-blob="light" data-joint="6" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(20.45 16.05)"/><use data-blob="light" data-joint="7" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(22.45 19.45)"/><use data-blob="light" data-joint="8" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(24.15 23)"/><use data-blob="light" data-joint="9" xlink:href="#px-bp-rightHand" fill="#ecdbf0" transform="translate(25.5 26.7)"/><use data-blob="shade" data-joint="1" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(1.5999999999999996 4.45)"/><use data-blob="shade" data-joint="2" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(5.1 7.25)"/><use data-blob="shade" data-joint="3" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(8.3 10.15)"/><use data-blob="shade" data-joint="4" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(11.2 13.200000000000001)"/><use data-blob="shade" data-joint="5" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(13.8 16.35)"/><use data-blob="shade" data-joint="6" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(16.05 19.650000000000002)"/><use data-blob="shade" data-joint="7" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(18.05 23.05)"/><use data-blob="shade" data-joint="8" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(19.75 26.6)"/><use data-blob="shade" data-joint="9" xlink:href="#px-bp-rightHand" fill="#d5b9dd" transform="translate(21.1 30.3)"/></g><g data-chubby="palmGroup" transform="translate(27.55 33.65) scale(1 1)"><path fill="#e4cfe9" d="M-6.37 -12.73H6.37V-9.55H9.55V-6.37H12.73V6.37H9.55V9.55H6.37V12.73H-6.37V9.55H-9.55V6.37H-12.73V-6.37H-9.55V-9.55H-6.37Z"/><path fill="#f0e2f4" d="M-6.37 -12.73H6.37V-9.55H-3.18V-6.37H-9.55V-9.55H-6.37ZM-9.55 -6.37V-3.18H-12.73V-6.37Z"/><path fill="#d4b8dc" d="M-12.73 3.18H-9.55V6.37H-12.73ZM-9.55 6.37H9.55V9.55H6.37V12.73H-6.37V9.55H-9.55ZM9.55 3.18H12.73V6.37H9.55Z"/></g></g></g><g data-plate="" transform="matrix(1 0 0 0.9999999999999999 0 2.842170943040401e-14)"><image x="74.39156626506025" y="49.15662650602411" width="244.8192771084337" height="299.90361445783134" preserveAspectRatio="none" style="image-rendering:pixelated" xlink:href="data:image/png;base64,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"/></g><g data-hands-front=""></g><g data-plate="" transform="matrix(1 0 0 0.9999999999999999 0 2.842170943040401e-14)"><path data-yawn="" transform="translate(175.37951807228916 173.0963855421687)" d="M-5 0C-7 0 7 0 5 0Q0 0 -5 0Z" fill="#3c2d24" display="none"/></g></g><g data-badges=""><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g><g data-bubble="" opacity="0"><rect y="-9.8" height="24" rx="5.5" fill="#c8cac6"/><rect y="-12" height="22.7" rx="5.5" fill="white" stroke="#26282e" stroke-opacity=".42"/><text y="-.5" fill="#1e2025" text-anchor="middle" dominant-baseline="central" font-family="Segoe UI,sans-serif" font-size="12" font-weight="700"></text><path fill="none" stroke="#222429" stroke-width="1.55" stroke-linecap="round" d="M-9 -1V2H9V-1"/></g></g></svg>
     </button>
   </div>
   <label class="form-label pet-size" for="wanhua-pet-width">
@@ -1040,6 +1046,3332 @@ var rects = {
 
 return { rig }
 })()
+const Cangjian = (() => {
+
+var rig = {
+    id: 'cangjian',
+    anatomy: [7, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [39.1, 15, 97],
+    headBounds: { left: 9, top: 1, width: 60, bottom: 66 },
+    crownBounds: [27, 1, 24, 18],
+    axes: {
+        collar: [39.1, 66.5],
+        leftHand: [12.0, 58.4, 1.0, 69.9],
+        rightHand: [66.0, 59.9, 76.5, 71.4]
+    },
+    privacyShoulders: [[10.0, 62.9], [72.5, 68.4]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#291000',
+            armLight: '#fed967',
+            armBase: '#fed65f',
+            armShade: '#e7c256',
+            palmLight: '#fed967',
+            palmBase: '#fed65f',
+            palmShade: '#e7c256'
+        }
+    },
+    eyeCenters: [[26.0, 37.5], [52.0, 37.5]],
+    eyeSize: [8, 9],
+    mouth: [39.1, 43.9],
+    cheeks: [[21.1, 44.9], [57.1, 44.9]],
+    pixelEyes: {
+        ink: '#291000',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 22,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '........',
+                    '..#####.',
+                    '.#######',
+                    '##WWW###',
+                    '###W####',
+                    '########',
+                    '########',
+                    '.#######',
+                    '.######.',
+                    '...###..',
+                    '........'
+                    ],
+                    half: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '##WW####',
+                    '########',
+                    '.#######',
+                    '.######.',
+                    '...###..',
+                    '........'
+                    ],
+                    blink: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '########',
+                    '........',
+                    '........',
+                    '........'
+                    ],
+                    closed: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '#......#',
+                    '.######.',
+                    '.######.',
+                    '........',
+                    '........'
+                    ],
+                    happy: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '..####..',
+                    '.######.',
+                    '##....##',
+                    '........',
+                    '........',
+                    '........',
+                    '........'
+                    ]
+                }
+            },
+            {
+                x: 48,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '........',
+                    '..#####.',
+                    '.#######',
+                    '##WW####',
+                    '##WW####',
+                    '########',
+                    '########',
+                    '########',
+                    '.######.',
+                    '..####..',
+                    '........'
+                    ],
+                    half: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '##WW####',
+                    '########',
+                    '########',
+                    '.######.',
+                    '..####..',
+                    '........'
+                    ],
+                    blink: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '########',
+                    '........',
+                    '........',
+                    '........'
+                    ],
+                    closed: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '#......#',
+                    '.######.',
+                    '.######.',
+                    '........',
+                    '........'
+                    ],
+                    happy: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '..####..',
+                    '.######.',
+                    '##....##',
+                    '........',
+                    '........',
+                    '........',
+                    '........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 86, 98],
+        collar: [0, 0, 86, 98]
+    },
+    sourceSizes: { body: [86, 98], collar: [86, 98] }
+}
+
+return { rig }
+})()
+const Tiance = (() => {
+
+var rig = {
+    id: 'tiance',
+    anatomy: [2, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [32.5, 15, 97],
+    headBounds: { left: 3, top: 1, width: 58, bottom: 58 },
+    crownBounds: [20, 1, 24, 18],
+    axes: {
+        collar: [32.5, 57.5],
+        leftHand: [14.0, 54.9, 3.0, 66.4],
+        rightHand: [59.0, 62.0, 69.5, 73.5]
+    },
+    privacyShoulders: [[12.0, 59.4], [65.5, 70.5]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#390c01',
+            armLight: '#fd9773',
+            armBase: '#fd9571',
+            armShade: '#e68766',
+            palmLight: '#fd9773',
+            palmBase: '#fd9571',
+            palmShade: '#e68766'
+        }
+    },
+    eyeCenters: [[21.0, 38.5], [45.5, 38.5]],
+    eyeSize: [8, 11],
+    mouth: [32.5, 47.2],
+    cheeks: [[14.5, 48.2], [50.5, 48.2]],
+    pixelEyes: {
+        ink: '#390c01',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 17,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '........',
+                    '.#......',
+                    '..##....',
+                    '..####..',
+                    '.######.',
+                    '##WW####',
+                    '##WW####',
+                    '########',
+                    '########',
+                    '########',
+                    '#######.',
+                    '.#####..',
+                    '........'
+                    ],
+                    half: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '##WW####',
+                    '##WW####',
+                    '########',
+                    '########',
+                    '########',
+                    '#######.',
+                    '.#####..',
+                    '........'
+                    ],
+                    blink: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '########',
+                    '........',
+                    '........',
+                    '........',
+                    '........'
+                    ],
+                    closed: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '#......#',
+                    '.######.',
+                    '.######.',
+                    '........',
+                    '........',
+                    '........'
+                    ],
+                    happy: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '..####..',
+                    '.######.',
+                    '##....##',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........'
+                    ]
+                }
+            },
+            {
+                x: 41,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '......##.',
+                    '.....##..',
+                    '...####..',
+                    '.#######.',
+                    '###WW####',
+                    '.##WW####',
+                    '.########',
+                    '.########',
+                    '.########',
+                    '..######.',
+                    '..######.',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WWW####',
+                    '.##WW####',
+                    '.########',
+                    '.########',
+                    '.########',
+                    '..######.',
+                    '..######.',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 76, 98],
+        collar: [0, 0, 76, 98]
+    },
+    sourceSizes: { body: [76, 98], collar: [76, 98] }
+}
+
+return { rig }
+})()
+const Changge = (() => {
+
+var rig = {
+    id: 'changge',
+    anatomy: [1, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [35.3, 15, 97],
+    headBounds: { left: 3, top: 1, width: 64, bottom: 60 },
+    crownBounds: [23, 1, 24, 18],
+    axes: {
+        collar: [35.3, 60.0],
+        leftHand: [8.0, 52.6, -3.0, 64.1],
+        rightHand: [63.0, 51.7, 73.5, 63.2]
+    },
+    privacyShoulders: [[6.0, 57.1], [69.5, 60.2]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#132b06',
+            armLight: '#c9e9d8',
+            armBase: '#c9e8d7',
+            armShade: '#b6d3c3',
+            palmLight: '#c9e9d8',
+            palmBase: '#c9e8d7',
+            palmShade: '#b6d3c3'
+        }
+    },
+    eyeCenters: [[22.5, 38.5], [50.0, 38.5]],
+    eyeSize: [11, 5],
+    mouth: [35.3, 44.6],
+    cheeks: [[17.3, 45.6], [53.3, 45.6]],
+    pixelEyes: {
+        ink: '#132b06',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 17,
+                y: 35,
+                gaze: false,
+                frames: {
+                    open: [
+                    '...........',
+                    '##.......##',
+                    '.####..####',
+                    '.#########.',
+                    '..#######..',
+                    '....#......',
+                    '...........'
+                    ],
+                    half: [
+                    '...........',
+                    '...........',
+                    '...........',
+                    '###########',
+                    '.#########.',
+                    '...........',
+                    '...........'
+                    ],
+                    blink: [
+                    '...........',
+                    '...........',
+                    '...........',
+                    '###########',
+                    '.#########.',
+                    '...........',
+                    '...........'
+                    ],
+                    closed: [
+                    '...........',
+                    '...........',
+                    '...........',
+                    '#.........#',
+                    '.#########.',
+                    '.#########.',
+                    '...........'
+                    ],
+                    happy: [
+                    '...........',
+                    '...........',
+                    '..#######..',
+                    '..#######..',
+                    '##.......##',
+                    '.#.......#.',
+                    '...........'
+                    ]
+                }
+            },
+            {
+                x: 45,
+                y: 35,
+                gaze: false,
+                frames: {
+                    open: [
+                    '..........',
+                    '#........#',
+                    '##......##',
+                    '##########',
+                    '.########.',
+                    '..######..',
+                    '..........'
+                    ],
+                    half: [
+                    '..........',
+                    '..........',
+                    '..........',
+                    '##########',
+                    '.########.',
+                    '..........',
+                    '..........'
+                    ],
+                    blink: [
+                    '..........',
+                    '..........',
+                    '..........',
+                    '##########',
+                    '.########.',
+                    '..........',
+                    '..........'
+                    ],
+                    closed: [
+                    '..........',
+                    '..........',
+                    '..........',
+                    '#........#',
+                    '.########.',
+                    '.########.',
+                    '..........'
+                    ],
+                    happy: [
+                    '..........',
+                    '..........',
+                    '..######..',
+                    '..######..',
+                    '##......##',
+                    '.#......#.',
+                    '..........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 96, 98],
+        collar: [0, 0, 96, 98]
+    },
+    sourceSizes: { body: [96, 98], collar: [96, 98] }
+}
+
+return { rig }
+})()
+const Wudu = (() => {
+
+var rig = {
+    id: 'wudu',
+    anatomy: [8, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [39.7, 15, 97],
+    headBounds: { left: 10, top: 1, width: 60, bottom: 58 },
+    crownBounds: [28, 1, 24, 18],
+    axes: {
+        collar: [39.7, 57.5],
+        leftHand: [13.0, 57.2, 2.0, 68.7],
+        rightHand: [67.0, 62.0, 77.5, 73.5]
+    },
+    privacyShoulders: [[11.0, 61.7], [73.5, 70.5]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#26153a',
+            armLight: '#d2c2f5',
+            armBase: '#d1c1f4',
+            armShade: '#beafde',
+            palmLight: '#d2c2f5',
+            palmBase: '#d1c1f4',
+            palmShade: '#beafde'
+        }
+    },
+    eyeCenters: [[27.5, 37.5], [53.5, 37.5]],
+    eyeSize: [9, 9],
+    mouth: [39.7, 44.3],
+    cheeks: [[21.7, 45.3], [57.7, 45.3]],
+    pixelEyes: {
+        ink: '#26153a',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 23,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '.##WW####',
+                    '###WW####',
+                    '#########',
+                    '#########',
+                    '.########',
+                    '..######.',
+                    '...####..',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WW#####',
+                    '#########',
+                    '.########',
+                    '..######.',
+                    '...####..',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            },
+            {
+                x: 49,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##WW####.',
+                    '###W#####',
+                    '#########',
+                    '#########',
+                    '########.',
+                    '.#######.',
+                    '..####...',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WW#####',
+                    '#########',
+                    '########.',
+                    '.#######.',
+                    '..####...',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 89, 98],
+        collar: [0, 0, 89, 98]
+    },
+    sourceSizes: { body: [89, 98], collar: [89, 98] }
+}
+
+return { rig }
+})()
+const Tangmen = (() => {
+
+var rig = {
+    id: 'tangmen',
+    anatomy: [1, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [32.9, 15, 97],
+    headBounds: { left: 3, top: 1, width: 60, bottom: 57 },
+    crownBounds: [21, 1, 24, 18],
+    axes: {
+        collar: [32.9, 57.0],
+        leftHand: [7.0, 52.2, -4.0, 63.7],
+        rightHand: [60.0, 58.5, 70.5, 70.0]
+    },
+    privacyShoulders: [[5.0, 56.7], [66.5, 67.0]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#132310',
+            armLight: '#cce1d8',
+            armBase: '#c6ddd4',
+            armShade: '#b4c9c0',
+            palmLight: '#cce1d8',
+            palmBase: '#c6ddd4',
+            palmShade: '#b4c9c0'
+        }
+    },
+    eyeCenters: [[21.5, 38.0], [46.5, 38.0]],
+    eyeSize: [9, 10],
+    mouth: [32.9, 44.9],
+    cheeks: [[14.9, 45.9], [50.9, 45.9]],
+    pixelEyes: {
+        ink: '#132310',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 17,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '..####...',
+                    '.#######.',
+                    '##WWW###.',
+                    '##WWW####',
+                    '#########',
+                    '#########',
+                    '########.',
+                    '########.',
+                    '.######..',
+                    '...##....',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WW#####',
+                    '#########',
+                    '########.',
+                    '########.',
+                    '.######..',
+                    '...##....',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            },
+            {
+                x: 42,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '..####...',
+                    '.#######.',
+                    '##WWW###.',
+                    '##WWW####',
+                    '#########',
+                    '#########',
+                    '########.',
+                    '########.',
+                    '.######..',
+                    '...##....',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WW#####',
+                    '#########',
+                    '########.',
+                    '########.',
+                    '.######..',
+                    '...##....',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 78, 98],
+        collar: [0, 0, 78, 98]
+    },
+    sourceSizes: { body: [78, 98], collar: [78, 98] }
+}
+
+return { rig }
+})()
+const Mingjiao = (() => {
+
+var rig = {
+    id: 'mingjiao',
+    anatomy: [2, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [32.6, 15, 97],
+    headBounds: { left: 4, top: 1, width: 58, bottom: 58 },
+    crownBounds: [21, 1, 24, 18],
+    axes: {
+        collar: [32.6, 58.5],
+        leftHand: [7.0, 53.0, -4.0, 64.5],
+        rightHand: [60.0, 65.5, 70.5, 77.0]
+    },
+    privacyShoulders: [[5.0, 57.5], [66.5, 74.0]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#3e1c04',
+            armLight: '#fde0aa',
+            armBase: '#fde0aa',
+            armShade: '#e6cb9a',
+            palmLight: '#fde0aa',
+            palmBase: '#fde0aa',
+            palmShade: '#e6cb9a'
+        }
+    },
+    eyeCenters: [[20.5, 37.5], [46.5, 37.5]],
+    eyeSize: [9, 9],
+    mouth: [32.6, 42.9],
+    cheeks: [[14.6, 43.9], [50.6, 43.9]],
+    pixelEyes: {
+        ink: '#3e1c04',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 16,
+                y: 32,
+                gaze: true,
+                irisColor: '#0e9fb5',
+                frames: {
+                    open: [
+                    '.........',
+                    '..#####..',
+                    '.##WW###.',
+                    '###WWW###',
+                    '###WW####',
+                    '#########',
+                    '#######C#',
+                    '.#CC##C##',
+                    '.##CCC##.',
+                    '..#CCC#..',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WW#####',
+                    '#######C#',
+                    '.#CC##C##',
+                    '.##CCC##.',
+                    '..#CCC#..',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            },
+            {
+                x: 42,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '..#####..',
+                    '.#WW####.',
+                    '##WWW####',
+                    '##WW#####',
+                    '#########',
+                    '#########',
+                    '########.',
+                    '.#######.',
+                    '..####...',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WW#####',
+                    '#########',
+                    '########.',
+                    '.#######.',
+                    '..####...',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 81, 98],
+        collar: [0, 0, 81, 98]
+    },
+    sourceSizes: { body: [81, 98], collar: [81, 98] }
+}
+
+return { rig }
+})()
+const Gaibang = (() => {
+
+var rig = {
+    id: 'gaibang',
+    anatomy: [4, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [35.9, 15, 97],
+    headBounds: { left: 6, top: 1, width: 60, bottom: 58 },
+    crownBounds: [24, 1, 24, 18],
+    axes: {
+        collar: [35.9, 58.0],
+        leftHand: [9.0, 54.4, -2.0, 65.9],
+        rightHand: [63.0, 62.2, 73.5, 73.7]
+    },
+    privacyShoulders: [[7.0, 58.9], [69.5, 70.7]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#2f1b04',
+            armLight: '#f6c395',
+            armBase: '#f4c193',
+            armShade: '#deaf85',
+            palmLight: '#f6c395',
+            palmBase: '#f4c193',
+            palmShade: '#deaf85'
+        }
+    },
+    eyeCenters: [[23.0, 36.0], [50.0, 36.5]],
+    eyeSize: [12, 6],
+    mouth: [35.9, 42.9],
+    cheeks: [[17.9, 43.9], [53.9, 43.9]],
+    pixelEyes: {
+        ink: '#2f1b04',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 17,
+                y: 32,
+                gaze: false,
+                frames: {
+                    open: [
+                    '............',
+                    '....####....',
+                    '..########..',
+                    '.##########.',
+                    '####...####.',
+                    '###......###',
+                    '##........##',
+                    '............'
+                    ],
+                    half: [
+                    '............',
+                    '............',
+                    '............',
+                    '############',
+                    '.##########.',
+                    '............',
+                    '............',
+                    '............'
+                    ],
+                    blink: [
+                    '............',
+                    '............',
+                    '............',
+                    '############',
+                    '.##########.',
+                    '............',
+                    '............',
+                    '............'
+                    ],
+                    closed: [
+                    '............',
+                    '............',
+                    '............',
+                    '#..........#',
+                    '.##########.',
+                    '.##########.',
+                    '............',
+                    '............'
+                    ],
+                    happy: [
+                    '............',
+                    '....####....',
+                    '..########..',
+                    '.##########.',
+                    '####...####.',
+                    '###......###',
+                    '##........##',
+                    '............'
+                    ]
+                }
+            },
+            {
+                x: 44,
+                y: 33,
+                gaze: false,
+                frames: {
+                    open: [
+                    '............',
+                    '...######...',
+                    '..#########.',
+                    '.####..#####',
+                    '###......###',
+                    '##........##',
+                    '............'
+                    ],
+                    half: [
+                    '............',
+                    '............',
+                    '............',
+                    '############',
+                    '.##########.',
+                    '............',
+                    '............'
+                    ],
+                    blink: [
+                    '............',
+                    '............',
+                    '............',
+                    '############',
+                    '.##########.',
+                    '............',
+                    '............'
+                    ],
+                    closed: [
+                    '............',
+                    '............',
+                    '............',
+                    '#..........#',
+                    '.##########.',
+                    '.##########.',
+                    '............'
+                    ],
+                    happy: [
+                    '............',
+                    '...######...',
+                    '..#########.',
+                    '.####..#####',
+                    '###......###',
+                    '##........##',
+                    '............'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 78, 98],
+        collar: [0, 0, 78, 98]
+    },
+    sourceSizes: { body: [78, 98], collar: [78, 98] }
+}
+
+return { rig }
+})()
+const Cangyun = (() => {
+
+var rig = {
+    id: 'cangyun',
+    anatomy: [5, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [36.9, 15, 97],
+    headBounds: { left: 7, top: 1, width: 60, bottom: 59 },
+    crownBounds: [25, 1, 24, 18],
+    axes: {
+        collar: [36.9, 59.0],
+        leftHand: [10.0, 55.0, -1.0, 66.5],
+        rightHand: [64.0, 59.9, 74.5, 71.4]
+    },
+    privacyShoulders: [[8.0, 59.5], [70.5, 68.4]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#150f0c',
+            armLight: '#cbc3c9',
+            armBase: '#cac2c8',
+            armShade: '#b7b0b6',
+            palmLight: '#cbc3c9',
+            palmBase: '#cac2c8',
+            palmShade: '#b7b0b6'
+        }
+    },
+    eyeCenters: [[25.0, 38.0], [51.0, 38.0]],
+    eyeSize: [8, 10],
+    mouth: [36.9, 45.1],
+    cheeks: [[18.9, 46.1], [54.9, 46.1]],
+    pixelEyes: {
+        ink: '#150f0c',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 21,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '........',
+                    '.##.....',
+                    '..###...',
+                    '.######.',
+                    '##WW####',
+                    '##WW####',
+                    '########',
+                    '########',
+                    '########',
+                    '.######.',
+                    '..####..',
+                    '........'
+                    ],
+                    half: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '##WW####',
+                    '########',
+                    '########',
+                    '########',
+                    '.######.',
+                    '..####..',
+                    '........'
+                    ],
+                    blink: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '########',
+                    '........',
+                    '........',
+                    '........',
+                    '........'
+                    ],
+                    closed: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '#......#',
+                    '.######.',
+                    '.######.',
+                    '........',
+                    '........',
+                    '........'
+                    ],
+                    happy: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '..####..',
+                    '.######.',
+                    '##....##',
+                    '........',
+                    '........',
+                    '........',
+                    '........'
+                    ]
+                }
+            },
+            {
+                x: 47,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '........',
+                    '.....##.',
+                    '...###..',
+                    '#######.',
+                    '##WW####',
+                    '##WW####',
+                    '########',
+                    '########',
+                    '########',
+                    '.######.',
+                    '..####..',
+                    '........'
+                    ],
+                    half: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '##WW####',
+                    '########',
+                    '########',
+                    '########',
+                    '.######.',
+                    '..####..',
+                    '........'
+                    ],
+                    blink: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '########',
+                    '........',
+                    '........',
+                    '........',
+                    '........'
+                    ],
+                    closed: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '#......#',
+                    '.######.',
+                    '.######.',
+                    '........',
+                    '........',
+                    '........'
+                    ],
+                    happy: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '..####..',
+                    '.######.',
+                    '##....##',
+                    '........',
+                    '........',
+                    '........',
+                    '........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 84, 98],
+        collar: [0, 0, 84, 98]
+    },
+    sourceSizes: { body: [84, 98], collar: [84, 98] }
+}
+
+return { rig }
+})()
+const Badao = (() => {
+
+var rig = {
+    id: 'badao',
+    anatomy: [5, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [36.2, 15, 97],
+    headBounds: { left: 7, top: 1, width: 58, bottom: 58 },
+    crownBounds: [24, 1, 24, 18],
+    axes: {
+        collar: [36.2, 57.5],
+        leftHand: [9.0, 55.4, -2.0, 66.9],
+        rightHand: [63.0, 62.6, 73.5, 74.1]
+    },
+    privacyShoulders: [[7.0, 59.9], [69.5, 71.1]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#180313',
+            armLight: '#f9ebf6',
+            armBase: '#f9ebf6',
+            armShade: '#e2d5df',
+            palmLight: '#f9ebf6',
+            palmBase: '#f9ebf6',
+            palmShade: '#e2d5df'
+        }
+    },
+    eyeCenters: [[24.0, 40.0], [50.0, 40.0]],
+    eyeSize: [8, 8],
+    mouth: [36.2, 46.0],
+    cheeks: [[18.2, 47.0], [54.2, 47.0]],
+    pixelEyes: {
+        ink: '#180313',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 20,
+                y: 35,
+                gaze: true,
+                frames: {
+                    open: [
+                    '........',
+                    '..#####.',
+                    '.##W####',
+                    '###W####',
+                    '########',
+                    '########',
+                    '########',
+                    '.#######',
+                    '..#####.',
+                    '........'
+                    ],
+                    half: [
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '##WW####',
+                    '########',
+                    '########',
+                    '.#######',
+                    '..#####.',
+                    '........'
+                    ],
+                    blink: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '########',
+                    '........',
+                    '........',
+                    '........'
+                    ],
+                    closed: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '#......#',
+                    '.######.',
+                    '.######.',
+                    '........',
+                    '........'
+                    ],
+                    happy: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '..####..',
+                    '.######.',
+                    '##....##',
+                    '........',
+                    '........',
+                    '........'
+                    ]
+                }
+            },
+            {
+                x: 46,
+                y: 35,
+                gaze: true,
+                frames: {
+                    open: [
+                    '........',
+                    '.######.',
+                    '###W###.',
+                    '##WW####',
+                    '########',
+                    '########',
+                    '########',
+                    '#######.',
+                    '.#####..',
+                    '........'
+                    ],
+                    half: [
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '##WW####',
+                    '########',
+                    '########',
+                    '#######.',
+                    '.#####..',
+                    '........'
+                    ],
+                    blink: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '########',
+                    '........',
+                    '........',
+                    '........'
+                    ],
+                    closed: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '#......#',
+                    '.######.',
+                    '.######.',
+                    '........',
+                    '........'
+                    ],
+                    happy: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '..####..',
+                    '.######.',
+                    '##....##',
+                    '........',
+                    '........',
+                    '........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 87, 98],
+        collar: [0, 0, 87, 98]
+    },
+    sourceSizes: { body: [87, 98], collar: [87, 98] }
+}
+
+return { rig }
+})()
+const Penglai = (() => {
+
+var rig = {
+    id: 'penglai',
+    anatomy: [1, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [32.2, 15, 97],
+    headBounds: { left: 3, top: 1, width: 58, bottom: 57 },
+    crownBounds: [20, 1, 24, 18],
+    axes: {
+        collar: [32.2, 57.0],
+        leftHand: [5.0, 50.7, -6.0, 62.2],
+        rightHand: [59.0, 59.5, 69.5, 71.0]
+    },
+    privacyShoulders: [[3.0, 55.2], [65.5, 68.0]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#060e1d',
+            armLight: '#d0e3f4',
+            armBase: '#cee2f4',
+            armShade: '#bbcdde',
+            palmLight: '#d0e3f4',
+            palmBase: '#cee2f4',
+            palmShade: '#bbcdde'
+        }
+    },
+    eyeCenters: [[19.5, 36.5], [46.0, 36.5]],
+    eyeSize: [11, 5],
+    mouth: [32.2, 42.8],
+    cheeks: [[14.2, 43.8], [50.2, 43.8]],
+    pixelEyes: {
+        ink: '#060e1d',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 14,
+                y: 33,
+                gaze: false,
+                frames: {
+                    open: [
+                    '...........',
+                    '..#######..',
+                    '.#########.',
+                    '####...####',
+                    '###......##',
+                    '##.......##',
+                    '...........'
+                    ],
+                    half: [
+                    '...........',
+                    '...........',
+                    '...........',
+                    '###########',
+                    '.#########.',
+                    '...........',
+                    '...........'
+                    ],
+                    blink: [
+                    '...........',
+                    '...........',
+                    '...........',
+                    '###########',
+                    '.#########.',
+                    '...........',
+                    '...........'
+                    ],
+                    closed: [
+                    '...........',
+                    '...........',
+                    '...........',
+                    '#.........#',
+                    '.#########.',
+                    '.#########.',
+                    '...........'
+                    ],
+                    happy: [
+                    '...........',
+                    '..#######..',
+                    '.#########.',
+                    '####...####',
+                    '###......##',
+                    '##.......##',
+                    '...........'
+                    ]
+                }
+            },
+            {
+                x: 40,
+                y: 33,
+                gaze: false,
+                frames: {
+                    open: [
+                    '............',
+                    '...#######..',
+                    '..#########.',
+                    '#####...####',
+                    '###......###',
+                    '###.......##',
+                    '............'
+                    ],
+                    half: [
+                    '............',
+                    '............',
+                    '............',
+                    '############',
+                    '.##########.',
+                    '............',
+                    '............'
+                    ],
+                    blink: [
+                    '............',
+                    '............',
+                    '............',
+                    '############',
+                    '.##########.',
+                    '............',
+                    '............'
+                    ],
+                    closed: [
+                    '............',
+                    '............',
+                    '............',
+                    '#..........#',
+                    '.##########.',
+                    '.##########.',
+                    '............'
+                    ],
+                    happy: [
+                    '............',
+                    '...#######..',
+                    '..#########.',
+                    '#####...####',
+                    '###......###',
+                    '###.......##',
+                    '............'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 83, 98],
+        collar: [0, 0, 83, 98]
+    },
+    sourceSizes: { body: [83, 98], collar: [83, 98] }
+}
+
+return { rig }
+})()
+const Lingxuege = (() => {
+
+var rig = {
+    id: 'lingxuege',
+    anatomy: [0, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [32.2, 15, 97],
+    headBounds: { left: 2, top: 1, width: 62, bottom: 56 },
+    crownBounds: [20, 1, 24, 18],
+    axes: {
+        collar: [32.2, 55.5],
+        leftHand: [5.0, 54.3, -6.0, 65.8],
+        rightHand: [59.0, 60.0, 69.5, 71.5]
+    },
+    privacyShoulders: [[3.0, 58.8], [65.5, 68.5]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#1d0a01',
+            armLight: '#f9a39a',
+            armBase: '#f9a29a',
+            armShade: '#e2938c',
+            palmLight: '#f9a39a',
+            palmBase: '#f9a29a',
+            palmShade: '#e2938c'
+        }
+    },
+    eyeCenters: [[20.5, 38.5], [45.5, 38.5]],
+    eyeSize: [9, 11],
+    mouth: [32.2, 45.6],
+    cheeks: [[14.2, 46.6], [50.2, 46.6]],
+    pixelEyes: {
+        ink: '#1d0a01',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 16,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '..##.....',
+                    '..####...',
+                    '.########',
+                    '.##WW####',
+                    '###WW####',
+                    '#########',
+                    '#########',
+                    '#########',
+                    '.#######.',
+                    '..#####..',
+                    '...###...',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WWW####',
+                    '#########',
+                    '#########',
+                    '#########',
+                    '.#######.',
+                    '..#####..',
+                    '...###...',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            },
+            {
+                x: 41,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '......##.',
+                    '...#####.',
+                    '.########',
+                    '###WW####',
+                    '.##WW####',
+                    '.########',
+                    '.########',
+                    '.########',
+                    '.########',
+                    '..######.',
+                    '...####..',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '.#WWW####',
+                    '.########',
+                    '.########',
+                    '.########',
+                    '.########',
+                    '..######.',
+                    '...####..',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 83, 98],
+        collar: [0, 0, 83, 98]
+    },
+    sourceSizes: { body: [83, 98], collar: [83, 98] }
+}
+
+return { rig }
+})()
+const Yantianzong = (() => {
+
+var rig = {
+    id: 'yantianzong',
+    anatomy: [1, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [35.1, 15, 97],
+    headBounds: { left: 3, top: 1, width: 64, bottom: 64 },
+    crownBounds: [23, 1, 24, 18],
+    axes: {
+        collar: [35.1, 63.5],
+        leftHand: [9.0, 53.7, -2.0, 65.2],
+        rightHand: [62.0, 62.2, 72.5, 73.7]
+    },
+    privacyShoulders: [[7.0, 58.2], [68.5, 70.7]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#230923',
+            armLight: '#ecd3ef',
+            armBase: '#ecd2ef',
+            armShade: '#d6bfd9',
+            palmLight: '#ecd3ef',
+            palmBase: '#ecd2ef',
+            palmShade: '#d6bfd9'
+        }
+    },
+    eyeCenters: [[22.5, 38.0], [48.5, 37.5]],
+    eyeSize: [9, 10],
+    mouth: [35.1, 44.4],
+    cheeks: [[17.1, 45.4], [53.1, 45.4]],
+    pixelEyes: {
+        ink: '#230923',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 18,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##WWW####',
+                    '##WWW####',
+                    '#########',
+                    '#########',
+                    '#########',
+                    '.#######.',
+                    '.#######.',
+                    '...###...',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WW#####',
+                    '#########',
+                    '#########',
+                    '.#######.',
+                    '.#######.',
+                    '...###...',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            },
+            {
+                x: 44,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##WWW####',
+                    '##WW#####',
+                    '#########',
+                    '#########',
+                    '#########',
+                    '.#######.',
+                    '..######.',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WW#####',
+                    '#########',
+                    '#########',
+                    '.#######.',
+                    '..######.',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 81, 98],
+        collar: [0, 0, 81, 98]
+    },
+    sourceSizes: { body: [81, 98], collar: [81, 98] }
+}
+
+return { rig }
+})()
+const Yaozong = (() => {
+
+var rig = {
+    id: 'yaozong',
+    anatomy: [2, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [34.5, 15, 97],
+    headBounds: { left: 4, top: 1, width: 60, bottom: 62 },
+    crownBounds: [22, 1, 24, 18],
+    axes: {
+        collar: [34.5, 62.5],
+        leftHand: [7.0, 50.0, -4.0, 61.5],
+        rightHand: [61.0, 59.6, 71.5, 71.1]
+    },
+    privacyShoulders: [[5.0, 54.5], [67.5, 68.1]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#07220e',
+            armLight: '#d4f0e0',
+            armBase: '#d3f0df',
+            armShade: '#c0daca',
+            palmLight: '#d4f0e0',
+            palmBase: '#d3f0df',
+            palmShade: '#c0daca'
+        }
+    },
+    eyeCenters: [[21.5, 37.5], [48.5, 37.5]],
+    eyeSize: [9, 9],
+    mouth: [34.5, 43.5],
+    cheeks: [[16.5, 44.5], [52.5, 44.5]],
+    pixelEyes: {
+        ink: '#07220e',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 17,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '..#####..',
+                    '.##W####.',
+                    '##WWW####',
+                    '###W#####',
+                    '#########',
+                    '#########',
+                    '########.',
+                    '.#######.',
+                    '..####...',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WW#####',
+                    '#########',
+                    '########.',
+                    '.#######.',
+                    '..####...',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            },
+            {
+                x: 44,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '..#####..',
+                    '.##WW###.',
+                    '###WW####',
+                    '###WW####',
+                    '#########',
+                    '#########',
+                    '.########',
+                    '..######.',
+                    '...####..',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WW#####',
+                    '#########',
+                    '.########',
+                    '..######.',
+                    '...####..',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 84, 98],
+        collar: [0, 0, 84, 98]
+    },
+    sourceSizes: { body: [84, 98], collar: [84, 98] }
+}
+
+return { rig }
+})()
+const Daozong = (() => {
+
+var rig = {
+    id: 'daozong',
+    anatomy: [0, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [33.2, 15, 97],
+    headBounds: { left: 2, top: 1, width: 62, bottom: 56 },
+    crownBounds: [21, 1, 24, 18],
+    axes: {
+        collar: [33.2, 56.5],
+        leftHand: [6.0, 52.3, -5.0, 63.8],
+        rightHand: [60.0, 60.6, 70.5, 72.1]
+    },
+    privacyShoulders: [[4.0, 56.8], [66.5, 69.1]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#0b111e',
+            armLight: '#e0e6f4',
+            armBase: '#dfe5f4',
+            armShade: '#cad0de',
+            palmLight: '#e0e6f4',
+            palmBase: '#dfe5f4',
+            palmShade: '#cad0de'
+        }
+    },
+    eyeCenters: [[20.5, 37.0], [47.0, 36.5]],
+    eyeSize: [9, 10],
+    mouth: [33.2, 44.2],
+    cheeks: [[15.2, 45.2], [51.2, 45.2]],
+    pixelEyes: {
+        ink: '#0b111e',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 16,
+                y: 31,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '...####..',
+                    '..######.',
+                    '.##WW####',
+                    '##WWW####',
+                    '###W#####',
+                    '#########',
+                    '#########',
+                    '.########',
+                    '..######.',
+                    '...###...',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WW#####',
+                    '#########',
+                    '#########',
+                    '.########',
+                    '..######.',
+                    '...###...',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            },
+            {
+                x: 41,
+                y: 33,
+                gaze: false,
+                frames: {
+                    open: [
+                    '............',
+                    '...#######..',
+                    '..#########.',
+                    '.###########',
+                    '####......#.',
+                    '###.........',
+                    '............'
+                    ],
+                    half: [
+                    '............',
+                    '...#######..',
+                    '..#########.',
+                    '.###########',
+                    '####......#.',
+                    '###.........',
+                    '............'
+                    ],
+                    blink: [
+                    '............',
+                    '............',
+                    '............',
+                    '############',
+                    '.##########.',
+                    '............',
+                    '............'
+                    ],
+                    closed: [
+                    '............',
+                    '............',
+                    '............',
+                    '#..........#',
+                    '.##########.',
+                    '.##########.',
+                    '............'
+                    ],
+                    happy: [
+                    '............',
+                    '...#######..',
+                    '..#########.',
+                    '.###########',
+                    '####......#.',
+                    '###.........',
+                    '............'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 83, 98],
+        collar: [0, 0, 83, 98]
+    },
+    sourceSizes: { body: [83, 98], collar: [83, 98] }
+}
+
+return { rig }
+})()
+const Wanling = (() => {
+
+var rig = {
+    id: 'wanling',
+    anatomy: [1, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [34.9, 15, 97],
+    headBounds: { left: 3, top: 1, width: 64, bottom: 66 },
+    crownBounds: [23, 1, 24, 18],
+    axes: {
+        collar: [34.9, 66.0],
+        leftHand: [8.0, 53.2, -3.0, 64.7],
+        rightHand: [62.0, 59.5, 72.5, 71.0]
+    },
+    privacyShoulders: [[6.0, 57.7], [68.5, 68.0]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#3d1901',
+            armLight: '#fde29b',
+            armBase: '#fdda86',
+            armShade: '#e6c679',
+            palmLight: '#fde29b',
+            palmBase: '#fdda86',
+            palmShade: '#e6c679'
+        }
+    },
+    eyeCenters: [[21.0, 37.5], [49.5, 37.5]],
+    eyeSize: [10, 9],
+    mouth: [34.9, 44.9],
+    cheeks: [[16.9, 45.9], [52.9, 45.9]],
+    pixelEyes: {
+        ink: '#3d1901',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 16,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '..........',
+                    '...#####..',
+                    '..#######.',
+                    '.##WWW###.',
+                    '####WW####',
+                    '##########',
+                    '##########',
+                    '.########.',
+                    '.########.',
+                    '..######..',
+                    '..........'
+                    ],
+                    half: [
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '.########.',
+                    '##WW######',
+                    '##########',
+                    '.########.',
+                    '.########.',
+                    '..######..',
+                    '..........'
+                    ],
+                    blink: [
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '.########.',
+                    '##########',
+                    '..........',
+                    '..........',
+                    '..........'
+                    ],
+                    closed: [
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '#........#',
+                    '.########.',
+                    '.########.',
+                    '..........',
+                    '..........'
+                    ],
+                    happy: [
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..######..',
+                    '.########.',
+                    '##......##',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........'
+                    ]
+                }
+            },
+            {
+                x: 45,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '.........',
+                    '...####..',
+                    '.##W####.',
+                    '##WWW####',
+                    '###WW####',
+                    '#########',
+                    '#########',
+                    '.########',
+                    '.#######.',
+                    '..#####..',
+                    '.........'
+                    ],
+                    half: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '##WW#####',
+                    '#########',
+                    '.########',
+                    '.#######.',
+                    '..#####..',
+                    '.........'
+                    ],
+                    blink: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.#######.',
+                    '#########',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ],
+                    closed: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '#.......#',
+                    '.#######.',
+                    '.#######.',
+                    '.........',
+                    '.........'
+                    ],
+                    happy: [
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '..#####..',
+                    '.#######.',
+                    '##.....##',
+                    '.........',
+                    '.........',
+                    '.........',
+                    '.........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 83, 98],
+        collar: [0, 0, 83, 98]
+    },
+    sourceSizes: { body: [83, 98], collar: [83, 98] }
+}
+
+return { rig }
+})()
+const Duanshi = (() => {
+
+var rig = {
+    id: 'duanshi',
+    anatomy: [2, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [34.6, 15, 97],
+    headBounds: { left: 4, top: 1, width: 62, bottom: 66 },
+    crownBounds: [23, 1, 24, 18],
+    axes: {
+        collar: [34.6, 65.5],
+        leftHand: [8.0, 52.0, -3.0, 63.5],
+        rightHand: [62.0, 60.6, 72.5, 72.1]
+    },
+    privacyShoulders: [[6.0, 56.5], [68.5, 69.1]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#0c111a',
+            armLight: '#dbeef9',
+            armBase: '#daedf9',
+            armShade: '#c6d7e2',
+            palmLight: '#dbeef9',
+            palmBase: '#daedf9',
+            palmShade: '#c6d7e2'
+        }
+    },
+    eyeCenters: [[21.0, 38.5], [49.0, 37.5]],
+    eyeSize: [10, 11],
+    mouth: [34.6, 45.4],
+    cheeks: [[16.6, 46.4], [52.6, 46.4]],
+    pixelEyes: {
+        ink: '#0c111a',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 16,
+                y: 32,
+                gaze: true,
+                frames: {
+                    open: [
+                    '..........',
+                    '...###....',
+                    '.#######..',
+                    '.##WWW###.',
+                    '###WWW###.',
+                    '####W#####',
+                    '##########',
+                    '##########',
+                    '#########.',
+                    '.########.',
+                    '..######..',
+                    '...###....',
+                    '..........'
+                    ],
+                    half: [
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '.########.',
+                    '##WWW#####',
+                    '##########',
+                    '##########',
+                    '#########.',
+                    '.########.',
+                    '..######..',
+                    '...###....',
+                    '..........'
+                    ],
+                    blink: [
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '.########.',
+                    '##########',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........'
+                    ],
+                    closed: [
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '#........#',
+                    '.########.',
+                    '.########.',
+                    '..........',
+                    '..........',
+                    '..........'
+                    ],
+                    happy: [
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..######..',
+                    '.########.',
+                    '##......##',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........',
+                    '..........'
+                    ]
+                }
+            },
+            {
+                x: 43,
+                y: 33,
+                gaze: false,
+                frames: {
+                    open: [
+                    '............',
+                    '.....###....',
+                    '...#######..',
+                    '..#########.',
+                    '.###########',
+                    '####.....###',
+                    '###.......#.',
+                    '##..........',
+                    '............'
+                    ],
+                    half: [
+                    '............',
+                    '.....###....',
+                    '...#######..',
+                    '..#########.',
+                    '.###########',
+                    '####.....###',
+                    '###.......#.',
+                    '##..........',
+                    '............'
+                    ],
+                    blink: [
+                    '............',
+                    '............',
+                    '............',
+                    '............',
+                    '############',
+                    '.##########.',
+                    '............',
+                    '............',
+                    '............'
+                    ],
+                    closed: [
+                    '............',
+                    '............',
+                    '............',
+                    '............',
+                    '#..........#',
+                    '.##########.',
+                    '.##########.',
+                    '............',
+                    '............'
+                    ],
+                    happy: [
+                    '............',
+                    '.....###....',
+                    '...#######..',
+                    '..#########.',
+                    '.###########',
+                    '####.....###',
+                    '###.......#.',
+                    '##..........',
+                    '............'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 82, 98],
+        collar: [0, 0, 82, 98]
+    },
+    sourceSizes: { body: [82, 98], collar: [82, 98] }
+}
+
+return { rig }
+})()
+const Wuxianglou = (() => {
+
+var rig = {
+    id: 'wuxianglou',
+    anatomy: [6, 14, 70, 83],
+    deskOffset: [8, 23],
+    profile: [38.3, 15, 97],
+    headBounds: { left: 8, top: 1, width: 60, bottom: 64 },
+    crownBounds: [26, 1, 24, 18],
+    axes: {
+        collar: [38.3, 64.5],
+        leftHand: [11.0, 57.6, 0.0, 69.1],
+        rightHand: [65.0, 59.0, 75.5, 70.5]
+    },
+    privacyShoulders: [[9.0, 62.1], [71.5, 67.5]],
+    reach: 26,
+    mouseReach: 32,
+    chubbyArm: {
+        pixelStep: 1,
+        palmScale: 1.04,
+        strokeWidth: 1.75,
+        armShoulderR: 3.4,
+        armMidR: 3.8,
+        armWristR: 3.4,
+        armCurve: 1.6,
+        colors: {
+            ink: '#27041f',
+            armLight: '#f7dbf5',
+            armBase: '#f7dbf5',
+            armShade: '#e0c7de',
+            palmLight: '#f7dbf5',
+            palmBase: '#f7dbf5',
+            palmShade: '#e0c7de'
+        }
+    },
+    eyeCenters: [[25.0, 38.5], [52.0, 38.5]],
+    eyeSize: [8, 9],
+    mouth: [38.3, 46.1],
+    cheeks: [[20.3, 47.1], [56.3, 47.1]],
+    pixelEyes: {
+        ink: '#27041f',
+        white: '#ffffff',
+        eyes: [
+            {
+                x: 21,
+                y: 33,
+                gaze: true,
+                frames: {
+                    open: [
+                    '........',
+                    '..####..',
+                    '.#######',
+                    '.##WW###',
+                    '###W####',
+                    '########',
+                    '########',
+                    '.#######',
+                    '.######.',
+                    '...###..',
+                    '........'
+                    ],
+                    half: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '##WW####',
+                    '########',
+                    '.#######',
+                    '.######.',
+                    '...###..',
+                    '........'
+                    ],
+                    blink: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '########',
+                    '........',
+                    '........',
+                    '........'
+                    ],
+                    closed: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '#......#',
+                    '.######.',
+                    '.######.',
+                    '........',
+                    '........'
+                    ],
+                    happy: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '..####..',
+                    '.######.',
+                    '##....##',
+                    '........',
+                    '........',
+                    '........',
+                    '........'
+                    ]
+                }
+            },
+            {
+                x: 48,
+                y: 33,
+                gaze: true,
+                frames: {
+                    open: [
+                    '........',
+                    '..####..',
+                    '.#######',
+                    '.##WW###',
+                    '###W####',
+                    '########',
+                    '########',
+                    '.#######',
+                    '.######.',
+                    '...###..',
+                    '........'
+                    ],
+                    half: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '##WW####',
+                    '########',
+                    '.#######',
+                    '.######.',
+                    '...###..',
+                    '........'
+                    ],
+                    blink: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '.######.',
+                    '########',
+                    '........',
+                    '........',
+                    '........'
+                    ],
+                    closed: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '#......#',
+                    '.######.',
+                    '.######.',
+                    '........',
+                    '........'
+                    ],
+                    happy: [
+                    '........',
+                    '........',
+                    '........',
+                    '........',
+                    '..####..',
+                    '.######.',
+                    '##....##',
+                    '........',
+                    '........',
+                    '........',
+                    '........'
+                    ]
+                }
+            }
+        ]
+    },
+    pixelArt: true,
+    nearestNeighbor: true,
+    rects: {
+        body: [0, 0, 81, 98],
+        collar: [0, 0, 81, 98]
+    },
+    sourceSizes: { body: [81, 98], collar: [81, 98] }
+}
+
+return { rig }
+})()
 const Characters = (() => {
 
 var characters = [
@@ -1054,7 +4386,58 @@ var characters = [
         ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
     { id: 'shaolin', name: '少林小叽', skill: '双手敲键', art: Anatomy.register(Shaolin.rig), attack: null,
         detail: '左手垂在身侧，右手从披风下落键。左手搭鼠标时，右手仍可敲键。',
-        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] }
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'cangjian', name: '藏剑小叽', skill: '双手敲键', art: Anatomy.register(Cangjian.rig), attack: null,
+        detail: '左臂自鎏金襟边探出，右臂自山茶暗金披风内落键，背负重剑置于底层。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'tiance', name: '天策小叽', skill: '双手敲键', art: Anatomy.register(Tiance.rig), attack: null,
+        detail: '红巾束冠，双臂自朱红云纹战袍两侧探出，兼顾敲键与鼠标。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'changge', name: '长歌小叽', skill: '双手敲键', art: Anatomy.register(Changge.rig), attack: null,
+        detail: '碧青长巾轻扬，双臂自青鸾披帛两侧探出，兼顾敲键与鼠标。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'wudu', name: '五毒小叽', skill: '双手敲键', art: Anatomy.register(Wudu.rig), attack: null,
+        detail: '翎羽缀顶，双臂自紫蝶银饰披肩两侧探出，兼顾敲键与鼠标。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'tangmen', name: '唐门小叽', skill: '双手敲键', art: Anatomy.register(Tangmen.rig), attack: null,
+        detail: '机巧齿轮饰于襟前，双臂自墨青披肩两侧探出，兼顾敲键与鼠标。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'mingjiao', name: '明教小叽', skill: '双手敲键', art: Anatomy.register(Mingjiao.rig), attack: null,
+        detail: '琉璃金棕异瞳，左臂自素帛后探出，右臂自日月纹红披风内落键。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'gaibang', name: '丐帮小叽', skill: '双手敲键', art: Anatomy.register(Gaibang.rig), attack: null,
+        detail: '笑眼弯弯，酒葫芦悬于襟前，双臂自草绿布巾两侧探出敲键。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'cangyun', name: '苍云小叽', skill: '双手敲键', art: Anatomy.register(Cangyun.rig), attack: null,
+        detail: '玄甲红绫束领，双臂自黑红披风两侧探出，兼顾敲键与鼠标。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'badao', name: '霸刀小叽', skill: '双手敲键', art: Anatomy.register(Badao.rig), attack: null,
+        detail: '双刀负背、貂绒缀领，双臂自绛紫披风两侧探出，兼顾敲键与鼠标。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'penglai', name: '蓬莱小叽', skill: '双手敲键', art: Anatomy.register(Penglai.rig), attack: null,
+        detail: '贝羽簪顶、海浪纹披帛垂肩，双臂自蔚蓝披风两侧探出敲键。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'lingxuege', name: '凌雪阁小叽', skill: '双手敲键', art: Anatomy.register(Lingxuege.rig), attack: null,
+        detail: '银链锁甲、赤黑披风扬起，双臂自玄红襟侧探出敲键。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'yantianzong', name: '衍天宗小叽', skill: '双手敲键', art: Anatomy.register(Yantianzong.rig), attack: null,
+        detail: '星盘悬襟、星宿缀紫披风，双臂自襟翼两侧探出敲键。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'yaozong', name: '北天药宗小叽', skill: '双手敲键', art: Anatomy.register(Yaozong.rig), attack: null,
+        detail: '翠叶银杏缀襟，双臂自碧青药囊披风两侧探出敲键。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'daozong', name: '刀宗小叽', skill: '双手敲键', art: Anatomy.register(Daozong.rig), attack: null,
+        detail: '俏皮眨眼、沧浪云纹藏青披帛垂肩，双臂自襟侧探出敲键。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'wanling', name: '万灵山庄小叽', skill: '双手敲键', art: Anatomy.register(Wanling.rig), attack: null,
+        detail: '背负羽箭筒、虎首玉佩系襟，双臂自苍金披风两侧探出敲键。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'duanshi', name: '段氏小叽', skill: '双手敲键', art: Anatomy.register(Duanshi.rig), attack: null,
+        detail: '灵动眨眼、折扇纹月白披风垂肩，双臂自碧蓝襟侧探出敲键。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
+    { id: 'wuxianglou', name: '无相楼小叽', skill: '双手敲键', art: Anatomy.register(Wuxianglou.rig), attack: null,
+        detail: '粉紫霓裳配青玉流苏，双臂自云纹披肩两侧探出敲键。',
+        ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving', 'dance'] }
 ]
 var byId = {}
 for (var i = 0; i < characters.length; ++i) {
@@ -2379,7 +5762,9 @@ function bakePixelEyes(spec) {
                 cx: spec.origin[0] + c[0] * spec.unit,
                 cy: spec.origin[1] + c[1] * spec.unit,
                 gaze: !!eye.gaze,
+                irisColor: eye.irisColor || '',
                 ink: traceEyeSingle(eye, frameKey, '#', spec.unit, c[0], c[1]),
+                iris: traceEyeSingle(eye, frameKey, 'C', spec.unit, c[0], c[1]),
                 white: traceEyeSingle(eye, frameKey, 'W', spec.unit, c[0], c[1])
             })
         }
@@ -2435,6 +5820,8 @@ function pixelEyePose(art, eyeOpen, blink, pet, sleep, resting, yawn, gaze, gaze
             wx: wx,
             wy: wy,
             ink: f.ink,
+            iris: f.iris,
+            irisColor: f.irisColor,
             white: f.white
         }
     }
@@ -3284,6 +6671,7 @@ function pixelEyeGroup(pose) {
     const nodes = pe.eyes.map((e, i) =>
         `<g data-pe-eye="${i}" transform="translate(${e.cx} ${e.cy}) scale(${e.sx} ${e.sy})">`
         + `<path data-pe-ink="" fill="${c.ink}" d="${e.ink}"/>`
+        + `<path data-pe-iris="" fill="${e.irisColor || c.ink}" d="${e.iris || ''}"/>`
         + `<path data-pe-white="" fill="${c.white}" transform="translate(${e.wx} ${e.wy})" d="${e.white}"/>`
         + `</g>`
     ).join('')
@@ -3402,8 +6790,9 @@ function createRenderer(svg, Art, colors) {
     const peEyes = pixelEyes ? list('pe-eye').map(node => ({
         node,
         ink: node.querySelector('[data-pe-ink]'),
+        iris: node.querySelector('[data-pe-iris]'),
         white: node.querySelector('[data-pe-white]'),
-        prevInk: null, prevWhite: null, prevXf: '', prevWxf: ''
+        prevInk: null, prevIris: null, prevWhite: null, prevXf: '', prevWxf: ''
     })) : []
     const plates = list('plate'), metal = get('blade'), cord = get('cord'), knot = get('knot')
     const silk = get('silk'), silkShade = get('silk-shade'), thread = get('thread'), light = get('steel-light')
@@ -3422,6 +6811,7 @@ function createRenderer(svg, Art, colors) {
             for (let i = 0; i < peEyes.length; ++i) {
                 const slot = peEyes[i], e = list[i]
                 if (slot.prevInk !== e.ink) { slot.prevInk = e.ink; slot.ink.setAttribute('d', e.ink) }
+                if (slot.iris && slot.prevIris !== (e.iris || '')) { slot.prevIris = e.iris || ''; slot.iris.setAttribute('d', slot.prevIris) }
                 if (slot.prevWhite !== e.white) { slot.prevWhite = e.white; slot.white.setAttribute('d', e.white) }
                 const xf = `translate(${e.cx} ${e.cy}) scale(${e.sx} ${e.sy})`
                 if (slot.prevXf !== xf) { slot.prevXf = xf; slot.node.setAttribute('transform', xf) }
@@ -3796,4 +7186,4 @@ catch (error) {
 
 })()
 </script>
-</main><nav><a href="index.html">切换到纯阳</a> · <a href="qixiu.html">切换到七秀</a> · <a href="shaolin.html">切换到少林</a></nav></body></html>
+</main></body></html>

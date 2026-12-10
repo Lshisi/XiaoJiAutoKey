@@ -115,7 +115,9 @@ function bakePixelEyes(spec) {
                 cx: spec.origin[0] + c[0] * spec.unit,
                 cy: spec.origin[1] + c[1] * spec.unit,
                 gaze: !!eye.gaze,
+                irisColor: eye.irisColor || '',
                 ink: traceEyeSingle(eye, frameKey, '#', spec.unit, c[0], c[1]),
+                iris: traceEyeSingle(eye, frameKey, 'C', spec.unit, c[0], c[1]),
                 white: traceEyeSingle(eye, frameKey, 'W', spec.unit, c[0], c[1])
             })
         }
@@ -171,6 +173,8 @@ function pixelEyePose(art, eyeOpen, blink, pet, sleep, resting, yawn, gaze, gaze
             wx: wx,
             wy: wy,
             ink: f.ink,
+            iris: f.iris,
+            irisColor: f.irisColor,
             white: f.white
         }
     }

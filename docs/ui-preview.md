@@ -12,10 +12,11 @@
 
 Qt 预览中的江湖桌宠复用正式窗口的动画时钟、睡眠标记和键盘缓存。[桌宠刷新策略](../plugins/pet-xiaoji/README.md#动画与-cpu-占用)
 
-预览的「江湖桌宠 → 当前角色」可选择纯阳、七秀、万花与少林，现已全部按少林像素母版统一落地，各自在 `skins/<门派>/hd/` 共用无眼原生像素 `body.png` 与前景 `collar.png`，统一接入 `pixelEyes` 分眼静态烘焙原生像素眼（连续弹簧挤扁眨眼、高光视差、空闲微张望、悬停与按键视线跟随、摸头／睡眠切换）与 `attack: null`：
+预览的「江湖桌宠 → 当前角色」现已接入全部 21 个剑网3 门派像素角色（纯阳、七秀、万花、少林、藏剑、天策、长歌、五毒、唐门、明教、丐帮、苍云、霸刀、蓬莱、凌雪阁、衍天宗、北天药宗、刀宗、万灵山庄、段氏、无相楼），并可通过 `design/playground/export.mjs` 导出各自离线试玩页（顶部提供 `<select>` 门派下拉与前后切换）。各门派全部按少林像素母版统一落地，在 `skins/<门派>/hd/` 共用统一 `98px` 高度的无眼原生像素 `body.png` 与前景 `collar.png`，统一接入 `pixelEyes` 分眼静态烘焙原生像素眼（明教左眼支持 `C`/`irisColor` 异色虹膜；支持连续弹簧挤扁眨眼、高光视差、空闲微张望、悬停与按键视线跟随、摸头／睡眠切换）、统一核心躯干尺度、`chubbyArm` 像素短臂与 `attack: null`：
 - 七秀：`95×98` 原生像素 `body.png`（含右侧双绸缎）与 `collar.png`（玫瑰粉领圈＋五瓣花结双飘带），`pixelEyes` 驱动 `• ◠` 眨眼与左眼微视线，`chubbyArm` 樱粉短臂。[七秀拆层与挂点](../plugins/pet-xiaoji/design/qixiu-hd/README.md)
 - 万花：`80×98` 原生像素 `body.png`（含水平花簪）与 `collar.png`（紫领带＋花瓣披肩），`pixelEyes` 驱动 `• •` 圆眼眨眼与双眸微视线，`chubbyArm` 浅紫短臂。[万花拆层与挂点](../plugins/pet-xiaoji/design/wanhua-hd/README.md)
 - 纯阳：`88×98` 原生像素 `body.png`（含背剑白穗与围巾背后飘尾）与 `collar.png`（青绿围巾＋太极玉佩与垂穗），`pixelEyes` 驱动 `— —` 轻颤眨眼与摸头笑弧，`chubbyArm` 冰蓝短臂。[纯阳拆层与挂点](../plugins/pet-xiaoji/design/chunyang-hd/README.md)
+- 其余 17 门派（藏剑、天策、长歌、五毒、唐门、明教、丐帮、苍云、霸刀、蓬莱、凌雪阁、衍天宗、北天药宗、刀宗、万灵山庄、段氏、无相楼）：同样导出为 `1:1` 原生像素 `body.png` 与 `collar.png`，按各自门派保留圆眼、威眉（天策／苍云／凌雪阁）、单眨（刀宗／段氏）、笑眼（长歌／丐帮／蓬莱）或异色虹膜（明教），全部登记于 `PetCharacters.js`、`plugin.json` 与 `preview/CMakeLists.txt`。
 
 预览与正式窗口共用侧栏插件页缓存。首帧后依次预热资源中的 QML，首次访问才创建页面，切回时保留栏目与滚动位置。在插件中心停用、移除或替换示例版本会释放对应页面。预览使用 `qrc` 资源及内存上下文。
 

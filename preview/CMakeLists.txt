@@ -125,6 +125,23 @@ file(GLOB_RECURSE PET_PLUGIN_RESOURCES CONFIGURE_DEPENDS RELATIVE "${PET_PLUGIN_
     "${PET_PLUGIN_ROOT}/skins/common/*.png" "${PET_PLUGIN_ROOT}/skins/qixiu/hd/*.png"
     "${PET_PLUGIN_ROOT}/skins/wanhua/hd/*.png"
     "${PET_PLUGIN_ROOT}/skins/shaolin/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/cangjian/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/tiance/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/changge/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/wudu/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/tangmen/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/mingjiao/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/gaibang/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/cangyun/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/badao/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/penglai/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/lingxuege/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/yantianzong/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/yaozong/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/daozong/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/wanling/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/duanshi/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/wuxianglou/hd/*.png"
     "${PET_PLUGIN_ROOT}/skins/keyboard/*.svg")
 set(PET_PLUGIN_FILES plugin.json Main.qml Background.qml Pet.qml ${PET_PLUGIN_RESOURCES})
 set(PET_PREVIEW_RESOURCES)

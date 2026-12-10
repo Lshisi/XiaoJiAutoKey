@@ -50,6 +50,7 @@ export function pixelEyeGroup(pose) {
     const nodes = pe.eyes.map((e, i) =>
         `<g data-pe-eye="${i}" transform="translate(${e.cx} ${e.cy}) scale(${e.sx} ${e.sy})">`
         + `<path data-pe-ink="" fill="${c.ink}" d="${e.ink}"/>`
+        + `<path data-pe-iris="" fill="${e.irisColor || c.ink}" d="${e.iris || ''}"/>`
         + `<path data-pe-white="" fill="${c.white}" transform="translate(${e.wx} ${e.wy})" d="${e.white}"/>`
         + `</g>`
     ).join('')

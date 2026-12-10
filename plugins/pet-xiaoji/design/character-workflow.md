@@ -53,5 +53,5 @@
 
 - `PetAnatomy.register()` 将各母稿躯干等比适配到公共框 `[60, 92, 243, 254]`，水平居中并对齐足底；`PetBodyBack/Front`、`PetHand`、`PetEyes`、`PetMotion`、`DeskReach`、`PetAttacks` 与 108 键桌面全门派共用。
 - `PetAttacks` 统一管理可选门派武器攻击（`attack: null` 表示纯键鼠双臂交互）；新门派优先完成标准空手键鼠与交互，专属武器／练功动作后续按需独立接入。
-- **已按少林母版落地的像素门派**：**少林**（母版基准，[shaolin/](shaolin/)）、**七秀**（`95×98` 原生像素主体＋领圈、`chubbyArm` 樱粉短臂、保留默认 `• ◠` 像素表情与右侧双绸缎，[qixiu-hd/](qixiu-hd/)）、**万花**（`80×98` 原生像素主体＋紫领带与花瓣披肩、`chubbyArm` 浅紫短臂、保留默认 `• •` 像素圆眼，[wanhua-hd/](wanhua-hd/)）、**纯阳**（`88×98` 原生像素主体＋青绿太极围巾、`chubbyArm` 冰蓝短臂、保留默认 `— —` 淡定闭眼与背剑白穗、移除飞剑改为 `attack: null`，[chunyang-hd/](chunyang-hd/)）。
-- **后续新增门派**：沿用同一 6 步流程与 [ShaolinData.js](../ui/ShaolinData.js) 模板逐一扩展。
+- **已按少林母版落地的像素门派（全 21 门派）**：**少林**（母版基准，[shaolin/](shaolin/)）、**七秀**（`95×98` 原生像素主体＋领圈、`chubbyArm` 樱粉短臂、保留默认 `• ◠` 像素表情与右侧双绸缎，[qixiu-hd/](qixiu-hd/)）、**万花**（`80×98` 原生像素主体＋紫领带与花瓣披肩、`chubbyArm` 浅紫短臂、保留默认 `• •` 像素圆眼，[wanhua-hd/](wanhua-hd/)）、**纯阳**（`88×98` 原生像素主体＋青绿太极围巾、`chubbyArm` 冰蓝短臂、保留默认 `— —` 淡定闭眼与背剑白穗、移除飞剑改为 `attack: null`，[chunyang-hd/](chunyang-hd/)），以及剩余 17 门派（`cangjian`、`tiance`、`changge`、`wudu`、`tangmen`、`mingjiao`、`gaibang`、`cangyun`、`badao`、`penglai`、`lingxuege`、`yantianzong`、`yaozong`、`daozong`、`wanling`、`duanshi`、`wuxianglou`，各自保存于 `design/<id>-hd/` 并导出至 `skins/<id>/hd/`，其中 `mingjiao` 启用 `pixelEyes` `C` / `irisColor` 异色虹膜，其余各派按母稿分别保留圆眼、威眉、单眨或弯笑眼）。
+- **后续扩展维护**：沿用同一 6 步流程与 [ShaolinData.js](../ui/ShaolinData.js) / 各 `<Id>Data.js` 模板维护资源与挂点。

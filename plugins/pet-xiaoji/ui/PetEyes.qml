@@ -43,6 +43,16 @@ Item {
                             }
                         }
                         Shape {
+                            visible: !!eye.iris
+                            width: 1; height: 1
+                            preferredRendererType: Shape.CurveRenderer
+                            ShapePath {
+                                strokeWidth: -1
+                                fillColor: eye.irisColor || root.pe.colors.ink
+                                PathSvg { path: eye.iris || "" }
+                            }
+                        }
+                        Shape {
                             x: eye.wx; y: eye.wy
                             width: 1; height: 1
                             preferredRendererType: Shape.CurveRenderer

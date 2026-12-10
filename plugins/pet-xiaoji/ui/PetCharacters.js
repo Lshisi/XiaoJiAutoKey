@@ -36,7 +36,7 @@ var characters = [
         detail: '左手垂在身侧，右手从披风下落键。左手搭鼠标时，右手仍可敲键。',
         ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
     { id: 'cangjian', name: '藏剑小叽', skill: '双手敲键', art: Anatomy.register(Cangjian.rig), attack: null,
-        detail: '左臂自鎏金襟边探出，右臂自山茶暗金披风内落键，背负重剑置于底层。',
+        detail: '潇洒单眨、背负重剑，双臂自鎏金领饰与黑金银杏披风后探出敲键。',
         ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
     { id: 'tiance', name: '天策小叽', skill: '双手敲键', art: Anatomy.register(Tiance.rig), attack: null,
         detail: '红巾束冠，双臂自朱红云纹战袍两侧探出，兼顾敲键与鼠标。',
@@ -84,7 +84,7 @@ var characters = [
         detail: '灵动眨眼、折扇纹月白披风垂肩，双臂自碧蓝襟侧探出敲键。',
         ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'] },
     { id: 'wuxianglou', name: '无相楼小叽', skill: '双手敲键', art: Anatomy.register(Wuxianglou.rig), attack: null,
-        detail: '粉紫霓裳配青玉流苏，双臂自云纹披肩两侧探出敲键。',
+        detail: '俏皮单眨、粉樱发簪配青玉环扣，双臂自粉紫云纹霓裳披肩后探出敲键。',
         ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving', 'dance'] }
 ]
 var byId = {}

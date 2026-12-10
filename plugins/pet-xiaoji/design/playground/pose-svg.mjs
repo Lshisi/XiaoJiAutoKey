@@ -43,6 +43,18 @@ export function eyeGroup(Art, pose, ink) {
     const [x, y] = Art.rects.eyesOpen
     return `<g data-eyes="" transform="translate(${x} ${y})" display="${pose.eyeOpen > .02 ? 'inline' : 'none'}"><defs><clipPath id="cy-lids"><path data-eye-aperture="" d="${pose.lidPath}"/></clipPath></defs><g clip-path="url(#cy-lids)"><g data-eye-ink="" transform="${eyeOffset(Art, pose)}">${ink}</g></g></g>`
 }
+export function pixelEyeGroup(pose) {
+    const pe = pose.pixelEyes
+    if (!pe) return ''
+    const c = pe.colors
+    const nodes = pe.eyes.map((e, i) =>
+        `<g data-pe-eye="${i}" transform="translate(${e.cx} ${e.cy}) scale(${e.sx} ${e.sy})">`
+        + `<path data-pe-ink="" fill="${c.ink}" d="${e.ink}"/>`
+        + `<path data-pe-white="" fill="${c.white}" transform="translate(${e.wx} ${e.wy})" d="${e.white}"/>`
+        + `</g>`
+    ).join('')
+    return `<g data-pixel-eyes="">${nodes}</g>`
+}
 function transform(x, y, angle, sx, sy) {
     return `translate(${x} ${y}) rotate(${angle * 180 / Math.PI}) scale(${sx} ${sy})`
 }

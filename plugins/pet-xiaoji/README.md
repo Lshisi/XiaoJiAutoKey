@@ -77,11 +77,11 @@ Windows UI Automation `IsPassword` 与原生 Edit 的 `ES_PASSWORD` 用于探测
 - `ui/PetMotion.js`、`DeskReach.js`、`PetExpression.js`、`PetRig.js`：输入分工、手的轮廓与抬落、身体和表情。`PetHand.qml` 与试玩共享手形；肩根由前景领圈遮住。
 - `ui/PetSword.js`、`SwordSilk.js`、`SwordFx.js`、`ChunyangScabbard.qml`、`ChunyangSword.qml`：长剑出击、选向、命中与归位；穗子悬在剑首，按重力、挂点位移和惯性弯曲。出击时整把剑在手和键盘前景。
 - `PetBodyBack.qml`、`PetBodyFront.qml`、`PetEyes.qml`、`PetPaint.qml`、`PetLayer.qml`：共用身体、眼睛、围巾和纹理缓存。各角色的 `design/<角色>-hd/export_rig.py` 导出自己的素材和坐标。
-- 万花 `skins/wanhua/hd/body.png` 与 `collar.png` 为 `design/wanhua-hd/export_rig.py` 从 `80×98`（8× 网格 `640×784`）导出的原生像素图，左臂自紫领带后伸出、右臂自花瓣披肩内探出；`paintedEyes: true` 保留母稿 `• •` 像素圆眼，`chubbyArm` 渲染浅紫像素短臂与固定圆掌。
-- 纯阳 `skins/chunyang/hd/body.png` 与 `collar.png` 为 `design/chunyang-hd/export_rig.py` 从 `88×98`（8× 网格 `704×784`）导出的原生像素图，背剑柄白穗与围巾背后飘尾置于身体底层，前景青绿围巾、太极玉佩与垂穗遮住双肩根；`paintedEyes: true` 保留母稿 `— —` 淡定闭眼，`attack: null`，`chubbyArm` 渲染冰蓝像素短臂与固定圆掌。
-- 七秀 `skins/qixiu/hd/body.png` 与 `collar.png` 为 `design/qixiu-hd/export_rig.py` 从 `95×98`（8× 网格 `760×784`）导出的原生像素图，双绸缎置于身体层，由前景蝴蝶结领圈遮住肩根；`paintedEyes: true` 保留母稿默认 `• ◠` 像素表情，`chubbyArm` 渲染像素短臂与固定圆掌，正式桌宠与试玩页共用。
+- 万花 `skins/wanhua/hd/body.png` 与 `collar.png` 为 `design/wanhua-hd/export_rig.py` 从 `80×98`（8× 网格 `640×784`）导出的原生像素图，左臂自紫领带后伸出、右臂自花瓣披肩内探出；`pixelEyes` 分眼静态烘焙 `• •` 像素圆眼，支持连续弹簧挤扁眨眼、高光视差、空闲微张望、悬停／按键视线跟随、摸头笑弧与睡眠闭眼，`chubbyArm` 渲染浅紫像素短臂与固定圆掌。
+- 纯阳 `skins/chunyang/hd/body.png` 与 `collar.png` 为 `design/chunyang-hd/export_rig.py` 从 `88×98`（8× 网格 `704×784`）导出的原生像素图，背剑柄白穗与围巾背后飘尾置于身体底层，前景青绿围巾、太极玉佩与垂穗遮住双肩根；`pixelEyes` 静态烘焙 `— —` 淡定闭眼与摸头微弯笑弧，`attack: null`，`chubbyArm` 渲染冰蓝像素短臂与固定圆掌。
+- 七秀 `skins/qixiu/hd/body.png` 与 `collar.png` 为 `design/qixiu-hd/export_rig.py` 从 `95×98`（8× 网格 `760×784`）导出的原生像素图，双绸缎置于身体层，由前景蝴蝶结领圈遮住肩根；`pixelEyes` 分眼静态烘焙左圆右弯（`• ◠`）像素表情，支持连续挤扁眨眼、高光视差、空闲微张望、悬停／按键视线跟随、摸头双笑弧与睡眠闭眼，`chubbyArm` 渲染像素短臂与固定圆掌，正式桌宠与试玩页共用。
 - `third_party/kurocat/`：原版 MIT 许可和具体移植范围。
 
-此前版本的静态核对记录不代表本轮通过编译或运行验证。本轮已执行万花、纯阳精灵图导出、离线 HTML 生成、全四门派 `Simulation`／`pixelRigArm` JS 核对与静帧 PNG 目视检查，未执行 QML lint，未编译、打包或启动宿主及预览服务。静态图不能代替着色器编译、Windows 驱动联动、真实 DPI 和连续播放确认。
+此前版本的静态核对记录不代表本轮通过编译或运行验证。本轮已执行全四门派精灵图导出、离线 HTML 生成、全四门派 `Simulation`／`pixelRigArm`／`pixelEyes` JS 核对与多表情静帧 PNG 目视检查，未执行 QML lint，未编译、打包或启动宿主及预览服务。静态图不能代替着色器编译、Windows 驱动联动、真实 DPI 和连续播放确认。
 
 `1.0.0` 本地包中的鼠标 `L`、`R` 标记使用 8 像素，键盘输入保护提示使用 12 像素。这三处 `font.pixelSize` 均为整数，已逐项核对包内 QML 与源码。未编写或运行测试，未编译或启动宿主及预览服务。

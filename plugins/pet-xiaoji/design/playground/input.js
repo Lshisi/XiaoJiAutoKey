@@ -183,7 +183,7 @@ function mount() {
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
         stage.addEventListener(name, event => release('pointer:' + event.pointerId))
     stage.addEventListener('pointermove', event => {
-        if (!active || demo || still) return
+        if (demo || still) return
         cursor = location(event); pointerMoved = true
         gazeX = 2 * cursor.x / Art.scene.width - 1
         gazeY = 2 * (cursor.y - Art.scene.top) / Art.scene.height - 1

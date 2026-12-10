@@ -29,7 +29,7 @@
    - 从 [roster.json](v2-actions/roster.json) 找到稳定门派 ID 与 [reference/](v2-actions/reference/) 身份裁片，对照 `factions-01..04.png` 核对头饰、呆毛、笑眼／圆眼、念珠／围巾／披肩与配色。记录一律按**观看者左右**。
 2. **准备三份像素源图（放 `design/<id>/`）**
    - `reference-arms.png`：带双臂与圆球小手的完整像素标杆图（用于核对肩点、待机掌位和袖／臂／掌色阶）。
-   - `body-grid.png`：整倍像素网格（如 `8×`）的无手、无手持武器主体透明 PNG（保留完整胸腹、披肩背后暗色里衬；笑眼门派保留原画笑眼并设 `paintedEyes: true`，睁闭眼门派留空眼位并复用共用圆眼）。
+   - `body-grid.png`：整倍像素网格（如 `8×`）的无手、无眼、无手持武器主体透明 PNG（保留完整胸腹、披肩背后暗色里衬，擦除眼位并补回纯净羽毛底色以供 `pixelEyes` 独立驱动眨眼、视线微移、摸头与睡眠表情；不接入 `pixelEyes` 的静态门派可保留原画眼睛并设 `paintedEyes: true`）。
    - `collar-grid.png`：同尺寸、同网格的前景衣领／念珠／披肩透明 PNG。
    - 需要用 FluxToken `gpt-image-2.6-sunburst` 补图或去武器时使用 [fluxtoken-image.py](fluxtoken-image.py)；确认入选后**及时删除未选中的废试稿与废弃提示词**，不把大体积草稿留在仓库里。
 3. **编写可复现的 `design/<id>/export_rig.py`**

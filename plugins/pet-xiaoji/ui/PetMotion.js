@@ -27,13 +27,13 @@ Spring.prototype.step = function(target, dt) {
 var durations = { finish: 0.9, pet: 1.3, land: 0.8, wake: 1.2,
     look: 1.3, listen: 1.3, ruffle: 0.9, stretch: 1.4, yawn: 1.7,
     hop: 0.84, waving: 1.2, blink: 0.4, dance: 1.65 }
-var blinkDuration = .30
+var blinkDuration = .36
 var wingOpenTime = .20
 var wingFoldTime = .36
 var brushWorkTime = .43
 var brushReturnTime = .48
 var brushDockAt = .29 / brushWorkTime
-function nextBlinkDelay() { return 3.2 + Math.random() * 2.2 }
+function nextBlinkDelay() { return 2.0 + Math.random() * 1.8 }
 var releasedKey = { depth: 0, glow: 0 }
 var restingKeyboard = Board.keys.map(function() { return releasedKey })
 function Simulation(art) {
@@ -72,8 +72,13 @@ function Simulation(art) {
     this.groovePhase = 0
     this.breathPhase = 0
     this.blinkAt = -10
-    this.nextBlink = 1.2 + Math.random() * .7
+    this.nextBlink = .85 + Math.random() * .55
     this.secondBlink = false
+    this.idleGlanceX = 0
+    this.idleGlanceY = 0
+    this.nextGlance = .65 + Math.random() * .6
+    this.glancePop = 0
+    this.keyPulse = 0
     this.lookSide = 1
     this.eyeRest = 1
     this.expression = new Face.Expression()
@@ -138,7 +143,8 @@ Simulation.prototype.usingMouse = function() {
 
 Simulation.prototype.frameInterval = function() {
     if (this.sleep < .5 && (this.action === 'blink' || this.nextBlink - this.time <= .16
-        || this.time - this.blinkAt < blinkDuration)) return 22
+        || this.time - this.blinkAt < blinkDuration * 1.35)) return 22
+    if (this.art.pixelEyes && (Math.abs(this.gaze.v) > .05 || Math.abs(this.gazeY.v) > .05 || this.glancePop > .02)) return 22
     if (this.art.axes.brushGrip && ((this.brushProgress > 0 && this.brushProgress < 1)
         || (this.rightReady > 0 && this.rightReady < 1)
         || (this.brushProgress < 1 && (this.left.held || this.left.lastPoint || this.usingMouse()))
@@ -207,6 +213,7 @@ Simulation.prototype.hit = function(spec, count, owner, automatic) {
         this.groovePhase += .65
         this.head.v += (left ? -1 : 1) * .32
         this.squash.v += .45
+        this.keyPulse = 1
     }
 }
 
@@ -462,14 +469,30 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var button = Board.mouseButton(mx, my, this.mouseLeft, this.mouseRight)
     var mouseContact = anchoredHands ? { x: button.x + 2, y: button.y - 4 } : button
     if (!holding && this.time - this.lastInput >= .95) this.lastKeyPoint = null
-    var lookAt = this.lastKeyPoint && this.lastInput >= this.lastMouseClick ? this.lastKeyPoint : mousing ? button : null
-    var gx = gazeX, gy = gazeY
+    var mouseClickedRecently = this.mouseLeft || this.mouseRight || this.mouseMiddle || this.time - this.lastMouseClick < .65
+    var cursorHover = mousing && !mouseClickedRecently && (Math.abs(gazeX) > .02 || Math.abs(gazeY) > .02)
+    var lookAt = this.lastKeyPoint && this.lastInput >= this.lastMouseClick ? this.lastKeyPoint
+        : (mousing && !cursorHover) ? button : null
+    if (typing || mousing || this.privacy || this.sleep >= .5 || this.action !== 'idle') {
+        this.idleGlanceX = 0; this.idleGlanceY = 0
+        this.nextGlance = this.time + 1.2 + Math.random() * 1.1
+    } else if (motion && this.time >= this.nextGlance) {
+        var r = Math.random()
+        var prevX = this.idleGlanceX
+        this.idleGlanceX = r < .24 ? 0 : (r < .62 ? -1 : 1) * (.62 + Math.random() * .35)
+        this.idleGlanceY = this.idleGlanceX === 0 ? 0 : (Math.random() - .55) * .65
+        if (Math.abs(this.idleGlanceX - prevX) > .25) this.glancePop = 1
+        this.nextGlance = this.time + (this.idleGlanceX === 0 ? 1.1 + Math.random() * 1.1 : .9 + Math.random() * 1.1)
+    }
+    this.glancePop *= Math.exp(-8.5 * dt)
+    this.keyPulse *= Math.exp(-14 * dt)
+    var gx = gazeX + this.idleGlanceX, gy = gazeY + this.idleGlanceY
     if (lookAt) {
         var eye = art.axes.eyesOpen
         var local = Rig.rotate(lookAt.x - art.origin[0] - eye[0]*art.scale - this.travel.x,
             lookAt.y - art.origin[1] - eye[1]*art.scale, -this.roll.x)
-        gx = local.x / 125
-        gy = local.y / 210
+        gx = local.x / 150
+        gy = clamp((local.y - 45) / 145, -.25, .82)
     } else if (this.action === 'look') gx += look
     var gaze = motion ? this.gaze.step(atDesk ? clamp(gx, -1, 1) : 0, dt) : atDesk ? clamp(gx, -1, 1) : 0
     var gazeVertical = motion ? this.gazeY.step(atDesk ? clamp(gy, -1, 1) : 0, dt) : atDesk ? clamp(gy, -1, 1) : 0
@@ -523,17 +546,19 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var breath = art.pixelArt ? 0 : Math.sin(this.breathPhase) * (2.3 - this.sleep * .6)
     if (this.sleep >= .5 || resting || waiting || this.privacy) {
         this.secondBlink = false
-        this.nextBlink = this.time + 1.6
+        this.nextBlink = this.time + 1.4
     } else if (motion && this.time >= this.nextBlink) {
         this.blinkAt = this.time
-        this.secondBlink = !this.secondBlink && Math.random() < .18
-        this.nextBlink = this.time + (this.secondBlink ? .52 : nextBlinkDelay())
+        this.secondBlink = !this.secondBlink && Math.random() < .28
+        this.nextBlink = this.time + (this.secondBlink ? .48 : nextBlinkDelay())
     }
     var blinkTime = (this.time - this.blinkAt) / blinkDuration
-    var blink = Rig.smooth(0, .30, blinkTime) * (1 - Rig.smooth(.58, 1, blinkTime))
+    var blink = Rig.smooth(0, .42, blinkTime) * (1 - Rig.smooth(.52, 1, blinkTime))
+    var blinkRebound = motion && blinkTime > .82 && blinkTime < 1.32
+        ? Math.sin(Math.PI * (blinkTime - .82) / .50) * .08 : 0
     if (this.action === "blink") {
         var blinkPhase = this.actionTime / durations.blink
-        blink = Math.max(blink, Rig.smooth(0.04, 0.3, blinkPhase) * (1 - Rig.smooth(0.5, 0.92, blinkPhase)))
+        blink = Math.max(blink, Rig.smooth(0.04, 0.34, blinkPhase) * (1 - Rig.smooth(0.5, 0.92, blinkPhase)))
     }
     var blush = this.expression.step(this.time, dt, pet, this.privacy, motion)
     var workingEyes = resting || waiting ? 0 : typing && this.expression.tier === 2 ? .86 : 1
@@ -554,6 +579,9 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             ribbon: [motion ? ribbon : 0, motion ? this.energy * 1.8 + Math.abs(swing) * 3 : 0, this.time * 6, bodyTilt],
             tassel: [motion ? -ribbon * .9 - tilt * .22 : 0, motion ? this.energy * .6 : 0, this.time * 7 - .7, bodyTilt] },
         hands: {}, yawn: motion ? yawn : 0, eyeOpen: eyeOpen, lidPath: Face.aperture(art, eyeOpen),
+        pixelEyes: art.pixelEyes ? Face.pixelEyePose(art, eyeOpen, blink, pet, this.sleep,
+            resting || waiting, yawn, gaze, gazeVertical, motion, this.privacy,
+            { pop: blinkRebound + this.glancePop * .07 - this.keyPulse * .04 }) : null,
         privacy: this.privacy,
         sleepTime: this.action === 'sleep' ? this.actionTime : 0,
         mouseX: mx, mouseY: my, blush: blush

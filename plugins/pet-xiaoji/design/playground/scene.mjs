@@ -1,5 +1,5 @@
 // Author the visible scene as SVG. These are also the nodes the browser animates.
-import { bodyMatrix, eyeGroup, handGroup, scabbardGroup, swordGroup } from './pose-svg.mjs'
+import { bodyMatrix, eyeGroup, pixelEyeGroup, handGroup, scabbardGroup, swordGroup } from './pose-svg.mjs'
 const inner = svg => svg.slice(svg.indexOf('>') + 1, svg.lastIndexOf('</svg>')).replace(/<title>[^<]*<\/title>/g, '')
 
 export function sceneMarkup(Art, Board, Artwork, Rig, Desk, Face, sources, pose, Fx, bubbleLimit, colors = Artwork.palette('#3b7b8c', '#306472', '#ffffff')) {
@@ -10,8 +10,8 @@ export function sceneMarkup(Art, Board, Artwork, Rig, Desk, Face, sources, pose,
     const back = `<g data-back=""><g data-actor="" transform="${actor}">${Art.ribbonBehindBody ? ribbon + body : body + ribbon}${cloth('tassel')}</g></g>`
     const cheeks = Art.cheeks.map(() => `<g data-cheek="" opacity="0"><path fill="#e49a94" d="${Face.tintPath}"/><path fill="none" stroke="#c37e79" d="${Face.hatchPath}"/></g>`).join('')
     const collar = plate(inner(sources.collar))
-    const eyes = Art.paintedEyes ? '' : eyeGroup(Art, pose, inner(sources.eyesOpen))
-    const closed = Art.paintedEyes ? '' : `<g data-closed="" opacity="${1 - Rig.smooth(.04, .22, pose.eyeOpen)}">${inner(sources.eyesClosed)}</g>`
+    const eyes = Art.paintedEyes ? '' : Art.pixelEyes ? pixelEyeGroup(pose) : eyeGroup(Art, pose, inner(sources.eyesOpen))
+    const closed = (Art.paintedEyes || Art.pixelEyes) ? '' : `<g data-closed="" opacity="${1 - Rig.smooth(.04, .22, pose.eyeOpen)}">${inner(sources.eyesClosed)}</g>`
     const hands = Object.entries(pose.hands)
     const handPaint = Art.handPaint || Desk.paint
     const drawHand = ([name, hand]) => {

@@ -23,7 +23,7 @@ export function paintSources(plugin, Art, Face) {
         const png = fs.readFileSync(path.join(dir, name + '.png')).toString('base64')
         sources[name] = `<svg><image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="none"${sampling} xlink:href="data:image/png;base64,${png}"/></svg>`
     }
-    if (!Art.paintedEyes) {
+    if (!Art.paintedEyes && !Art.pixelEyes) {
         const iris = fs.readFileSync(Art.eyePart ? path.join(dir, Art.eyePart + '.png')
             : path.join(plugin, 'skins/common/eye.png')).toString('base64')
         const [eyeWidth, eyeHeight] = Art.eyeSize

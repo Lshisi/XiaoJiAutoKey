@@ -19,6 +19,13 @@ function createRenderer(svg, Art, colors) {
     const gripWing = get('wing-grip')
     const eyeballs = get('eyes'), closed = get('closed')
     const lid = get('eye-aperture'), ink = get('eye-ink')
+    const pixelEyes = get('pixel-eyes')
+    const peEyes = pixelEyes ? list('pe-eye').map(node => ({
+        node,
+        ink: node.querySelector('[data-pe-ink]'),
+        white: node.querySelector('[data-pe-white]'),
+        prevInk: null, prevWhite: null, prevXf: '', prevWxf: ''
+    })) : []
     const plates = list('plate'), metal = get('blade'), cord = get('cord'), knot = get('knot')
     const silk = get('silk'), silkShade = get('silk-shade'), thread = get('thread'), light = get('steel-light')
     const board = get('board'), mouse = get('mouse')
@@ -31,6 +38,18 @@ function createRenderer(svg, Art, colors) {
     const cheeks = list('cheek')
     const show = (node, visible) => node.setAttribute('display', visible ? 'inline' : 'none')
     function eyes(pose) {
+        if (pixelEyes && pose.pixelEyes) {
+            const list = pose.pixelEyes.eyes
+            for (let i = 0; i < peEyes.length; ++i) {
+                const slot = peEyes[i], e = list[i]
+                if (slot.prevInk !== e.ink) { slot.prevInk = e.ink; slot.ink.setAttribute('d', e.ink) }
+                if (slot.prevWhite !== e.white) { slot.prevWhite = e.white; slot.white.setAttribute('d', e.white) }
+                const xf = `translate(${e.cx} ${e.cy}) scale(${e.sx} ${e.sy})`
+                if (slot.prevXf !== xf) { slot.prevXf = xf; slot.node.setAttribute('transform', xf) }
+                const wxf = `translate(${e.wx} ${e.wy})`
+                if (slot.prevWxf !== wxf) { slot.prevWxf = wxf; slot.white.setAttribute('transform', wxf) }
+            }
+        }
         if (eyeballs) {
             show(eyeballs, pose.eyeOpen > .02)
             if (pose.eyeOpen > .02) {

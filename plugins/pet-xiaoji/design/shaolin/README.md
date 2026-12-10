@@ -24,5 +24,5 @@ python3 plugins/pet-xiaoji/design/shaolin/export_rig.py
 node plugins/pet-xiaoji/design/playground/export.mjs
 ```
 
-- **已确认**：用户已在离线试玩 [shaolin.html](../playground/shaolin.html) 确认这版像素手部、袈裟夹层与整体风格，定为后续门派的母版规则。
+- **静态烘焙像素眼（`pixelEyes`）**：`body.png` 留空眼位并补回暖黄底色，[ShaolinData.js](../../ui/ShaolinData.js) 配置与原生 `86×98` 网格 `1:1` 对齐的笑眼像素点阵，[PetExpression.js](../../ui/PetExpression.js) 一次性烘焙静态正交路径，自然眨眼时从 `◠ ◠` 轻压成平线 `— —` 再回弹，睡眠／休息切为 `◡ ◡`，全程零闪烁、零发虚。
 - **待实机确认**：未编译、打包、执行 QML lint 或在 Windows 宿主实机运行确认。

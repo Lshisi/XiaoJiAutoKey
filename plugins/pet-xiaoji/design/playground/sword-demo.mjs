@@ -16,11 +16,12 @@ export function handsExample(Board, simulation, gesture = 'waving') {
         const events = [
             [.55, ['up'], ['up']], [.67, [], []],
             [1.26, ['f'], ['f']], [1.38, [], []],
+            [1.62, [], [], 'blink'], [1.95, [], [], 'idle'],
             [2.00, ['up'], ['up']], [2.13, [], []], [2.24, ['f'], ['f']], [2.37, [], []],
             [2.48, ['up'], ['up']], [2.61, [], []], [2.72, ['f'], ['f']], [2.85, [], []],
             [3.52, ['mouse-left'], ['mouse-left']], [4.00, ['mouse-left', 'f'], ['f']],
             [4.16, ['mouse-left'], []], [4.45, ['mouse-left', 'f'], ['f']], [4.59, ['mouse-left'], []],
-            [4.78, [], []], [6.25, [], []]
+            [4.78, [], []], [5.15, [], [], 'blink'], [5.50, [], [], 'idle'], [6.25, [], []]
         ]
         return playExample(Board, simulation, events, () => true)
     }

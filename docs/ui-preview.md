@@ -12,10 +12,10 @@
 
 Qt 预览中的江湖桌宠复用正式窗口的动画时钟、睡眠标记和键盘缓存。[桌宠刷新策略](../plugins/pet-xiaoji/README.md#动画与-cpu-占用)
 
-预览的「江湖桌宠 → 当前角色」可选择纯阳、七秀、万花与少林，现已全部按少林像素母版统一落地，各自在 `skins/<门派>/hd/` 共用原生像素 `body.png` 与前景 `collar.png`、`paintedEyes: true` 与 `attack: null`：
-- 七秀：`95×98` 原生像素 `body.png`（含默认 `• ◠` 像素表情与右侧双绸缎）与 `collar.png`（玫瑰粉领圈＋五瓣花结双飘带），`chubbyArm` 樱粉短臂。[七秀拆层与挂点](../plugins/pet-xiaoji/design/qixiu-hd/README.md)
-- 万花：`80×98` 原生像素 `body.png`（含默认 `• •` 圆眼与水平花簪）与 `collar.png`（紫领带＋花瓣披肩），`chubbyArm` 浅紫短臂。[万花拆层与挂点](../plugins/pet-xiaoji/design/wanhua-hd/README.md)
-- 纯阳：`88×98` 原生像素 `body.png`（含默认 `— —` 淡定闭眼、背剑白穗与围巾背后飘尾）与 `collar.png`（青绿围巾＋太极玉佩与垂穗），`chubbyArm` 冰蓝短臂。[纯阳拆层与挂点](../plugins/pet-xiaoji/design/chunyang-hd/README.md)
+预览的「江湖桌宠 → 当前角色」可选择纯阳、七秀、万花与少林，现已全部按少林像素母版统一落地，各自在 `skins/<门派>/hd/` 共用无眼原生像素 `body.png` 与前景 `collar.png`，统一接入 `pixelEyes` 分眼静态烘焙原生像素眼（连续弹簧挤扁眨眼、高光视差、空闲微张望、悬停与按键视线跟随、摸头／睡眠切换）与 `attack: null`：
+- 七秀：`95×98` 原生像素 `body.png`（含右侧双绸缎）与 `collar.png`（玫瑰粉领圈＋五瓣花结双飘带），`pixelEyes` 驱动 `• ◠` 眨眼与左眼微视线，`chubbyArm` 樱粉短臂。[七秀拆层与挂点](../plugins/pet-xiaoji/design/qixiu-hd/README.md)
+- 万花：`80×98` 原生像素 `body.png`（含水平花簪）与 `collar.png`（紫领带＋花瓣披肩），`pixelEyes` 驱动 `• •` 圆眼眨眼与双眸微视线，`chubbyArm` 浅紫短臂。[万花拆层与挂点](../plugins/pet-xiaoji/design/wanhua-hd/README.md)
+- 纯阳：`88×98` 原生像素 `body.png`（含背剑白穗与围巾背后飘尾）与 `collar.png`（青绿围巾＋太极玉佩与垂穗），`pixelEyes` 驱动 `— —` 轻颤眨眼与摸头笑弧，`chubbyArm` 冰蓝短臂。[纯阳拆层与挂点](../plugins/pet-xiaoji/design/chunyang-hd/README.md)
 
 预览与正式窗口共用侧栏插件页缓存。首帧后依次预热资源中的 QML，首次访问才创建页面，切回时保留栏目与滚动位置。在插件中心停用、移除或替换示例版本会释放对应页面。预览使用 `qrc` 资源及内存上下文。
 

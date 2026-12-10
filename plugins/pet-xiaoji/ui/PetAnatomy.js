@@ -51,6 +51,12 @@ function register(art) {
             colors: chubby.colors
         }
     }
+    if (art.pixelEyes) {
+        result.pixelEyes = Object.assign({}, art.pixelEyes, {
+            unit: unit,
+            origin: result.bodyOrigin
+        })
+    }
     if (art.privacyShoulders) result.privacyShoulders = art.privacyShoulders.map(point)
     result.profile = [tx+art.profile[0]*unit, ty+art.profile[1]*unit, ty+art.profile[2]*unit]
     result.crownBounds = rect(art.crownBounds)

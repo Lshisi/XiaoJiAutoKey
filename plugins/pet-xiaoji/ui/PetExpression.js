@@ -1,5 +1,6 @@
 .pragma library
 .import "PetRig.js" as Rig
+.import "DeskReach.js" as Desk
 
 // dafeiyuRenderer.ts update(): typing speed changes expression slowly, with distinct enter/exit thresholds.
 // The last 22 onsets already saturate the 2.8s speed scale. No key identity is needed.
@@ -63,4 +64,119 @@ function closedEyes(art) {
 
 function yawnPath(amount) {
     return 'M-5 0C-7 '+(12*amount)+' 7 '+(12*amount)+' 5 0Q0 '+(-4*amount)+' -5 0Z'
+}
+
+function traceEyeSingle(eye, frameKey, ch, unit, cx, cy) {
+    var rows = eye.frames[frameKey] || eye.frames.closed
+    if (!rows || !rows.length) return ''
+    var h = rows.length, w = rows[0].length
+    var mask = new Uint8Array(w * h), any = false
+    for (var y = 0; y < h; ++y) {
+        var row = rows[y]
+        for (var x = 0; x < w; ++x) {
+            if (row[x] === ch) {
+                mask[y * w + x] = 1
+                any = true
+            }
+        }
+    }
+    return any ? Desk.tracePixelMask(mask, w, h, cx - eye.x, cy - eye.y, unit) : ''
+}
+
+function eyeContentCenter(eye) {
+    var rows = eye.frames.open || eye.frames.closed
+    var h = rows.length, w = rows[0].length
+    var minX = w, maxX = -1, minY = h, maxY = -1
+    for (var y = 0; y < h; ++y) {
+        for (var x = 0; x < w; ++x) {
+            if (rows[y][x] !== '.') {
+                minX = Math.min(minX, x); maxX = Math.max(maxX, x)
+                minY = Math.min(minY, y); maxY = Math.max(maxY, y)
+            }
+        }
+    }
+    if (maxX < minX) return [eye.x + w * .5, eye.y + h * .5]
+    return [eye.x + (minX + maxX + 1) * .5, eye.y + (minY + maxY + 1) * .5]
+}
+
+function bakePixelEyes(spec) {
+    if (spec._baked) return spec._baked
+    var states = ['open', 'blink', 'closed', 'happy']
+    var centers = []
+    for (var i = 0; i < spec.eyes.length; ++i) centers.push(eyeContentCenter(spec.eyes[i]))
+    var baked = {}
+    for (var s = 0; s < states.length; ++s) {
+        var name = states[s]
+        var list = []
+        for (var j = 0; j < spec.eyes.length; ++j) {
+            var eye = spec.eyes[j], c = centers[j]
+            var frameKey = eye.frames[name] ? name : (name === 'blink' ? 'closed' : 'open')
+            list.push({
+                cx: spec.origin[0] + c[0] * spec.unit,
+                cy: spec.origin[1] + c[1] * spec.unit,
+                gaze: !!eye.gaze,
+                ink: traceEyeSingle(eye, frameKey, '#', spec.unit, c[0], c[1]),
+                white: traceEyeSingle(eye, frameKey, 'W', spec.unit, c[0], c[1])
+            })
+        }
+        baked[name] = list
+    }
+    spec._baked = baked
+    return baked
+}
+
+function pixelEyePose(art, eyeOpen, blink, pet, sleep, resting, yawn, gaze, gazeVertical, motion, privacy, extra) {
+    var spec = art.pixelEyes
+    var baked = bakePixelEyes(spec)
+    var pop = extra && extra.pop ? extra.pop : 0
+    var state = 'open'
+    var sx = 1, sy = 1, dy = 0
+    var step = spec.unit
+    if (privacy || sleep >= .5 || resting) {
+        state = 'closed'
+        sy = .92
+    } else if (pet > .25) {
+        state = 'happy'
+        sy = .92 + .14 * Math.min(1, pet)
+    } else if (eyeOpen < .30) {
+        state = 'blink'
+        var closeT = Rig.clamp(1 - eyeOpen / .30, 0, 1)
+        sx = 1 + .10 * (1 - closeT * .35)
+        sy = .52 + .24 * closeT
+        dy = step * .48 * closeT
+    } else {
+        state = 'open'
+        var sq = 1 - eyeOpen
+        // Smooth KuroCat-style vertical eyelid squash + gentle rebound/curious widen.
+        sx = 1 + sq * .22 - pop * .04
+        sy = Rig.clamp(.28 + .72 * eyeOpen + pop, .28, 1.14)
+        dy = step * .45 * sq - step * .25 * Math.max(0, pop)
+    }
+    var frames = baked[state] || baked.open
+    var eyes = new Array(frames.length)
+    var activeGaze = motion && !privacy && sleep < .5 && !resting
+    for (var i = 0; i < frames.length; ++i) {
+        var f = frames[i]
+        var gScale = f.gaze ? 1 : .72
+        var ox = activeGaze ? gaze * step * 2.0 * gScale : 0
+        var oy = activeGaze ? gazeVertical * step * 1.1 * gScale : 0
+        // Keep highlight anchored in the upper iris: glide horizontally and lightly follow vertical gaze so it never flips to the bottom.
+        var wx = activeGaze && f.gaze && state === 'open' ? gaze * step * .92 : 0
+        var wy = activeGaze && f.gaze && state === 'open' ? Rig.clamp(gazeVertical * .22, -.24, .22) * step : 0
+        eyes[i] = {
+            cx: f.cx + ox,
+            cy: f.cy + oy + dy,
+            sx: sx,
+            sy: sy,
+            wx: wx,
+            wy: wy,
+            ink: f.ink,
+            white: f.white
+        }
+    }
+    return {
+        state: state,
+        eyes: eyes,
+        colors: { ink: spec.ink, white: spec.white || '#ffffff' }
+    }
 }

@@ -30,8 +30,8 @@ const modules = [
     library('Sword', 'PetSword', 'Motion'),
     library('Attacks', 'PetAttacks', 'create, busy'),
     library('Feedback', 'KeyBubbles', 'Bubbles, limit, clickLimit, held'),
-    library('Desk', 'DeskReach', 'mouseWindow, tapWindow, tapContact, repeatBeat, mouseShift, typingShift, bias, typingPoint, chubbyTypingPoint, paintedContact, stroke, Hand, paint'),
-    library('Face', 'PetExpression', 'Expression, tintPath, hatchPath, yawnPath, aperture, eyeAperture, closedEyes'),
+    library('Desk', 'DeskReach', 'mouseWindow, tapWindow, tapContact, repeatBeat, mouseShift, typingShift, bias, typingPoint, chubbyTypingPoint, paintedContact, stroke, Hand, paint, tracePixelMask'),
+    library('Face', 'PetExpression', 'Expression, tintPath, hatchPath, yawnPath, aperture, eyeAperture, closedEyes, pixelEyePose'),
     library('Ambient', 'PetAmbient', 'Sequence, interruptible'),
     library('Motion', 'PetMotion', 'Simulation')
 ]

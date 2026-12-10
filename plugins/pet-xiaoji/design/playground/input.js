@@ -33,9 +33,12 @@ const wanderInput = root.querySelector('[data-wander]')
 const modeButtons = Array.from(root.querySelectorAll('[data-mode-btn]'))
 const actButtons = Array.from(root.querySelectorAll('[data-act]'))
 const keyboardHintHtml = hintEl.innerHTML
-const normalHintHtml = character.normalKit
-    ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击悬浮「仙灵」或双击肚子触发<strong>踏剑悬空</strong>，按住拖动拎起来左右摇晃再放下会<strong>转晕</strong>；可开启「自主漫步」或点击下方状态按钮。'
-    : '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），双击身体触发招牌动作，按住拖动拎起来左右摇晃再放下会<strong>转晕</strong>；可开启「自主漫步」或点击下方状态按钮。'
+const kitId = character.normalKit ? character.normalKit.id : ''
+const normalHintHtml = kitId === 'chunyang-xianling'
+    ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击背剑「仙灵」或双击肚子触发<strong>踏剑悬空</strong>，按住拖动拎起来左右摇晃再放下会<strong>转晕</strong>；可开启「自主漫步」或点击下方状态按钮。'
+    : kitId === 'qixiu-chaidie'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击背后交叉双剑「钗蝶语双」或双击肚子触发<strong>蝶光绽放</strong>，点击「云裳蝶舞」看正面轻舞与双剑化蝶飞舞；拖动左右摇晃放手会<strong>转晕</strong>。'
+        : '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），双击身体触发招牌动作，按住拖动拎起来左右摇晃再放下会<strong>转晕</strong>；可开启「自主漫步」或点击下方状态按钮。'
 
 function mount() {
     const sizeInput = root.querySelector('[data-size]')
@@ -106,16 +109,19 @@ function mount() {
         const prefix = !motionEnabled() ? '系统已减弱动画 · ' : ''
         if (displayMode === 'normal') {
             const a = simulation.action
+            const isCy = kitId === 'chunyang-xianling', isQx = kitId === 'qixiu-chaidie'
             const text = normalPrivacy ? '隐私保护中 · 双手遮眼'
                 : a === 'drag' ? '被拎起来啦（左右快晃再放手会转晕）'
-                : a === 'pamper' ? (character.normalKit ? '叽~ 道冠要歪啦！' : '摸摸头，好舒服叽~')
-                : a === 'signature' ? (character.normalKit ? '仙灵出鞘，踏剑悬空！' : '招牌动作演示中！')
+                : a === 'pamper' ? (isCy ? '叽~ 道冠要歪啦！' : isQx ? '叽~ 蝴蝶发簪要歪啦！' : '摸摸头，好舒服叽~')
+                : a === 'signature' ? (isCy ? '仙灵出鞘，踏剑悬空！' : isQx ? '云裳蝶舞，双剑头顶交错绽放蝶光！' : '招牌动作演示中！')
                 : a === 'dizzy' ? '转晕啦叽…'
-                : a === 'practice' ? (character.normalKit ? '引擎运行中 · 仙灵环身御剑护阵' : '引擎运行中 · 元气陪伴')
-                : a === 'rest' ? (character.normalKit ? '已暂停 · 仙灵横剑静气调息' : '已暂停 · 静心休息')
-                : a === 'sleep' ? (character.normalKit ? '打盹小憩 · 仙灵脚边陪睡' : '打盹小憩中')
+                : a === 'practice' ? (isCy ? '引擎运行中 · 仙灵环身御剑护阵' : isQx ? '引擎运行中 · 云裳蝶舞，钗蝶双飞伴舞' : '引擎运行中 · 元气陪伴')
+                : a === 'rest' ? (isCy ? '已暂停 · 仙灵横剑静气调息' : isQx ? '已暂停 · 背后交叉收剑歇息' : '已暂停 · 静心休息')
+                : a === 'sleep' ? (isCy ? '打盹小憩 · 仙灵脚边陪睡' : isQx ? '打盹小憩 · 双剑交叉脚边陪睡' : '打盹小憩中')
                 : (a === 'walk-left' || a === 'walk-right') ? '桌面小跳漫步中…'
-                : (character.normalKit ? '正常模式陪伴中 · 仙灵负于身后，点背后剑柄/双击可踏剑，拖动拎起可晃晕' : '正常模式陪伴中 · 点脑袋摸头 / 双击秀动作 / 拖动拎起')
+                : (isCy ? '正常模式陪伴中 · 仙灵负于身后，点背后剑柄/双击可踏剑，拖动拎起可晃晕'
+                    : isQx ? '正常模式陪伴中 · 钗蝶语双对称交叉负于身后，点背剑/双击看蝶光绽放，点「云裳蝶舞」看双剑化蝶飞舞'
+                    : '正常模式陪伴中 · 点脑袋摸头 / 双击秀动作 / 拖动拎起')
             status.textContent = prefix + text
             return
         }
@@ -259,8 +265,13 @@ function mount() {
             && local.y >= g.y && local.y <= g.y + g.height + 2)
     }
     function hitProp(point) {
-        const hit = pose.normal && pose.normal.prop && pose.normal.prop.hitRect
-        return !!(hit && point.x >= hit.x && point.x <= hit.x + hit.w && point.y >= hit.y && point.y <= hit.y + hit.h)
+        const list = pose.normal && pose.normal.props ? pose.normal.props : []
+        for (const p of list) {
+            const hit = p && p.hitRect
+            if (hit && point.x >= hit.x && point.x <= hit.x + hit.w && point.y >= hit.y && point.y <= hit.y + hit.h)
+                return true
+        }
+        return false
     }
     function triggerNormalPet() {
         const now = performance.now()
@@ -418,12 +429,12 @@ function mount() {
                     updateStatus(); schedule(); return
                 }
                 if (name !== 'pointerup') return
+                if (ds.onHead) { triggerNormalPet(); return }
                 if (ds.onProp) {
                     if (persistentNormalAction === 'sleep') { persistentNormalAction = 'idle'; syncNormalButtons() }
                     simulation.select('signature', ++serial)
                     updateStatus(); schedule(); return
                 }
-                if (ds.onHead) { triggerNormalPet(); return }
                 const now = performance.now()
                 if (now - lastBodyTapAt <= 360) {
                     lastBodyTapAt = 0

@@ -22,7 +22,8 @@ function bodyPlate(pose) {
     var neck = base(pose, knot[0], knot[1]), crown = base(pose, knot[0], f[1])
     var dx = crown.x + pose.head[1] - neck.x, dy = neck.y - crown.y - pose.head[2]
     var angle = Math.atan2(dx, dy) + pose.head[0] + pose.head[3]
-    var scaleX = 1 + pose.body[1] * .3, scaleY = Math.hypot(dx, dy) / (knot[1] - f[1])
+    var scaleX = 1 + pose.body[1] * .3
+    var scaleY = Math.hypot(dx, dy) / (knot[1] - f[1])
     var cosine = Math.cos(angle), sine = Math.sin(angle)
     var a = cosine * scaleX, b = sine * scaleX, c = -sine * scaleY, d = cosine * scaleY
     var waistY = f[2] - 48
@@ -41,6 +42,7 @@ function scene(pose, x, y) {
 function local(pose, x, y) { return { x: (x - pose.originX) / pose.art.scale, y: (y - pose.originY) / pose.art.scale } }
 function headContains(pose, x, y) {
     var headBounds = pose.art.headBounds, p = local(pose, x, y), m = pose.plate.matrix, det = m[0]*m[3]-m[1]*m[2]
+    if (Math.abs(det) < 1e-4) return false
     var dx = p.x-m[4], dy = p.y-m[5]
     var px = (m[3]*dx-m[2]*dy)/det, py = (m[0]*dy-m[1]*dx)/det
     return px >= headBounds.left && px <= headBounds.left+headBounds.width && py >= headBounds.top && py <= headBounds.bottom

@@ -49,7 +49,7 @@ const modules = [
     library('Feedback', 'KeyBubbles', 'Bubbles, limit, clickLimit, held'),
     library('Desk', 'DeskReach', 'mouseWindow, tapWindow, tapContact, repeatBeat, mouseShift, typingShift, bias, typingPoint, chubbyTypingPoint, paintedContact, stroke, Hand, paint, tracePixelMask'),
     library('Face', 'PetExpression', 'Expression, tintPath, hatchPath, yawnPath, aperture, eyeAperture, closedEyes, pixelEyePose'),
-    library('Normal', 'PetNormal', 'durations, shapes, backMountedProp, State, bodyKinematics, step'),
+    library('Normal', 'PetNormal', 'durations, shapes, backMountedProp, backMountedProps, State, bodyKinematics, step'),
     library('Ambient', 'PetAmbient', 'Sequence, interruptible'),
     library('Motion', 'PetMotion', 'Simulation')
 ]
@@ -118,8 +118,9 @@ function writePlayground(art, name, palette, demo, hint, file) {
     const defaultDisplayMode = art.normalKit ? 'normal' : 'keyboard'
     const pose = new Motion.Simulation(art, 'keyboard').step(0, 0, 0, false)
     const scene = sceneMarkup(paint, Board, Artwork, Rig, Desk, Face, Normal, paintSources(plugin, art, Face), pose, Fx, Feedback.limit + Feedback.clickLimit, colors)
-    const sigLabel = art.normalKit ? '踏剑悬空' : '招牌动作'
-    const pracLabel = art.normalKit ? '御剑护阵' : '元气运行'
+    const kitId = art.normalKit ? art.normalKit.id : ''
+    const sigLabel = kitId === 'chunyang-xianling' ? '踏剑悬空' : kitId === 'qixiu-chaidie' ? '蝶光绽放' : '招牌动作'
+    const pracLabel = kitId === 'chunyang-xianling' ? '御剑护阵' : kitId === 'qixiu-chaidie' ? '云裳蝶舞' : '元气运行'
     const markup = stage.replaceAll('chunyang-', art.id + '-').replaceAll('{{name}}', name)
         .replace('{{signatureLabel}}', sigLabel).replace('{{practiceLabel}}', pracLabel)
         .replace('{{hint}}', hint).replace('{{demo}}', demo).replace('<!-- PET_SCENE -->', () => scene)

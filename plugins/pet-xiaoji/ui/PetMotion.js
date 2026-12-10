@@ -611,6 +611,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         blink = Math.max(blink, Rig.smooth(0.04, 0.34, blinkPhase) * (1 - Rig.smooth(0.5, 0.92, blinkPhase)))
     }
     var blush = this.expression.step(this.time, dt, Math.max(pet, this.gestures.pamper * 1.4), this.privacy, motion)
+    var qixiuDancing = normalMode && !this.privacy && art.normalKit && art.normalKit.id === 'qixiu-chaidie'
+        && (this.action === 'practice' || (this.action === 'signature' && kin.dancePhase >= 0.16 && kin.dancePhase < 0.86))
     var workingEyes = resting || waiting || dizzy ? 0 : typing && this.expression.tier === 2 ? .86 : 1
     var eyeTarget = (1 - this.sleep) * (1 - pet * .97) * (1 - yawn * .68) * workingEyes
     this.eyeRest = motion ? this.eyeRest + (eyeTarget - this.eyeRest) * approach(14, dt) : eyeTarget
@@ -633,12 +635,12 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             ribbon: [motion ? ribbon : 0, motion ? this.energy * 1.8 + Math.abs(swing) * 3 : 0, this.time * 6, bodyTilt],
             tassel: [motion ? -ribbon * .9 - tilt * .22 : 0, motion ? this.energy * .6 : 0, this.time * 7 - .7, bodyTilt] },
         hands: {}, yawn: motion ? yawn : 0, eyeOpen: eyeOpen, lidPath: Face.aperture(art, eyeOpen),
-        pixelEyes: art.pixelEyes ? Face.pixelEyePose(art, eyeOpen, blink, pet, this.sleep,
+        pixelEyes: art.pixelEyes ? Face.pixelEyePose(art, eyeOpen, blink, Math.max(pet, qixiuDancing ? .72 : 0), this.sleep,
             resting || waiting || dizzy, yawn, gaze, gazeVertical, motion, this.privacy,
             { pop: blinkRebound + this.glancePop * .07 - this.keyPulse * .04 + sigPop }) : null,
         privacy: this.privacy,
         sleepTime: this.action === 'sleep' ? this.actionTime : 0,
-        mouseX: mx, mouseY: my, blush: Math.max(blush, this.gestures.pamper * .85)
+        mouseX: mx, mouseY: my, blush: Math.max(blush, this.gestures.pamper * .85, qixiuDancing ? .55 : 0)
     }
     pose.plate = Rig.bodyPlate(pose)
     // Let the body lean slightly while the brush-holding character reaches the desk.
@@ -721,6 +723,12 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
                 target.x += (shoulder.x + sign * 62 - target.x) * ride
                 target.y += (shoulder.y - 8 + Math.sin(this.time * 7 + sign) * 6 - target.y) * ride
                 engaged = ride > 0.1
+            } else if (art.normalKit && art.normalKit.id === 'qixiu-chaidie') {
+                // Qixiu '名动四方 · 云裳蝶舞': joyful uplifted wings as twin swords cross & bloom overhead!
+                var qEnv = Rig.smooth(0.12, 0.24, kin.dancePhase) * (1 - Rig.smooth(0.76, 0.92, kin.dancePhase))
+                target.x += (shoulder.x + sign * 52 - target.x) * qEnv
+                target.y += (shoulder.y - 16 + Math.sin(this.time * 13 + (left ? 0 : Math.PI)) * 12 - target.y) * qEnv
+                engaged = qEnv > 0.08
             } else {
                 var sg = this.gestures.signature
                 target.x += (shoulder.x + sign * 58 - target.x) * sg
@@ -733,6 +741,12 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
                 var hoverBreath = Math.sin(this.time * 2.5)
                 target.x = shoulder.x + sign * (46 + hoverBreath * 4)
                 target.y = shoulder.y + 8 - hoverBreath * 8 - this.keyPulse * 5
+                engaged = true
+            } else if (art.normalKit && art.normalKit.id === 'qixiu-chaidie') {
+                // Qixiu '云裳蝶舞': cute lower cheer-flutter wings cleanly separated below her hovering butterfly swords!
+                var qBeat = this.actionTime * 3.6
+                target.x = shoulder.x + sign * (34 + Math.sin(qBeat + (left ? 0 : Math.PI)) * 5)
+                target.y = shoulder.y + 8 + Math.sin(qBeat * 2 + (left ? 0 : Math.PI)) * 10 - this.keyPulse * 4
                 engaged = true
             } else {
                 target.x = shoulder.x + sign * 52
@@ -859,6 +873,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     pose.pressedKeys = normalMode ? [] : this.pressedKeys
     pose.bubbles = (normalMode || this.privacy) ? [] : motion ? this.bubbles.step(dt, this.time) : Feedback.held(this.downKeys)
     pose.normal = normalMode ? Normal.step(this.normal, this, dt, pose, kin, motion) : null
-    pose.backProp = !normalMode ? Normal.backMountedProp(pose, art, 0) : null
+    pose.backProps = !normalMode ? Normal.backMountedProps(pose, art, 0) : []
+    pose.backProp = pose.backProps.length ? pose.backProps[0] : null
     return pose
 }

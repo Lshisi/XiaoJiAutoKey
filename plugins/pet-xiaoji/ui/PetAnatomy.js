@@ -26,6 +26,12 @@ function register(art) {
         var bp = point([bm[0], bm[1]])
         result.normalKit.backMount = [bp[0], bp[1], bm[2]]
     }
+    if (result.normalKit && result.normalKit.backMounts) {
+        result.normalKit.backMounts = result.normalKit.backMounts.map(function(m) {
+            var p = point([m[0], m[1]])
+            return m.length > 3 ? [p[0], p[1], m[2], m[3]] : [p[0], p[1], m[2]]
+        })
+    }
     result.scale = scale
     result.unit = unit
     result.bodyOrigin = point([0, 0])

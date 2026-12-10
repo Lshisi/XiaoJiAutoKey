@@ -49,8 +49,10 @@ QtObject {
         : root.workMode === "waiting" ? "waiting" : root.workMode === "rest" ? "rest"
         : root.workMode !== "idle" ? (root.normalMode ? "practice" : "typing") : root.sleeping ? "sleep" : "idle"
     readonly property string statusText: root.dragging ? qsTr("被拎起来啦")
-        : root.gesture === "pamper" ? (root.characterId === "chunyang" ? qsTr("叽~ 道冠要歪啦") : qsTr("摸摸头，好舒服叽"))
-        : root.gesture === "signature" ? (root.characterId === "chunyang" ? qsTr("仙灵出鞘，踏剑乘风") : qsTr("看我露一手"))
+        : root.gesture === "pamper" ? (root.characterId === "chunyang" ? qsTr("叽~ 道冠要歪啦")
+            : root.characterId === "qixiu" ? qsTr("叽~ 蝴蝶发簪要歪啦") : qsTr("摸摸头，好舒服叽"))
+        : root.gesture === "signature" ? (root.characterId === "chunyang" ? qsTr("仙灵出鞘，踏剑乘风")
+            : root.characterId === "qixiu" ? qsTr("云裳蝶舞，花开盈袖~") : qsTr("看我露一手"))
         : root.gesture === "dizzy" ? qsTr("转晕啦叽…")
         : (root.gesture === "walk-left" || root.gesture === "walk-right") ? qsTr("出来逛逛")
         : root.gesture === "pet" ? qsTr("摸摸头，开心叽")
@@ -67,16 +69,20 @@ QtObject {
         : root.gesture === "yawn" ? qsTr("有点困了")
         : root.gesture === "wake" ? qsTr("醒来陪你啦")
         : root.workMode === "waiting" ? qsTr("等你切回游戏")
-        : root.workMode === "rest" ? (root.normalMode && root.characterId === "chunyang" ? qsTr("已暂停，静气调息中") : qsTr("已暂停，陪你歇一会儿"))
+        : root.workMode === "rest" ? (root.normalMode && root.characterId === "chunyang" ? qsTr("已暂停，静气调息中")
+            : root.normalMode && root.characterId === "qixiu" ? qsTr("已暂停，收剑静立") : qsTr("已暂停，陪你歇一会儿"))
         : root.workMode === "duet" ? (root.normalMode
-            ? (root.characterId === "chunyang" ? qsTr("御剑护阵中 · 连发与循环") : qsTr("元气满满 · 连发与循环"))
+            ? (root.characterId === "chunyang" ? qsTr("御剑护阵中 · 连发与循环")
+                : root.characterId === "qixiu" ? qsTr("云裳蝶舞中 · 连发与循环") : qsTr("元气满满 · 连发与循环"))
             : (root.pluginApi.state.repeatPaused ? qsTr("连发部分暂停，循环继续") : qsTr("连发和循环一起进行中")))
         : root.workMode === "repeat" ? (root.normalMode
-            ? (root.characterId === "chunyang" ? qsTr("御剑护阵中 · 连发运行") : qsTr("元气满满 · 连发运行"))
+            ? (root.characterId === "chunyang" ? qsTr("御剑护阵中 · 连发运行")
+                : root.characterId === "qixiu" ? qsTr("云裳蝶舞中 · 连发运行") : qsTr("元气满满 · 连发运行"))
             : (root.pluginApi.state.macroPaused ? qsTr("连发中，循环已暂停")
                 : root.pluginApi.state.repeatPaused ? qsTr("连发部分暂停，仍有长按项活动") : qsTr("连发中，陪你敲键盘")))
         : root.workMode === "macro" ? (root.normalMode
-            ? (root.characterId === "chunyang" ? qsTr("御剑护阵中 · 循环运行") : qsTr("元气满满 · 循环运行"))
+            ? (root.characterId === "chunyang" ? qsTr("御剑护阵中 · 循环运行")
+                : root.characterId === "qixiu" ? qsTr("云裳蝶舞中 · 循环运行") : qsTr("元气满满 · 循环运行"))
             : (root.pluginApi.state.repeatPaused ? qsTr("循环中，连发已暂停") : qsTr("循环中，陪你敲键盘")))
         : root.sleeping ? qsTr("小憩一会儿") : qsTr("陪你待着")
     readonly property bool resting: root.live && root.workMode === "idle"

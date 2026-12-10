@@ -41,7 +41,12 @@ function createRenderer(svg, Art, colors) {
     const shadowOuter = get('normal-shadow-outer'), shadowInner = get('normal-shadow-inner')
     const normalAura = get('normal-aura'), auraOuter = get('aura-outer'), auraInner = get('aura-inner')
     const auraPips = list('aura-pip'), auraInnerPips = list('aura-inner-pip')
-    const normalProp = get('normal-prop'), propGlint = get('prop-glint')
+    const normalProps = list('normal-prop-slot').map(wrap => ({
+        wrap,
+        node: wrap.querySelector('[data-normal-prop]'),
+        glint: wrap.querySelector('[data-prop-glint]'),
+        lastFront: null
+    }))
     const normalEffects = get('normal-effects')
     const nParticles = list('n-particle').map(node => ({
         node,
@@ -53,21 +58,27 @@ function createRenderer(svg, Art, colors) {
     const normalBubble = get('normal-bubble'), nbBg = get('nb-bg'), nbText = get('nb-text')
     let lastViewMode = ''
     const show = (node, visible) => node.setAttribute('display', visible ? 'inline' : 'none')
-    function drawProp(p) {
-        if (!normalProp) return
-        show(normalProp, !!(p && p.visible))
-        if (!p || !p.visible) return
-        const targetSibling = p.front ? normalEffects : back
-        if (normalProp.nextElementSibling !== targetSibling) svg.insertBefore(normalProp, targetSibling)
-        const sx = p.scaleX !== undefined ? p.scaleX : 1
-        const sy = p.scaleY !== undefined ? p.scaleY : 1
-        normalProp.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${p.angleDeg}) scale(${sx} ${sy})`)
-        if (propGlint) {
-            propGlint.setAttribute('opacity', p.glint > .04 ? p.glint * .92 : 0)
-            if (p.glint > .04) {
-                const gx = -p.width / 2 + p.width * (.48 + (1 - p.glint) * .34)
-                propGlint.setAttribute('transform', `translate(${gx} 0) scale(${3.2 + p.glint * 1.4})`)
-                propGlint.setAttribute('fill', p.accent)
+    function drawProps(propList) {
+        for (let i = 0; i < normalProps.length; ++i) {
+            const slot = normalProps[i], p = propList && propList[i]
+            const vis = !!(p && p.visible)
+            show(slot.wrap, vis)
+            if (!vis) continue
+            const isFront = !!p.front
+            if (slot.lastFront !== isFront) {
+                slot.lastFront = isFront
+                svg.insertBefore(slot.wrap, isFront ? normalEffects : back)
+            }
+            const sx = p.scaleX !== undefined ? p.scaleX : 1
+            const sy = p.scaleY !== undefined ? p.scaleY : 1
+            slot.node.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${p.angleDeg}) scale(${sx} ${sy})`)
+            if (slot.glint) {
+                slot.glint.setAttribute('opacity', p.glint > .04 ? p.glint * .92 : 0)
+                if (p.glint > .04) {
+                    const gx = -p.width / 2 + p.width * (.48 + (1 - p.glint) * .34)
+                    slot.glint.setAttribute('transform', `translate(${gx} 0) scale(${3.2 + p.glint * 1.4})`)
+                    slot.glint.setAttribute('fill', p.accent)
+                }
             }
         }
     }
@@ -84,7 +95,7 @@ function createRenderer(svg, Art, colors) {
             if (normalBackdrop) show(normalBackdrop, isNormal)
             if (normalEffects) show(normalEffects, isNormal)
         }
-        drawProp(isNormal ? pose.normal.prop : pose.backProp)
+        drawProps(isNormal ? pose.normal.props : pose.backProps)
         if (!isNormal) return
         const n = pose.normal
         if (shadowOuter && n.shadow) {

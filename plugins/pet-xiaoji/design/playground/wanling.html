@@ -317,6 +317,12 @@ function register(art) {
         var bp = point([bm[0], bm[1]])
         result.normalKit.backMount = [bp[0], bp[1], bm[2]]
     }
+    if (result.normalKit && result.normalKit.backMounts) {
+        result.normalKit.backMounts = result.normalKit.backMounts.map(function(m) {
+            var p = point([m[0], m[1]])
+            return m.length > 3 ? [p[0], p[1], m[2], m[3]] : [p[0], p[1], m[2]]
+        })
+    }
     result.scale = scale
     result.unit = unit
     result.bodyOrigin = point([0, 0])
@@ -463,72 +469,72 @@ var rig = {
         white: '#ffffff',
         eyes: [
             {
-                x: 18, y: 31, gaze: true,
+                x: 16, y: 31, gaze: true,
                 frames: {
                     open: [
-                        '..........',
-                        '....###...',
-                        '..######..',
-                        '..#######.',
-                        '.##WW####.',
-                        '.########.',
-                        '.########.',
-                        '.########.',
-                        '..#######.',
-                        '..######..',
-                        '....##....'
+                        '............',
+                        '......###...',
+                        '....######..',
+                        '....#######.',
+                        '...##WW####.',
+                        '...########.',
+                        '...########.',
+                        '...########.',
+                        '....#######.',
+                        '....######..',
+                        '......##....'
                     ],
                     half: [
-                        '..........',
-                        '..........',
-                        '..........',
-                        '..........',
-                        '..######..',
-                        '.##WW####.',
-                        '.########.',
-                        '..######..',
-                        '..........',
-                        '..........',
-                        '..........'
+                        '............',
+                        '............',
+                        '............',
+                        '............',
+                        '....######..',
+                        '...##WW####.',
+                        '...########.',
+                        '....######..',
+                        '............',
+                        '............',
+                        '............'
                     ],
                     blink: [
-                        '..........',
-                        '..........',
-                        '..........',
-                        '..######..',
-                        '.########.',
-                        '###....###',
-                        '##......##',
-                        '..........',
-                        '..........',
-                        '..........',
-                        '..........'
+                        '............',
+                        '............',
+                        '....####....',
+                        '..########..',
+                        '.##########.',
+                        '####....####',
+                        '###......###',
+                        '##........##',
+                        '............',
+                        '............',
+                        '............'
                     ],
                     closed: [
-                        '..........',
-                        '..........',
-                        '..........',
-                        '..........',
-                        '##......##',
-                        '###....###',
-                        '.########.',
-                        '..######..',
-                        '..........',
-                        '..........',
-                        '..........'
+                        '............',
+                        '............',
+                        '............',
+                        '............',
+                        '##........##',
+                        '###......###',
+                        '.##########.',
+                        '..########..',
+                        '....####....',
+                        '............',
+                        '............'
                     ],
                     happy: [
-                        '..........',
-                        '..........',
-                        '..........',
-                        '..######..',
-                        '.########.',
-                        '###....###',
-                        '##......##',
-                        '..........',
-                        '..........',
-                        '..........',
-                        '..........'
+                        '............',
+                        '....####....',
+                        '..########..',
+                        '.##########.',
+                        '####....####',
+                        '###......###',
+                        '##........##',
+                        '............',
+                        '............',
+                        '............',
+                        '............'
                     ]
                 }
             },
@@ -573,7 +579,7 @@ var rig = {
                         '..###......###.',
                         '...##########..',
                         '....########...',
-                        '...............'
+                        '......####.....'
                     ],
                     happy: [
                         '......####.....',
@@ -591,11 +597,28 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'qixiu-chaidie',
+        propPart: 'chaidie',
+        propCount: 2,
+        propSize: [66, 17],
+        backMounts: [[23, 39, 53, 1], [52, 39, 127, -1]],
+        accent: '#f49cb8',
+        accentLight: '#ffeef5',
+        accentDeep: '#a63e67',
+        lines: {
+            pamper: ['叽~ 蝴蝶发簪要歪啦！', '再摸舞步都要乱啦~', '嘻嘻，好舒服叽！'],
+            signature: ['云裳蝶舞，花开盈袖~', '钗蝶双飞，治愈满满！'],
+            dizzy: ['摇得头晕晕啦叽…', '发簪转圈圈啦…'],
+            practice: ['云裳蝶舞，元气加油！']
+        }
+    },
     rects: {
         body: [0, 0, 95, 98],
-        collar: [0, 0, 95, 98]
+        collar: [0, 0, 95, 98],
+        chaidie: [0, 0, 66, 17]
     },
-    sourceSizes: { body: [95, 98], collar: [95, 98] }
+    sourceSizes: { body: [95, 98], collar: [95, 98], chaidie: [66, 17] }
 }
 
 return { rig }
@@ -4795,7 +4818,8 @@ function bodyPlate(pose) {
     var neck = base(pose, knot[0], knot[1]), crown = base(pose, knot[0], f[1])
     var dx = crown.x + pose.head[1] - neck.x, dy = neck.y - crown.y - pose.head[2]
     var angle = Math.atan2(dx, dy) + pose.head[0] + pose.head[3]
-    var scaleX = 1 + pose.body[1] * .3, scaleY = Math.hypot(dx, dy) / (knot[1] - f[1])
+    var scaleX = 1 + pose.body[1] * .3
+    var scaleY = Math.hypot(dx, dy) / (knot[1] - f[1])
     var cosine = Math.cos(angle), sine = Math.sin(angle)
     var a = cosine * scaleX, b = sine * scaleX, c = -sine * scaleY, d = cosine * scaleY
     var waistY = f[2] - 48
@@ -4814,6 +4838,7 @@ function scene(pose, x, y) {
 function local(pose, x, y) { return { x: (x - pose.originX) / pose.art.scale, y: (y - pose.originY) / pose.art.scale } }
 function headContains(pose, x, y) {
     var headBounds = pose.art.headBounds, p = local(pose, x, y), m = pose.plate.matrix, det = m[0]*m[3]-m[1]*m[2]
+    if (Math.abs(det) < 1e-4) return false
     var dx = p.x-m[4], dy = p.y-m[5]
     var px = (m[3]*dx-m[2]*dy)/det, py = (m[0]*dy-m[1]*dx)/det
     return px >= headBounds.left && px <= headBounds.left+headBounds.width && py >= headBounds.top && py <= headBounds.bottom
@@ -5873,7 +5898,7 @@ return { Expression, tintPath, hatchPath, yawnPath, aperture, eyeAperture, close
 })()
 const Normal = (() => {
 
-// Shared normal-mode companion choreography, ground shadow, aura, prop motion, and pixel particles.
+// Shared normal-mode companion choreography, ground shadow, aura, multi-prop motion, and pixel particles.
 // Works across Qt QML (.pragma library) and the browser playground VM.
 
 var durations = {
@@ -5916,37 +5941,66 @@ function pickLine(art, kind, serial) {
     return list[Math.abs(serial || 0) % list.length]
 }
 
-// Compute back-slung Xianling sword position/angle pinned to the character's torso plate.
-// Used in both keyboard mode (pose.backProp) and normal mode whenever the sword is docked on back.
-function backMountedProp(pose, art, glint) {
+function handPalmScene(pose, hand) {
+    if (!hand || !hand.art) return null
+    var r = Rig.rotate(hand.art.palmX || 0, hand.art.palmY || 0, (hand.angle || 0) * Math.PI / 180)
+    return {
+        x: pose.originX + (hand.x + r.x) * pose.art.scale,
+        y: pose.originY + (hand.y + r.y) * pose.art.scale
+    }
+}
+
+function makeHitRect(x, y, pw, ph, angleDeg, scale) {
+    var rad = angleDeg * Math.PI / 180
+    var cosA = Math.abs(Math.cos(rad)), sinA = Math.abs(Math.sin(rad))
+    var bw = pw * scale * cosA + ph * scale * sinA + 28
+    var bh = pw * scale * sinA + ph * scale * cosA + 28
+    return { x: x - bw * 0.5, y: y - bh * 0.5, w: bw, h: bh }
+}
+
+// Compute back-slung weapon prop(s) pinned to the character's torso plate.
+// Supports both single backMount (e.g. Chunyang) and multi backMounts (e.g. Qixiu twin swords).
+function backMountedProps(pose, art, glint) {
     var kit = art && art.normalKit
-    if (!kit || !kit.propPart || !kit.backMount || !art.rects[kit.propPart]) return null
+    if (!kit || !kit.propPart || !art.rects[kit.propPart]) return []
+    var mounts = kit.backMounts || (kit.backMount ? [kit.backMount] : [])
+    if (!mounts.length) return []
     var pr = art.rects[kit.propPart]
     var pw = pr[2] * art.scale
     var ph = pr[3] * art.scale
-    var bm = kit.backMount
-    var p = Rig.scene(pose, bm[0], bm[1])
-    var ang = bm[2] + (pose.plate ? pose.plate.angle * 180 / Math.PI : 0)
-    // Exposed upper-right hilt/tassel hit box for direct clicking to draw the sword into signature!
-    var rad = ang * Math.PI / 180
-    var hiltX = p.x - Math.cos(rad) * (pw * 0.36)
-    var hiltY = p.y - Math.sin(rad) * (pw * 0.36)
-    return {
-        visible: true,
-        part: kit.propPart,
-        x: p.x,
-        y: p.y,
-        width: pw,
-        height: ph,
-        angleDeg: ang,
-        scaleX: 1,
-        scaleY: 1,
-        front: false,
-        glint: glint || 0,
-        accent: kit.accentLight,
-        docked: true,
-        hitRect: { x: hiltX - 42, y: hiltY - 46, w: 84, h: 92 }
+    var plateDeg = pose.plate ? pose.plate.angle * 180 / Math.PI : 0
+    var out = []
+    for (var i = 0; i < mounts.length; ++i) {
+        var bm = mounts[i]
+        var p = Rig.scene(pose, bm[0], bm[1])
+        var ang = bm[2] + plateDeg
+        var sy = bm.length > 3 ? bm[3] : 1
+        var rad = ang * Math.PI / 180
+        var hiltX = p.x - Math.cos(rad) * (pw * 0.42)
+        var hiltY = p.y - Math.sin(rad) * (pw * 0.42)
+        out.push({
+            visible: true,
+            part: kit.propPart,
+            x: p.x,
+            y: p.y,
+            width: pw,
+            height: ph,
+            angleDeg: ang,
+            scaleX: 1,
+            scaleY: sy,
+            front: false,
+            glint: glint || 0,
+            accent: kit.accentLight,
+            docked: true,
+            hitRect: { x: hiltX - 40, y: hiltY - 42, w: 80, h: 84 }
+        })
     }
+    return out
+}
+
+function backMountedProp(pose, art, glint) {
+    var list = backMountedProps(pose, art, glint)
+    return list.length ? list[0] : null
 }
 
 function State(art) {
@@ -5957,12 +6011,11 @@ function State(art) {
 State.prototype.reset = function() {
     var kit = this.art && this.art.normalKit
     var s = Anatomy.normalScene
-    this.propInit = false
-    this.propX = s.centerX
-    this.propY = 230
-    this.propAngle = 134
-    this.propScale = 1
-    this.propFront = false
+    var count = kit && kit.propCount ? kit.propCount : (kit && kit.propPart ? 1 : 0)
+    this.propSlots = []
+    for (var i = 0; i < count; ++i) {
+        this.propSlots.push({ init: false, x: s.centerX, y: 230, angle: 134, scale: 1, front: false })
+    }
     this.auraOpacity = 0
     this.auraAngle = 0
     this.orbitAngle = -0.55
@@ -5976,6 +6029,7 @@ State.prototype.reset = function() {
     this.lastSerial = -1
     this.walkStepIndex = -1
     this.signatureDustDone = false
+    this.signatureBloomDone = false
     this.bubbleText = ''
     this.bubbleAt = -10
     this.bubbleDuration = 2.2
@@ -6050,11 +6104,32 @@ State.prototype.spawnStar = function(x, y, time, color, delay) {
     })
 }
 
+State.prototype.spawnButterflyBloom = function(cx, cy, time) {
+    var colors = ['#f8a6be', '#fde49c', '#f4c8f0', '#ffeef5']
+    for (var i = 0; i < 8; ++i) {
+        var th = (i / 8) * Math.PI * 2 + 0.25
+        var spd = 46 + (i % 2) * 20
+        this.spawn({
+            kind: i % 3 === 0 ? 'heart' : (i % 2 === 0 ? 'star' : 'mote'),
+            x: cx + Math.cos(th) * 14,
+            y: cy + Math.sin(th) * 10,
+            vx: Math.cos(th) * spd,
+            vy: Math.sin(th) * spd * 0.65 - 12,
+            size: i % 3 === 0 ? 3.2 : 2.8,
+            born: time,
+            life: 0.78 + (i % 2) * 0.14,
+            color: colors[i % colors.length],
+            accent: '#fff7fb'
+        })
+    }
+}
+
 State.prototype.onActionEnter = function(action, serial, time, cx, cy, crownY) {
     var kit = this.art && this.art.normalKit
     var accent = kit ? kit.accent : '#ffe078'
     this.walkStepIndex = -1
     this.signatureDustDone = false
+    this.signatureBloomDone = false
     if (action === 'practice') {
         this.orbitAngle = -0.52
         this.trailAt = time
@@ -6070,8 +6145,15 @@ State.prototype.onActionEnter = function(action, serial, time, cx, cy, crownY) {
         this.triggerBubble(pickLine(this.art, 'pamper', serial), time, 2.2)
     } else if (action === 'signature') {
         this.glintAt = time + 0.18
-        this.spawnStar(cx - 56, cy - 28, time, accent, 0.12)
-        this.spawnStar(cx + 58, cy - 34, time, '#eefaff', 0.22)
+        if (kit && kit.id === 'qixiu-chaidie') {
+            this.spawnHeart(cx - 56, crownY + 28, time, 0.14)
+            this.spawnHeart(cx + 56, crownY + 24, time, 0.30)
+            this.spawnStar(cx - 72, cy - 86, time, '#f49cb8', 0.10)
+            this.spawnStar(cx + 72, cy - 86, time, '#f7d996', 0.22)
+        } else {
+            this.spawnStar(cx - 56, cy - 28, time, accent, 0.12)
+            this.spawnStar(cx + 58, cy - 34, time, '#eefaff', 0.22)
+        }
         this.triggerBubble(pickLine(this.art, 'signature', serial), time, 2.1)
     } else if (action === 'dizzy') {
         this.spawnDust(cx, cy, time)
@@ -6095,6 +6177,8 @@ function bodyKinematics(action, actionTime, time, duration, motion, art) {
         liftY: 0,
         tilt: 0,
         squash: 0,
+        danceMode: '',
+        dancePhase: 0,
         walkDir: walkDir,
         walkAirborne: 0,
         walkStep: -1,
@@ -6103,7 +6187,9 @@ function bodyKinematics(action, actionTime, time, duration, motion, art) {
         sigHoverY: 0
     }
     if (!motion) return res
-    var hasSword = !!(art && art.normalKit && art.normalKit.id === 'chunyang-xianling')
+    var kitId = art && art.normalKit ? art.normalKit.id : ''
+    var isChunyang = kitId === 'chunyang-xianling'
+    var isQixiu = kitId === 'qixiu-chaidie'
 
     if (walkDir !== 0) {
         var freq = 2.65
@@ -6120,7 +6206,7 @@ function bodyKinematics(action, actionTime, time, duration, motion, art) {
         res.squash = settle * 0.11 - air * 0.045
     } else if (action === 'signature') {
         var p = clamp(actionTime / (duration || durations.signature), 0, 1)
-        if (hasSword) {
+        if (isChunyang) {
             if (p < 0.18) {
                 var c = Math.sin(Math.PI * p / 0.18)
                 res.squash = c * 0.12
@@ -6147,6 +6233,28 @@ function bodyKinematics(action, actionTime, time, duration, motion, art) {
                 var ld = (p - 0.90) / 0.10
                 res.squash = Math.sin(Math.PI * ld) * 0.14
             }
+        } else if (isQixiu) {
+            // Qixiu '名动四方' (Yunshang Butterfly Bloom): cute upright hop + joyful sway under crossed butterfly swords!
+            res.danceMode = 'signature'
+            res.dancePhase = p
+            if (p < 0.16) {
+                res.squash = Math.sin(Math.PI * p / 0.16) * 0.10
+            } else if (p < 0.44) {
+                var hopU = (p - 0.16) / 0.28
+                res.liftY = Math.sin(Math.PI * hopU) * 28
+                res.tilt = Math.sin(Math.PI * hopU * 2) * 0.075
+                res.squash = -Math.sin(Math.PI * hopU) * 0.06
+            } else if (p < 0.84) {
+                var bt = (p - 0.44) / 0.40
+                var envB = Math.sin(Math.PI * bt)
+                res.shiftX = Math.sin(bt * Math.PI * 2) * 10
+                res.liftY = Math.abs(Math.sin(bt * Math.PI * 2)) * 9 * envB
+                res.tilt = Math.sin(bt * Math.PI * 2) * 0.08
+                res.squash = (1 - Math.abs(Math.sin(bt * Math.PI * 2))) * 0.04 * envB
+            } else {
+                var ldq = (p - 0.84) / 0.16
+                res.squash = Math.sin(Math.PI * ldq) * 0.09
+            }
         } else {
             var j1 = Math.sin(Math.PI * clamp(p / 0.42, 0, 1))
             var j2 = p > 0.46 ? Math.sin(Math.PI * clamp((p - 0.46) / 0.42, 0, 1)) : 0
@@ -6166,22 +6274,296 @@ function bodyKinematics(action, actionTime, time, duration, motion, art) {
         res.shiftX = Math.sin(time * 5.2) * 6 * de
         res.squash = 0.05 * de
     } else if (action === 'practice') {
-        // Serene meditative qi levitation while Xianling orbits 3D around Chunyang!
         var enter = Rig.smooth(0, 0.35, actionTime)
-        if (hasSword) {
+        if (isChunyang) {
             res.liftY = enter * (19 + Math.sin(time * 2.5) * 5.5)
             res.tilt = Math.sin(time * 1.4) * 0.022 * enter
             res.squash = -Math.sin(time * 2.5) * 0.015 * enter
+        } else if (isQixiu) {
+            // Qixiu '云裳蝶舞': plump front-facing musical sway & light tiptoe bounce (zero flat 2D flipping!)
+            var beat = actionTime * 3.6
+            var stepBounce = Math.abs(Math.sin(beat))
+            res.danceMode = 'practice'
+            res.shiftX = enter * Math.sin(beat) * 9
+            res.liftY = enter * stepBounce * 11
+            res.tilt = enter * Math.sin(beat) * 0.075
+            res.squash = enter * (1 - stepBounce) * 0.05
         } else {
             var groove = Math.sin(time * 4.4)
             res.liftY = Math.max(0, groove) * 6.5
             res.tilt = Math.sin(time * 2.2) * 0.032
             res.squash = -groove * 0.022
         }
+    } else if (action === 'rest' && isQixiu) {
+        res.danceMode = 'rest'
+        res.tilt = Math.sin(time * 1.6) * 0.03
     } else if (action === 'idle') {
         res.liftY = (Math.sin(time * 2.3) * 0.5 + 0.5) * 2.0
     }
     return res
+}
+
+function stepChunyangProp(state, sim, dt, pose, kin, motion, cx, feetY, practicing, backPoses) {
+    var art = sim.art, kit = art.normalKit, s = Anatomy.normalScene
+    var time = sim.time, action = sim.action
+    var pr = art.rects[kit.propPart]
+    var pw = pr[2] * art.scale, ph = pr[3] * art.scale
+    var slot = state.propSlots[0]
+    var backPose = backPoses[0]
+    if (!slot.init && backPose) {
+        slot.init = true
+        slot.x = backPose.x; slot.y = backPose.y; slot.angle = backPose.angleDeg; slot.scale = 1
+    }
+
+    var docked = true
+    var tx = backPose ? backPose.x : 78
+    var ty = backPose ? backPose.y : 248
+    var ta = backPose ? backPose.angleDeg : 134
+    var tScale = 1, front = false, directSnap = false
+
+    if (sim.privacy) {
+        docked = true
+    } else if (action === 'sleep' || sim.sleep > 0.55) {
+        docked = false; tx = cx - 8; ty = s.groundY + 14; ta = 0; front = true
+    } else if (action === 'signature') {
+        docked = false; directSnap = true
+        var sp = clamp(sim.actionTime / durations.signature, 0, 1)
+        var bx = backPose ? backPose.x : cx + 22, by = backPose ? backPose.y : 230, ba = backPose ? backPose.angleDeg : 134
+        if (sp < 0.20) {
+            var u0 = Rig.smooth(0, 0.20, sp)
+            tx = mix(bx, cx - 14, u0) + Math.sin(Math.PI * u0) * 32
+            ty = mix(by, s.groundY - 2, u0) + Math.sin(Math.PI * u0) * 18
+            ta = mix(ba, 0, u0)
+            front = u0 > 0.18 && u0 < 0.72
+        } else if (sp < 0.88) {
+            tx = cx - 14; ty = feetY - 1; ta = kin.tilt * 180 / Math.PI * 0.45; front = false
+        } else {
+            var u1 = Rig.smooth(0.88, 1.0, sp)
+            tx = mix(cx - 14, bx, u1) + Math.sin(Math.PI * u1) * 26
+            ty = mix(s.groundY - 2, by, u1) - Math.sin(Math.PI * u1) * 20
+            ta = mix(0, ba, u1); front = false
+        }
+    } else if (practicing) {
+        docked = false
+        if (motion) state.orbitAngle += dt * (2.65 + sim.heat * 1.15)
+        var th = state.orbitAngle, orx = 148, ory = 44, ocy = feetY - 124
+        tx = cx + Math.cos(th) * orx
+        ty = ocy + Math.sin(th) * ory
+        var tvx = -Math.sin(th) * orx, tvy = Math.cos(th) * ory
+        ta = Math.atan2(tvy, tvx) * 180 / Math.PI
+        var depthWave = Math.sin(th)
+        front = depthWave > 0
+        tScale = 0.88 + depthWave * 0.14
+        if (motion && time - state.trailAt >= 0.085) {
+            state.trailAt = time
+            var radT = ta * Math.PI / 180
+            state.spawn({
+                kind: Math.random() < 0.35 ? 'star' : 'mote',
+                x: tx + Math.cos(radT) * (pw * 0.44 * tScale),
+                y: ty + Math.sin(radT) * (pw * 0.44 * tScale),
+                vx: -Math.cos(radT) * 24 + (Math.random() - 0.5) * 10,
+                vy: -Math.sin(radT) * 24 - 8,
+                size: 2.2 + Math.random() * 1.1,
+                born: time, life: 0.42,
+                color: front ? '#eefaff' : '#76c6e6', accent: '#ffffff'
+            })
+        }
+    } else if (action === 'rest') {
+        docked = false; tx = cx - 4; ty = 354 + (motion ? Math.sin(time * 1.6) * 4 : 0); ta = 0; front = true
+    } else if (action === 'finish') {
+        docked = false; directSnap = true
+        var fp = clamp(sim.actionTime / 0.9, 0, 1)
+        var fbx = backPose ? backPose.x : cx + 22, fby = backPose ? backPose.y : 230, fba = backPose ? backPose.angleDeg : 134
+        var arc = Math.sin(Math.PI * fp)
+        tx = fbx - arc * 56; ty = fby - arc * 36
+        ta = fba - (1 - Rig.smooth(0, 1, fp)) * 360; front = false
+    }
+
+    if (docked) {
+        var dist = Math.hypot(tx - slot.x, ty - slot.y)
+        if (motion && dist > 6) {
+            var rk = approach(13, dt)
+            slot.x += (tx - slot.x) * rk; slot.y += (ty - slot.y) * rk
+            slot.angle = angleApproach(slot.angle, ta, rk); slot.scale += (1 - slot.scale) * rk
+        } else {
+            slot.x = tx; slot.y = ty; slot.angle = ta; slot.scale = 1
+        }
+        slot.front = false
+    } else if (motion && !directSnap) {
+        var k = approach(practicing ? 14 : 11, dt)
+        slot.x += (tx - slot.x) * k; slot.y += (ty - slot.y) * k
+        slot.angle = angleApproach(slot.angle, ta, k); slot.scale += (tScale - slot.scale) * k
+        slot.front = front
+    } else {
+        slot.x = tx; slot.y = ty; slot.angle = ta; slot.scale = tScale; slot.front = front
+    }
+
+    var gAge = time - state.glintAt
+    var glint = motion && gAge >= 0 && gAge < 0.45 ? Math.sin(Math.PI * gAge / 0.45) : 0
+    return [{
+        visible: true, part: kit.propPart,
+        x: slot.x, y: slot.y, width: pw, height: ph,
+        angleDeg: slot.angle, scaleX: slot.scale, scaleY: slot.scale,
+        front: slot.front, glint: glint, accent: kit.accentLight, docked: docked,
+        hitRect: docked && backPose ? backPose.hitRect : makeHitRect(slot.x, slot.y, pw, ph, slot.angle, slot.scale)
+    }]
+}
+
+function stepQixiuProps(state, sim, dt, pose, kin, motion, cx, feetY, crownTop, practicing, backPoses) {
+    var art = sim.art, kit = art.normalKit, s = Anatomy.normalScene
+    var time = sim.time, action = sim.action
+    var pr = art.rects[kit.propPart]
+    var pw = pr[2] * art.scale, ph = pr[3] * art.scale
+    var gAge = time - state.glintAt
+    var glint = motion && gAge >= 0 && gAge < 0.45 ? Math.sin(Math.PI * gAge / 0.45) : 0
+    var results = []
+
+    for (var i = 0; i < 2; ++i) {
+        var slot = state.propSlots[i]
+        var backPose = backPoses[i] || backPoses[0]
+        var backSy = backPose ? backPose.scaleY : (i === 0 ? 1 : -1)
+        if (!slot.init && backPose) {
+            slot.init = true
+            slot.x = backPose.x; slot.y = backPose.y; slot.angle = backPose.angleDeg
+            slot.scale = 1; slot.scaleYSign = backSy
+        }
+        var isLeft = i === 0
+        var sign = isLeft ? -1 : 1
+        var docked = true
+        var tx = backPose ? backPose.x : cx + sign * 48
+        var ty = backPose ? backPose.y : 200
+        var ta = backPose ? backPose.angleDeg : (isLeft ? 53 : 127)
+        var tScale = 1, tSySign = backSy, front = false, directSnap = false
+
+        if (sim.privacy) {
+            docked = true
+        } else if (action === 'sleep' || sim.sleep > 0.55) {
+            docked = false
+            tx = cx + sign * 8; ty = s.groundY + 18
+            ta = isLeft ? 7 : 173
+            tSySign = isLeft ? 1 : -1
+            front = true
+        } else if (action === 'signature') {
+            // '名动四方 · 蝶光莲纹': twin swords soar above her crown, cross into a luminous butterfly halo, bloom healing petals, then glide home!
+            docked = false
+            directSnap = true
+            var p = kin.dancePhase
+            var haloY = Math.max(s.top + 82, crownTop - 10)
+            var crossX = cx + sign * 24
+            var crossAng = isLeft ? -28 : -152
+            var fanX = cx + sign * 128
+            var fanY = feetY - 242
+            var fanAng = isLeft ? -114 : -66
+            if (p < 0.28) {
+                var u0 = Rig.smooth(0, 0.28, p)
+                var arc0 = Math.sin(Math.PI * u0)
+                tx = mix(backPose.x, crossX, u0) + sign * arc0 * 44
+                ty = mix(backPose.y, haloY, u0) - arc0 * 14
+                ta = mix(backPose.angleDeg, crossAng, u0)
+                tScale = mix(1, 0.84, u0)
+                tSySign = Math.cos(ta * Math.PI / 180) >= 0 ? 1 : -1
+                front = u0 > 0.35
+            } else if (p < 0.52) {
+                var u1 = (p - 0.28) / 0.24
+                var pulse = Math.sin(Math.PI * u1)
+                tx = crossX + sign * pulse * 8
+                ty = haloY - pulse * 8
+                ta = crossAng - sign * pulse * 5
+                tScale = 0.84 + pulse * 0.07
+                tSySign = isLeft ? 1 : -1
+                front = true
+            } else if (p < 0.78) {
+                var u2 = Rig.smooth(0.52, 0.78, p)
+                tx = mix(crossX, fanX, u2)
+                ty = mix(haloY, fanY, u2) + Math.sin(Math.PI * u2) * 14
+                ta = mix(crossAng, fanAng, u2)
+                tScale = mix(0.84, 0.84, u2)
+                tSySign = isLeft ? -1 : 1
+                front = true
+            } else {
+                var u3 = Rig.smooth(0.78, 1.0, p)
+                var arc3 = Math.sin(Math.PI * u3)
+                tx = mix(fanX, backPose.x, u3) + sign * arc3 * 14
+                ty = mix(fanY, backPose.y, u3) - arc3 * 18
+                ta = mix(fanAng, backPose.angleDeg, u3)
+                tScale = mix(0.84, 1, u3)
+                tSySign = backSy
+                front = false
+            }
+        } else if (practicing) {
+            // '云裳蝶舞': twin 1:1 pixel swords hover symmetrically in unison like glowing butterfly wings clearly above her hands!
+            docked = false
+            var phase = time * (2.6 + sim.heat * 0.6)
+            var wingBeat = Math.sin(phase)
+            var wingSpread = Math.cos(phase)
+            tx = cx + sign * (134 + wingSpread * 10)
+            ty = feetY - 246 + wingBeat * 16
+            ta = isLeft ? (-114 - wingSpread * 10) : (-66 + wingSpread * 10)
+            tScale = 0.78 + wingBeat * 0.03
+            tSySign = isLeft ? -1 : 1
+            front = true
+            if (motion && time - state.trailAt >= 0.075 && i === (Math.floor(time * 13) % 2)) {
+                state.trailAt = time
+                var radT = ta * Math.PI / 180
+                var tipX = tx + Math.cos(radT) * (pw * 0.44 * tScale)
+                var tipY = ty + Math.sin(radT) * (pw * 0.44 * tScale)
+                state.spawn({
+                    kind: Math.random() < 0.24 ? 'heart' : (Math.random() < 0.60 ? 'star' : 'mote'),
+                    x: tipX, y: tipY,
+                    vx: sign * (6 + Math.random() * 10) + (Math.random() - 0.5) * 10,
+                    vy: -(12 + Math.random() * 14),
+                    size: 2.3 + Math.random() * 0.8,
+                    born: time, life: 0.52,
+                    color: Math.random() < 0.5 ? '#f8a6be' : (Math.random() < 0.5 ? '#fde49c' : '#ffeef5'),
+                    accent: '#fff7fb'
+                })
+            }
+        } else if (action === 'finish') {
+            docked = false
+            directSnap = true
+            var fp = clamp(sim.actionTime / 0.9, 0, 1)
+            var arcF = Math.sin(Math.PI * fp)
+            tx = backPose.x + sign * arcF * 34
+            ty = backPose.y - arcF * 24
+            ta = backPose.angleDeg + sign * (1 - Rig.smooth(0, 1, fp)) * 28
+            tScale = 1; tSySign = backSy; front = false
+        }
+
+        if (docked) {
+            var dist = Math.hypot(tx - slot.x, ty - slot.y)
+            if (motion && dist > 6) {
+                var rk = approach(12, dt)
+                slot.x += (tx - slot.x) * rk; slot.y += (ty - slot.y) * rk
+                slot.angle = angleApproach(slot.angle, ta, rk)
+                slot.scale += (1 - slot.scale) * rk
+            } else {
+                slot.x = tx; slot.y = ty; slot.angle = ta; slot.scale = 1
+            }
+            slot.scaleYSign = backSy
+            slot.front = false
+        } else if (motion && !directSnap) {
+            var k = approach(practicing ? 11 : 10, dt)
+            slot.x += (tx - slot.x) * k; slot.y += (ty - slot.y) * k
+            slot.angle = angleApproach(slot.angle, ta, k)
+            slot.scale += (tScale - slot.scale) * k
+            slot.scaleYSign = tSySign
+            slot.front = front
+        } else {
+            slot.x = tx; slot.y = ty; slot.angle = ta; slot.scale = tScale
+            slot.scaleYSign = tSySign; slot.front = front
+        }
+
+        var syOut = slot.scale * (slot.scaleYSign || 1)
+        var hr = docked && backPose ? backPose.hitRect : makeHitRect(slot.x, slot.y, pw, ph, slot.angle, slot.scale)
+        results.push({
+            visible: true, part: kit.propPart,
+            x: slot.x, y: slot.y, width: pw, height: ph,
+            angleDeg: slot.angle, scaleX: slot.scale, scaleY: syOut,
+            front: slot.front, glint: glint, accent: kit.accentLight, docked: docked,
+            hitRect: hr
+        })
+    }
+    return results
 }
 
 function step(state, sim, dt, pose, kin, motion) {
@@ -6205,7 +6587,12 @@ function step(state, sim, dt, pose, kin, motion) {
         state.walkStepIndex = kin.walkStep
         state.spawnDust(cx, s.groundY, time)
     }
-    if (motion && action === 'signature' && !state.signatureDustDone && sim.actionTime >= durations.signature * 0.89) {
+    if (motion && action === 'signature' && kit && kit.id === 'qixiu-chaidie' && !state.signatureBloomDone && sim.actionTime >= durations.signature * 0.36) {
+        state.signatureBloomDone = true
+        state.glintAt = time
+        state.spawnButterflyBloom(cx, Math.max(s.top + 82, crownTop - 10), time)
+    }
+    if (motion && action === 'signature' && !state.signatureDustDone && sim.actionTime >= durations.signature * (kit && kit.id === 'qixiu-chaidie' ? 0.45 : 0.89)) {
         state.signatureDustDone = true
         state.spawnDust(cx, s.groundY, time)
     }
@@ -6213,7 +6600,6 @@ function step(state, sim, dt, pose, kin, motion) {
     var practicing = action === 'practice' && !sim.privacy
     var riding = action === 'signature' && kin.sigRide > 0.35
 
-    // Delicate rising frost-cyan qi motes during practice / sword riding
     if (motion && (practicing || riding) && Math.random() < dt * (practicing ? 5.2 : 7.5)) {
         var col = kit ? kit.accent : '#9fe2f7'
         var col2 = kit ? kit.accentLight : '#ffffff'
@@ -6240,15 +6626,14 @@ function step(state, sim, dt, pose, kin, motion) {
         opacity: (action === 'sleep' ? 0.25 : 0.20) * shScale
     }
 
-    // Clean airy frost-cyan qi ground aura (no crooked static S-line)
     var auraTarget = practicing ? 0.88
-        : (action === 'signature' && sim.actionTime < 1.15) ? 0.68
+        : (action === 'signature' && sim.actionTime < (kit && kit.id === 'qixiu-chaidie' ? 1.85 : 1.35)) ? 0.72
         : (action === 'rest' && kit) ? 0.30 : 0
     state.auraOpacity = motion
         ? state.auraOpacity + (auraTarget - state.auraOpacity) * approach(6, dt)
         : auraTarget
     if (motion && state.auraOpacity > 0.01)
-        state.auraAngle = (state.auraAngle + dt * (practicing ? 34 + sim.heat * 28 : 14)) % 360
+        state.auraAngle = (state.auraAngle + dt * (practicing ? 38 + sim.heat * 28 : 14)) % 360
     var auraPulse = practicing ? (0.5 + 0.5 * Math.sin(time * 4.2)) * 0.14 + Math.min(0.22, sim.keyPulse * 0.22) : 0
     var aura = {
         visible: state.auraOpacity > 0.015,
@@ -6261,175 +6646,23 @@ function step(state, sim, dt, pose, kin, motion) {
         color: kit ? kit.accent : '#88cbe0',
         lightColor: kit ? kit.accentLight : '#eefaff',
         deepColor: kit ? kit.accentDeep : '#2b6a80',
-        taiji: !!(kit && kit.id === 'chunyang-xianling')
+        taiji: !!(kit && (kit.id === 'chunyang-xianling' || kit.id === 'qixiu-chaidie'))
     }
 
-    // Unified single sword ('Xianling'): sits slung on back by default, flies off back for sword arts!
-    var prop = null
+    if (motion && time >= state.nextGlint && action !== 'sleep') {
+        state.glintAt = time
+        state.nextGlint = time + 4.0 + Math.random() * 3.0
+    }
+
+    var props = []
     if (kit && kit.propPart && art.rects[kit.propPart]) {
-        var backPose = backMountedProp(pose, art, 0)
-        var pr = art.rects[kit.propPart]
-        var pw = pr[2] * art.scale
-        var ph = pr[3] * art.scale
-        if (!state.propInit && backPose) {
-            state.propInit = true
-            state.propX = backPose.x
-            state.propY = backPose.y
-            state.propAngle = backPose.angleDeg
-            state.propScale = 1
-        }
-
-        var docked = true
-        var tx = backPose ? backPose.x : 78
-        var ty = backPose ? backPose.y : 248
-        var ta = backPose ? backPose.angleDeg : 134
-        var tScale = 1
-        var front = false
-        var directSnap = false
-
-        if (sim.privacy) {
-            docked = true
-        } else if (action === 'sleep' || sim.sleep > 0.55) {
-            docked = false
-            tx = cx - 8; ty = s.groundY + 14; ta = 0; front = true
-        } else if (action === 'signature') {
-            docked = false
-            directSnap = true
-            var sp = clamp(sim.actionTime / durations.signature, 0, 1)
-            var bx = backPose ? backPose.x : cx + 22
-            var by = backPose ? backPose.y : 230
-            var ba = backPose ? backPose.angleDeg : 134
-            if (sp < 0.20) {
-                var u0 = Rig.smooth(0, 0.20, sp)
-                tx = mix(bx, cx - 14, u0) + Math.sin(Math.PI * u0) * 32
-                ty = mix(by, s.groundY - 2, u0) + Math.sin(Math.PI * u0) * 18
-                ta = mix(ba, 0, u0)
-                front = u0 > 0.18 && u0 < 0.72
-            } else if (sp < 0.88) {
-                tx = cx - 14
-                ty = feetY - 1
-                ta = kin.tilt * 180 / Math.PI * 0.45
-                front = false
-            } else {
-                var u1 = Rig.smooth(0.88, 1.0, sp)
-                tx = mix(cx - 14, bx, u1) + Math.sin(Math.PI * u1) * 26
-                ty = mix(s.groundY - 2, by, u1) - Math.sin(Math.PI * u1) * 20
-                ta = mix(0, ba, u1)
-                front = false
-            }
-        } else if (practicing) {
-            // 3D front-and-back orbital flying sword encircling Chunyang!
-            docked = false
-            if (motion) state.orbitAngle += dt * (2.65 + sim.heat * 1.15)
-            var th = state.orbitAngle
-            var orx = 148, ory = 44
-            var ocy = feetY - 124
-            tx = cx + Math.cos(th) * orx
-            ty = ocy + Math.sin(th) * ory
-            // Tangent vector of ellipse so the silver blade tip always leads the flight path!
-            var tvx = -Math.sin(th) * orx
-            var tvy = Math.cos(th) * ory
-            ta = Math.atan2(tvy, tvx) * 180 / Math.PI
-            var depthWave = Math.sin(th)
-            front = depthWave > 0
-            tScale = 0.88 + depthWave * 0.14
-            // Spawn crisp frost-cyan trail sparkles along the orbiting blade tip
-            if (motion && time - state.trailAt >= 0.085) {
-                state.trailAt = time
-                var radT = ta * Math.PI / 180
-                var tipX = tx + Math.cos(radT) * (pw * 0.44 * tScale)
-                var tipY = ty + Math.sin(radT) * (pw * 0.44 * tScale)
-                state.spawn({
-                    kind: Math.random() < 0.35 ? 'star' : 'mote',
-                    x: tipX,
-                    y: tipY,
-                    vx: -Math.cos(radT) * 24 + (Math.random() - 0.5) * 10,
-                    vy: -Math.sin(radT) * 24 - 8,
-                    size: 2.2 + Math.random() * 1.1,
-                    born: time,
-                    life: 0.42,
-                    color: front ? '#eefaff' : '#76c6e6',
-                    accent: '#ffffff'
-                })
-            }
-        } else if (action === 'rest') {
-            docked = false
-            tx = cx - 4; ty = 354 + (motion ? Math.sin(time * 1.6) * 4 : 0); ta = 0; front = true
-        } else if (action === 'finish') {
-            docked = false
-            directSnap = true
-            var fp = clamp(sim.actionTime / 0.9, 0, 1)
-            var fbx = backPose ? backPose.x : cx + 22
-            var fby = backPose ? backPose.y : 230
-            var fba = backPose ? backPose.angleDeg : 134
-            var arc = Math.sin(Math.PI * fp)
-            tx = fbx - arc * 56
-            ty = fby - arc * 36
-            ta = fba - (1 - Rig.smooth(0, 1, fp)) * 360
-            front = false
-        }
-
-        if (docked) {
-            // Smoothly return to back if recently flying, then stay tightly locked to torso!
-            var dist = Math.hypot(tx - state.propX, ty - state.propY)
-            if (motion && dist > 6) {
-                var rk = approach(13, dt)
-                state.propX += (tx - state.propX) * rk
-                state.propY += (ty - state.propY) * rk
-                state.propAngle = angleApproach(state.propAngle, ta, rk)
-                state.propScale += (1 - state.propScale) * rk
-            } else {
-                state.propX = tx; state.propY = ty; state.propAngle = ta; state.propScale = 1
-            }
-            state.propFront = false
-        } else if (motion && !directSnap) {
-            var k = approach(practicing ? 14 : 11, dt)
-            state.propX += (tx - state.propX) * k
-            state.propY += (ty - state.propY) * k
-            state.propAngle = angleApproach(state.propAngle, ta, k)
-            state.propScale += (tScale - state.propScale) * k
-            state.propFront = front
-        } else {
-            state.propX = tx; state.propY = ty; state.propAngle = ta; state.propScale = tScale
-            state.propFront = front
-        }
-
-        if (motion && time >= state.nextGlint && action !== 'sleep') {
-            state.glintAt = time
-            state.nextGlint = time + 4.0 + Math.random() * 3.0
-        }
-        var gAge = time - state.glintAt
-        var glint = motion && gAge >= 0 && gAge < 0.45 ? Math.sin(Math.PI * gAge / 0.45) : 0
-
-        var hitRect
-        if (docked && backPose) {
-            hitRect = backPose.hitRect
-        } else {
-            var rad = state.propAngle * Math.PI / 180
-            var cosA = Math.abs(Math.cos(rad)), sinA = Math.abs(Math.sin(rad))
-            var bw = pw * state.propScale * cosA + ph * state.propScale * sinA + 28
-            var bh = pw * state.propScale * sinA + ph * state.propScale * cosA + 28
-            hitRect = { x: state.propX - bw * 0.5, y: state.propY - bh * 0.5, w: bw, h: bh }
-        }
-        prop = {
-            visible: true,
-            part: kit.propPart,
-            x: state.propX,
-            y: state.propY,
-            width: pw,
-            height: ph,
-            angleDeg: state.propAngle,
-            scaleX: state.propScale,
-            scaleY: state.propScale,
-            front: state.propFront,
-            glint: glint,
-            accent: kit.accentLight,
-            docked: docked,
-            hitRect: hitRect
-        }
+        var backPoses = backMountedProps(pose, art, 0)
+        if (kit.id === 'qixiu-chaidie')
+            props = stepQixiuProps(state, sim, dt, pose, kin, motion, cx, feetY, crownTop, practicing, backPoses)
+        else
+            props = stepChunyangProp(state, sim, dt, pose, kin, motion, cx, feetY, practicing, backPoses)
     }
 
-    // Step transient pixel particles + synthesize dizzy orbiting stars
     var activeParticles = []
     for (var i = 0; i < state.particles.length; ++i) {
         var pt = state.particles[i]
@@ -6488,7 +6721,8 @@ function step(state, sim, dt, pose, kin, motion) {
     return {
         shadow: shadow,
         aura: aura,
-        prop: prop,
+        prop: props.length ? props[0] : null,
+        props: props,
         particles: renderParticles,
         bubble: bubble,
         walkDir: kin.walkDir,
@@ -6497,7 +6731,7 @@ function step(state, sim, dt, pose, kin, motion) {
     }
 }
 
-return { durations, shapes, backMountedProp, State, bodyKinematics, step }
+return { durations, shapes, backMountedProp, backMountedProps, State, bodyKinematics, step }
 })()
 const Ambient = (() => {
 
@@ -7143,6 +7377,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         blink = Math.max(blink, Rig.smooth(0.04, 0.34, blinkPhase) * (1 - Rig.smooth(0.5, 0.92, blinkPhase)))
     }
     var blush = this.expression.step(this.time, dt, Math.max(pet, this.gestures.pamper * 1.4), this.privacy, motion)
+    var qixiuDancing = normalMode && !this.privacy && art.normalKit && art.normalKit.id === 'qixiu-chaidie'
+        && (this.action === 'practice' || (this.action === 'signature' && kin.dancePhase >= 0.16 && kin.dancePhase < 0.86))
     var workingEyes = resting || waiting || dizzy ? 0 : typing && this.expression.tier === 2 ? .86 : 1
     var eyeTarget = (1 - this.sleep) * (1 - pet * .97) * (1 - yawn * .68) * workingEyes
     this.eyeRest = motion ? this.eyeRest + (eyeTarget - this.eyeRest) * approach(14, dt) : eyeTarget
@@ -7165,12 +7401,12 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             ribbon: [motion ? ribbon : 0, motion ? this.energy * 1.8 + Math.abs(swing) * 3 : 0, this.time * 6, bodyTilt],
             tassel: [motion ? -ribbon * .9 - tilt * .22 : 0, motion ? this.energy * .6 : 0, this.time * 7 - .7, bodyTilt] },
         hands: {}, yawn: motion ? yawn : 0, eyeOpen: eyeOpen, lidPath: Face.aperture(art, eyeOpen),
-        pixelEyes: art.pixelEyes ? Face.pixelEyePose(art, eyeOpen, blink, pet, this.sleep,
+        pixelEyes: art.pixelEyes ? Face.pixelEyePose(art, eyeOpen, blink, Math.max(pet, qixiuDancing ? .72 : 0), this.sleep,
             resting || waiting || dizzy, yawn, gaze, gazeVertical, motion, this.privacy,
             { pop: blinkRebound + this.glancePop * .07 - this.keyPulse * .04 + sigPop }) : null,
         privacy: this.privacy,
         sleepTime: this.action === 'sleep' ? this.actionTime : 0,
-        mouseX: mx, mouseY: my, blush: Math.max(blush, this.gestures.pamper * .85)
+        mouseX: mx, mouseY: my, blush: Math.max(blush, this.gestures.pamper * .85, qixiuDancing ? .55 : 0)
     }
     pose.plate = Rig.bodyPlate(pose)
     // Let the body lean slightly while the brush-holding character reaches the desk.
@@ -7253,6 +7489,12 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
                 target.x += (shoulder.x + sign * 62 - target.x) * ride
                 target.y += (shoulder.y - 8 + Math.sin(this.time * 7 + sign) * 6 - target.y) * ride
                 engaged = ride > 0.1
+            } else if (art.normalKit && art.normalKit.id === 'qixiu-chaidie') {
+                // Qixiu '名动四方 · 云裳蝶舞': joyful uplifted wings as twin swords cross & bloom overhead!
+                var qEnv = Rig.smooth(0.12, 0.24, kin.dancePhase) * (1 - Rig.smooth(0.76, 0.92, kin.dancePhase))
+                target.x += (shoulder.x + sign * 52 - target.x) * qEnv
+                target.y += (shoulder.y - 16 + Math.sin(this.time * 13 + (left ? 0 : Math.PI)) * 12 - target.y) * qEnv
+                engaged = qEnv > 0.08
             } else {
                 var sg = this.gestures.signature
                 target.x += (shoulder.x + sign * 58 - target.x) * sg
@@ -7265,6 +7507,12 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
                 var hoverBreath = Math.sin(this.time * 2.5)
                 target.x = shoulder.x + sign * (46 + hoverBreath * 4)
                 target.y = shoulder.y + 8 - hoverBreath * 8 - this.keyPulse * 5
+                engaged = true
+            } else if (art.normalKit && art.normalKit.id === 'qixiu-chaidie') {
+                // Qixiu '云裳蝶舞': cute lower cheer-flutter wings cleanly separated below her hovering butterfly swords!
+                var qBeat = this.actionTime * 3.6
+                target.x = shoulder.x + sign * (34 + Math.sin(qBeat + (left ? 0 : Math.PI)) * 5)
+                target.y = shoulder.y + 8 + Math.sin(qBeat * 2 + (left ? 0 : Math.PI)) * 10 - this.keyPulse * 4
                 engaged = true
             } else {
                 target.x = shoulder.x + sign * 52
@@ -7391,7 +7639,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     pose.pressedKeys = normalMode ? [] : this.pressedKeys
     pose.bubbles = (normalMode || this.privacy) ? [] : motion ? this.bubbles.step(dt, this.time) : Feedback.held(this.downKeys)
     pose.normal = normalMode ? Normal.step(this.normal, this, dt, pose, kin, motion) : null
-    pose.backProp = !normalMode ? Normal.backMountedProp(pose, art, 0) : null
+    pose.backProps = !normalMode ? Normal.backMountedProps(pose, art, 0) : []
+    pose.backProp = pose.backProps.length ? pose.backProps[0] : null
     return pose
 }
 
@@ -7589,7 +7838,12 @@ function createRenderer(svg, Art, colors) {
     const shadowOuter = get('normal-shadow-outer'), shadowInner = get('normal-shadow-inner')
     const normalAura = get('normal-aura'), auraOuter = get('aura-outer'), auraInner = get('aura-inner')
     const auraPips = list('aura-pip'), auraInnerPips = list('aura-inner-pip')
-    const normalProp = get('normal-prop'), propGlint = get('prop-glint')
+    const normalProps = list('normal-prop-slot').map(wrap => ({
+        wrap,
+        node: wrap.querySelector('[data-normal-prop]'),
+        glint: wrap.querySelector('[data-prop-glint]'),
+        lastFront: null
+    }))
     const normalEffects = get('normal-effects')
     const nParticles = list('n-particle').map(node => ({
         node,
@@ -7601,21 +7855,27 @@ function createRenderer(svg, Art, colors) {
     const normalBubble = get('normal-bubble'), nbBg = get('nb-bg'), nbText = get('nb-text')
     let lastViewMode = ''
     const show = (node, visible) => node.setAttribute('display', visible ? 'inline' : 'none')
-    function drawProp(p) {
-        if (!normalProp) return
-        show(normalProp, !!(p && p.visible))
-        if (!p || !p.visible) return
-        const targetSibling = p.front ? normalEffects : back
-        if (normalProp.nextElementSibling !== targetSibling) svg.insertBefore(normalProp, targetSibling)
-        const sx = p.scaleX !== undefined ? p.scaleX : 1
-        const sy = p.scaleY !== undefined ? p.scaleY : 1
-        normalProp.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${p.angleDeg}) scale(${sx} ${sy})`)
-        if (propGlint) {
-            propGlint.setAttribute('opacity', p.glint > .04 ? p.glint * .92 : 0)
-            if (p.glint > .04) {
-                const gx = -p.width / 2 + p.width * (.48 + (1 - p.glint) * .34)
-                propGlint.setAttribute('transform', `translate(${gx} 0) scale(${3.2 + p.glint * 1.4})`)
-                propGlint.setAttribute('fill', p.accent)
+    function drawProps(propList) {
+        for (let i = 0; i < normalProps.length; ++i) {
+            const slot = normalProps[i], p = propList && propList[i]
+            const vis = !!(p && p.visible)
+            show(slot.wrap, vis)
+            if (!vis) continue
+            const isFront = !!p.front
+            if (slot.lastFront !== isFront) {
+                slot.lastFront = isFront
+                svg.insertBefore(slot.wrap, isFront ? normalEffects : back)
+            }
+            const sx = p.scaleX !== undefined ? p.scaleX : 1
+            const sy = p.scaleY !== undefined ? p.scaleY : 1
+            slot.node.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${p.angleDeg}) scale(${sx} ${sy})`)
+            if (slot.glint) {
+                slot.glint.setAttribute('opacity', p.glint > .04 ? p.glint * .92 : 0)
+                if (p.glint > .04) {
+                    const gx = -p.width / 2 + p.width * (.48 + (1 - p.glint) * .34)
+                    slot.glint.setAttribute('transform', `translate(${gx} 0) scale(${3.2 + p.glint * 1.4})`)
+                    slot.glint.setAttribute('fill', p.accent)
+                }
             }
         }
     }
@@ -7632,7 +7892,7 @@ function createRenderer(svg, Art, colors) {
             if (normalBackdrop) show(normalBackdrop, isNormal)
             if (normalEffects) show(normalEffects, isNormal)
         }
-        drawProp(isNormal ? pose.normal.prop : pose.backProp)
+        drawProps(isNormal ? pose.normal.props : pose.backProps)
         if (!isNormal) return
         const n = pose.normal
         if (shadowOuter && n.shadow) {
@@ -7903,9 +8163,12 @@ const wanderInput = root.querySelector('[data-wander]')
 const modeButtons = Array.from(root.querySelectorAll('[data-mode-btn]'))
 const actButtons = Array.from(root.querySelectorAll('[data-act]'))
 const keyboardHintHtml = hintEl.innerHTML
-const normalHintHtml = character.normalKit
-    ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击悬浮「仙灵」或双击肚子触发<strong>踏剑悬空</strong>，按住拖动拎起来左右摇晃再放下会<strong>转晕</strong>；可开启「自主漫步」或点击下方状态按钮。'
-    : '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），双击身体触发招牌动作，按住拖动拎起来左右摇晃再放下会<strong>转晕</strong>；可开启「自主漫步」或点击下方状态按钮。'
+const kitId = character.normalKit ? character.normalKit.id : ''
+const normalHintHtml = kitId === 'chunyang-xianling'
+    ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击背剑「仙灵」或双击肚子触发<strong>踏剑悬空</strong>，按住拖动拎起来左右摇晃再放下会<strong>转晕</strong>；可开启「自主漫步」或点击下方状态按钮。'
+    : kitId === 'qixiu-chaidie'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击背后交叉双剑「钗蝶语双」或双击肚子触发<strong>蝶光绽放</strong>，点击「云裳蝶舞」看正面轻舞与双剑化蝶飞舞；拖动左右摇晃放手会<strong>转晕</strong>。'
+        : '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），双击身体触发招牌动作，按住拖动拎起来左右摇晃再放下会<strong>转晕</strong>；可开启「自主漫步」或点击下方状态按钮。'
 
 function mount() {
     const sizeInput = root.querySelector('[data-size]')
@@ -7976,16 +8239,19 @@ function mount() {
         const prefix = !motionEnabled() ? '系统已减弱动画 · ' : ''
         if (displayMode === 'normal') {
             const a = simulation.action
+            const isCy = kitId === 'chunyang-xianling', isQx = kitId === 'qixiu-chaidie'
             const text = normalPrivacy ? '隐私保护中 · 双手遮眼'
                 : a === 'drag' ? '被拎起来啦（左右快晃再放手会转晕）'
-                : a === 'pamper' ? (character.normalKit ? '叽~ 道冠要歪啦！' : '摸摸头，好舒服叽~')
-                : a === 'signature' ? (character.normalKit ? '仙灵出鞘，踏剑悬空！' : '招牌动作演示中！')
+                : a === 'pamper' ? (isCy ? '叽~ 道冠要歪啦！' : isQx ? '叽~ 蝴蝶发簪要歪啦！' : '摸摸头，好舒服叽~')
+                : a === 'signature' ? (isCy ? '仙灵出鞘，踏剑悬空！' : isQx ? '云裳蝶舞，双剑头顶交错绽放蝶光！' : '招牌动作演示中！')
                 : a === 'dizzy' ? '转晕啦叽…'
-                : a === 'practice' ? (character.normalKit ? '引擎运行中 · 仙灵环身御剑护阵' : '引擎运行中 · 元气陪伴')
-                : a === 'rest' ? (character.normalKit ? '已暂停 · 仙灵横剑静气调息' : '已暂停 · 静心休息')
-                : a === 'sleep' ? (character.normalKit ? '打盹小憩 · 仙灵脚边陪睡' : '打盹小憩中')
+                : a === 'practice' ? (isCy ? '引擎运行中 · 仙灵环身御剑护阵' : isQx ? '引擎运行中 · 云裳蝶舞，钗蝶双飞伴舞' : '引擎运行中 · 元气陪伴')
+                : a === 'rest' ? (isCy ? '已暂停 · 仙灵横剑静气调息' : isQx ? '已暂停 · 背后交叉收剑歇息' : '已暂停 · 静心休息')
+                : a === 'sleep' ? (isCy ? '打盹小憩 · 仙灵脚边陪睡' : isQx ? '打盹小憩 · 双剑交叉脚边陪睡' : '打盹小憩中')
                 : (a === 'walk-left' || a === 'walk-right') ? '桌面小跳漫步中…'
-                : (character.normalKit ? '正常模式陪伴中 · 仙灵负于身后，点背后剑柄/双击可踏剑，拖动拎起可晃晕' : '正常模式陪伴中 · 点脑袋摸头 / 双击秀动作 / 拖动拎起')
+                : (isCy ? '正常模式陪伴中 · 仙灵负于身后，点背后剑柄/双击可踏剑，拖动拎起可晃晕'
+                    : isQx ? '正常模式陪伴中 · 钗蝶语双对称交叉负于身后，点背剑/双击看蝶光绽放，点「云裳蝶舞」看双剑化蝶飞舞'
+                    : '正常模式陪伴中 · 点脑袋摸头 / 双击秀动作 / 拖动拎起')
             status.textContent = prefix + text
             return
         }
@@ -8129,8 +8395,13 @@ function mount() {
             && local.y >= g.y && local.y <= g.y + g.height + 2)
     }
     function hitProp(point) {
-        const hit = pose.normal && pose.normal.prop && pose.normal.prop.hitRect
-        return !!(hit && point.x >= hit.x && point.x <= hit.x + hit.w && point.y >= hit.y && point.y <= hit.y + hit.h)
+        const list = pose.normal && pose.normal.props ? pose.normal.props : []
+        for (const p of list) {
+            const hit = p && p.hitRect
+            if (hit && point.x >= hit.x && point.x <= hit.x + hit.w && point.y >= hit.y && point.y <= hit.y + hit.h)
+                return true
+        }
+        return false
     }
     function triggerNormalPet() {
         const now = performance.now()
@@ -8288,12 +8559,12 @@ function mount() {
                     updateStatus(); schedule(); return
                 }
                 if (name !== 'pointerup') return
+                if (ds.onHead) { triggerNormalPet(); return }
                 if (ds.onProp) {
                     if (persistentNormalAction === 'sleep') { persistentNormalAction = 'idle'; syncNormalButtons() }
                     simulation.select('signature', ++serial)
                     updateStatus(); schedule(); return
                 }
-                if (ds.onHead) { triggerNormalPet(); return }
                 const now = performance.now()
                 if (now - lastBodyTapAt <= 360) {
                     lastBodyTapAt = 0

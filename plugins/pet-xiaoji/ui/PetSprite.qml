@@ -34,18 +34,21 @@ Item {
     property bool outputInput: true
     readonly property PetKeyboard keyboardPaint: keyboardLoader.status === Loader.Ready ? keyboardLoader.item as PetKeyboard : null
     readonly property PetNormalProp normalPropPaint: normalPropLoader.status === Loader.Ready ? normalPropLoader.item as PetNormalProp : null
+    readonly property PetNormalProp normalPropPaint1: normalPropLoader1.status === Loader.Ready ? normalPropLoader1.item as PetNormalProp : null
     readonly property ChunyangSword bladePaint: sword.status === Loader.Ready ? sword.item as ChunyangSword : null
     readonly property ChunyangScabbard sheathPaint: sheath.status === Loader.Ready ? sheath.item as ChunyangScabbard : null
     readonly property PetPaint brushPaint: brush.status === Loader.Ready ? brush.item as PetPaint : null
     readonly property bool failed: back.failed || front.failed
         || (keyboardLoader.active && (keyboardLoader.status === Loader.Error || (root.keyboardPaint !== null && root.keyboardPaint.failed)))
         || (normalPropLoader.active && (normalPropLoader.status === Loader.Error || (root.normalPropPaint !== null && root.normalPropPaint.failed)))
+        || (normalPropLoader1.active && (normalPropLoader1.status === Loader.Error || (root.normalPropPaint1 !== null && root.normalPropPaint1.failed)))
         || sword.status === Loader.Error || sheath.status === Loader.Error
         || (root.bladePaint !== null && root.bladePaint.failed) || (root.sheathPaint !== null && root.sheathPaint.failed)
         || brush.status === Loader.Error || (root.brushPaint !== null && root.brushPaint.failed)
     readonly property bool ready: back.ready && front.ready
         && (!keyboardLoader.active || (root.keyboardPaint !== null && root.keyboardPaint.ready))
         && (!normalPropLoader.active || (root.normalPropPaint !== null && root.normalPropPaint.ready))
+        && (!normalPropLoader1.active || (root.normalPropPaint1 !== null && root.normalPropPaint1.ready))
         && (!brush.active || (root.brushPaint !== null && root.brushPaint.ready))
         && (!root.pose.sword
         || (root.bladePaint !== null && root.sheathPaint !== null && root.bladePaint.ready && root.sheathPaint.ready))
@@ -162,8 +165,15 @@ Item {
             id: normalPropLoader
             anchors.fill: parent
             active: !!(root.pose.art.normalKit && root.pose.art.normalKit.propPart)
-            z: root.pose.normal && root.pose.normal.prop && root.pose.normal.prop.front ? 2 : -1
-            sourceComponent: Component { PetNormalProp { pose: root.pose } }
+            z: root.pose.normal && root.pose.normal.props && root.pose.normal.props[0] && root.pose.normal.props[0].front ? 2 : -1
+            sourceComponent: Component { PetNormalProp { pose: root.pose; propIndex: 0 } }
+        }
+        Loader {
+            id: normalPropLoader1
+            anchors.fill: parent
+            active: !!(root.pose.art.normalKit && root.pose.art.normalKit.propPart && (root.pose.art.normalKit.propCount || 1) > 1)
+            z: root.pose.normal && root.pose.normal.props && root.pose.normal.props[1] && root.pose.normal.props[1].front ? 2 : -1
+            sourceComponent: Component { PetNormalProp { pose: root.pose; propIndex: 1 } }
         }
         Loader {
             id: sheath

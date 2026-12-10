@@ -101,6 +101,28 @@ Item {
         onAnimationFinished: (name, serial) => petSession.finish(name, serial)
         onActivityDetected: petSession.activity()
     }
+    Repeater {
+        model: 2
+        delegate: Item {
+            id: propArea
+            required property int index
+            readonly property var list: root.normalMode && petScene.pose.normal && petScene.pose.normal.props
+                ? petScene.pose.normal.props : []
+            readonly property var hit: propArea.index < propArea.list.length && propArea.list[propArea.index]
+                ? propArea.list[propArea.index].hitRect : null
+            visible: !!propArea.hit
+            x: propArea.hit ? petScene.sceneX + propArea.hit.x * petScene.sceneScale : 0
+            y: propArea.hit ? petScene.sceneY + propArea.hit.y * petScene.sceneScale : 0
+            width: propArea.hit ? propArea.hit.w * petScene.sceneScale : 0
+            height: propArea.hit ? propArea.hit.h * petScene.sceneScale : 0
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("点击背剑触发招牌动作")
+            TapHandler {
+                acceptedButtons: Qt.LeftButton
+                onTapped: if (petSession.running) root.pluginApi.request("interact", { action: "signature" })
+            }
+        }
+    }
     Item {
         id: headArea
         readonly property var bounds: petScene.pose.art.headBounds
@@ -150,22 +172,6 @@ Item {
         TapHandler {
             acceptedButtons: Qt.LeftButton
             onDoubleTapped: if (petSession.running) root.pluginApi.request("interact", { action: "signature" })
-        }
-    }
-    Item {
-        id: propArea
-        readonly property var hit: root.normalMode && petScene.pose.normal && petScene.pose.normal.prop
-            ? petScene.pose.normal.prop.hitRect : null
-        visible: !!propArea.hit
-        x: propArea.hit ? petScene.sceneX + propArea.hit.x * petScene.sceneScale : 0
-        y: propArea.hit ? petScene.sceneY + propArea.hit.y * petScene.sceneScale : 0
-        width: propArea.hit ? propArea.hit.w * petScene.sceneScale : 0
-        height: propArea.hit ? propArea.hit.h * petScene.sceneScale : 0
-        Accessible.role: Accessible.Button
-        Accessible.name: qsTr("点击飞剑触发招牌御剑动作")
-        TapHandler {
-            acceptedButtons: Qt.LeftButton
-            onTapped: if (petSession.running) root.pluginApi.request("interact", { action: "signature" })
         }
     }
     TapHandler {

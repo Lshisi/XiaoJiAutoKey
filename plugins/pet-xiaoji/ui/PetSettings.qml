@@ -34,7 +34,7 @@ ColumnLayout {
     QuietLabel {
         Layout.fillWidth: true
         text: root.normalMode
-            ? qsTr("隐藏键鼠露出全身小叽，支持点击／连摸互动、双击或点飞剑触发招牌动作，以及拎起晃动彩蛋（纯阳已接入 130 级大橙武「仙灵」御剑）。")
+            ? qsTr("隐藏键鼠露出全身小叽，支持点击／连摸互动、双击或点佩剑触发招牌动作，以及拎起晃动彩蛋（已接入纯阳「仙灵」御剑、七秀「钗蝶语双」剑舞）。")
             : qsTr("桌宠配 108 键桌面键盘与鼠标，随真实输入亮灯敲键。")
         color: Theme.muted
         wrapMode: Text.WordWrap

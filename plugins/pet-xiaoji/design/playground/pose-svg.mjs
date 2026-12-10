@@ -6,24 +6,27 @@ export function handGroup(name, hand, paint, source, pixelArt, skin, chubbyArm) 
     if (chubbyArm && hand.art && hand.art.chubby) {
         const c = chubbyArm.colors, a = hand.art, p = a.palm, b = a.blob
         const disp = a.hasArm ? 'inline' : 'none'
-        const inkId = `px-bi-${name}`, baseId = `px-bb-${name}`, pipId = `px-bp-${name}`
+        const edgeId = `px-be-${name}`, baseId = `px-bb-${name}`, pipId = `px-bp-${name}`
         const [lox, loy] = a.lightOffset
-        const uses = (ref, fill, ox, oy, layer) => a.joints.map(([x, y], i) =>
-            `<use data-blob="${layer}" data-joint="${i}" xlink:href="#${ref}" fill="${fill}" transform="translate(${x + ox} ${y + oy})"/>`).join('')
-        const arm = `<defs><path id="${inkId}" d="${b.ink}"/><path id="${baseId}" d="${b.base}"/><path id="${pipId}" d="${b.pip}"/></defs>`
-            + `<g data-chubby="armGroup" display="${disp}">`
-            + uses(inkId, c.ink, 0, 0, 'ink')
-            + uses(baseId, c.armBase, 0, 0, 'base')
-            + uses(pipId, c.armLight, lox, loy, 'light')
-            + uses(pipId, c.armShade, -lox, -loy, 'shade')
+        const palmXf = `translate(${a.palmX} ${a.palmY}) scale(${a.palmSx} ${a.palmSy})`
+        const edgeUses = a.edges.map(([x, y], i) =>
+            `<use data-edge="${i}" xlink:href="#${edgeId}" fill="${c.ink}" transform="translate(${x} ${y})"/>`).join('')
+        const uses = (ref, fill, ox, oy, layer, skipRoot) => a.joints.map(([x, y], i) =>
+            (skipRoot && i === 0) ? '' : `<use data-blob="${layer}" data-joint="${i}" xlink:href="#${ref}" fill="${fill}" transform="translate(${x + ox} ${y + oy})"/>`).join('')
+        const defs = `<defs><path id="${edgeId}" d="${b.edge}"/><path id="${baseId}" d="${b.base}"/><path id="${pipId}" d="${b.pip}"/></defs>`
+        const armInk = `<g data-chubby="edgeGroup" display="${disp}">${edgeUses}</g>`
+        const palmInk = `<g data-chubby="palmInkGroup" transform="${palmXf}"><path fill="${c.ink}" d="${p.ink}"/></g>`
+        const armFill = `<g data-chubby="armGroup" display="${disp}">`
+            + uses(baseId, c.armBase, 0, 0, 'base', false)
+            + uses(pipId, c.armLight, lox, loy, 'light', true)
+            + uses(pipId, c.armShade, -lox, -loy, 'shade', true)
             + `</g>`
-        const palm = `<g data-chubby="palmGroup" transform="translate(${a.palmX} ${a.palmY}) scale(${a.palmSx} ${a.palmSy})">`
-            + `<path fill="${c.ink}" d="${p.ink}"/>`
+        const palmFill = `<g data-chubby="palmGroup" transform="${palmXf}">`
             + `<path fill="${c.palmBase}" d="${p.base}"/>`
             + `<path fill="${c.palmLight}" d="${p.light}"/>`
             + `<path fill="${c.palmShade}" d="${p.shade}"/>`
             + `</g>`
-        return `<g data-hand="${name}" transform="${handTransform(hand)}">${arm}${palm}</g>`
+        return `<g data-hand="${name}" transform="${handTransform(hand)}">${defs}${armInk}${palmInk}${armFill}${palmFill}</g>`
     }
     if (source) {
         return `<g data-hand="${name}" transform="${handTransform(hand)}"><g transform="matrix(${skin.matrix.join(' ')})">${source}</g></g>`

@@ -15,6 +15,7 @@ var rig = {
         leftHand: [11.5, 51.5, -1, 64],
         rightHand: [67, 58, 78.5, 70.8]
     },
+    privacyShoulders: [[9.5, 57], [76, 70.5]],
     reach: 26,
     mouseReach: 32,
     chubbyArm: {
@@ -27,11 +28,11 @@ var rig = {
         armCurve: 1.6,
         colors: {
             ink: '#3a1b00',
-            armLight: '#fde09a',
-            armBase: '#fcd37b',
+            armLight: '#fde4a6',
+            armBase: '#fcd782',
             armShade: '#f5be5e',
             palmLight: '#feebc0',
-            palmBase: '#fde09e',
+            palmBase: '#fcd782',
             palmShade: '#f5be60'
         }
     },

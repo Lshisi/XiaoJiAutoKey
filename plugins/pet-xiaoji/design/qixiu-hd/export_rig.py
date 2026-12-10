@@ -1,81 +1,68 @@
-"""Pack the selected transparent paintings and register their own landmarks."""
-import base64
-import json
+#!/usr/bin/env python3
+"""Export native 1:1 pixel-art HD sprites for 七秀 (95x98) from 8x source grids."""
+
+from collections import deque
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
-PLUGIN = HERE.parent.parent
-OUT = PLUGIN / 'skins/qixiu/hd'
-DENSITY = 3
+OUT_DIR = HERE.parent.parent / "skins" / "qixiu" / "hd"
+
+GRID_STEP = 8
+EXPECTED_SIZE = (95, 98)
 
 
-def painting(name):
-    image = Image.open(HERE / ('qixiu-' + name + '.png')).convert('RGBA')
-    # Generated canvases contain near-transparent specks outside the painted silhouette.
-    # Use the visible alpha for the crop; retain the painting and its antialiased edge.
-    bounds = image.getchannel('A').point(lambda a: 255 if a > 8 else 0).getbbox()
-    return image, bounds
+def keep_connected_foreground(arr: np.ndarray, min_size: int = 8) -> np.ndarray:
+    """Drop tiny stray specs outside connected foreground components."""
+    h, w = arr.shape[:2]
+    fg = arr[:, :, 3] >= 128
+    out = np.zeros_like(arr)
+    visited = np.zeros((h, w), dtype=bool)
+    for y in range(h):
+        for x in range(w):
+            if not fg[y, x] or visited[y, x]:
+                continue
+            q = deque([(y, x)])
+            visited[y, x] = True
+            comp = []
+            while q:
+                cy, cx = q.popleft()
+                comp.append((cy, cx))
+                for dy in (-1, 0, 1):
+                    for dx in (-1, 0, 1):
+                        ny, nx = cy + dy, cx + dx
+                        if 0 <= ny < h and 0 <= nx < w and fg[ny, nx] and not visited[ny, nx]:
+                            visited[ny, nx] = True
+                            q.append((ny, nx))
+            if len(comp) >= min_size:
+                for cy, cx in comp:
+                    out[cy, cx] = arr[cy, cx]
+                    out[cy, cx, 3] = 255
+    return out
 
 
-def export():
-    OUT.mkdir(parents=True, exist_ok=True)
-    body, bounds = painting('body')
-    left, top = [(n // DENSITY - 1) * DENSITY for n in bounds[:2]]
-    right, bottom = [((n + DENSITY - 1) // DENSITY + 1) * DENSITY for n in bounds[2:]]
-    body = body.crop((left, top, right, bottom))
-    body.save(OUT / 'body.png', optimize=True)
-    rects = {'body': [left / DENSITY, top / DENSITY, body.width / DENSITY, body.height / DENSITY]}
-
-    collar, bounds = painting('collar')
-    collar = collar.crop(bounds)
-    collar.save(OUT / 'collar.png', optimize=True)
-    collar_width = 234
-    rects['collar'] = [45, 135, collar_width, collar.height / collar.width * collar_width]
-
-    tails = Image.open(HERE / 'qixiu-tassel.png').convert('RGBA')
-    tails.save(OUT / 'tassel.png', optimize=True)
-    rects['tassel'] = [56.6, 194.5, 111.1, 119.9]
-
-    # Retain the original two arches, overlap, folds and tail as one static painting.
-    # This boundary separates the silk from the bird; no colours or hidden cloth are synthesized.
-    # Between the arches, cross transparent space outside the original head's outline.
-    boundary = [(815, 179), (815, 185), (754, 250), (738, 306), (748, 333),
-                (800, 340), (800, 390), (777, 410), (779, 480), (797, 495), (808, 510),
-                (815, 525), (825, 540), (832, 555), (839, 570), (844, 585),
-                (850, 601), (853, 638), (849, 689), (851, 738), (851, 814),
-                (1024, 814), (1024, 179)]
-    outline = 'M' + 'L'.join(f'{x} {y}' for x, y in boundary) + 'Z'
-    # Original collar-side root (777,477) maps to this body's right collar end (279,158).
-    rects['ribbon'] = [263, 179 / DENSITY - 1, 295 / DENSITY, 635 / DENSITY]
-    image = base64.b64encode((HERE / 'qixiu-front.png').read_bytes()).decode('ascii')
-    viewport = ' '.join(str(n) for n in rects['ribbon'])
-    (OUT / 'ribbon.svg').write_text(
-        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
-        f'viewBox="{viewport}"><defs><clipPath id="qixiu-original-silk" clipPathUnits="userSpaceOnUse">'
-        f'<path d="{outline}"/></clipPath></defs>'
-        f'<g transform="matrix({1 / DENSITY} 0 0 {1 / DENSITY} 20 -1)" clip-path="url(#qixiu-original-silk)">'
-        f'<image width="1024" height="1024" xlink:href="data:image/png;base64,{image}"/>'
-        '</g></svg>\n', encoding='utf-8')
-
-    rig = dict(
-        id='qixiu', anatomy=[28, 44, 270, 279],
-        profile=[163, 44, 323],
-        headBounds=dict(left=48, top=1, width=220, bottom=177),
-        crownBounds=[131, 1, 66, 57],
-        axes=dict(collar=[163, 178], ribbon=[253, 159], tassel=[115, 189],
-                  leftHand=[62, 165, 50, 270], rightHand=[265, 165, 278, 270]),
-        eyeCenters=[[115.5, 122.5], [210.5, 122.5]],
-        mouth=[162.7, 156], cheeks=[[91, 140], [235, 140]],
-        reach=137,
-        handPaint=dict(ink='#502a22', top='#ffe2e5', middle='#ffc9d1', underside='#e899a8'),
-        vectorParts=['ribbon'], ribbonBehindBody=False, ribbonStatic=True,
-        rects=rects)
-    (PLUGIN / 'ui/QixiuData.js').write_text(
-        '.pragma library\n// Generated by design/qixiu-hd/export_rig.py.\nvar rig = '
-        + json.dumps(rig, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+def export_grid(src_name: str, dst_name: str) -> None:
+    src_path = HERE / src_name
+    img = np.array(Image.open(src_path).convert("RGBA"))
+    offset = GRID_STEP // 2
+    sprite = img[offset::GRID_STEP, offset::GRID_STEP]
+    if (sprite.shape[1], sprite.shape[0]) != EXPECTED_SIZE:
+        raise ValueError(
+            f"{src_name} downsampled to {(sprite.shape[1], sprite.shape[0])}, expected {EXPECTED_SIZE}"
+        )
+    clean = keep_connected_foreground(sprite)
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    dst_path = OUT_DIR / dst_name
+    Image.fromarray(clean).save(dst_path, optimize=True)
+    print(f"Exported {dst_path.relative_to(HERE.parent.parent)} ({clean.shape[1]}x{clean.shape[0]})")
 
 
-if __name__ == '__main__':
-    export()
+def main() -> None:
+    export_grid("body-grid.png", "body.png")
+    export_grid("collar-grid.png", "collar.png")
+
+
+if __name__ == "__main__":
+    main()

@@ -4,6 +4,11 @@ function createRenderer(svg, Art, colors) {
     const actors = list('actor'), ribbons = list('cloth'), mouth = get('yawn')
     const hands = list('hand').map(node => ({ node, gradient: node.querySelector('linearGradient'),
         path: node.querySelector('[data-paint]'),
+        edgeGroup: node.querySelector('[data-chubby="edgeGroup"]'),
+        edges: Array.from(node.querySelectorAll('[data-edge]')).map(el => ({
+            el, index: Number(el.dataset.edge)
+        })),
+        palmInkGroup: node.querySelector('[data-chubby="palmInkGroup"]'),
         armGroup: node.querySelector('[data-chubby="armGroup"]'),
         blobs: Array.from(node.querySelectorAll('[data-blob]')).map(el => ({
             el, layer: el.dataset.blob, joint: Number(el.dataset.joint)
@@ -99,9 +104,15 @@ function createRenderer(svg, Art, colors) {
             item.previous = hand.art
             if (item.palmGroup && hand.art && hand.art.chubby) {
                 const a = hand.art
+                const palmXf = `translate(${a.palmX} ${a.palmY}) scale(${a.palmSx} ${a.palmSy})`
                 show(item.armGroup, !!a.hasArm)
+                if (item.edgeGroup) show(item.edgeGroup, !!a.hasArm)
                 if (a.hasArm) {
                     const [lox, loy] = a.lightOffset
+                    for (const e of item.edges) {
+                        const [ex, ey] = a.edges[e.index]
+                        e.el.setAttribute('transform', `translate(${ex} ${ey})`)
+                    }
                     for (const b of item.blobs) {
                         const [jx, jy] = a.joints[b.joint]
                         const ox = b.layer === 'light' ? lox : b.layer === 'shade' ? -lox : 0
@@ -109,7 +120,8 @@ function createRenderer(svg, Art, colors) {
                         b.el.setAttribute('transform', `translate(${jx + ox} ${jy + oy})`)
                     }
                 }
-                item.palmGroup.setAttribute('transform', `translate(${a.palmX} ${a.palmY}) scale(${a.palmSx} ${a.palmSy})`)
+                if (item.palmInkGroup) item.palmInkGroup.setAttribute('transform', palmXf)
+                item.palmGroup.setAttribute('transform', palmXf)
             } else if (item.path && hand.art) {
                 item.gradient.setAttribute('y2', hand.art.shadeSpan)
                 item.path.setAttribute('d', hand.art.shape)

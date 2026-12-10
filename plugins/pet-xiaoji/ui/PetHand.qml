@@ -56,23 +56,38 @@ Item {
             readonly property var colors: root.art.chubbyArm.colors
             readonly property var blobSprite: root.hand.art.blob
             readonly property var palmSprite: root.hand.art.palm
-            Item {
-                visible: chubbyRig.geom.hasArm
-                Repeater {
-                    model: chubbyRig.geom.joints.length
-                    Shape {
-                        required property int index
-                        x: chubbyRig.geom.joints[index][0]
-                        y: chubbyRig.geom.joints[index][1]
-                        width: 1; height: 1
-                        preferredRendererType: Shape.CurveRenderer
-                        ShapePath {
-                            strokeWidth: -1
-                            fillColor: chubbyRig.colors.ink
-                            PathSvg { path: chubbyRig.blobSprite.ink }
-                        }
+            // Pass 1: Unified silhouette ink (open-root arm side edges + palm outline)
+            Repeater {
+                model: chubbyRig.geom.edges.length
+                Shape {
+                    required property int index
+                    visible: chubbyRig.geom.hasArm
+                    x: chubbyRig.geom.edges[index][0]
+                    y: chubbyRig.geom.edges[index][1]
+                    width: 1; height: 1
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        strokeWidth: -1
+                        fillColor: chubbyRig.colors.ink
+                        PathSvg { path: chubbyRig.blobSprite.edge }
                     }
                 }
+            }
+            Shape {
+                x: chubbyRig.geom.palmX
+                y: chubbyRig.geom.palmY
+                width: 1; height: 1
+                transform: Scale { xScale: chubbyRig.geom.palmSx; yScale: chubbyRig.geom.palmSy }
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeWidth: -1
+                    fillColor: chubbyRig.colors.ink
+                    PathSvg { path: chubbyRig.palmSprite.ink }
+                }
+            }
+            // Pass 2: Arm interior fill & shading (bridges shoulder root and fuses wrist cleanly)
+            Item {
+                visible: chubbyRig.geom.hasArm
                 Repeater {
                     model: chubbyRig.geom.joints.length
                     Shape {
@@ -92,6 +107,7 @@ Item {
                     model: chubbyRig.geom.joints.length
                     Shape {
                         required property int index
+                        visible: index > 0
                         x: chubbyRig.geom.joints[index][0] + chubbyRig.geom.lightOffset[0]
                         y: chubbyRig.geom.joints[index][1] + chubbyRig.geom.lightOffset[1]
                         width: 1; height: 1
@@ -107,6 +123,7 @@ Item {
                     model: chubbyRig.geom.joints.length
                     Shape {
                         required property int index
+                        visible: index > 0
                         x: chubbyRig.geom.joints[index][0] - chubbyRig.geom.lightOffset[0]
                         y: chubbyRig.geom.joints[index][1] - chubbyRig.geom.lightOffset[1]
                         width: 1; height: 1
@@ -119,17 +136,13 @@ Item {
                     }
                 }
             }
+            // Pass 3: Palm interior fill & pixel highlights/shadows
             Shape {
                 x: chubbyRig.geom.palmX
                 y: chubbyRig.geom.palmY
                 width: 1; height: 1
                 transform: Scale { xScale: chubbyRig.geom.palmSx; yScale: chubbyRig.geom.palmSy }
                 preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    strokeWidth: -1
-                    fillColor: chubbyRig.colors.ink
-                    PathSvg { path: chubbyRig.palmSprite.ink }
-                }
                 ShapePath {
                     strokeWidth: -1
                     fillColor: chubbyRig.colors.palmBase

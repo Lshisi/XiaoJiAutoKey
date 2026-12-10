@@ -49,8 +49,8 @@ const stage = read(path.join(here, 'stage.html')).replaceAll('{{width}}', Size.d
 const pages = [
     ['chunyang', '纯阳', 'index.html', ['#3b7b8c','#306472','#ffffff'], '演示飞剑 · 仙灵',
         '静看一会儿，纯阳会眨眼、张望或抖羽。交替敲 <kbd>F</kbd> 和 <kbd>↑</kbd> 看双翼，按住这两键再敲 <kbd>回车</kbd> 看飞剑。浏览器缩放设为 100% 可对照桌宠大小。'],
-    ['qixiu', '七秀', 'qixiu.html', ['#af6a95','#8f567a','#ffffff'], '演示双翼敲键与舞步',
-        '点击画面中的键帽，或交替按 <kbd>F</kbd> 和 <kbd>↑</kbd> 看两只翼落键。移动鼠标后按 <kbd>F</kbd>，左翼搭鼠标，右翼接键。右侧双绸缎从围巾侧边延出，保留原画造型。点击头顶可以摸头。'],
+    ['qixiu', '七秀', 'qixiu.html', ['#af6a95','#8f567a','#ffffff'], '演示双手敲键与鼠标',
+        '点一下画面，按 <kbd>↑</kbd> 看画面左手，按 <kbd>F</kbd> 看右手。移一下鼠标再敲 <kbd>F</kbd>，可以同时看见左手搭鼠标、右手敲键；右侧双绸缎从衣领后延出。点击头顶可以摸头。'],
     ['wanhua', '万花 · 像素版', 'wanhua.html', ['#86649c','#654778','#ffffff'], '演示放笔、敲键与展翼',
         '按 <kbd>F</kbd> 看右翼敲键、左翼夹笔。按 <kbd>↑</kbd> 或操作鼠标，左翼先把笔搁到桌边再接手，腾出后拿回。'],
     ['shaolin', '少林', 'shaolin.html', ['#796d0b','#655909','#ffffff'], '演示双手敲键与鼠标',

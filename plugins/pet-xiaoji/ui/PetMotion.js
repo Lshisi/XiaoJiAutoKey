@@ -51,6 +51,7 @@ function Simulation(art) {
     this.lastCursor = null
     this.cursorVelocity = 0
     this.privacy = false
+    this.privacyBlend = 0
     this.energy = 0
     this.heat = 0
     this.travel = new Spring(0, 2.01, .71)
@@ -591,12 +592,21 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         if (art.rects[cloth]) pose.cloth[cloth] = Rig.clothMatrix(pose, cloth)
     }
     pose.cheeks = blush > .08 ? art.cheeks.map(function(p) { return Rig.point(pose, p[0], p[1]) }) : []
+    this.privacyBlend = motion
+        ? this.privacyBlend + ((this.privacy ? 1 : 0) - this.privacyBlend) * approach(16, dt)
+        : (this.privacy ? 1 : 0)
     for (var i = 0; i < hands.length; ++i) {
         var left = i === 0, hand = hands[i], axis = hand.axis, sign = hand.side
         var painted = art.handParts[hand.part]
         var reach = left ? 1 : rightReach
         var wave = (compactHands ? !left : left) ? this.gestures.waving : 0
-        var shoulder = Rig.scene(pose, axis[0], axis[1]), rest = Rig.scene(pose, axis[2], axis[3])
+        var anchorX = axis[0], anchorY = axis[1]
+        if (chubbyHands && art.privacyShoulders && this.privacyBlend > .001) {
+            var ps = art.privacyShoulders[i]
+            anchorX += (ps[0] - anchorX) * this.privacyBlend
+            anchorY += (ps[1] - anchorY) * this.privacyBlend
+        }
+        var shoulder = Rig.scene(pose, anchorX, anchorY), rest = Rig.scene(pose, axis[2], axis[3])
         if (compactHands) {
             var ready = left ? (leftWorking ? leftReach : 0) : rightReach
             rest.y += (Board.rearY(rest.x, this.keyboardBounce * 1.1) - 2 - rest.y) * ready
@@ -609,6 +619,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             var eyeCenter = art.eyeCenters[i]
             target = Rig.scene(pose, eyeCenter[0], eyeCenter[1])
             if (chubbyHands && motion) target.y += sign * Math.sin(this.time * 8) * 2
+            if (chubbyHands) maxReach = Math.max(maxReach || 0, 46 * art.unit)
             engaged = true
         } else if (motion && pet > .01) {
             if (compactHands || painted) {
@@ -679,8 +690,9 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             var gesture = motion ? Math.max(pet, stretch, typing ? 0 : wave, this.gestures.ruffle, lift) : 0
             tuck = left ? 1 - placed : 1 - Math.max(rightReach, this.privacy ? 1 : Rig.smooth(.01, .65, gesture))
         }
+        var handFront = chubbyHands ? (this.privacyBlend > .25) : (!!painted && !left && atDesk && !!keyPoint)
         hand.solve(pose, shoulder, target, liftHand, pressure, engaged, dt, motion, tuck, left ? dock : null,
-            !!painted && !left && atDesk && !!keyPoint, maxReach)
+            handFront, maxReach)
     }
     if (compactHands) {
         pose.brushParked = this.brushProgress >= brushDockAt

@@ -30,19 +30,25 @@ var defaultPalmPattern = [
     '....####....'
 ]
 
-// 9x9 rigid pixel-art arm cross-section blob: 2px dark outline (#) + 5x5 warm fill (B).
-// Chained along the shoulder->wrist Bezier without rotating or per-frame re-rasterization,
-// giving authentic stair-stepped pixel edges at every angle with zero pixel crawling.
-var defaultArmBlobPattern = [
-    '..#####..',
-    '.#######.',
-    '##BBBBB##',
-    '##BBBBB##',
-    '##BBBBB##',
-    '##BBBBB##',
-    '##BBBBB##',
-    '.#######.',
-    '..#####..'
+// 5x5 rounded rigid pixel-art arm base fill (B) and independent per-side
+// 5x5 rounded ink edge stamp (#). Omitting edge stamps at the fixed shoulder
+// root (i = 0) leaves the root open without a dark cap; rendering all arm/palm
+// ink before all fill fuses the wrist cleanly into the palm; and collar.png
+// itself provides pixel-exact collar/scarf/cape occlusion with zero flicker.
+var defaultArmBasePattern = [
+    '.BBB.',
+    'BBBBB',
+    'BBBBB',
+    'BBBBB',
+    '.BBB.'
+]
+
+var defaultEdgeInkPattern = [
+    '.###.',
+    '#####',
+    '#####',
+    '#####',
+    '.###.'
 ]
 
 var armJointCount = 10
@@ -149,7 +155,7 @@ Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, engaged,
             y: root.y,
             angle: pose.plate.angle * 180 / Math.PI,
             side: this.side,
-            // Keep shoulder roots tucked behind collar/beads/front cape; eyes sit behind hands-back.
+            // Behind collar/beads/cape during normal use; lifts over them during privacy eye-cover.
             front: !!front,
             art: this.drawing
         }
@@ -295,24 +301,24 @@ function bakePixelParts(style) {
         light: tracePixelMask(mLight, w, h, ox, oy, pStep),
         shade: tracePixelMask(mShade, w, h, ox, oy, pStep)
     }
-    // 2) Bake 9x9 static pixel arm blob + 2x2 flat highlight/shade pixel pips
-    var bp = style.armBlobPattern || defaultArmBlobPattern
-    var bh = bp.length, bw = bp[0].length
-    var bInk = new Uint8Array(bw * bh), bBase = new Uint8Array(bw * bh)
-    for (var by = 0; by < bh; ++by) {
-        var brow = bp[by]
-        for (var bx = 0; bx < bw; ++bx) {
-            var bch = brow[bx], bidx = by * bw + bx
-            if (bch === '.') continue
-            bInk[bidx] = 1
-            if (bch !== '#') bBase[bidx] = 1
+    // 2) Bake static rounded 5x5 arm base + independent 5x5 side-edge ink stamps + shading pips
+    function bakeMask(rows, charMatch) {
+        var mh = rows.length, mw = rows[0].length
+        var m = new Uint8Array(mw * mh)
+        for (var my = 0; my < mh; ++my) {
+            var r = rows[my]
+            for (var mx = 0; mx < mw; ++mx) {
+                if (r[mx] === charMatch) m[my * mw + mx] = 1
+            }
         }
+        return tracePixelMask(m, mw, mh, mw * .5, mh * .5, step)
     }
-    var pip = fmt(step * 1.2)
+    var pip = fmt(step * 1.15)
     var pipPath = 'M' + (-pip) + ' ' + (-pip) + 'H' + pip + 'V' + pip + 'H' + (-pip) + 'Z'
     var blob = {
-        ink: tracePixelMask(bInk, bw, bh, bw * .5, bh * .5, step),
-        base: tracePixelMask(bBase, bw, bh, bw * .5, bh * .5, step),
+        edge: bakeMask(style.edgeInkPattern || defaultEdgeInkPattern, '#'),
+        base: bakeMask(style.armBasePattern || defaultArmBasePattern, 'B'),
+        edgeOffset: step * 1.9,
         pip: pipPath,
         pipOffset: step * .92
     }
@@ -320,12 +326,12 @@ function bakePixelParts(style) {
     return style._parts
 }
 
-// Rigid-part pixel-art rig:
-// - The 12x12 round chibi palm is a baked static pixel sprite that translates and
-//   squashes smoothly on impact without rotating or per-frame re-rasterizing.
-// - The short chubby arm is a chain of 6 baked 9x9 static pixel blobs (outline +
-//   base + offset 2x2 light/shade pixel strips) sliding smoothly along the arm arc:
-//   100% stair-stepped pixel edges at every angle, zero vector slant lines, zero shimmer.
+// Rigid-part pixel-art rig with open shoulder root & seamless wrist fusion:
+// - Pass 1 renders side-edge ink stamps for joints i=1..N-1 (root i=0 stays open
+//   without a dark end-cap) plus palm.ink; Pass 2 renders arm base/shading; Pass 3
+//   renders palm base/shading, fusing wrist and palm seamlessly with zero cutoff line.
+// - No approximate runtime occlusion polygons or angle thresholds: collar.png itself
+//   provides pixel-exact occlusion behind collars/beads/capes, guaranteeing 0% flicker.
 function pixelRigArm(dx, dy, side, squash, style) {
     var parts = bakePixelParts(style)
     var palm = parts.palm, blob = parts.blob
@@ -344,13 +350,23 @@ function pixelRigArm(dx, dy, side, squash, style) {
     var loy = n(ny * lightSide * blob.pipOffset)
 
     var joints = new Array(armJointCount)
+    var edges = new Array((armJointCount - 1) * 2)
+    var eo = blob.edgeOffset
     for (var i = 0; i < armJointCount; ++i) {
         var t = i / (armJointCount - 1)
         var u = 1 - t
-        joints[i] = [
-            n(2 * u * t * midX + t * t * wx),
-            n(2 * u * t * midY + t * t * wy)
-        ]
+        var jx = n(2 * u * t * midX + t * t * wx)
+        var jy = n(2 * u * t * midY + t * t * wy)
+        joints[i] = [jx, jy]
+        if (i === 0) continue
+        var dtx = 2 * u * midX + 2 * t * (wx - midX)
+        var dty = 2 * u * midY + 2 * t * (wy - midY)
+        var tlen = Math.hypot(dtx, dty)
+        var lnx = tlen > 1e-4 ? -dty / tlen : nx
+        var lny = tlen > 1e-4 ? dtx / tlen : ny
+        var ei = (i - 1) * 2
+        edges[ei] = [n(jx + lnx * eo), n(jy + lny * eo)]
+        edges[ei + 1] = [n(jx - lnx * eo), n(jy - lny * eo)]
     }
 
     return {
@@ -358,6 +374,7 @@ function pixelRigArm(dx, dy, side, squash, style) {
         dx: dx, dy: dy, sq: squash,
         hasArm: hasArm,
         joints: joints,
+        edges: edges,
         lightOffset: [lox, loy],
         blob: blob,
         palm: palm,

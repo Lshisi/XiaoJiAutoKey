@@ -46,9 +46,12 @@ function register(art) {
             armCurve: (chubby.armCurve || 1.6) * unit,
             palmScale: chubby.palmScale || 1,
             palmPattern: chubby.palmPattern || null,
+            armBasePattern: chubby.armBasePattern || null,
+            edgeInkPattern: chubby.edgeInkPattern || null,
             colors: chubby.colors
         }
     }
+    if (art.privacyShoulders) result.privacyShoulders = art.privacyShoulders.map(point)
     result.profile = [tx+art.profile[0]*unit, ty+art.profile[1]*unit, ty+art.profile[2]*unit]
     result.crownBounds = rect(art.crownBounds)
     var head = art.headBounds, start = point([head.left, head.top])

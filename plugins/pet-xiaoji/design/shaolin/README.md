@@ -13,10 +13,9 @@
 
 ## 统一像素手部与防穿模结构
 
-- **静态烘焙像素圆球掌（`12×12`）**：[DeskReach.js](../../ui/DeskReach.js) 中的 `bakePixelParts()` 在初始化时按 `pixelStep` 一次性将 `12×12` 像素正圆点阵烘焙为无发丝缝正交轮廓（深棕外框、顶部浅奶黄高光、主体暖黄、底部暖金弧影）。运动时仅做平滑平移与落键压扁（`scale`），不旋转、不每帧重光栅化，像素稳定零闪烁。
-- **静态烘焙像素圆团链短臂（`9×9` × 10）**：`pixelRigArm()` 在初始化时一次性烘焙 `9×9` 静态像素圆团（2 格深棕外框＋5 格暖黄主体）和偏移高光／阴影像素块，运行时将 10 颗圆团沿肩点到腕点的微弧平滑平移，使手臂在任意角度都呈现横平竖直的纯正像素台阶边缘，既消除光滑矢量斜线，又杜绝像素闪烁。
-- **三层夹层顺序**：`body.png`（含笑眼与披肩暗棕里衬）→ 键盘／鼠标 → `hands-back`（双臂与圆球掌）→ `collar.png`（念珠与莲纹披肩前景面与金边）。待机、敲键、搭鼠标、摸头、密码框双手捂眼均保持 `front: false`，肩根藏在念珠与披肩前景后方，右手位于暗棕里衬前方，零穿模。
-- **Qt 与离线试玩完全共用**：[PetHand.qml](../../ui/PetHand.qml)（Qt Quick `Shape`）与 [pose-svg.mjs](../playground/pose-svg.mjs) / [render.js](../playground/render.js)（离线 HTML SVG）消费同一份 `joints` 与静态路径数据。
+- **静态烘焙像素圆球掌（`12×12`）与一体连通短臂（`5×5` 圆形主体＋独立侧边描边 × 10）**：[DeskReach.js](../../ui/DeskReach.js) 中的 `bakePixelParts()` 按 `pixelStep` 一次性烘焙 `12×12` 像素正圆掌、`5×5` 圆形主体与左右独立侧边描边块；渲染先统一画 `i = 1..9` 侧边外框与手掌外框，再统一盖上小臂主体／明暗与手掌主体／明暗，使**肩根（`i = 0`）留空无封闭黑帽、腕口完全连通无黑线**，念珠／披肩遮挡完全由前景 `collar.png` 逐像素自然裁切，运动中无任何边界跳变闪烁。
+- **三层夹层与挡眼层级**：`body.png`（含笑眼与披肩暗棕里衬）→ 键盘／鼠标 → `hands-back`（常态双臂）→ `collar.png`（念珠与莲纹披肩前景金边）→ `hands-front`（输入保护挡眼双臂）。待机、敲键、搭鼠标与摸头保持 `front: false` 藏肩根防穿模；进入密码框挡眼（`privacy`）时，双臂平滑过渡至 `privacyShoulders`（左肩体侧绒毛、右肩袈裟金边袖口）并切为 `front: true`，从念珠与袈裟上方抬起盖向双眼。
+- **Qt 与离线试玩完全共用**：[PetHand.qml](../../ui/PetHand.qml)（Qt Quick `Shape`）与 [pose-svg.mjs](../playground/pose-svg.mjs) / [render.js](../playground/render.js)（离线 HTML SVG）消费同一份 `joints`、`edges` 与静态路径数据。
 
 ## 导出命令与核对状态
 

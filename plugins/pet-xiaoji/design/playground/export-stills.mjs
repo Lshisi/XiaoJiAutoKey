@@ -25,12 +25,12 @@ function library(name) {
 }
 const Characters = library('PetCharacters'), Motion = library('PetMotion'), Anatomy = library('PetAnatomy')
 const Board = library('KeyboardLayout'), Artwork = library('KeyboardArtwork'), Rig = library('PetRig')
-const Desk = library('DeskReach'), Face = library('PetExpression'), Fx = library('SwordFx')
+const Desk = library('DeskReach'), Face = library('PetExpression'), Normal = library('PetNormal'), Fx = library('SwordFx')
 const character = Characters.byId[id], art = { ...character.art, scene: Anatomy.scene }
 const palette = Artwork.palette(accentTop, accentSide, '#ffffff')
 const sources = paintSources(plugin, art, Face)
 function save(name, pose) {
-    const svg = sceneMarkup(art, Board, Artwork, Rig, Desk, Face, sources, pose, Fx, 10, palette)
+    const svg = sceneMarkup(art, Board, Artwork, Rig, Desk, Face, Normal, sources, pose, Fx, 10, palette)
         .replace('class="pet-scene"', 'class="pet-scene" width="1080" height="976"')
     fs.writeFileSync(path.join(output, `${id}-${name}.svg`), svg)
 }

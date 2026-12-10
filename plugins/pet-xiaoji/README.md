@@ -8,7 +8,7 @@
 
 万花已按少林像素标杆完成重建，采用 `80×98` 原生像素 `body.png` 与 `collar.png`、`chubbyArm` 浅紫像素圆团链短臂与 `12×12` 像素圆掌，保留默认 `• •` 像素圆眼（`paintedEyes: true`）与纯键鼠双臂交互（`attack: null`）。左臂自紫领带后伸出，右臂自花瓣披肩内探出；试玩页可点键帽，或用「演示双手敲键与鼠标」查看。[万花试玩](design/playground/wanhua.html) · [万花拆层与挂点](design/wanhua-hd/README.md)
 
-纯阳已按少林像素标杆完成重建，采用 `88×98` 原生像素 `body.png` 与 `collar.png`、`chubbyArm` 冰蓝像素圆团链短臂与 `12×12` 像素圆掌，保留默认 `— —` 淡定闭眼（`paintedEyes: true`）与背剑白穗，并按用户要求移除「仙灵飞剑」改为纯键鼠双臂交互（`attack: null`）。在 Mac 或 Windows 打开[纯阳键盘试玩](design/playground/index.html)，点画面后交替敲 **F** 和 **↑** 看双手落键，移动鼠标再敲 **F** 看键鼠分工。插件 ID 为 `xiaoji.pet.xiaoji`。[纯阳拆层与挂点](design/chunyang-hd/README.md)
+纯阳已按少林像素标杆完成重建，采用 `88×98` 原生像素 `body.png`（已移除旧版画死背剑）与 `collar.png`、`chubbyArm` 冰蓝像素短臂与 `pixelEyes` 淡定闭眼／摸头笑弧，并统一背负参考剑网3 130 级大橙武重绘的 `94×16` 原生像素「仙灵」飞剑；键盘模式保持纯键鼠双臂交互（`attack: null`）且仙灵斜背于身后，**正常模式率先接入一阶段＋二阶段完整样板**：包含全身站姿地影、桌面漫步开关、连摸与晃晕彩蛋，以及一剑离背／归背演出（待机漫步负剑于背、引擎运行 3D 前后环身御剑＋微浮空聚气、点背剑／双击踏剑悬空、暂停横剑调息、打盹脚边陪睡）。在 Mac 或 Windows 打开[纯阳桌宠试玩](design/playground/index.html)即可在顶部一键切换正常模式与键盘模式试玩。插件 ID 为 `xiaoji.pet.xiaoji`。[纯阳拆层与挂点](design/chunyang-hd/README.md)
 
 ## 当前已接入的能力
 
@@ -48,9 +48,8 @@
 | `finish`、`pet`、`drag`、`land` | 停止后轻低头收势；点击后歪头与轻压缩；拖起／摆动；放下回弹 |
 | `sleep`、`wake`、`yawn` | 空闲 95 秒后哈欠，120 秒后低伏睡眠与 Z 标记；输入或点击唤醒，连续输入不立刻取消醒来动作 |
 | `look`、`listen`、`ruffle`、`stretch`、`waving`、`blink` | 空闲时原地轮换张望、侧耳、抖羽、伸展、挥翼和眨眼，输入打断空闲动作。`hop` 保留为设计稿中的显式动作 |
-| 飞剑输入反馈 | 真实键位分工触发出鞘、挥剑、剑气飞行、键帽命中和归鞘 |
-| 旧 `practice`、`sword`、`ready` | 旧练功状态不再接入新版运行链路，当前飞剑不复用旧动画 |
-| 旧行走／转身、业务预留 `failed`／`review`、`sleep-enter` | 未实现当前触发与动画，不计入现有能力 |
+| `practice`、`signature`、`pamper`、`dizzy`、`walk-left`／`walk-right` | 正常模式已接入：`practice` 联动引擎运行（纯阳展开像素太极阵并御使仙灵飞剑，其余门派展示元气律动）；`signature` 点飞剑或双击身体触发（纯阳踏剑悬空，其余门派招牌欢跳）；`pamper` 连摸头部 3 次触发爱心星光与气泡彩蛋；`dizzy` 拎起左右快晃后落地触发头顶转星；`walk-left`/`walk-right` 受「桌面漫步」开关控制，按跳步节拍水平巡逻并自动避让与碰边折返 |
+| 业务预留 `failed`／`review`、`sleep-enter` | 未实现当前触发与动画，不计入现有能力 |
 
 纯阳敲击、状态衔接和各档尺寸下的实际观感由宿主播放确认。
 
@@ -82,6 +81,8 @@ Windows UI Automation `IsPassword` 与原生 Edit 的 `ES_PASSWORD` 用于探测
 - 七秀 `skins/qixiu/hd/body.png` 与 `collar.png` 为 `design/qixiu-hd/export_rig.py` 从 `95×98`（8× 网格 `760×784`）导出的原生像素图，双绸缎置于身体层，由前景蝴蝶结领圈遮住肩根；`pixelEyes` 分眼静态烘焙左圆右弯（`• ◠`）像素表情，支持连续挤扁眨眼、高光视差、空闲微张望、悬停／按键视线跟随、摸头双笑弧与睡眠闭眼，`chubbyArm` 渲染像素短臂与固定圆掌，正式桌宠与试玩页共用。
 - `third_party/kurocat/`：原版 MIT 许可和具体移植范围。
 
-此前版本的静态核对记录不代表本轮通过编译或运行验证。本轮已完成全部 17 个新增门派的 FluxToken 原位去手重绘与统一 `98px` 原生像素下采样，导出全部 21 门派 `body.png` 与 `collar.png` 二值透明图层（34 份新增 PNG 均校验高度为 `98px` 且仅含 `0/255` alpha）、明教 `pixelEyes` 异瞳 `C`/`irisColor` 扩展、全 21 门派带顶部 `<select>` 切换栏的离线试玩页生成（`export.mjs`）、全 21 门派 `character.art`／`Simulation`（`idle`/`typing`/`outer`/`privacy`/`blink`/`sleep` 无 NaN）与 `pixelEyePose` 静态核对，以及 17 个新门派独立 `collar.png` 与多姿态 SVG→PNG 目视复核；未执行 QML lint，未编译、打包或启动宿主及预览服务。静态图不能代替着色器编译、Windows 驱动联动、真实 DPI 和连续播放确认。
+- `ui/PetNormal.js`、`PetNormalBackdrop.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`：正常模式统一骨架与门派 `normalKit` 插槽，负责地影、像素太极阵、悬浮道具（纯阳 `xianling.png`）、粒子、短气泡及跳步漫步节拍，正式 QML 与浏览器试玩共用。
+
+此前版本的静态核对记录不代表本轮通过编译或运行验证。本轮已完成纯阳 130 级大橙武「仙灵」`94×16` 原生像素飞剑接入（单连通、二值透明）与旧版画死背剑清理（全模式统一一剑负背／离背）、全 21 门派正常模式通用骨架（`PetNormal.js`／`PetMotion.js`／`PetController.qml`／`PetSprite.qml`／`Pet.qml`／`PetSettings.qml`／`PetOverview.qml`／`PetWindowSettings.qml`／`Background.qml`）、桌面漫步开关与交互彩蛋（连摸、踏剑悬空、拎起晃晕、打盹陪睡、3D 环身御剑＋微浮空聚气）、以及全部 21 份离线试玩页同步导出（`export.mjs`）；静态核对覆盖全 21 门派双模式仿真无 `NaN`/异常、21 份 HTML DOM 冒烟与非 base64 `NaN` 核对、10 份 QML 文件静态检查以及纯阳实机坐标目视复核。未执行 QML lint，未编写或运行测试，未编译、打包或启动宿主及预览服务。
 
 `1.0.0` 本地包中的鼠标 `L`、`R` 标记使用 8 像素，键盘输入保护提示使用 12 像素。这三处 `font.pixelSize` 均为整数，已逐项核对包内 QML 与源码。未编写或运行测试，未编译或启动宿主及预览服务。

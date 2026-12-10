@@ -14,8 +14,21 @@ QtObject {
     readonly property var ambient: new Ambient.Sequence(Date.now())
     property string lastMode: "idle"
     property bool yawned: false
+    property double lastPetAt: 0
+    property int petCombo: 0
+    property double nextWanderAt: Date.now() + 14000
+    property int lastWalkDir: 1
     readonly property bool linked: root.pluginApi.settings.linkRunning !== false
     readonly property string characterId: root.pluginApi.settings.character || "chunyang"
+    readonly property string displayMode: root.pluginApi.settings.displayMode === "normal" ? "normal" : "keyboard"
+    readonly property bool normalMode: root.displayMode === "normal"
+    readonly property bool wanderEnabled: root.pluginApi.settings.wanderEnabled !== false
+    readonly property bool clickThrough: {
+        const windows = root.pluginApi.runtime.windows || []
+        for (let i = 0; i < windows.length; ++i)
+            if (windows[i].id === "pet") return windows[i].clickThrough === true
+        return false
+    }
     readonly property string engineMode: {
         const state = root.pluginApi.state
         if (!state.repeatRunning && !state.macroRunning) return "idle"
@@ -34,8 +47,12 @@ QtObject {
     }
     readonly property string action: root.dragging ? "drag" : root.gesture.length ? root.gesture
         : root.workMode === "waiting" ? "waiting" : root.workMode === "rest" ? "rest"
-        : root.workMode !== "idle" ? "typing" : root.sleeping ? "sleep" : "idle"
+        : root.workMode !== "idle" ? (root.normalMode ? "practice" : "typing") : root.sleeping ? "sleep" : "idle"
     readonly property string statusText: root.dragging ? qsTr("被拎起来啦")
+        : root.gesture === "pamper" ? (root.characterId === "chunyang" ? qsTr("叽~ 道冠要歪啦") : qsTr("摸摸头，好舒服叽"))
+        : root.gesture === "signature" ? (root.characterId === "chunyang" ? qsTr("仙灵出鞘，踏剑乘风") : qsTr("看我露一手"))
+        : root.gesture === "dizzy" ? qsTr("转晕啦叽…")
+        : (root.gesture === "walk-left" || root.gesture === "walk-right") ? qsTr("出来逛逛")
         : root.gesture === "pet" ? qsTr("摸摸头，开心叽")
         : root.gesture === "waving" ? qsTr("跟你打个招呼")
         : root.gesture === "dance" ? qsTr("踏两步，扬起粉带")
@@ -50,11 +67,17 @@ QtObject {
         : root.gesture === "yawn" ? qsTr("有点困了")
         : root.gesture === "wake" ? qsTr("醒来陪你啦")
         : root.workMode === "waiting" ? qsTr("等你切回游戏")
-        : root.workMode === "rest" ? qsTr("已暂停，陪你歇一会儿")
-        : root.workMode === "duet" ? (root.pluginApi.state.repeatPaused ? qsTr("连发部分暂停，循环继续") : qsTr("连发和循环一起进行中"))
-        : root.workMode === "repeat" ? (root.pluginApi.state.macroPaused ? qsTr("连发中，循环已暂停")
-            : root.pluginApi.state.repeatPaused ? qsTr("连发部分暂停，仍有长按项活动") : qsTr("连发中，陪你敲键盘"))
-        : root.workMode === "macro" ? (root.pluginApi.state.repeatPaused ? qsTr("循环中，连发已暂停") : qsTr("循环中，陪你敲键盘"))
+        : root.workMode === "rest" ? (root.normalMode && root.characterId === "chunyang" ? qsTr("已暂停，静气调息中") : qsTr("已暂停，陪你歇一会儿"))
+        : root.workMode === "duet" ? (root.normalMode
+            ? (root.characterId === "chunyang" ? qsTr("御剑护阵中 · 连发与循环") : qsTr("元气满满 · 连发与循环"))
+            : (root.pluginApi.state.repeatPaused ? qsTr("连发部分暂停，循环继续") : qsTr("连发和循环一起进行中")))
+        : root.workMode === "repeat" ? (root.normalMode
+            ? (root.characterId === "chunyang" ? qsTr("御剑护阵中 · 连发运行") : qsTr("元气满满 · 连发运行"))
+            : (root.pluginApi.state.macroPaused ? qsTr("连发中，循环已暂停")
+                : root.pluginApi.state.repeatPaused ? qsTr("连发部分暂停，仍有长按项活动") : qsTr("连发中，陪你敲键盘")))
+        : root.workMode === "macro" ? (root.normalMode
+            ? (root.characterId === "chunyang" ? qsTr("御剑护阵中 · 循环运行") : qsTr("元气满满 · 循环运行"))
+            : (root.pluginApi.state.repeatPaused ? qsTr("循环中，连发已暂停") : qsTr("循环中，陪你敲键盘")))
         : root.sleeping ? qsTr("小憩一会儿") : qsTr("陪你待着")
     readonly property bool resting: root.live && root.workMode === "idle"
         && !root.dragging && !root.sleeping
@@ -97,23 +120,53 @@ QtObject {
         root.resetIdle()
         root.sleeping = false
         if (wasSleeping) root.play("wake", false)
-        else if (Ambient.interruptible.indexOf(root.gesture) >= 0 || root.gesture === "yawn")
-            root.gesture = ""
+        else if (Ambient.interruptible.indexOf(root.gesture) >= 0 || root.gesture === "yawn") {
+            if (!root.normalMode || (root.gesture !== "walk-left" && root.gesture !== "walk-right"))
+                root.gesture = ""
+        }
     }
     function pet() {
-        if (!root.dragging) root.play(root.sleeping ? "wake" : "pet")
+        if (root.dragging) return
+        if (root.sleeping) { root.petCombo = 0; root.play("wake"); return }
+        const now = Date.now()
+        if (root.normalMode && now - root.lastPetAt <= 2200) root.petCombo += 1
+        else root.petCombo = 1
+        root.lastPetAt = now
+        if (root.normalMode && root.petCombo >= 3) {
+            root.petCombo = 0
+            root.play("pamper")
+        } else root.play("pet")
     }
-    function drag(active) {
+    function signature() {
+        if (!root.dragging && root.normalMode) {
+            root.petCombo = 0
+            root.play("signature")
+        }
+    }
+    function walk(dir, interaction = true) {
+        if (root.dragging || !root.normalMode) return
+        const chosen = (dir === -1 || dir === 1) ? dir : (Math.random() < 0.7 ? -root.lastWalkDir : root.lastWalkDir)
+        root.lastWalkDir = chosen
+        root.nextWanderAt = Date.now() + 18000 + Math.random() * 18000
+        root.play(chosen < 0 ? "walk-left" : "walk-right", interaction)
+    }
+    function flipWalk() {
+        if (root.gesture === "walk-left") { root.lastWalkDir = 1; root.play("walk-right", false) }
+        else if (root.gesture === "walk-right") { root.lastWalkDir = -1; root.play("walk-left", false) }
+    }
+    function drag(active, dizzy = false) {
         if (root.dragging === active) return
         root.dragging = active
         root.finishPending = false
+        root.petCombo = 0
         root.resetIdle()
         root.sleeping = false
         root.gesture = ""
         if (active) root.dragGuard.restart()
         else {
             root.dragGuard.stop()
-            root.play("land")
+            root.nextWanderAt = Date.now() + 14000 + Math.random() * 12000
+            root.play(dizzy && root.normalMode ? "dizzy" : "land")
         }
     }
     function idleTick() {
@@ -126,12 +179,28 @@ QtObject {
             root.yawned = true
             root.play("yawn", false)
         } else if (!root.yawned) {
-            const action = root.ambient.take(now, root.characterId)
+            if (root.normalMode && root.wanderEnabled && !root.clickThrough && now >= root.nextWanderAt) {
+                root.walk(0, false)
+                return
+            }
+            const action = root.ambient.take(now, root.characterId, root.displayMode)
             if (action) root.play(action, false)
         }
     }
     onActionChanged: Qt.callLater(root.changed)
-    onCharacterIdChanged: { root.gesture = ""; root.ambient.reset(Date.now()) }
+    onCharacterIdChanged: { root.gesture = ""; root.petCombo = 0; root.ambient.reset(Date.now()) }
+    onDisplayModeChanged: {
+        if (!root.initialized) return
+        root.gesture = ""
+        root.petCombo = 0
+        root.nextWanderAt = Date.now() + 12000 + Math.random() * 8000
+        root.ambient.reset(Date.now())
+        Qt.callLater(root.changed)
+    }
+    onWanderEnabledChanged: {
+        if (!root.wanderEnabled && (root.gesture === "walk-left" || root.gesture === "walk-right"))
+            root.gesture = ""
+    }
     onInteractionIdChanged: Qt.callLater(root.changed)
     onStatusTextChanged: Qt.callLater(root.changed)
     onEngineModeChanged: {
@@ -141,6 +210,7 @@ QtObject {
         root.sleeping = false
         root.resetIdle()
         root.finishPending = false
+        if (root.gesture === "walk-left" || root.gesture === "walk-right") root.gesture = ""
         if (root.engineMode === "idle") {
             if (root.windowVisible && !root.dragging) {
                 if (!root.gesture.length) root.play("finish")

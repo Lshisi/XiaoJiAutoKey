@@ -138,11 +138,27 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'chunyang-xianling',
+        propPart: 'xianling',
+        propSize: [94, 16],
+        backMount: [56, 47, 134],
+        accent: '#76c6e6',
+        accentLight: '#eefaff',
+        accentDeep: '#1f647d',
+        lines: {
+            pamper: ['叽~ 道冠要歪啦！', '再摸仙气要散啦~', '别撸啦，要御剑跑路啦！'],
+            signature: ['仙灵出鞘，御剑乘风！', '纯阳剑意，起~'],
+            dizzy: ['转晕啦叽…', '天旋地转啦…'],
+            practice: ['气贯长虹，仙灵护阵！']
+        }
+    },
     rects: {
         body: [0, 0, 88, 98],
-        collar: [0, 0, 88, 98]
+        collar: [0, 0, 88, 98],
+        xianling: [0, 0, 94, 16]
     },
-    sourceSizes: { body: [88, 98], collar: [88, 98] }
+    sourceSizes: { body: [88, 98], collar: [88, 98], xianling: [94, 16] }
 }
 
 // Legacy weapon exports retained for SwordSilk.js / PetSword.js module initialization while Chunyang uses attack: null.

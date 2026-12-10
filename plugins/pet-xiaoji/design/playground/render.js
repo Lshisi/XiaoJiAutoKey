@@ -37,7 +37,152 @@ function createRenderer(svg, Art, colors) {
     const mouseLeft = get('mouse-left'), mouseRight = get('mouse-right'), wheel = get('wheel')
     const bubbles = list('bubble')
     const cheeks = list('cheek')
+    const normalBackdrop = get('normal-backdrop')
+    const shadowOuter = get('normal-shadow-outer'), shadowInner = get('normal-shadow-inner')
+    const normalAura = get('normal-aura'), auraOuter = get('aura-outer'), auraInner = get('aura-inner')
+    const auraPips = list('aura-pip'), auraInnerPips = list('aura-inner-pip')
+    const normalProp = get('normal-prop'), propGlint = get('prop-glint')
+    const normalEffects = get('normal-effects')
+    const nParticles = list('n-particle').map(node => ({
+        node,
+        mote: node.querySelector('[data-np-mote]'),
+        main: node.querySelector('[data-np-main]'),
+        accent: node.querySelector('[data-np-accent]')
+    }))
+    const nZzz = list('n-zzz')
+    const normalBubble = get('normal-bubble'), nbBg = get('nb-bg'), nbText = get('nb-text')
+    let lastViewMode = ''
     const show = (node, visible) => node.setAttribute('display', visible ? 'inline' : 'none')
+    function drawProp(p) {
+        if (!normalProp) return
+        show(normalProp, !!(p && p.visible))
+        if (!p || !p.visible) return
+        const targetSibling = p.front ? normalEffects : back
+        if (normalProp.nextElementSibling !== targetSibling) svg.insertBefore(normalProp, targetSibling)
+        const sx = p.scaleX !== undefined ? p.scaleX : 1
+        const sy = p.scaleY !== undefined ? p.scaleY : 1
+        normalProp.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${p.angleDeg}) scale(${sx} ${sy})`)
+        if (propGlint) {
+            propGlint.setAttribute('opacity', p.glint > .04 ? p.glint * .92 : 0)
+            if (p.glint > .04) {
+                const gx = -p.width / 2 + p.width * (.48 + (1 - p.glint) * .34)
+                propGlint.setAttribute('transform', `translate(${gx} 0) scale(${3.2 + p.glint * 1.4})`)
+                propGlint.setAttribute('fill', p.accent)
+            }
+        }
+    }
+    function drawNormal(pose) {
+        const isNormal = pose.displayMode === 'normal' && !!pose.normal
+        const modeKey = isNormal ? 'normal' : 'keyboard'
+        if (lastViewMode !== modeKey) {
+            lastViewMode = modeKey
+            const box = isNormal ? Anatomy.normalScene : Anatomy.scene
+            svg.setAttribute('viewBox', `0 ${box.top} ${box.width} ${box.height}`)
+            show(board, !isNormal)
+            show(mouse, !isNormal)
+            show(badges, !isNormal)
+            if (normalBackdrop) show(normalBackdrop, isNormal)
+            if (normalEffects) show(normalEffects, isNormal)
+        }
+        drawProp(isNormal ? pose.normal.prop : pose.backProp)
+        if (!isNormal) return
+        const n = pose.normal
+        if (shadowOuter && n.shadow) {
+            shadowOuter.setAttribute('cx', n.shadow.x); shadowOuter.setAttribute('cy', n.shadow.y)
+            shadowOuter.setAttribute('rx', n.shadow.rx); shadowOuter.setAttribute('ry', n.shadow.ry)
+            shadowOuter.setAttribute('opacity', n.shadow.opacity * .62)
+            shadowInner.setAttribute('cx', n.shadow.x); shadowInner.setAttribute('cy', n.shadow.y)
+            shadowInner.setAttribute('rx', n.shadow.rx * .68); shadowInner.setAttribute('ry', n.shadow.ry * .65)
+            shadowInner.setAttribute('opacity', n.shadow.opacity * .55)
+        }
+        if (normalAura && n.aura) {
+            show(normalAura, n.aura.visible)
+            if (n.aura.visible) {
+                const a = n.aura
+                normalAura.setAttribute('transform', `translate(${a.x} ${a.y})`)
+                auraOuter.setAttribute('rx', a.rx); auraOuter.setAttribute('ry', a.ry)
+                auraOuter.setAttribute('fill', a.color); auraOuter.setAttribute('fill-opacity', a.opacity * .14)
+                auraOuter.setAttribute('stroke', a.color); auraOuter.setAttribute('stroke-opacity', a.opacity * .72)
+                auraInner.setAttribute('rx', a.rx * .74); auraInner.setAttribute('ry', a.ry * .72)
+                auraInner.setAttribute('fill', a.lightColor); auraInner.setAttribute('fill-opacity', a.opacity * .08)
+                auraInner.setAttribute('stroke', a.lightColor); auraInner.setAttribute('stroke-opacity', a.opacity * .62)
+                const rad = a.angle * Math.PI / 180
+                const total = a.taiji ? 8 : 4
+                for (let i = 0; i < auraPips.length; ++i) {
+                    const pip = auraPips[i]
+                    if (i >= total) { pip.setAttribute('opacity', 0); continue }
+                    const th = rad + i * Math.PI * 2 / total
+                    const sz = i % 2 === 0 ? 7 : 4.5
+                    pip.setAttribute('x', Math.cos(th) * a.rx * .90 - sz / 2)
+                    pip.setAttribute('y', Math.sin(th) * a.ry * .90 - sz / 2)
+                    pip.setAttribute('width', sz); pip.setAttribute('height', sz)
+                    pip.setAttribute('fill', i % 2 === 0 ? a.lightColor : a.color)
+                    pip.setAttribute('opacity', a.opacity * .90)
+                }
+                for (let i = 0; i < auraInnerPips.length; ++i) {
+                    const ip = auraInnerPips[i]
+                    if (!a.taiji) { ip.setAttribute('opacity', 0); continue }
+                    const th = -rad * 1.35 + i * Math.PI / 2
+                    ip.setAttribute('x', Math.cos(th) * a.rx * .52 - 2.5)
+                    ip.setAttribute('y', Math.sin(th) * a.ry * .52 - 2.5)
+                    ip.setAttribute('fill', a.lightColor)
+                    ip.setAttribute('opacity', a.opacity * .72)
+                }
+            }
+        }
+        const items = n.particles || []
+        for (let i = 0; i < nParticles.length; ++i) {
+            const slot = nParticles[i], pt = items[i]
+            if (!pt || pt.opacity <= .02) { show(slot.node, false); continue }
+            show(slot.node, true)
+            slot.node.setAttribute('transform', `translate(${pt.x} ${pt.y})`)
+            if (pt.kind === 'mote') {
+                const s = pt.size * 2.4
+                show(slot.mote, true); show(slot.main, false); show(slot.accent, false)
+                slot.mote.setAttribute('x', -s / 2); slot.mote.setAttribute('y', -s / 2)
+                slot.mote.setAttribute('width', s); slot.mote.setAttribute('height', s)
+                slot.mote.setAttribute('fill', pt.color); slot.mote.setAttribute('opacity', pt.opacity)
+            } else {
+                show(slot.mote, false); show(slot.main, true)
+                const path = pt.kind === 'heart' ? Normal.shapes.heart
+                    : pt.kind === 'dust' ? Normal.shapes.dust : Normal.shapes.star
+                slot.main.setAttribute('d', path)
+                slot.main.setAttribute('fill', pt.color); slot.main.setAttribute('opacity', pt.opacity)
+                slot.main.setAttribute('transform', `scale(${pt.size})`)
+                if (pt.kind === 'heart') {
+                    show(slot.accent, true)
+                    slot.accent.setAttribute('d', Normal.shapes.heartShine)
+                    slot.accent.setAttribute('fill', pt.accent); slot.accent.setAttribute('opacity', pt.opacity)
+                    slot.accent.setAttribute('transform', `scale(${pt.size})`)
+                } else show(slot.accent, false)
+            }
+        }
+        for (let i = 0; i < nZzz.length; ++i) {
+            const el = nZzz[i]
+            if (pose.sleepTime > 0) {
+                const delay = i * 280
+                const ph = (pose.sleepTime * 1000) % (1800 + delay) - delay
+                const op = ph > 0 ? .85 * Math.max(0, Math.min(1, ph / 350, (1800 - ph) / 750)) : 0
+                const drift = ph > 0 ? -12 * (1 - Math.cos(Math.PI * ph / 1800)) : 0
+                el.setAttribute('x', 330 + i * 16)
+                el.setAttribute('y', 112 - i * 14 + drift)
+                el.setAttribute('opacity', op)
+            } else el.setAttribute('opacity', 0)
+        }
+        if (normalBubble && n.bubble) {
+            const b = n.bubble
+            const vis = !!(b.text && b.opacity > .02)
+            show(normalBubble, vis)
+            if (vis) {
+                const w = Math.max(92, Math.min(340, b.text.length * 15 + 28))
+                const bx = Math.max(w / 2 + 12, Math.min(448 - w / 2, b.x))
+                normalBubble.setAttribute('transform', `translate(${bx} ${b.y})`)
+                normalBubble.setAttribute('opacity', b.opacity)
+                nbBg.setAttribute('x', -w / 2); nbBg.setAttribute('width', w)
+                if (nbText.textContent !== b.text) nbText.textContent = b.text
+            }
+        }
+    }
     function eyes(pose) {
         if (pixelEyes && pose.pixelEyes) {
             const list = pose.pixelEyes.eyes
@@ -152,7 +297,9 @@ function createRenderer(svg, Art, colors) {
         show(mouth, pose.yawn > .025)
         if (pose.yawn > .025) mouth.setAttribute('d', Face.yawnPath(pose.yawn))
         eyes(pose)
+        drawNormal(pose)
         if (pose.sword) blade(pose.sword)
+        if (pose.displayMode === 'normal') return
         floating(pose.bubbles)
         mouse.setAttribute('transform', `translate(${pose.mouseX} ${pose.mouseY}) rotate(${Board.mouse.rotation * 180 / Math.PI})`)
         board.setAttribute('transform', `translate(${Board.deck.centerX} ${Board.deck.centerY + pose.keyboardBounce}) rotate(${Board.deck.tilt})`)

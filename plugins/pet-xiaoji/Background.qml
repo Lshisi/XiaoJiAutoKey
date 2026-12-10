@@ -30,7 +30,10 @@ QtObject {
             }
             if (action === "activity") root.controller.activity()
             else if (action === "pet") root.controller.pet()
-            else if (action === "drag" && typeof payload.active === "boolean") root.controller.drag(payload.active)
+            else if (action === "signature") root.controller.signature()
+            else if (action === "walk") root.controller.walk(typeof payload.dir === "number" ? payload.dir : 0, payload.auto !== true)
+            else if (action === "flipWalk") root.controller.flipWalk()
+            else if (action === "drag" && typeof payload.active === "boolean") root.controller.drag(payload.active, payload.dizzy === true)
             else if (action === "finished" && typeof payload.name === "string"
                      && Number.isInteger(payload.interactionId)) root.controller.finish(payload.name, payload.interactionId)
             else if (action !== "snapshot") {

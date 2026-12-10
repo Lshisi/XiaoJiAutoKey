@@ -1,9 +1,12 @@
 .pragma library
 
 var scene = { width: 540, height: 488, top: -18, statusY: 445 }
+var normalScene = { width: 460, height: 470, top: -24, statusY: 432, groundY: 408, centerX: 248 }
 var origin = [95.75716157205238, 23.982744373530352]
 var scale = 1.0472120741778927
 var body = [60, 92, 243, 254]
+var normalOrigin = [normalScene.centerX - (body[0] + body[2] / 2) * scale,
+    normalScene.groundY - (body[1] + body[3]) * scale]
 var eyeSize = [30, 31]
 
 // Fit the whole portrait uniformly. Its face, shoulders and clothing retain their registered relationship.
@@ -16,6 +19,13 @@ function register(art) {
     var rect = function(r) { return point(r).concat([r[2]*unit, r[3]*unit]) }
     var result = Object.assign({}, art)
     result.origin = art.deskOffset ? [origin[0] + art.deskOffset[0], origin[1] + art.deskOffset[1]] : origin
+    result.normalOrigin = normalOrigin
+    result.normalKit = art.normalKit ? Object.assign({}, art.normalKit) : null
+    if (result.normalKit && result.normalKit.backMount) {
+        var bm = result.normalKit.backMount
+        var bp = point([bm[0], bm[1]])
+        result.normalKit.backMount = [bp[0], bp[1], bm[2]]
+    }
     result.scale = scale
     result.unit = unit
     result.bodyOrigin = point([0, 0])
@@ -76,8 +86,13 @@ function register(art) {
     result.mouth = point(art.mouth)
     result.cheeks = art.cheeks.map(point)
     result.rects = {}
+    var propPart = art.normalKit && art.normalKit.propPart ? art.normalKit.propPart : ''
     for (var part in art.rects) {
-        if (part !== 'eyesOpen' && part !== 'eyesClosed') result.rects[part] = rect(art.rects[part])
+        if (part === 'eyesOpen' || part === 'eyesClosed') continue
+        if (part === propPart) {
+            var pr = art.rects[part]
+            result.rects[part] = [0, 0, pr[2] * unit, pr[3] * unit]
+        } else result.rects[part] = rect(art.rects[part])
     }
     result.handParts = {}
     if (art.handParts) {

@@ -1,5 +1,5 @@
 .pragma library
-.import "PetAnatomy.js" as Art
+.import "PetAnatomy.js" as Anatomy
 
 var minWidth = 96
 var maxWidth = 216
@@ -14,4 +14,7 @@ function widthFor(size) {
     return Math.max(minWidth, Math.min(maxWidth, Math.round(units * pixelsPerUnit)))
 }
 
-function heightFor(width) { return Math.round(width * Art.scene.height / Art.scene.width) }
+function heightFor(width, displayMode) {
+    var box = displayMode === 'normal' ? Anatomy.normalScene : Anatomy.scene
+    return Math.round(width * box.height / box.width)
+}

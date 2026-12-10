@@ -8,14 +8,17 @@ RowLayout {
     id: root
     required property QtObject pluginApi
     required property int sceneWidth
+    readonly property string displayMode: root.pluginApi.settings.displayMode === "normal" ? "normal" : "keyboard"
+    readonly property bool normalMode: root.displayMode === "normal"
     spacing: Theme.cardGap
     PetSession { id: petSession; pluginApi: root.pluginApi; active: root.visible }
     PetSprite {
         id: character
         theme: root.pluginApi.theme
         characterId: root.pluginApi.settings.character || "chunyang"
+        displayMode: root.displayMode
         Layout.preferredWidth: root.sceneWidth
-        Layout.preferredHeight: Size.heightFor(root.sceneWidth)
+        Layout.preferredHeight: Size.heightFor(root.sceneWidth, root.displayMode)
         inputActivity: character.active ? root.pluginApi.inputActivity : ({})
         physicalInput: root.pluginApi.settings.observeTyping !== false
         outputInput: root.pluginApi.settings.linkRunning !== false
@@ -43,15 +46,27 @@ RowLayout {
             wrapMode: Text.WordWrap
             color: character.failed ? Theme.accent : Theme.muted
             text: character.failed ? qsTr("桌宠渲染失败，请检查插件和应用版本。")
-                : qsTr("%1用双翼敲键、侧身按鼠标。%2键盘跟随当前门派配色，可拖动摆放。")
-                    .arg(Characters.byId[character.characterId].name)
-                    .arg(Characters.byId[character.characterId].detail)
+                : root.normalMode
+                    ? (character.characterId === "chunyang"
+                        ? qsTr("纯阳小叽身伴 130 级大橙武「仙灵」飞剑。点脑袋摸头（连摸触发彩蛋）、点飞剑或双击身体踏剑悬空，拎起左右摇晃还会转晕。")
+                        : qsTr("%1站立陪伴在桌面。点脑袋摸头（连摸触发彩蛋）、双击身体秀动作，拎起左右摇晃还会转晕，也可开启桌面漫步。").arg(Characters.byId[character.characterId].name))
+                    : qsTr("%1用双翼敲键、侧身按鼠标。%2键盘跟随当前门派配色，可拖动摆放。")
+                        .arg(Characters.byId[character.characterId].name)
+                        .arg(Characters.byId[character.characterId].detail)
         }
-        ActionButton {
-            Layout.alignment: Qt.AlignLeft
-            text: petSession.running ? qsTr("关闭桌宠") : qsTr("开启桌宠")
-            enabled: root.pluginApi.runtime.status !== "starting" && root.pluginApi.runtime.status !== "stopping"
-            onClicked: root.pluginApi.setBackgroundRunning(!petSession.running)
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            ActionButton {
+                text: petSession.running ? qsTr("关闭桌宠") : qsTr("开启桌宠")
+                enabled: root.pluginApi.runtime.status !== "starting" && root.pluginApi.runtime.status !== "stopping"
+                onClicked: root.pluginApi.setBackgroundRunning(!petSession.running)
+            }
+            ActionButton {
+                visible: root.normalMode && petSession.running
+                text: character.characterId === "chunyang" ? qsTr("踏剑悬空") : qsTr("招牌动作")
+                onClicked: root.pluginApi.request("interact", { action: "signature" })
+            }
         }
     }
 }

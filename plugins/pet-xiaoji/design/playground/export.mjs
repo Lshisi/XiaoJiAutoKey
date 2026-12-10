@@ -16,7 +16,7 @@ function library(alias, name, exports) {
 
 const modules = [
     library('Art', 'ChunyangData', 'rig, scene, weapon, rects'),
-    library('Anatomy', 'PetAnatomy', 'register, scene, origin, scale, body, eyeSize'),
+    library('Anatomy', 'PetAnatomy', 'register, scene, normalScene, origin, normalOrigin, scale, body, eyeSize'),
     library('Qixiu', 'QixiuData', 'rig'),
     library('Wanhua', 'WanhuaData', 'rig'),
     library('Shaolin', 'ShaolinData', 'rig'),
@@ -49,11 +49,12 @@ const modules = [
     library('Feedback', 'KeyBubbles', 'Bubbles, limit, clickLimit, held'),
     library('Desk', 'DeskReach', 'mouseWindow, tapWindow, tapContact, repeatBeat, mouseShift, typingShift, bias, typingPoint, chubbyTypingPoint, paintedContact, stroke, Hand, paint, tracePixelMask'),
     library('Face', 'PetExpression', 'Expression, tintPath, hatchPath, yawnPath, aperture, eyeAperture, closedEyes, pixelEyePose'),
+    library('Normal', 'PetNormal', 'durations, shapes, backMountedProp, State, bodyKinematics, step'),
     library('Ambient', 'PetAmbient', 'Sequence, interruptible'),
     library('Motion', 'PetMotion', 'Simulation')
 ]
 const shared = modules.join('\n')
-const { Art, Characters, Size, Board, Artwork, Rig, Desk, Fx, Face, Feedback, Motion } = vm.runInNewContext(`${shared}\n;({Art, Characters, Size, Board, Artwork, Rig, Desk, Fx, Face, Feedback, Motion})`)
+const { Art, Characters, Size, Board, Artwork, Rig, Desk, Fx, Face, Normal, Feedback, Motion } = vm.runInNewContext(`${shared}\n;({Art, Characters, Size, Board, Artwork, Rig, Desk, Fx, Face, Normal, Feedback, Motion})`)
 const license = read(path.join(plugin, 'third_party/kurocat/LICENSE')).trim()
 const render = [
     read(path.join(here, 'pose-svg.mjs')).replace(/^export /gm, ''),
@@ -114,12 +115,16 @@ if (!selectedPages.length) throw new Error('Unknown pet character: ' + character
 function writePlayground(art, name, palette, demo, hint, file) {
     const colors = Artwork.palette(...palette)
     const paint = { ...art, scene: Art.scene }
-    const pose = new Motion.Simulation(art).step(0, 0, 0, false)
-    const scene = sceneMarkup(paint, Board, Artwork, Rig, Desk, Face, paintSources(plugin, art, Face), pose, Fx, Feedback.limit + Feedback.clickLimit, colors)
+    const defaultDisplayMode = art.normalKit ? 'normal' : 'keyboard'
+    const pose = new Motion.Simulation(art, 'keyboard').step(0, 0, 0, false)
+    const scene = sceneMarkup(paint, Board, Artwork, Rig, Desk, Face, Normal, paintSources(plugin, art, Face), pose, Fx, Feedback.limit + Feedback.clickLimit, colors)
+    const sigLabel = art.normalKit ? '踏剑悬空' : '招牌动作'
+    const pracLabel = art.normalKit ? '御剑护阵' : '元气运行'
     const markup = stage.replaceAll('chunyang-', art.id + '-').replaceAll('{{name}}', name)
+        .replace('{{signatureLabel}}', sigLabel).replace('{{practiceLabel}}', pracLabel)
         .replace('{{hint}}', hint).replace('{{demo}}', demo).replace('<!-- PET_SCENE -->', () => scene)
     const model = `Characters.byId.${art.id}.art`
-    const code = `/* ${license} */\n${shared}\nconst character = ${model}\nconst colors = Artwork.palette(...${JSON.stringify(palette)})\n${render}`
+    const code = `/* ${license} */\n${shared}\nconst character = ${model}\nconst defaultDisplayMode = ${JSON.stringify(defaultDisplayMode)}\nconst colors = Artwork.palette(...${JSON.stringify(palette)})\n${render}`
     const fragment = `${markup}\n<script>\n(() => {\n'use strict'\n${code.replace(/<\/script/gi, '<\\/script')}\n})()\n</script>\n`
     const currentIndex = pages.findIndex(([id]) => id === art.id)
     const prevPage = pages[(currentIndex - 1 + pages.length) % pages.length]
@@ -133,7 +138,7 @@ function writePlayground(art, name, palette, demo, hint, file) {
         + `</nav>`
     const page = `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark"><title>${name}键盘试玩 · 小叽</title>
+<meta name="color-scheme" content="light dark"><title>${name}桌宠试玩 · 小叽</title>
 <style>:root{color-scheme:light dark;--foreground:#24424c;--muted-foreground:#4f676d;--ring:#3b7b8c;--surface:#fbf9f4;--border:rgba(36,66,76,.18);background:#f4f1e9}
 @media(prefers-color-scheme:dark){:root{--foreground:#e3eeee;--muted-foreground:#b6c9ca;--ring:#8ac3d0;--surface:#2d3742;--border:rgba(227,238,238,.2);background:#242c35}}
 *{box-sizing:border-box}body{margin:0;min-height:100svh;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:1.25rem;color:var(--foreground)}main{width:min(100%,640px)}.text-small{font-size:.875rem}

@@ -12,6 +12,7 @@ ColumnLayout {
             if (windows[i].id === "pet") return windows[i]
         return { open: false, visible: false, topmost: true, clickThrough: false }
     }
+    readonly property string displayMode: root.pluginApi.settings.displayMode === "normal" ? "normal" : "keyboard"
     readonly property int previewWidth: Math.round(sizeSlider.value)
     function saveSize() {
         if (root.previewWidth !== Size.widthFor(root.pluginApi.settings.size))
@@ -32,12 +33,12 @@ ColumnLayout {
             onMoved: {
                 if (!pressed) root.saveSize()
                 else if (root.petWindow.visible)
-                    root.pluginApi.configureWindow("pet", { width: root.previewWidth, height: Size.heightFor(root.previewWidth) })
+                    root.pluginApi.configureWindow("pet", { width: root.previewWidth, height: Size.heightFor(root.previewWidth, root.displayMode) })
             }
             onPressedChanged: if (!pressed) root.saveSize()
         }
         QuietLabel {
-            text: qsTr("%1 × %2").arg(root.previewWidth).arg(Size.heightFor(root.previewWidth))
+            text: qsTr("%1 × %2").arg(root.previewWidth).arg(Size.heightFor(root.previewWidth, root.displayMode))
             Accessible.name: qsTr("桌宠窗口尺寸，单位为逻辑像素")
         }
     }

@@ -16,33 +16,43 @@ Item {
     property string mode: "idle"
     property bool motionEnabled: true
     property string characterId: "chunyang"
-    property var simulation: new Motion.Simulation()
+    property string displayMode: "keyboard"
+    readonly property bool normalMode: root.displayMode === "normal"
+    readonly property var sceneBox: root.normalMode ? Art.normalScene : Art.scene
+    property var simulation: new Motion.Simulation(Characters.byId[root.characterId].art, root.displayMode)
     property var pose: root.simulation.step(0, 0, 0, root.motionEnabled)
     property bool completed: false
     property bool initialized: false
     property string staticInput: ""
     property real gazeX: 0
     property real gazeY: 0
-    readonly property real sceneScale: Math.min(root.width / Art.scene.width, root.height / Art.scene.height)
-    readonly property real sceneX: (root.width - Art.scene.width * root.sceneScale) / 2
-    readonly property real sceneY: (root.height - Art.scene.height * root.sceneScale) / 2 - Art.scene.top * root.sceneScale
+    readonly property real sceneScale: Math.min(root.width / root.sceneBox.width, root.height / root.sceneBox.height)
+    readonly property real sceneX: (root.width - root.sceneBox.width * root.sceneScale) / 2
+    readonly property real sceneY: (root.height - root.sceneBox.height * root.sceneScale) / 2 - root.sceneBox.top * root.sceneScale
     readonly property bool privacy: root.pose.privacy
     property bool physicalInput: true
     property bool outputInput: true
+    readonly property PetKeyboard keyboardPaint: keyboardLoader.status === Loader.Ready ? keyboardLoader.item as PetKeyboard : null
+    readonly property PetNormalProp normalPropPaint: normalPropLoader.status === Loader.Ready ? normalPropLoader.item as PetNormalProp : null
     readonly property ChunyangSword bladePaint: sword.status === Loader.Ready ? sword.item as ChunyangSword : null
     readonly property ChunyangScabbard sheathPaint: sheath.status === Loader.Ready ? sheath.item as ChunyangScabbard : null
     readonly property PetPaint brushPaint: brush.status === Loader.Ready ? brush.item as PetPaint : null
-    readonly property bool failed: back.failed || front.failed || keyboard.failed || sword.status === Loader.Error || sheath.status === Loader.Error
+    readonly property bool failed: back.failed || front.failed
+        || (keyboardLoader.active && (keyboardLoader.status === Loader.Error || (root.keyboardPaint !== null && root.keyboardPaint.failed)))
+        || (normalPropLoader.active && (normalPropLoader.status === Loader.Error || (root.normalPropPaint !== null && root.normalPropPaint.failed)))
+        || sword.status === Loader.Error || sheath.status === Loader.Error
         || (root.bladePaint !== null && root.bladePaint.failed) || (root.sheathPaint !== null && root.sheathPaint.failed)
         || brush.status === Loader.Error || (root.brushPaint !== null && root.brushPaint.failed)
-    readonly property bool ready: back.ready && front.ready && keyboard.ready
+    readonly property bool ready: back.ready && front.ready
+        && (!keyboardLoader.active || (root.keyboardPaint !== null && root.keyboardPaint.ready))
+        && (!normalPropLoader.active || (root.normalPropPaint !== null && root.normalPropPaint.ready))
         && (!brush.active || (root.brushPaint !== null && root.brushPaint.ready))
         && (!root.pose.sword
         || (root.bladePaint !== null && root.sheathPaint !== null && root.bladePaint.ready && root.sheathPaint.ready))
     signal animationFinished(string action, int interactionId)
     signal activityDetected()
     implicitWidth: Size.defaultWidth
-    implicitHeight: Size.heightFor(implicitWidth)
+    implicitHeight: Size.heightFor(implicitWidth, root.displayMode)
     Accessible.ignored: true
 
     function consume(animate) {
@@ -100,12 +110,13 @@ Item {
     onInteractionIdChanged: if (root.initialized) Qt.callLater(root.select)
     function resetPose() {
         root.staticInput = ""
-        root.simulation = new Motion.Simulation(Characters.byId[root.characterId].art)
+        root.simulation = new Motion.Simulation(Characters.byId[root.characterId].art, root.displayMode)
         root.select()
         root.pose = root.simulation.step(0, 0, 0, root.motionEnabled)
         root.consume(false)
     }
     onCharacterIdChanged: if (root.initialized) root.resetPose()
+    onDisplayModeChanged: if (root.initialized) root.resetPose()
     onActiveChanged: {
         if (!root.initialized) return
         if (!root.active) root.resetPose()
@@ -122,12 +133,12 @@ Item {
         id: stage
         x: root.sceneX
         y: root.sceneY
-        width: Art.scene.width; height: Art.scene.height
+        width: root.sceneBox.width; height: root.sceneBox.height
         scale: root.sceneScale
         transformOrigin: Item.TopLeft
         Rectangle {
             z: 3
-            x: 278 - width / 2; y: Art.scene.statusY
+            x: (root.normalMode ? Art.normalScene.centerX : 278) - width / 2; y: root.sceneBox.statusY
             width: Math.min(340, status.implicitWidth + 22); height: 20; radius: height / 2
             color: "#eaf5f4"; border.width: 1; border.color: "#88b8bd"
             visible: root.mode !== "idle" && root.statusText.length > 0 && !root.failed
@@ -141,23 +152,37 @@ Item {
             }
         }
         Loader {
+            id: normalBackdropLoader
+            anchors.fill: parent
+            active: root.normalMode
+            z: -2
+            sourceComponent: Component { PetNormalBackdrop { pose: root.pose } }
+        }
+        Loader {
+            id: normalPropLoader
+            anchors.fill: parent
+            active: !!(root.pose.art.normalKit && root.pose.art.normalKit.propPart)
+            z: root.pose.normal && root.pose.normal.prop && root.pose.normal.prop.front ? 2 : -1
+            sourceComponent: Component { PetNormalProp { pose: root.pose } }
+        }
+        Loader {
             id: sheath
             anchors.fill: parent
-            active: !!root.pose.sword
+            active: !root.normalMode && !!root.pose.sword
             z: -2
             sourceComponent: Component { ChunyangScabbard { weapon: root.pose.sword; accent: root.theme.primaryFill } }
         }
         Loader {
             id: sword
             anchors.fill: parent
-            active: !!root.pose.sword
+            active: !root.normalMode && !!root.pose.sword
             z: root.pose.sword && root.pose.sword.front ? 2 : -1
             sourceComponent: Component { ChunyangSword { pose: root.pose; theme: root.theme } }
         }
         PetBodyBack { id: back; pose: root.pose }
         Loader {
             id: brush
-            active: !!root.pose.art.rects.brush
+            active: !root.normalMode && !!root.pose.art.rects.brush
             asynchronous: true
             x: root.pose.originX
             y: root.pose.originY
@@ -166,31 +191,54 @@ Item {
             z: root.pose.brushParked ? 0 : 1
             sourceComponent: Component { PetPaint { pose: root.pose; part: "brush" } }
         }
-        PetKeyboard {
-            id: keyboard
+        Loader {
+            id: keyboardLoader
             anchors.fill: parent
-            pose: root.pose
-            theme: root.theme
-            onKeyTapped: key => {
-                if (root.active && root.ready && root.motionEnabled && !root.privacy) {
-                    root.simulation.releaseMouseForKeycap()
-                    root.simulation.hit(key, 1)
-                    root.updatePacing()
+            active: !root.normalMode
+            sourceComponent: Component {
+                PetKeyboard {
+                    pose: root.pose
+                    theme: root.theme
+                    onKeyTapped: key => {
+                        if (root.active && root.ready && root.motionEnabled && !root.privacy) {
+                            root.simulation.releaseMouseForKeycap()
+                            root.simulation.hit(key, 1)
+                            root.updatePacing()
+                        }
+                        root.activityDetected()
+                    }
                 }
-                root.activityDetected()
             }
         }
         PetBodyFront { id: front; pose: root.pose; z: 1 }
-        PetKeyBubbles { anchors.fill: parent; z: 3; bubbles: root.pose.bubbles; palette: keyboard.palette; visible: root.active && !root.privacy }
+        Loader {
+            id: normalEffectsLoader
+            anchors.fill: parent
+            active: root.normalMode
+            z: 3
+            sourceComponent: Component { PetNormalEffects { pose: root.pose } }
+        }
+        Loader {
+            anchors.fill: parent
+            active: !root.normalMode
+            z: 3
+            sourceComponent: Component {
+                PetKeyBubbles {
+                    bubbles: root.pose.bubbles
+                    palette: root.keyboardPaint ? root.keyboardPaint.palette : ({})
+                    visible: root.active && !root.privacy && root.keyboardPaint !== null
+                }
+            }
+        }
         PetSleepMarks {
-            x: 411; y: 48; width: 110; height: 120
+            x: root.normalMode ? 330 : 411; y: root.normalMode ? 52 : 48; width: 110; height: 120
             sleeping: root.action === "sleep"
             active: root.active && root.visible
             motionEnabled: root.motionEnabled
             elapsed: root.pose.sleepTime
         }
         Text {
-            x: 60; y: Art.scene.statusY; width: 420
+            x: root.normalMode ? 20 : 60; y: root.sceneBox.statusY; width: root.normalMode ? 420 : 420
             visible: root.failed
             text: qsTr("桌宠渲染失败，请检查插件和应用版本。")
             horizontalAlignment: Text.AlignHCenter

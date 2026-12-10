@@ -6,6 +6,8 @@ import "PetCharacters.js" as Characters
 ColumnLayout {
     id: root
     required property QtObject pluginApi
+    readonly property string displayMode: root.pluginApi.settings.displayMode === "normal" ? "normal" : "keyboard"
+    readonly property bool normalMode: root.displayMode === "normal"
     spacing: 12
     RowLayout {
         Layout.fillWidth: true
@@ -20,31 +22,71 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
-        QuietLabel { text: qsTr("跟随日常打字"); Layout.fillWidth: true }
-        QuietSwitch {
-            checked: root.pluginApi.settings.observeTyping !== false
-            Accessible.name: qsTr("跟随日常打字")
-            onToggled: root.pluginApi.saveSetting("observeTyping", checked)
+        QuietLabel { text: qsTr("显示模式"); Layout.fillWidth: true }
+        QuietCombo {
+            Layout.preferredWidth: 140
+            model: [qsTr("键盘模式"), qsTr("正常模式")]
+            currentIndex: root.normalMode ? 1 : 0
+            Accessible.name: qsTr("显示模式")
+            onActivated: index => root.pluginApi.saveSetting("displayMode", index === 1 ? "normal" : "keyboard")
         }
     }
     QuietLabel {
         Layout.fillWidth: true
-        text: qsTr("随键盘和鼠标活动互动；识别到密码输入框时隐藏键位反馈。输入活动不保存。")
+        text: root.normalMode
+            ? qsTr("隐藏键鼠露出全身小叽，支持点击／连摸互动、双击或点飞剑触发招牌动作，以及拎起晃动彩蛋（纯阳已接入 130 级大橙武「仙灵」御剑）。")
+            : qsTr("桌宠配 108 键桌面键盘与鼠标，随真实输入亮灯敲键。")
         color: Theme.muted
         wrapMode: Text.WordWrap
     }
     RowLayout {
         Layout.fillWidth: true
-        QuietLabel { text: qsTr("跟随连发与循环输出"); Layout.fillWidth: true }
+        visible: root.normalMode
+        QuietLabel { text: qsTr("桌面漫步"); Layout.fillWidth: true }
+        QuietSwitch {
+            checked: root.pluginApi.settings.wanderEnabled !== false
+            Accessible.name: qsTr("桌面漫步")
+            onToggled: root.pluginApi.saveSetting("wanderEnabled", checked)
+        }
+    }
+    QuietLabel {
+        Layout.fillWidth: true
+        visible: root.normalMode
+        text: qsTr("空闲时偶发在屏幕内小跳漫步，碰边自动折返；拖动、引擎运行、打盹或鼠标穿透时自动停步。")
+        color: Theme.muted
+        wrapMode: Text.WordWrap
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        QuietLabel { text: root.normalMode ? qsTr("视线跟随与隐私遮眼") : qsTr("跟随日常打字"); Layout.fillWidth: true }
+        QuietSwitch {
+            checked: root.pluginApi.settings.observeTyping !== false
+            Accessible.name: root.normalMode ? qsTr("视线跟随与隐私遮眼") : qsTr("跟随日常打字")
+            onToggled: root.pluginApi.saveSetting("observeTyping", checked)
+        }
+    }
+    QuietLabel {
+        Layout.fillWidth: true
+        text: root.normalMode
+            ? qsTr("目光柔和追随屏幕光标；识别到密码输入框时双手捂眼。输入活动不保存。")
+            : qsTr("随键盘和鼠标活动互动；识别到密码输入框时隐藏键位反馈。输入活动不保存。")
+        color: Theme.muted
+        wrapMode: Text.WordWrap
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        QuietLabel { text: root.normalMode ? qsTr("跟随连发与循环状态") : qsTr("跟随连发与循环输出"); Layout.fillWidth: true }
         QuietSwitch {
             checked: root.pluginApi.settings.linkRunning !== false
-            Accessible.name: qsTr("跟随连发与循环输出")
+            Accessible.name: root.normalMode ? qsTr("跟随连发与循环状态") : qsTr("跟随连发与循环输出")
             onToggled: root.pluginApi.saveSetting("linkRunning", checked)
         }
     }
     QuietLabel {
         Layout.fillWidth: true
-        text: qsTr("实际输出的键位会亮起，双手跟随敲击；暂停或等待游戏时停止输出反馈。键盘配色跟随主程序当前门派。")
+        text: root.normalMode
+            ? qsTr("运行连发或循环时进入护阵／元气状态（纯阳展开像素太极阵并御使仙灵飞剑），暂停调息、切出等待、停止收工。")
+            : qsTr("实际输出的键位会亮起，双手跟随敲击；暂停或等待游戏时停止输出反馈。键盘配色跟随主程序当前门派。")
         color: Theme.muted
         wrapMode: Text.WordWrap
     }

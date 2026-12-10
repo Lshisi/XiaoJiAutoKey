@@ -22,18 +22,38 @@ function keyForCode(code) {
 }
 
 const root = document.getElementById(character.id + '-keyboard-playground')
+const deskEl = root.querySelector('[data-desk]')
 const stage = root.querySelector('.pet-stage')
 const scene = stage.querySelector('.pet-scene')
 const status = root.querySelector('[data-status]')
+const hintEl = root.querySelector('[data-hint]')
 const demoButton = root.querySelector('[data-demo]')
+const normalBar = root.querySelector('[data-normal-bar]')
+const wanderInput = root.querySelector('[data-wander]')
+const modeButtons = Array.from(root.querySelectorAll('[data-mode-btn]'))
+const actButtons = Array.from(root.querySelectorAll('[data-act]'))
+const keyboardHintHtml = hintEl.innerHTML
+const normalHintHtml = character.normalKit
+    ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击悬浮「仙灵」或双击肚子触发<strong>踏剑悬空</strong>，按住拖动拎起来左右摇晃再放下会<strong>转晕</strong>；可开启「自主漫步」或点击下方状态按钮。'
+    : '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），双击身体触发招牌动作，按住拖动拎起来左右摇晃再放下会<strong>转晕</strong>；可开启「自主漫步」或点击下方状态按钮。'
 
 function mount() {
     const sizeInput = root.querySelector('[data-size]')
     const dimensions = root.querySelector('[data-dimensions]')
+    const hashMode = location.hash === '#keyboard' ? 'keyboard' : location.hash === '#normal' ? 'normal' : ''
+    let displayMode = hashMode || (typeof defaultDisplayMode !== 'undefined' ? defaultDisplayMode : 'keyboard')
+    let persistentNormalAction = 'idle'
+    let normalPrivacy = false
+    let walkX = 0, walkDir = 1, nextWanderAt = 6.5
+
+    function sceneBox() { return displayMode === 'normal' ? Anatomy.normalScene : Art.scene }
     function resize(width) {
         sizeInput.value = width
         stage.style.setProperty('--pet-width', width + 'px')
-        const label = `${width} × ${Size.heightFor(width)} px`
+        const h = Size.heightFor(width, displayMode)
+        const maxH = Size.heightFor(Size.maxWidth, displayMode)
+        deskEl.style.setProperty('--desk-height', maxH + 'px')
+        const label = `${width} × ${h} px`
         dimensions.value = label
         sizeInput.setAttribute('aria-valuetext', label)
     }
@@ -49,7 +69,7 @@ function mount() {
         window.openai?.setWidgetState?.({ modelContent: { width: sizeInput.valueAsNumber } })?.catch(() => {})
     })
     const draw = createRenderer(scene, character, colors)
-    let simulation = new Motion.Simulation(character)
+    let simulation = new Motion.Simulation(character, displayMode)
     const ambient = new Ambient.Sequence(0)
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
     const motionChoice = root.querySelector('[data-motion-choice]')
@@ -61,10 +81,68 @@ function mount() {
     let gazeX = 0, gazeY = 0, cursor = null, pointerMoved = false
     let active = false, inView = true, raf = 0, previousTime = null, serial = 0
     let demo = null, still = false
+    let lastPetAt = 0, petCombo = 0, lastBodyTapAt = 0
+    let dragState = null, practicePulseAt = 0
 
-    function updateStatus() {
-        status.textContent = (!motionEnabled() ? '系统已减弱动画 · ' : '') + (active ? '正在接收按键' : '点一下画面，开始敲键盘')
+    function syncStageOffset(dy = 0) {
+        stage.style.setProperty('--walk-x', `${Math.round(walkX)}px`)
+        stage.style.setProperty('--drag-y', `${Math.round(dy)}px`)
     }
+    function walkBound() {
+        const deskW = deskEl.getBoundingClientRect().width || 560
+        const stageW = stage.getBoundingClientRect().width || sizeInput.valueAsNumber
+        return Math.max(0, (deskW - stageW) / 2 - 12)
+    }
+    function syncNormalButtons() {
+        for (const btn of actButtons) {
+            const act = btn.dataset.act
+            if (act === 'practice' || act === 'rest' || act === 'sleep')
+                btn.setAttribute('aria-pressed', String(persistentNormalAction === act))
+            else if (act === 'privacy')
+                btn.setAttribute('aria-pressed', String(normalPrivacy))
+        }
+    }
+    function updateStatus() {
+        const prefix = !motionEnabled() ? '系统已减弱动画 · ' : ''
+        if (displayMode === 'normal') {
+            const a = simulation.action
+            const text = normalPrivacy ? '隐私保护中 · 双手遮眼'
+                : a === 'drag' ? '被拎起来啦（左右快晃再放手会转晕）'
+                : a === 'pamper' ? (character.normalKit ? '叽~ 道冠要歪啦！' : '摸摸头，好舒服叽~')
+                : a === 'signature' ? (character.normalKit ? '仙灵出鞘，踏剑悬空！' : '招牌动作演示中！')
+                : a === 'dizzy' ? '转晕啦叽…'
+                : a === 'practice' ? (character.normalKit ? '引擎运行中 · 仙灵环身御剑护阵' : '引擎运行中 · 元气陪伴')
+                : a === 'rest' ? (character.normalKit ? '已暂停 · 仙灵横剑静气调息' : '已暂停 · 静心休息')
+                : a === 'sleep' ? (character.normalKit ? '打盹小憩 · 仙灵脚边陪睡' : '打盹小憩中')
+                : (a === 'walk-left' || a === 'walk-right') ? '桌面小跳漫步中…'
+                : (character.normalKit ? '正常模式陪伴中 · 仙灵负于身后，点背后剑柄/双击可踏剑，拖动拎起可晃晕' : '正常模式陪伴中 · 点脑袋摸头 / 双击秀动作 / 拖动拎起')
+            status.textContent = prefix + text
+            return
+        }
+        status.textContent = prefix + (active ? '正在接收按键' : '点一下画面，开始敲键盘')
+    }
+    function applyDisplayMode(nextMode) {
+        displayMode = nextMode === 'normal' ? 'normal' : 'keyboard'
+        const isNormal = displayMode === 'normal'
+        for (const btn of modeButtons) btn.setAttribute('aria-pressed', String(btn.dataset.modeBtn === displayMode))
+        deskEl.classList.toggle('is-normal', isNormal)
+        normalBar.hidden = !isNormal
+        demoButton.hidden = isNormal
+        hintEl.innerHTML = isNormal ? normalHintHtml : keyboardHintHtml
+        demo = null; still = false; dragState = null; stage.classList.remove('is-dragging')
+        held.clear(); persistentNormalAction = 'idle'; normalPrivacy = false
+        walkX = 0; syncStageOffset(0)
+        simulation = new Motion.Simulation(character, displayMode)
+        ambient.reset(0)
+        nextWanderAt = 6.0
+        resize(sizeInput.valueAsNumber)
+        syncNormalButtons()
+        pose = simulation.step(0, gazeX, gazeY, motionEnabled())
+        draw(pose)
+        updateStatus()
+        schedule()
+    }
+
     function frame(time) {
         raf = 0
         if (document.hidden || !inView) return
@@ -72,8 +150,47 @@ function mount() {
         const dt = previousTime === null ? 0 : (time - previousTime) / 1000
         previousTime = time
         if (still) return
+        if (displayMode === 'normal') {
+            if (motionEnabled() && !dragState && !normalPrivacy && persistentNormalAction === 'idle' && simulation.action === 'idle') {
+                if (wanderInput.checked && simulation.time >= nextWanderAt) {
+                    walkDir = Math.random() < 0.7 ? -walkDir : walkDir
+                    nextWanderAt = simulation.time + 9 + Math.random() * 8
+                    simulation.select(walkDir < 0 ? 'walk-left' : 'walk-right', ++serial)
+                    updateStatus()
+                } else {
+                    const gesture = ambient.take(simulation.time * 1000, character.id, 'normal')
+                    if (gesture) simulation.select(gesture, ++serial)
+                }
+            }
+            if (motionEnabled() && simulation.action === 'practice' && simulation.time - practicePulseAt >= 0.72) {
+                practicePulseAt = simulation.time
+                simulation.consume({ keys: [{ code: 70, mouse: false, outputHits: 1, outputDown: false }], privacy: normalPrivacy },
+                    true, true, true, sceneBox().width, sceneBox().height)
+            }
+            pose = simulation.step(dt, gazeX, gazeY, motionEnabled())
+            if (motionEnabled() && !dragState && pose.normal && pose.normal.walkDir !== 0 && pose.normal.walkAirborne > 0.14) {
+                const limit = walkBound()
+                if (limit > 8) {
+                    const speed = 72 + pose.normal.walkAirborne * 78
+                    walkX += pose.normal.walkDir * speed * Math.min(0.05, dt)
+                    if (walkX <= -limit && pose.normal.walkDir < 0) {
+                        walkX = -limit; walkDir = 1; simulation.select('walk-right', ++serial)
+                    } else if (walkX >= limit && pose.normal.walkDir > 0) {
+                        walkX = limit; walkDir = -1; simulation.select('walk-left', ++serial)
+                    }
+                    syncStageOffset(0)
+                }
+            }
+            draw(pose)
+            if (simulation.finished) {
+                simulation.select(persistentNormalAction, ++serial)
+                updateStatus()
+            }
+            if (motionEnabled()) schedule()
+            return
+        }
         if (!demo && motionEnabled() && simulation.action === 'idle' && !held.size && !simulation.usingMouse()) {
-            const gesture = ambient.take(simulation.time * 1000, character.id)
+            const gesture = ambient.take(simulation.time * 1000, character.id, 'keyboard')
             if (gesture) simulation.select(gesture, ++serial)
         }
         pose = demo ? demo.advance(Math.min(.05, dt)) : simulation.step(dt, gazeX, gazeY, motionEnabled())
@@ -86,6 +203,11 @@ function mount() {
         if (!raf && inView && !document.hidden) raf = requestAnimationFrame(frame)
     }
     function send(hit = null, wheel = false) {
+        if (displayMode === 'normal') {
+            simulation.consume({ keys: [], privacy: normalPrivacy, cursorX: cursor?.x, cursorY: cursor?.y },
+                true, true, motionEnabled(), sceneBox().width, sceneBox().height)
+            schedule(); return
+        }
         ambient.reset(simulation.time * 1000)
         if (Ambient.interruptible.includes(simulation.action)) simulation.select('idle', ++serial)
         const records = new Map()
@@ -109,10 +231,10 @@ function mount() {
     }
 
     function stop() {
-        active = false; demo = null; still = false
+        active = false; demo = null; still = false; dragState = null; stage.classList.remove('is-dragging')
         held.clear(); cursor = null; pointerMoved = false; gazeX = 0; gazeY = 0
         simulation.clearInput()
-        simulation.select('idle', ++serial)
+        simulation.select(displayMode === 'normal' ? persistentNormalAction : 'idle', ++serial)
         ambient.reset(simulation.time * 1000)
         pose = simulation.step(0, 0, 0, motionEnabled())
         previousTime = null
@@ -126,9 +248,9 @@ function mount() {
         active = true; previousTime = null; updateStatus(); schedule()
     }
     function location(event) {
-        const bounds = stage.getBoundingClientRect()
-        return { x: (event.clientX - bounds.left) / bounds.width * Art.scene.width,
-            y: Art.scene.top + (event.clientY - bounds.top) / bounds.height * Art.scene.height }
+        const bounds = stage.getBoundingClientRect(), box = sceneBox()
+        return { x: (event.clientX - bounds.left) / bounds.width * box.width,
+            y: box.top + (event.clientY - bounds.top) / bounds.height * box.height }
     }
     function keyAt(point) {
         const deck = Board.deck
@@ -136,21 +258,68 @@ function mount() {
         return Board.keys.find(({ geometry: g }) => local.x >= g.x && local.x <= g.x + g.width
             && local.y >= g.y && local.y <= g.y + g.height + 2)
     }
+    function hitProp(point) {
+        const hit = pose.normal && pose.normal.prop && pose.normal.prop.hitRect
+        return !!(hit && point.x >= hit.x && point.x <= hit.x + hit.w && point.y >= hit.y && point.y <= hit.y + hit.h)
+    }
+    function triggerNormalPet() {
+        const now = performance.now()
+        if (now - lastPetAt <= 2200) petCombo += 1
+        else petCombo = 1
+        lastPetAt = now
+        if (persistentNormalAction === 'sleep') { persistentNormalAction = 'idle'; syncNormalButtons() }
+        if (petCombo >= 3) {
+            petCombo = 0
+            simulation.select('pamper', ++serial)
+        } else simulation.select('pet', ++serial)
+        updateStatus(); schedule()
+    }
+
+    for (const btn of modeButtons) {
+        btn.addEventListener('click', () => applyDisplayMode(btn.dataset.modeBtn))
+    }
+    for (const btn of actButtons) {
+        btn.addEventListener('click', () => {
+            if (displayMode !== 'normal') return
+            const act = btn.dataset.act
+            if (act === 'privacy') {
+                normalPrivacy = !normalPrivacy
+                simulation.consume({ keys: [], privacy: normalPrivacy }, true, true, motionEnabled(), sceneBox().width, sceneBox().height)
+                syncNormalButtons(); updateStatus(); schedule(); return
+            }
+            if (act === 'practice' || act === 'rest' || act === 'sleep') {
+                persistentNormalAction = persistentNormalAction === act ? 'idle' : act
+                simulation.select(persistentNormalAction, ++serial)
+                syncNormalButtons(); updateStatus(); schedule(); return
+            }
+            if (act === 'walk') {
+                persistentNormalAction = 'idle'; syncNormalButtons()
+                walkDir = -walkDir
+                nextWanderAt = simulation.time + 10
+                simulation.select(walkDir < 0 ? 'walk-left' : 'walk-right', ++serial)
+                updateStatus(); schedule(); return
+            }
+            if (act === 'pet') { triggerNormalPet(); return }
+            if (persistentNormalAction === 'sleep') { persistentNormalAction = 'idle'; syncNormalButtons() }
+            simulation.select(act, ++serial)
+            updateStatus(); schedule()
+        })
+    }
 
     stage.addEventListener('focus', activate)
-    stage.addEventListener('blur', stop)
+    stage.addEventListener('blur', () => { if (displayMode === 'keyboard') stop() })
     stage.addEventListener('keydown', event => {
+        if (displayMode === 'normal') return
         activate()
         const key = keyForCode(event.code)
         if (!active || !key) return
         leaveDemo()
-        // Tab retains native focus traversal. Command and Control shortcuts remain available.
         if (!event.metaKey && !event.ctrlKey && event.code !== 'Tab') event.preventDefault()
         press('key:' + event.code, key.vkCodes[0])
     })
     stage.addEventListener('keyup', event => {
+        if (displayMode === 'normal') return
         if (event.code === 'MetaLeft' || event.code === 'MetaRight') {
-            // macOS can omit keyup for the other keys of a Command chord.
             held.delete('key:' + event.code)
             for (const source of held.keys()) {
                 if (source.startsWith('key:') && !/^key:(?:Meta|Control|Shift|Alt)(?:Left|Right)$/.test(source)) held.delete(source)
@@ -159,6 +328,21 @@ function mount() {
         } else release('key:' + event.code)
     })
     stage.addEventListener('pointerdown', event => {
+        if (displayMode === 'normal') {
+            if (event.button !== 0) return
+            stage.focus({ preventScroll: true })
+            stage.setPointerCapture(event.pointerId)
+            const point = location(event)
+            dragState = {
+                id: event.pointerId,
+                startX: event.clientX, startY: event.clientY,
+                lastX: event.clientX, startWalkX: walkX,
+                dragging: false, lastDir: 0, reversals: 0, travel: 0,
+                onProp: hitProp(point),
+                onHead: Rig.headContains(pose, point.x, point.y)
+            }
+            return
+        }
         const alreadyPlaying = active
         stage.focus({ preventScroll: true }); activate()
         if (!active) return
@@ -180,23 +364,96 @@ function mount() {
         const mouseCode = [1, 4, 2][event.button]
         if (mouseCode) press(source, mouseCode)
     })
-    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
-        stage.addEventListener(name, event => release('pointer:' + event.pointerId))
     stage.addEventListener('pointermove', event => {
+        if (displayMode === 'normal') {
+            if (dragState && dragState.id === event.pointerId) {
+                const dxTotal = event.clientX - dragState.startX
+                const dyTotal = event.clientY - dragState.startY
+                if (!dragState.dragging && Math.hypot(dxTotal, dyTotal) > 8) {
+                    dragState.dragging = true
+                    stage.classList.add('is-dragging')
+                    simulation.select('drag', ++serial)
+                    updateStatus()
+                }
+                if (dragState.dragging) {
+                    const stepDx = event.clientX - dragState.lastX
+                    dragState.lastX = event.clientX
+                    if (Math.abs(stepDx) >= 4) {
+                        const dir = stepDx > 0 ? 1 : -1
+                        dragState.travel += Math.abs(stepDx)
+                        if (dragState.lastDir !== 0 && dir !== dragState.lastDir) dragState.reversals += 1
+                        dragState.lastDir = dir
+                    }
+                    const limit = walkBound()
+                    walkX = Math.max(-limit, Math.min(limit, dragState.startWalkX + dxTotal))
+                    syncStageOffset(Math.max(-36, Math.min(18, dyTotal * 0.45)))
+                    simulation.cursorVelocity = Math.max(-1.2, Math.min(1.2, stepDx * 0.045))
+                    schedule()
+                    return
+                }
+            }
+            const pt = location(event), box = sceneBox()
+            cursor = pt; pointerMoved = true
+            gazeX = Math.max(-1, Math.min(1, 2 * pt.x / box.width - 1))
+            gazeY = Math.max(-1, Math.min(1, 2 * (pt.y - box.top) / box.height - 1))
+            schedule(); return
+        }
         if (demo || still) return
         cursor = location(event); pointerMoved = true
         gazeX = 2 * cursor.x / Art.scene.width - 1
         gazeY = 2 * (cursor.y - Art.scene.top) / Art.scene.height - 1
         schedule()
     })
-    stage.addEventListener('pointerleave', () => { cursor = null; pointerMoved = false; gazeX = 0; gazeY = 0 })
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        stage.addEventListener(name, event => {
+            if (displayMode === 'normal') {
+                if (!dragState || dragState.id !== event.pointerId) return
+                const ds = dragState; dragState = null
+                stage.classList.remove('is-dragging')
+                syncStageOffset(0)
+                if (ds.dragging) {
+                    const dizzy = ds.reversals >= 3 && ds.travel >= 72
+                    nextWanderAt = simulation.time + 10
+                    simulation.select(dizzy ? 'dizzy' : 'land', ++serial)
+                    updateStatus(); schedule(); return
+                }
+                if (name !== 'pointerup') return
+                if (ds.onProp) {
+                    if (persistentNormalAction === 'sleep') { persistentNormalAction = 'idle'; syncNormalButtons() }
+                    simulation.select('signature', ++serial)
+                    updateStatus(); schedule(); return
+                }
+                if (ds.onHead) { triggerNormalPet(); return }
+                const now = performance.now()
+                if (now - lastBodyTapAt <= 360) {
+                    lastBodyTapAt = 0
+                    if (persistentNormalAction === 'sleep') { persistentNormalAction = 'idle'; syncNormalButtons() }
+                    simulation.select('signature', ++serial)
+                    updateStatus(); schedule()
+                } else lastBodyTapAt = now
+                return
+            }
+            release('pointer:' + event.pointerId)
+        })
+    }
+    root.addEventListener('pointermove', event => {
+        if (displayMode !== 'normal' || dragState) return
+        const bounds = stage.getBoundingClientRect()
+        gazeX = Math.max(-1, Math.min(1, (event.clientX - (bounds.left + bounds.width / 2)) / 240))
+        gazeY = Math.max(-1, Math.min(1, (event.clientY - (bounds.top + bounds.height / 2)) / 200))
+        schedule()
+    })
+    stage.addEventListener('pointerleave', () => {
+        if (displayMode === 'keyboard') { cursor = null; pointerMoved = false; gazeX = 0; gazeY = 0 }
+    })
     stage.addEventListener('contextmenu', event => event.preventDefault())
-    stage.addEventListener('wheel', () => { if (active) { leaveDemo(); send(null, true) } }, { passive: true })
+    stage.addEventListener('wheel', () => { if (displayMode === 'keyboard' && active) { leaveDemo(); send(null, true) } }, { passive: true })
     demoButton.addEventListener('click', () => {
+        if (displayMode === 'normal') return
         stage.focus({ preventScroll: true }); activate()
         if (!active) return
         held.clear(); pointerMoved = false; cursor = null; previousTime = null
-        simulation = new Motion.Simulation(character)
+        simulation = new Motion.Simulation(character, 'keyboard')
         const armed = character.attack !== null
         const gesture = Characters.byId[character.id].ambient.includes('dance') ? 'dance' : 'waving'
         demo = armed ? swordExample(Board, simulation) : handsExample(Board, simulation, gesture)
@@ -213,7 +470,7 @@ function mount() {
                 : (still ? '双翼敲键 · 减弱动画静帧' : '双翼敲键、左翼搭鼠标，再' + (gesture === 'dance' ? '轻踏舞步' : '挥翼招手'))
         schedule()
     })
-    window.addEventListener('blur', stop)
+    window.addEventListener('blur', () => { if (displayMode === 'keyboard') stop() })
     window.addEventListener('focus', activate)
     window.addEventListener('pagehide', stop)
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); else { activate(); schedule() } })
@@ -230,10 +487,8 @@ function mount() {
         inView = entry.isIntersecting
         if (inView) { activate(); schedule() } else stop()
     }).observe(stage)
-    draw(pose)
     stage.disabled = false; demoButton.disabled = false
-    updateStatus()
-    schedule()
+    applyDisplayMode(displayMode)
 }
 try { mount() }
 catch (error) {

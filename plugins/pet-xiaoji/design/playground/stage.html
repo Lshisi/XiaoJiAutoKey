@@ -2,8 +2,13 @@
   <style>
     #chunyang-keyboard-playground { color: var(--foreground, CanvasText); font-family: Inter, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; text-align: center; }
     #chunyang-keyboard-playground h2 { margin: 0; font-weight: 500; }
-    #chunyang-keyboard-playground .pet-stage { appearance: none; display: block; position: relative; width: min(100%, var(--pet-width)); margin: 0 auto; padding: 0; border: 0; border-radius: 12px; color: inherit; background: transparent; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-    #chunyang-keyboard-playground .pet-desk { display: grid; align-items: end; min-height: var(--desk-height); margin: .5rem 0; }
+    #chunyang-keyboard-playground .mode-tabs { display: inline-flex; gap: .35rem; padding: .25rem; margin: .7rem auto .25rem; border-radius: 10px; border: 1px solid var(--border, rgba(36,66,76,.18)); background: var(--surface, rgba(255,255,255,.55)); }
+    #chunyang-keyboard-playground .mode-tab { appearance: none; border: 0; border-radius: 7px; padding: .35rem .8rem; font: inherit; font-size: .88rem; font-weight: 500; color: var(--muted-foreground, inherit); background: transparent; cursor: pointer; }
+    #chunyang-keyboard-playground .mode-tab[aria-pressed="true"] { background: var(--ring, #3b7b8c); color: #ffffff; }
+    #chunyang-keyboard-playground .pet-stage { appearance: none; display: block; position: relative; width: min(100%, var(--pet-width)); margin: 0 auto; padding: 0; border: 0; border-radius: 12px; color: inherit; background: transparent; touch-action: none; user-select: none; -webkit-user-select: none; transform: translate(var(--walk-x, 0px), var(--drag-y, 0px)); cursor: grab; }
+    #chunyang-keyboard-playground .pet-stage.is-dragging { cursor: grabbing; }
+    #chunyang-keyboard-playground .pet-desk { display: grid; align-items: end; min-height: var(--desk-height); margin: .5rem 0; position: relative; overflow: visible; }
+    #chunyang-keyboard-playground .pet-desk.is-normal { padding-bottom: 10px; border-bottom: 2px dashed var(--border, rgba(36,66,76,.22)); }
     #chunyang-keyboard-playground .pet-size { display: grid; gap: .3rem; max-width: 15rem; margin: .75rem auto; }
     #chunyang-keyboard-playground .pet-size input { width: 100%; }
     #chunyang-keyboard-playground .pet-stage:focus-visible { outline: 2px solid var(--ring, Highlight); outline-offset: 2px; }
@@ -11,12 +16,34 @@
     #chunyang-keyboard-playground p { margin: 0.35rem 0; }
     #chunyang-keyboard-playground .pet-hint { color: var(--muted-foreground, inherit); }
     #chunyang-keyboard-playground kbd { font: inherit; white-space: nowrap; font-weight: 500; }
+    #chunyang-keyboard-playground .normal-bar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .4rem; margin: .6rem auto .4rem; max-width: 560px; }
+    #chunyang-keyboard-playground .normal-bar[hidden], #chunyang-keyboard-playground .btn[hidden] { display: none; }
+    #chunyang-keyboard-playground .act-btn, #chunyang-keyboard-playground .btn { appearance: none; padding: .36rem .72rem; border-radius: 8px; border: 1px solid var(--border, rgba(36,66,76,.22)); background: var(--surface, rgba(255,255,255,.7)); color: var(--foreground, inherit); font: inherit; font-size: .85rem; cursor: pointer; }
+    #chunyang-keyboard-playground .act-btn:hover, #chunyang-keyboard-playground .btn:hover { border-color: var(--ring, #3b7b8c); }
+    #chunyang-keyboard-playground .act-btn[aria-pressed="true"] { background: var(--ring, #3b7b8c); color: #fff; border-color: var(--ring, #3b7b8c); }
+    #chunyang-keyboard-playground .wander-opt { display: inline-flex; align-items: center; gap: .32rem; font-size: .85rem; color: var(--muted-foreground, inherit); margin-left: .25rem; cursor: pointer; }
   </style>
-  <h2 id="chunyang-play-title">{{name}}键盘试玩</h2>
-  <div class="pet-desk" style="--desk-height: {{maxHeight}}px">
-    <button type="button" class="pet-stage cursor-interaction" style="--pet-width: {{width}}px" aria-label="{{name}}敲键试玩区，按 Tab 可离开" aria-describedby="chunyang-play-hint" disabled>
+  <h2 id="chunyang-play-title" data-title>{{name}}桌宠试玩</h2>
+  <div class="mode-tabs" role="group" aria-label="切换显示模式">
+    <button type="button" class="mode-tab" data-mode-btn="normal" aria-pressed="false">正常模式</button>
+    <button type="button" class="mode-tab" data-mode-btn="keyboard" aria-pressed="true">键盘模式</button>
+  </div>
+  <div class="pet-desk" data-desk style="--desk-height: {{maxHeight}}px">
+    <button type="button" class="pet-stage cursor-interaction" style="--pet-width: {{width}}px" aria-label="{{name}}桌宠试玩区，按 Tab 可离开" aria-describedby="chunyang-play-hint" disabled>
       <!-- PET_SCENE -->
     </button>
+  </div>
+  <div class="normal-bar" data-normal-bar hidden>
+    <button type="button" class="act-btn" data-act="pet">摸摸头</button>
+    <button type="button" class="act-btn" data-act="pamper">连摸彩蛋</button>
+    <button type="button" class="act-btn" data-act="signature">{{signatureLabel}}</button>
+    <button type="button" class="act-btn" data-act="practice" aria-pressed="false">{{practiceLabel}}</button>
+    <button type="button" class="act-btn" data-act="rest" aria-pressed="false">暂停调息</button>
+    <button type="button" class="act-btn" data-act="sleep" aria-pressed="false">打盹陪睡</button>
+    <button type="button" class="act-btn" data-act="privacy" aria-pressed="false">隐私遮眼</button>
+    <button type="button" class="act-btn" data-act="dizzy">晃晕彩蛋</button>
+    <button type="button" class="act-btn" data-act="walk">走两步</button>
+    <label class="wander-opt"><input type="checkbox" data-wander checked> 自主漫步</label>
   </div>
   <label class="form-label pet-size" for="chunyang-pet-width">
     <span>桌宠大小 · <output for="chunyang-pet-width" data-dimensions>{{width}} × {{height}} px</output></span>
@@ -25,5 +52,5 @@
   <p role="status" aria-live="polite" data-status>请在浏览器中打开此页以启用互动</p>
   <label data-motion-choice hidden><input type="checkbox"> 播放动作</label>
   <button type="button" class="btn" data-demo disabled>{{demo}}</button>
-  <p id="chunyang-play-hint" class="pet-hint text-small">{{hint}}</p>
+  <p id="chunyang-play-hint" class="pet-hint text-small" data-hint>{{hint}}</p>
 </section>

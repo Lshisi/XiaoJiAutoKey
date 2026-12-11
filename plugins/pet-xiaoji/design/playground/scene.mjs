@@ -58,7 +58,7 @@ export function sceneMarkup(Art, Board, Artwork, Rig, Desk, Face, Normal, source
         + `<rect x="0" y="0" width="10" height="90" rx="2" fill="#6b3d4a" stroke="#20071c" stroke-width="2"/>`
         + `<rect data-ns-cap-t="" x="-1" y="-2" width="12" height="6" rx="1.5" fill="#f0c975" stroke="#20071c" stroke-width="1.5"/>`
         + `<rect data-ns-cap-b="" x="-1" y="86" width="12" height="6" rx="1.5" fill="#f0c975" stroke="#20071c" stroke-width="1.5"/></g>`
-    const strokePool = Array.from({ length: 14 }, (_, i) =>
+    const strokePool = Array.from({ length: 24 }, (_, i) =>
         `<path data-n-stroke="${i}" display="none" fill="none" stroke-linecap="round" stroke-linejoin="round" d=""/>`).join('')
     const normalCanvas = `<g data-normal-canvas="" display="none">`
         + `<g data-n-scroll="" display="none">`
@@ -76,5 +76,6 @@ export function sceneMarkup(Art, Board, Artwork, Rig, Desk, Face, Normal, source
         + `<g data-normal-bubble="" display="none"><rect data-nb-bg="" x="-60" y="-14" width="120" height="28" rx="14" fill="#f7fcff" stroke="#73b8d1" stroke-width="1.5"/>`
         + `<text data-nb-text="" y="1" text-anchor="middle" dominant-baseline="central" font-family="PingFang SC,Microsoft YaHei,sans-serif" font-size="14" font-weight="500" fill="#244d5e"></text></g></g>`
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="pet-scene" viewBox="0 ${Art.scene.top} ${Art.scene.width} ${Art.scene.height}" aria-hidden="true">${normalBackdrop}${normalProp}${sheath}${pose.sword?.front ? '' : sword}${back}${desk}${front}${pose.sword?.front ? sword : ''}${normalCanvas}${normalEffects}<g data-badges="">${bubbles}</g></svg>`
+    const box = Art.scene && Art.scene.left !== undefined ? Art.scene : { left: 52, top: 92, width: 452, height: 354 }
+    return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="pet-scene" viewBox="${box.left} ${box.top} ${box.width} ${box.height}" aria-hidden="true">${normalBackdrop}${normalProp}${sheath}${pose.sword?.front ? '' : sword}${back}${desk}${front}${pose.sword?.front ? sword : ''}${normalCanvas}${normalEffects}<g data-badges="">${bubbles}</g></svg>`
 }

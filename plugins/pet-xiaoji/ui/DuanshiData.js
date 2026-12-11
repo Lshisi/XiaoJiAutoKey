@@ -189,9 +189,24 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'duanshi-zheshan',
+        propPart: 'zheshan',
+        backMounts: [[8, 36, -38, 1, 0.94]],
+        accent: '#5fb7e6',
+        accentLight: '#eefaff',
+        accentDeep: '#245e85',
+        lines: {
+            pamper: ['大理世家仪态要紧，别揉乱云带叽~', '哎呀，小熊猫挂饰都跟着你晃起来了叽！', '清风拂面，难得偷闲让人摸摸头叽~'],
+            signature: ['风流云散，折扇裁风！', '苍山洱海，一扇清风起波澜叽！'],
+            dizzy: ['折扇扇太猛把自己吹晕啦叽…', '风云卷着眼冒小星星…'],
+            practice: ['清风折扇，一阳风华！']
+        }
+    },
     rects: {
         body: [0, 0, 82, 98],
-        collar: [0, 0, 82, 98]
+        collar: [0, 0, 82, 98],
+        zheshan: [0, 0, 36, 24]
     },
-    sourceSizes: { body: [82, 98], collar: [82, 98] }
+    sourceSizes: { body: [82, 98], collar: [82, 98], zheshan: [36, 24] }
 }

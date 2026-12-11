@@ -199,9 +199,26 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'cangyun-dundao',
+        propParts: ['dun', 'modao'],
+        propCount: 2,
+        backMounts: [[9, 50, -14, 1, 0.90], [58, 39, 128, -1, 0.92]],
+        accent: '#d9534f',
+        accentLight: '#ffd6c2',
+        accentDeep: '#7a201d',
+        lines: {
+            pamper: ['哼，玄甲苍云的红色结绳可别扯散了叽！', '摸头？本统领盾牌后面藏着铁拳呢叽~', '唔…看在你这么诚心，就准你多摸一下叽'],
+            signature: ['盾飞斩绝，玄甲破阵！', '接我一招盾飞接陌刀斩绝叽！'],
+            dizzy: ['连玄甲盾都转得嗡嗡响啦叽…', '盾飞飞晕头啦…'],
+            practice: ['擎盾斩刀，血怒无双！']
+        }
+    },
     rects: {
         body: [0, 0, 84, 98],
-        collar: [0, 0, 84, 98]
+        collar: [0, 0, 84, 98],
+        dun: [0, 0, 28, 32],
+        modao: [0, 0, 48, 14]
     },
-    sourceSizes: { body: [84, 98], collar: [84, 98] }
+    sourceSizes: { body: [84, 98], collar: [84, 98], dun: [28, 32], modao: [48, 14] }
 }

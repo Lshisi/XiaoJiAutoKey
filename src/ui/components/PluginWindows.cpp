@@ -4,8 +4,10 @@
 #include "PluginWindowSurface.h"
 #include <QEvent>
 #include <QGuiApplication>
+#include <QMargins>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QRectF>
 #include <QScreen>
 #include <QSurfaceFormat>
 #include <QScopedValueRollback>
@@ -13,6 +15,18 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+
+namespace {
+QMargins contentInsetsFor(const QQuickWindow* window) {
+    if (!window) return {};
+    return {
+        std::max(0, window->property("pluginInsetLeft").toInt()),
+        std::max(0, window->property("pluginInsetTop").toInt()),
+        std::max(0, window->property("pluginInsetRight").toInt()),
+        std::max(0, window->property("pluginInsetBottom").toInt())
+    };
+}
+}
 
 namespace Plugins {
 PluginWindows::PluginWindows(Manifest manifest, PluginPageContext* api, QQmlEngine* engine, QVariantMap saved, QObject* parent)
@@ -42,7 +56,15 @@ void PluginWindows::watchScreen(QScreen* screen) {
 }
 
 void PluginWindows::constrain(QQuickWindow* window) {
-    auto* screen = QGuiApplication::screenAt(window->geometry().center());
+    const QMargins rawInsets = contentInsetsFor(window);
+    const int initLeft = std::min(rawInsets.left(), std::max(0, window->width() - 32));
+    const int initRight = std::min(rawInsets.right(), std::max(0, window->width() - 32 - initLeft));
+    const int initTop = std::min(rawInsets.top(), std::max(0, window->height() - 32));
+    const int initBottom = std::min(rawInsets.bottom(), std::max(0, window->height() - 32 - initTop));
+    const QPoint modelCenter(
+        window->x() + initLeft + (window->width() - initLeft - initRight) / 2,
+        window->y() + initTop + (window->height() - initTop - initBottom) / 2);
+    auto* screen = QGuiApplication::screenAt(modelCenter);
     if (!screen) screen = window->screen();
     if (!screen || !QGuiApplication::screens().contains(screen)) screen = QGuiApplication::primaryScreen();
     if (!screen) return;
@@ -51,8 +73,15 @@ void PluginWindows::constrain(QQuickWindow* window) {
     const QRect contentArea = area.marginsRemoved(margins);
     const QSize size(std::clamp(window->width(), 32, std::max(32, contentArea.width())),
         std::clamp(window->height(), 32, std::max(32, contentArea.height())));
-    const QPoint position(std::clamp(window->x(), contentArea.left(), std::max(contentArea.left(), contentArea.right() - size.width() + 1)),
-        std::clamp(window->y(), contentArea.top(), std::max(contentArea.top(), contentArea.bottom() - size.height() + 1)));
+    const int effLeft = std::min(rawInsets.left(), std::max(0, size.width() - 32));
+    const int effRight = std::min(rawInsets.right(), std::max(0, size.width() - 32 - effLeft));
+    const int effTop = std::min(rawInsets.top(), std::max(0, size.height() - 32));
+    const int effBottom = std::min(rawInsets.bottom(), std::max(0, size.height() - 32 - effTop));
+    const int minX = contentArea.left() - effLeft;
+    const int maxX = std::max(minX, contentArea.right() - (size.width() - effRight) + 1);
+    const int minY = contentArea.top() - effTop;
+    const int maxY = std::max(minY, contentArea.bottom() - (size.height() - effBottom) + 1);
+    const QPoint position(std::clamp(window->x(), minX, maxX), std::clamp(window->y(), minY, maxY));
     window->setScreen(screen);
     window->setGeometry(QRect(position, size));
 }
@@ -101,6 +130,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         if (clickThrough) flags |= Qt::WindowTransparentForInput;
         if (clickThrough || !declaration->focusable) flags |= Qt::WindowDoesNotAcceptFocus;
         window->setFlags(flags);
+        window->setGlobalClickThrough(clickThrough);
         if (declaration->transparent) { auto format = window->format(); format.setAlphaBufferSize(8); window->setFormat(format); }
         window->setColor(declaration->transparent ? QColor(Qt::transparent) : api_->theme().value("surface").value<QColor>());
         if (!declaration->transparent) connect(api_, &PluginPageContext::themeChanged, window, [this, window] {
@@ -140,6 +170,10 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
     else if (operation == QStringLiteral("hide")) window->hide();
     else if (operation == QStringLiteral("move")) return window->startSystemMove();
     else if (operation == QStringLiteral("configure")) {
+        bool hasHitRegions = false;
+        QList<QRectF> parsedHitRegions;
+        bool hasInsets = false;
+        QMargins parsedInsets;
         for (auto it = options.cbegin(); it != options.cend(); ++it) {
             if (it.key() == QStringLiteral("anchorWindow")) {
                 if (it.value().metaType().id() != QMetaType::QString) { error_ = tr("窗口锚点无效。"); return false; }
@@ -153,6 +187,43 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
                 }
             } else if (it.key() == QStringLiteral("topmost") || it.key() == QStringLiteral("clickThrough") || it.key() == QStringLiteral("resetPosition") || it.key() == QStringLiteral("nativeBlur")) {
                 if (it.value().metaType().id() != QMetaType::Bool) { error_ = tr("窗口开关必须是布尔值。"); return false; }
+            } else if (it.key() == QStringLiteral("contentInsets")) {
+                if (it.value().metaType().id() != QMetaType::QVariantMap) { error_ = tr("窗口边距无效。"); return false; }
+                const auto map = it.value().toMap();
+                for (auto insetIt = map.cbegin(); insetIt != map.cend(); ++insetIt) {
+                    bool ok = false;
+                    const double number = insetIt.value().toDouble(&ok);
+                    if (!ok || !std::isfinite(number) || std::floor(number) != number || number < 0 || number > 1024) {
+                        error_ = tr("窗口边距无效。"); return false;
+                    }
+                    if (insetIt.key() == QStringLiteral("left")) parsedInsets.setLeft(int(number));
+                    else if (insetIt.key() == QStringLiteral("top")) parsedInsets.setTop(int(number));
+                    else if (insetIt.key() == QStringLiteral("right")) parsedInsets.setRight(int(number));
+                    else if (insetIt.key() == QStringLiteral("bottom")) parsedInsets.setBottom(int(number));
+                    else { error_ = tr("窗口边距无效。"); return false; }
+                }
+                hasInsets = true;
+            } else if (it.key() == QStringLiteral("hitRegions")) {
+                if (it.value().metaType().id() != QMetaType::QVariantList) { error_ = tr("窗口命中区域无效。"); return false; }
+                const auto list = it.value().toList();
+                if (list.size() > 32) { error_ = tr("窗口命中区域数量过多。"); return false; }
+                parsedHitRegions.reserve(list.size());
+                for (const auto& entry : list) {
+                    if (entry.metaType().id() != QMetaType::QVariantMap) { error_ = tr("窗口命中区域无效。"); return false; }
+                    const auto rectMap = entry.toMap();
+                    const QStringList keys{QStringLiteral("x"), QStringLiteral("y"), QStringLiteral("width"), QStringLiteral("height")};
+                    double vals[4]{};
+                    for (int k = 0; k < 4; ++k) {
+                        bool ok = false;
+                        vals[k] = rectMap.value(keys[k]).toDouble(&ok);
+                        if (!ok || !std::isfinite(vals[k]) || std::abs(vals[k]) > 100000 || (k >= 2 && vals[k] < 0)) {
+                            error_ = tr("窗口命中区域无效。"); return false;
+                        }
+                    }
+                    if (vals[2] > 0 && vals[3] > 0)
+                        parsedHitRegions.append(QRectF(vals[0], vals[1], vals[2], vals[3]));
+                }
+                hasHitRegions = true;
             } else if (it.key() == QStringLiteral("x") || it.key() == QStringLiteral("y") || it.key() == QStringLiteral("width") || it.key() == QStringLiteral("height")
                 || it.key() == QStringLiteral("anchorX") || it.key() == QStringLiteral("anchorY") || it.key() == QStringLiteral("cornerRadius")) {
                 bool ok = false;
@@ -167,7 +238,16 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         if ((options.value("nativeBlur").toBool() || options.value("cornerRadius").toInt() > 0) && (!declaration->transparent || !declaration->frameless)) {
             error_ = tr("窗口材质需要透明无边框窗口。"); return false;
         }
+        if ((hasInsets || hasHitRegions) && (!declaration->transparent || !declaration->frameless)) {
+            error_ = tr("透明区域设置需要透明无边框窗口。"); return false;
+        }
         if (declaration->modal && options.value("clickThrough").toBool()) { error_ = tr("模态窗口不能开启鼠标穿透。"); return false; }
+        if (declaration->modal && hasHitRegions) { error_ = tr("模态窗口不支持局部鼠标穿透。"); return false; }
+        auto* surface = static_cast<PluginWindowSurface*>(window);
+        if (hasHitRegions && options.size() == 1) {
+            surface->setHitRegions(parsedHitRegions);
+            return true;
+        }
         const bool visible = window->isVisible();
         auto flags = window->flags();
         if (options.contains("topmost")) flags.setFlag(Qt::WindowStaysOnTopHint, options.value("topmost").toBool());
@@ -176,13 +256,21 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
             flags.setFlag(Qt::WindowDoesNotAcceptFocus, options.value("clickThrough").toBool() || !declaration->focusable);
         }
         if (flags != window->flags()) window->setFlags(flags);
+        if (hasInsets) {
+            window->setProperty("pluginInsetLeft", parsedInsets.left());
+            window->setProperty("pluginInsetTop", parsedInsets.top());
+            window->setProperty("pluginInsetRight", parsedInsets.right());
+            window->setProperty("pluginInsetBottom", parsedInsets.bottom());
+        }
         window->setGeometry(options.value("x", window->x()).toInt(), options.value("y", window->y()).toInt(),
             options.value("width", window->width()).toInt(), options.value("height", window->height()).toInt());
         if (options.value("resetPosition").toBool()) {
             if (auto* screen = QGuiApplication::primaryScreen()) {
                 window->setScreen(screen);
                 const auto area = screen->availableGeometry();
-                window->setPosition(area.right() - window->width() - 23, area.bottom() - window->height() - 23);
+                const auto insets = contentInsetsFor(window);
+                window->setPosition(area.right() - (window->width() - insets.right()) - 23,
+                    area.bottom() - (window->height() - insets.bottom()) - 23);
             }
         }
         constrain(window);
@@ -194,7 +282,8 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         }
         for (const auto& key : {QStringLiteral("anchorX"), QStringLiteral("anchorY")})
             if (options.contains(key)) window->setProperty((QStringLiteral("plugin") + key.left(1).toUpper() + key.mid(1)).toUtf8().constData(), options.value(key));
-        auto* surface = static_cast<PluginWindowSurface*>(window);
+        surface->setGlobalClickThrough(window->flags().testFlag(Qt::WindowTransparentForInput));
+        if (hasHitRegions) surface->setHitRegions(parsedHitRegions);
         if (options.contains("nativeBlur") || options.contains("cornerRadius"))
             surface->configureSurface(options.value("nativeBlur", surface->nativeBlur()).toBool(), options.value("cornerRadius", surface->cornerRadius()).toInt());
         updateAnchors();

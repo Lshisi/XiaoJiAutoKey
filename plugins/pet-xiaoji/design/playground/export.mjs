@@ -16,7 +16,7 @@ function library(alias, name, exports) {
 
 const modules = [
     library('Art', 'ChunyangData', 'rig, scene, weapon, rects'),
-    library('Anatomy', 'PetAnatomy', 'register, scene, normalScene, origin, normalOrigin, scale, body, eyeSize'),
+    library('Anatomy', 'PetAnatomy', 'register, scene, normalScene, keyboardModel, normalModel, keyboardCanvas, normalCanvas, origin, normalOrigin, scale, body, eyeSize'),
     library('Qixiu', 'QixiuData', 'rig'),
     library('Wanhua', 'WanhuaData', 'rig'),
     library('Shaolin', 'ShaolinData', 'rig'),
@@ -39,7 +39,7 @@ const modules = [
     library('Duanshi', 'DuanshiData', 'rig'),
     library('Wuxianglou', 'WuxianglouData', 'rig'),
     library('Characters', 'PetCharacters', 'characters, byId'),
-    library('Size', 'PetSize', 'minWidth, maxWidth, defaultWidth, heightFor'),
+    library('Size', 'PetSize', 'minWidth, maxWidth, defaultWidth, pixelsPerUnit, modelBoxFor, canvasBoxFor, heightFor, surfaceMetrics'),
     library('Board', 'KeyboardLayout', 'keys, byCode, center, handSide, contact, deck, bodyCutoff, deskSlope, rearY, mouse, mouseButton, trapezoid'),
     library('Artwork', 'KeyboardArtwork', 'keyboard, keyColors, palette'),
     library('Rig', 'PetRig', 'clamp, bodyPlate, point, local, scene, headContains, smooth, rotate, clothMatrix'),
@@ -54,7 +54,7 @@ const modules = [
     library('Motion', 'PetMotion', 'Simulation')
 ]
 const shared = modules.join('\n')
-const { Art, Characters, Size, Board, Artwork, Rig, Desk, Fx, Face, Normal, Feedback, Motion } = vm.runInNewContext(`${shared}\n;({Art, Characters, Size, Board, Artwork, Rig, Desk, Fx, Face, Normal, Feedback, Motion})`)
+const { Art, Anatomy, Characters, Size, Board, Artwork, Rig, Desk, Fx, Face, Normal, Feedback, Motion } = vm.runInNewContext(`${shared}\n;({Art, Anatomy, Characters, Size, Board, Artwork, Rig, Desk, Fx, Face, Normal, Feedback, Motion})`)
 const license = read(path.join(plugin, 'third_party/kurocat/LICENSE')).trim()
 const render = [
     read(path.join(here, 'pose-svg.mjs')).replace(/^export /gm, ''),
@@ -114,13 +114,13 @@ if (!selectedPages.length) throw new Error('Unknown pet character: ' + character
 
 function writePlayground(art, name, palette, demo, hint, file) {
     const colors = Artwork.palette(...palette)
-    const paint = { ...art, scene: Art.scene }
+    const paint = { ...art, scene: Anatomy.keyboardModel }
     const defaultDisplayMode = art.normalKit ? 'normal' : 'keyboard'
     const pose = new Motion.Simulation(art, 'keyboard').step(0, 0, 0, false)
     const scene = sceneMarkup(paint, Board, Artwork, Rig, Desk, Face, Normal, paintSources(plugin, art, Face), pose, Fx, Feedback.limit + Feedback.clickLimit, colors)
     const kitId = art.normalKit ? art.normalKit.id : ''
-    const sigLabel = kitId === 'chunyang-xianling' ? '踏剑悬空' : kitId === 'qixiu-chaidie' ? '蝶光绽放' : kitId === 'wanhua-hanmo' ? '墨韵生花' : kitId === 'shaolin-chanzhang' ? '金钟佛光' : kitId === 'cangjian-shuangjian' ? '鹤归孤山' : kitId === 'tiance-changqiang' ? '龙牙破阵' : kitId === 'changge-guqin' ? '高山流水' : '招牌动作'
-    const pracLabel = kitId === 'chunyang-xianling' ? '御剑护阵' : kitId === 'qixiu-chaidie' ? '云裳蝶舞' : kitId === 'wanhua-hanmo' ? '挥毫泼墨' : kitId === 'shaolin-chanzhang' ? '罗汉舞棍' : kitId === 'cangjian-shuangjian' ? '啸日换剑' : kitId === 'tiance-changqiang' ? '枪舞傲血' : kitId === 'changge-guqin' ? '平沙落雁' : '元气运行'
+    const sigLabel = kitId === 'chunyang-xianling' ? '踏剑悬空' : kitId === 'qixiu-chaidie' ? '蝶光绽放' : kitId === 'wanhua-hanmo' ? '墨韵生花' : kitId === 'shaolin-chanzhang' ? '金钟佛光' : kitId === 'cangjian-shuangjian' ? '鹤归孤山' : kitId === 'tiance-changqiang' ? '龙牙破阵' : kitId === 'changge-guqin' ? '高山流水' : kitId === 'wudu-chongdi' ? '千蝶吐瑞' : kitId === 'tangmen-qianjinu' ? '暴雨梨花针' : kitId === 'mingjiao-wandao' ? '净世破魔击' : kitId === 'gaibang-dagoubang' ? '亢龙有悔' : kitId === 'lingxuege-lianren' ? '乱天狼' : kitId === 'cangyun-dundao' ? '盾飞斩绝' : kitId === 'badao-shuangdao' ? '项王击鼎' : kitId === 'penglai-yusan' ? '浮游天地' : kitId === 'yantianzong-hundeng' ? '鬼星开穴' : kitId === 'yaozong-yaoxia' ? '千枝绽蕊' : kitId === 'daozong-hengdao' ? '孤锋破浪' : kitId === 'wanling-changgong' ? '白羽流星' : kitId === 'duanshi-zheshan' ? '风流云散' : kitId === 'wuxianglou-kuilei' ? '悬丝戏影' : '招牌动作'
+    const pracLabel = kitId === 'chunyang-xianling' ? '御剑护阵' : kitId === 'qixiu-chaidie' ? '云裳蝶舞' : kitId === 'wanhua-hanmo' ? '挥毫泼墨' : kitId === 'shaolin-chanzhang' ? '罗汉舞棍' : kitId === 'cangjian-shuangjian' ? '啸日换剑' : kitId === 'tiance-changqiang' ? '枪舞傲血' : kitId === 'changge-guqin' ? '平沙落雁' : kitId === 'wudu-chongdi' ? '碧蝶引灵' : kitId === 'tangmen-qianjinu' ? '千机连射' : kitId === 'mingjiao-wandao' ? '日月连斩' : kitId === 'gaibang-dagoubang' ? '天下无狗' : kitId === 'lingxuege-lianren' ? '斩无常' : kitId === 'cangyun-dundao' ? '擎盾斩刀' : kitId === 'badao-shuangdao' ? '雪絮刀舞' : kitId === 'penglai-yusan' ? '蓬莱伞舞' : kitId === 'yantianzong-hundeng' ? '衍天星灯' : kitId === 'yaozong-yaoxia' ? '本草济世' : kitId === 'daozong-hengdao' ? '决云断浪' : kitId === 'wanling-changgong' ? '引弓逐影' : kitId === 'duanshi-zheshan' ? '清风折扇' : kitId === 'wuxianglou-kuilei' ? '千机幻戏' : '元气运行'
     const markup = stage.replaceAll('chunyang-', art.id + '-').replaceAll('{{name}}', name)
         .replace('{{signatureLabel}}', sigLabel).replace('{{practiceLabel}}', pracLabel)
         .replace('{{hint}}', hint).replace('{{demo}}', demo).replace('<!-- PET_SCENE -->', () => scene)

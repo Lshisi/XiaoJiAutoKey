@@ -190,9 +190,25 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'mingjiao-wandao',
+        propPart: 'wandao',
+        propCount: 2,
+        backMounts: [[53, 38, 132, -1, 0.94], [14, 38, 48, 1, 0.94]],
+        accent: '#f07b32',
+        accentLight: '#ffe7a0',
+        accentDeep: '#8c2a12',
+        lines: {
+            pamper: ['别乱揉猫耳…不对，这是明教呆毛叽！', '圣火喵喵教，摸头要给小鱼干叽~', '哼，看在你心诚的份上~'],
+            signature: ['日月同辉，净世破魔！', '烈日斩月，看我双弯刀叽！'],
+            dizzy: ['圣火转得头晕啦叽…', '日月都颠倒啦…'],
+            practice: ['焚影圣诀，日月连斩！']
+        }
+    },
     rects: {
         body: [0, 0, 81, 98],
-        collar: [0, 0, 81, 98]
+        collar: [0, 0, 81, 98],
+        wandao: [0, 0, 44, 16]
     },
-    sourceSizes: { body: [81, 98], collar: [81, 98] }
+    sourceSizes: { body: [81, 98], collar: [81, 98], wandao: [44, 16] }
 }

@@ -1,6 +1,7 @@
 #include "PluginWindowSurface.h"
 
 #include <QEvent>
+#include <QPointF>
 #include <QTimer>
 #include <QVariant>
 #include <algorithm>
@@ -11,10 +12,88 @@
 #endif
 
 namespace Plugins {
+PluginWindowSurface::PluginWindowSurface() {
+    hitTimer_.setInterval(25);
+    connect(&hitTimer_, &QTimer::timeout, this, [this] { updateHitPassThrough(); });
+}
+
 void PluginWindowSurface::configureSurface(bool blur, int radius) {
     blur_ = blur;
     radius_ = radius;
     applySurface();
+}
+
+void PluginWindowSurface::setGlobalClickThrough(bool enabled) {
+    globalClickThrough_ = enabled;
+    if (enabled) regionPassThrough_ = false;
+    updateHitWatch();
+    updateHitPassThrough();
+}
+
+void PluginWindowSurface::setHitRegions(const QList<QRectF>& regions) {
+    if (hitRegions_ == regions) return;
+    hitRegions_ = regions;
+    if (hitRegions_.isEmpty()) regionPassThrough_ = false;
+    updateHitWatch();
+    updateHitPassThrough();
+}
+
+void PluginWindowSurface::updateHitWatch() {
+    if (isVisible() && !globalClickThrough_ && !hitRegions_.isEmpty()) {
+        if (!hitTimer_.isActive()) hitTimer_.start();
+    } else if (hitTimer_.isActive()) {
+        hitTimer_.stop();
+    }
+}
+
+bool PluginWindowSurface::containsLogicalPoint(const QPointF& point) const {
+    for (const auto& region : hitRegions_) {
+        if (region.contains(point)) return true;
+    }
+    return false;
+}
+
+void PluginWindowSurface::applyNativeClickThrough(bool passThrough) {
+#ifdef _WIN32
+    if (!handle()) return;
+    const auto hwnd = reinterpret_cast<HWND>(winId());
+    const LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+    const LONG_PTR nextStyle = passThrough
+        ? (exStyle | WS_EX_LAYERED | WS_EX_TRANSPARENT)
+        : (exStyle & ~WS_EX_TRANSPARENT);
+    if (nextStyle != exStyle) SetWindowLongPtrW(hwnd, GWL_EXSTYLE, nextStyle);
+#else
+    (void)passThrough;
+#endif
+}
+
+void PluginWindowSurface::updateHitPassThrough() {
+#ifdef _WIN32
+    if (!handle()) return;
+    if (globalClickThrough_) {
+        regionPassThrough_ = false;
+        applyNativeClickThrough(true);
+        return;
+    }
+    if (hitRegions_.isEmpty() || !isVisible()) {
+        regionPassThrough_ = false;
+        applyNativeClickThrough(false);
+        return;
+    }
+    const bool buttonDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0
+        || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+    if (buttonDown && !regionPassThrough_) return;
+    POINT pt{};
+    RECT rect{};
+    const auto hwnd = reinterpret_cast<HWND>(winId());
+    if (!GetCursorPos(&pt) || !GetWindowRect(hwnd, &rect)) return;
+    const double dpr = std::max(0.5, static_cast<double>(devicePixelRatio()));
+    const QPointF local((pt.x - rect.left) / dpr, (pt.y - rect.top) / dpr);
+    regionPassThrough_ = !containsLogicalPoint(local);
+    applyNativeClickThrough(regionPassThrough_);
+#else
+    regionPassThrough_ = false;
+#endif
 }
 
 void PluginWindowSurface::applySurface() {
@@ -54,6 +133,8 @@ void PluginWindowSurface::applySurface() {
     CompositionData data{19, &policy, sizeof(policy)};
     active = setAttribute && setAttribute(window, &data) && enabled;
 #endif
+    updateHitWatch();
+    updateHitPassThrough();
     if (property("pluginSurfaceBlurActive").toBool() != active) setProperty("pluginSurfaceBlurActive", active);
 }
 
@@ -70,6 +151,23 @@ bool PluginWindowSurface::nativeEvent(const QByteArray& type, void* message, qin
     const auto* native = static_cast<MSG*>(message);
     if (native && (native->message == WM_DPICHANGED || native->message == WM_DWMCOMPOSITIONCHANGED || native->message == WM_DISPLAYCHANGE))
         QTimer::singleShot(0, this, [this] { applySurface(); });
+    if (native && native->message == WM_NCHITTEST && result && !globalClickThrough_ && !hitRegions_.isEmpty()) {
+        const bool buttonDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0
+            || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+        RECT rect{};
+        const auto hwnd = reinterpret_cast<HWND>(winId());
+        if (!buttonDown && GetWindowRect(hwnd, &rect)) {
+            const int sx = static_cast<short>(LOWORD(native->lParam));
+            const int sy = static_cast<short>(HIWORD(native->lParam));
+            const double dpr = std::max(0.5, static_cast<double>(devicePixelRatio()));
+            const QPointF local((sx - rect.left) / dpr, (sy - rect.top) / dpr);
+            if (!containsLogicalPoint(local)) {
+                *result = HTTRANSPARENT;
+                QTimer::singleShot(0, this, [this] { updateHitPassThrough(); });
+                return true;
+            }
+        }
+    }
 #endif
     return QQuickWindow::nativeEvent(type, message, result);
 }

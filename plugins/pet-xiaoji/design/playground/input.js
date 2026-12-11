@@ -48,6 +48,34 @@ const normalHintHtml = kitId === 'chunyang-xianling'
         ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击左肩红缨长枪或双击肚子触发<strong>龙牙破阵</strong>烈焰突刺顿枪，点击「枪舞傲血」看枪花→左右破风连刺→顿枪立威；拖动左右摇晃放手会<strong>转晕</strong>。'
     : kitId === 'changge-guqin'
         ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击左肩桐木古琴或双击肚子触发<strong>高山流水</strong>凌空抚琴音域，点击「平沙落雁」看怀抱弹琴＋像素音符声波；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'wudu-chongdi'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击左肩青穗虫笛或双击肚子触发<strong>千蝶吐瑞</strong>吹笛唤蝶，点击「碧蝶引灵」看吹笛→灵蝶绕身→翠波；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'tangmen-qianjinu'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击左肩机关臂弩或双击肚子触发<strong>暴雨梨花针</strong>腾空齐射，点击「千机连射」看游击三连→腾空旋弩扇射→准星锁定追命箭；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'mingjiao-wandao'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击背后双弯刀或双击肚子触发<strong>净世破魔击</strong>日月破魔斩，点击「日月连斩」看烈日连斩→腾空双轮→日月合璧十字斩；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'gaibang-dagoubang'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击左肩翠竹打狗棒或双击肚子触发<strong>亢龙有悔</strong>游龙金波，点击「天下无狗」看棒打双犬→腾空竹龙旋舞→震地千竹阵；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'lingxuege-lianren'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击背后玄铁链刃或双击肚子触发<strong>乱天狼</strong>甩链绯雪斩，点击「斩无常」看甩链三连→腾空双链轮→锁链合围必杀；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'cangyun-dundao'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击背盾或背刀或双击肚子触发<strong>盾飞斩绝</strong>飞盾接陌刀斩，点击「擎盾斩刀」看盾压→飞盾→血怒重劈；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'badao-shuangdao'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击背后双刀或双击肚子触发<strong>项王击鼎</strong>紫雷风车斩，点击「雪絮刀舞」看三连斩→刀墙→破阵重劈；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'penglai-yusan'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击海浪油纸伞或双击肚子触发<strong>浮游天地</strong>撑伞凌波，点击「蓬莱伞舞」看旋伞→高空浮游→海波绽放；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'yantianzong-hundeng'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击紫晶魂灯或双击肚子触发<strong>鬼星开穴</strong>三星连阵，点击「衍天星灯」看星弧→斗转星环→天人合一星爆；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'yaozong-yaoxia'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击灵草药匣或双击肚子触发<strong>千枝绽蕊</strong>药香翠波，点击「本草济世」看银针→天风药环→白芷含芳；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'daozong-hengdao'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击唐横刀或双击肚子触发<strong>孤锋破浪</strong>一闪斩霜，点击「决云断浪」看行云双斩→旋刀→居合全屏斩；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'wanling-changgong'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击猎弓或双击肚子触发<strong>白羽流星</strong>三连金箭，点击「引弓逐影」看三连射→腾空箭雨→贯日一箭；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'duanshi-zheshan'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击云纹折扇或双击肚子触发<strong>风流云散</strong>裁风卷云，点击「清风折扇」看风刃→云环→一阳风华；拖动左右摇晃放手会<strong>转晕</strong>。'
+    : kitId === 'wuxianglou-kuilei'
+        ? '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），单击金轮傀儡或双击肚子触发<strong>悬丝戏影</strong>红丝起舞，点击「千机幻戏」看牵丝→聚光共舞→收幕星辉；拖动左右摇晃放手会<strong>转晕</strong>。'
         : '正常模式：单击脑袋摸头（连点 3 次触发彩蛋），双击身体触发招牌动作，按住拖动拎起来左右摇晃再放下会<strong>转晕</strong>；可开启「自主漫步」或点击下方状态按钮。'
 
 function mount() {
@@ -59,13 +87,19 @@ function mount() {
     let normalPrivacy = false
     let walkX = 0, walkDir = 1, nextWanderAt = 6.5
 
-    function sceneBox() { return displayMode === 'normal' ? Anatomy.normalScene : Art.scene }
+    function sceneBox() { return Size.modelBoxFor(displayMode) }
     function resize(width) {
         sizeInput.value = width
         stage.style.setProperty('--pet-width', width + 'px')
+        const box = sceneBox()
         const h = Size.heightFor(width, displayMode)
         const maxH = Size.heightFor(Size.maxWidth, displayMode)
+        const maxScale = Size.maxWidth / box.width
+        const padTop = Math.round((displayMode === 'normal' ? 88 : 48) * maxScale)
+        const padBottom = Math.round((displayMode === 'normal' ? 24 : 14) * maxScale)
         deskEl.style.setProperty('--desk-height', maxH + 'px')
+        deskEl.style.setProperty('--desk-pad-top', padTop + 'px')
+        deskEl.style.setProperty('--desk-pad-bottom', padBottom + 'px')
         const label = `${width} × ${h} px`
         dimensions.value = label
         sizeInput.setAttribute('aria-valuetext', label)
@@ -119,15 +153,15 @@ function mount() {
         const prefix = !motionEnabled() ? '系统已减弱动画 · ' : ''
         if (displayMode === 'normal') {
             const a = simulation.action
-            const isCy = kitId === 'chunyang-xianling', isQx = kitId === 'qixiu-chaidie', isWh = kitId === 'wanhua-hanmo', isSl = kitId === 'shaolin-chanzhang', isCj = kitId === 'cangjian-shuangjian', isTc = kitId === 'tiance-changqiang', isCg = kitId === 'changge-guqin'
+            const isCy = kitId === 'chunyang-xianling', isQx = kitId === 'qixiu-chaidie', isWh = kitId === 'wanhua-hanmo', isSl = kitId === 'shaolin-chanzhang', isCj = kitId === 'cangjian-shuangjian', isTc = kitId === 'tiance-changqiang', isCg = kitId === 'changge-guqin', isWd = kitId === 'wudu-chongdi', isTm = kitId === 'tangmen-qianjinu', isMj = kitId === 'mingjiao-wandao', isGb = kitId === 'gaibang-dagoubang', isLx = kitId === 'lingxuege-lianren', isYun = kitId === 'cangyun-dundao', isBd = kitId === 'badao-shuangdao', isPl = kitId === 'penglai-yusan', isYt = kitId === 'yantianzong-hundeng', isYz = kitId === 'yaozong-yaoxia', isDz = kitId === 'daozong-hengdao', isWl = kitId === 'wanling-changgong', isDs = kitId === 'duanshi-zheshan', isWx = kitId === 'wuxianglou-kuilei'
             const text = normalPrivacy ? '隐私保护中 · 双手遮眼'
                 : a === 'drag' ? '被拎起来啦（左右快晃再放手会转晕）'
-                : a === 'pamper' ? (isCy ? '叽~ 道冠要歪啦！' : isQx ? '叽~ 蝴蝶发簪要歪啦！' : isWh ? '叽~ 花簪别弄乱啦！' : isSl ? '阿弥陀佛，戒疤别蹭亮啦叽~' : isCj ? '哼哼，本庄主的银杏发饰别弄乱啦！' : isTc ? '哼，东都之狼的抹额可别弄歪啦！' : isCg ? '抚琴莫扰，发间竹叶要散啦叽~' : '摸摸头，好舒服叽~')
-                : a === 'signature' ? (isCy ? '仙灵出鞘，踏剑悬空！' : isQx ? '蝶光绽放，双剑织环并展翼绽放！' : isWh ? '墨韵生花，凌空绘圆环＋三连点墨生花！' : isSl ? '金钟佛光，凌顶旋棍护体震地！' : isCj ? '鹤归孤山，重剑跃起砸地裂石！' : isTc ? '龙牙破阵，烈焰连刺顿枪立威！' : isCg ? '高山流水，抚琴音域共鸣！' : '招牌动作演示中！')
+                : a === 'pamper' ? (isCy ? '叽~ 道冠要歪啦！' : isQx ? '叽~ 蝴蝶发簪要歪啦！' : isWh ? '叽~ 花簪别弄乱啦！' : isSl ? '阿弥陀佛，戒疤别蹭亮啦叽~' : isCj ? '哼哼，本庄主的银杏发饰别弄乱啦！' : isTc ? '哼，东都之狼的抹额可别弄歪啦！' : isCg ? '抚琴莫扰，发间竹叶要散啦叽~' : isWd ? '嘻嘻，头顶的孔雀翎别碰歪啦叽~' : isTm ? '别碰头顶的小齿轮，会卡壳的叽！' : isMj ? '别乱揉猫耳…不对，这是明教呆毛叽！' : isGb ? '别碰我头顶的竹叶发带叽！' : isLx ? '别碰头顶的红梅发簪，会散的叽！' : isYun ? '玄甲结绳别扯乱了叽！' : isBd ? '北傲决毛绒发饰不许乱揉叽！' : isPl ? '贝壳白羽冠别揉歪啦叽~' : isYt ? '星象发簪在占卜呢叽~' : isYz ? '小青叶还要入药呢叽~' : isDz ? '头顶蓝羽可别拨歪了叽！' : isWl ? '小羽箭发饰别碰歪了叽！' : isDs ? '大理世家云带莫扯散叽~' : isWx ? '小桃花傀儡丝别缠手啦叽~' : '摸摸头，好舒服叽~')
+                : a === 'signature' ? (isCy ? '仙灵出鞘，踏剑悬空！' : isQx ? '蝶光绽放，双剑织环并展翼绽放！' : isWh ? '墨韵生花，凌空绘圆环＋三连点墨生花！' : isSl ? '金钟佛光，凌顶旋棍护体震地！' : isCj ? '鹤归孤山，重剑跃起砸地裂石！' : isTc ? '龙牙破阵，烈焰连刺顿枪立威！' : isCg ? '高山流水，抚琴音域共鸣！' : isWd ? '千蝶吐瑞，吹笛唤蝶灵光护佑！' : isTm ? '暴雨梨花，百发百中扇形齐射！' : isMj ? '日月同辉，净世破魔十字斩！' : isGb ? '亢龙有悔，棒扫八方游龙金波！' : isLx ? '乱天狼，甩链飞刃断绯雪！' : isYun ? '盾飞斩绝，玄甲破阵！' : isBd ? '项王击鼎，紫雷漫天！' : isPl ? '浮游天地，撑伞御风凌波！' : isYt ? '鬼星开穴，三星连阵照夜！' : isYz ? '千枝绽蕊，药香凝露翠波！' : isDz ? '孤锋破浪，一闪斩霜！' : isWl ? '白羽流星，箭破长空！' : isDs ? '风流云散，折扇裁风卷云！' : isWx ? '悬丝戏影，丝偶起舞！' : '招牌动作演示中！')
                 : a === 'dizzy' ? '转晕啦叽…'
-                : a === 'practice' ? (isCy ? '引擎运行中 · 仙灵环身御剑护阵' : isQx ? '引擎运行中 · 云裳蝶舞，三段流光剑舞伴飞' : isWh ? '引擎运行中 · 挥毫泼墨，铺卷写字画梅落印中' : isSl ? '引擎运行中 · 罗汉舞棍，旋风扫棍震地中' : isCj ? '引擎运行中 · 啸日换剑，问水切山居重剑中' : isTc ? '引擎运行中 · 枪舞傲血，枪花破风连刺中' : isCg ? '引擎运行中 · 平沙落雁，怀抱抚琴音律萦绕中' : '引擎运行中 · 元气陪伴')
-                : a === 'rest' ? (isCy ? '已暂停 · 仙灵横剑静气调息' : isQx ? '已暂停 · 背后交叉收剑歇息' : isWh ? '已暂停 · 搁笔静歇调息' : isSl ? '已暂停 · 横棍打坐参禅' : isCj ? '已暂停 · 收剑静歇' : isTc ? '已暂停 · 横枪静歇' : isCg ? '已暂停 · 抚琴静歇调息' : '已暂停 · 静心休息')
-                : a === 'sleep' ? (isCy ? '打盹小憩 · 仙灵脚边陪睡' : isQx ? '打盹小憩 · 双剑交叉脚边陪睡' : isWh ? '打盹小憩 · 毛笔横卧脚边陪睡' : isSl ? '打盹小憩 · 禅杖横卧脚边陪睡' : isCj ? '打盹小憩 · 轻重双剑枕卧脚边' : isTc ? '打盹小憩 · 红缨长枪横卧脚边' : isCg ? '打盹小憩 · 桐木古琴横卧脚边' : '打盹小憩中')
+                : a === 'practice' ? (isCy ? '引擎运行中 · 仙灵环身御剑护阵' : isQx ? '引擎运行中 · 云裳蝶舞，三段流光剑舞伴飞' : isWh ? '引擎运行中 · 挥毫泼墨，铺卷写字画梅落印中' : isSl ? '引擎运行中 · 罗汉舞棍，旋风扫棍震地中' : isCj ? '引擎运行中 · 啸日换剑，问水切山居重剑中' : isTc ? '引擎运行中 · 枪舞傲血，枪花破风连刺中' : isCg ? '引擎运行中 · 平沙落雁，怀抱抚琴音律萦绕中' : isWd ? '引擎运行中 · 碧蝶引灵，吹笛引蝶灵舞中' : isTm ? '引擎运行中 · 千机连射，机关连弩配追命聚能中' : isMj ? '引擎运行中 · 日月连斩，烈日银月双弯刀伴舞中' : isGb ? '引擎运行中 · 天下无狗，打狗棒三连扫击＋竹龙旋风中' : isLx ? '引擎运行中 · 斩无常，玄铁双链刃漫舞中' : isYun ? '引擎运行中 · 擎盾斩刀，飞盾绝刀破阵中' : isBd ? '引擎运行中 · 雪絮刀舞，双刀破风刀墙中' : isPl ? '引擎运行中 · 蓬莱伞舞，乘风浮游踏浪中' : isYt ? '引擎运行中 · 衍天星灯，斗转星环阵法中' : isYz ? '引擎运行中 · 本草济世，灵叶药香护体中' : isDz ? '引擎运行中 · 决云断浪，横刀居合斩浪中' : isWl ? '引擎运行中 · 引弓逐影，三连神箭破空中' : isDs ? '引擎运行中 · 清风折扇，裁风御云卷澜中' : isWx ? '引擎运行中 · 千机幻戏，悬丝百戏伴舞中' : '引擎运行中 · 元气陪伴')
+                : a === 'rest' ? (isCy ? '已暂停 · 仙灵横剑静气调息' : isQx ? '已暂停 · 背后交叉收剑歇息' : isWh ? '已暂停 · 搁笔静歇调息' : isSl ? '已暂停 · 横棍打坐参禅' : isCj ? '已暂停 · 收剑静歇' : isTc ? '已暂停 · 横枪静歇' : isCg ? '已暂停 · 抚琴静歇调息' : isWd ? '已暂停 · 收笛静歇' : isTm ? '已暂停 · 悬弩静歇警戒' : isMj ? '已暂停 · 双弯刀护侧静歇' : isGb ? '已暂停 · 横棒斜倚小憩' : isLx ? '已暂停 · 双链刃护侧静守' : isYun ? '已暂停 · 擎盾持刀守卫' : isBd ? '已暂停 · 双刀归鞘静候' : isPl ? '已暂停 · 撑伞听潮小憩' : isYt ? '已暂停 · 魂灯观星静歇' : isYz ? '已暂停 · 收匣调息养神' : isDz ? '已暂停 · 横刀收势静歇' : isWl ? '已暂停 · 垂弓静息' : isDs ? '已暂停 · 摇扇纳凉静歇' : isWx ? '已暂停 · 傀儡歇台' : '已暂停 · 静心休息')
+                : a === 'sleep' ? (isCy ? '打盹小憩 · 仙灵脚边陪睡' : isQx ? '打盹小憩 · 双剑交叉脚边陪睡' : isWh ? '打盹小憩 · 毛笔横卧脚边陪睡' : isSl ? '打盹小憩 · 禅杖横卧脚边陪睡' : isCj ? '打盹小憩 · 轻重双剑枕卧脚边' : isTc ? '打盹小憩 · 红缨长枪横卧脚边' : isCg ? '打盹小憩 · 桐木古琴横卧脚边' : isWd ? '打盹小憩 · 青穗虫笛横卧脚边' : isTm ? '打盹小憩 · 机关臂弩横卧脚边' : isMj ? '打盹小憩 · 双弯刀左右陪睡' : isGb ? '打盹小憩 · 翠竹打狗棒横卧脚边' : isLx ? '打盹小憩 · 双链刃分卧脚边陪睡' : isYun ? '打盹小憩 · 盾牌与陌刀分枕脚边' : isBd ? '打盹小憩 · 长刀与鞘刀伴卧脚边' : isPl ? '打盹小憩 · 油纸伞斜倚脚边陪睡' : isYt ? '打盹小憩 · 紫晶魂灯伴卧脚边' : isYz ? '打盹小憩 · 灵草药匣伴卧脚边' : isDz ? '打盹小憩 · 唐横刀横卧脚边陪睡' : isWl ? '打盹小憩 · 猎弓伴卧脚边陪睡' : isDs ? '打盹小憩 · 云纹折扇搁卧脚边' : isWx ? '打盹小憩 · 金轮傀儡伴卧脚边' : '打盹小憩中')
                 : (a === 'walk-left' || a === 'walk-right') ? '桌面小跳漫步中…'
                 : (isCy ? '正常模式陪伴中 · 仙灵负于身后，点背后剑柄/双击可踏剑，拖动拎起可晃晕'
                     : isQx ? '正常模式陪伴中 · 钗蝶语双对称交叉负于身后，点背剑/双击看蝶光绽放，点「云裳蝶舞」看三段流光剑舞'
@@ -136,6 +170,20 @@ function mount() {
                     : isCj ? '正常模式陪伴中 · 一轻一重双剑背于身后，点背剑/双击看「鹤归孤山」，点「啸日换剑」看轻重切剑'
                     : isTc ? '正常模式陪伴中 · 红缨长枪斜负左肩后，点背枪/双击看「龙牙破阵」，点「枪舞傲血」看枪花破风连刺'
                     : isCg ? '正常模式陪伴中 · 桐木古琴斜负左肩后，点背琴/双击看「高山流水」，点「平沙落雁」看怀抱弹琴'
+                    : isWd ? '正常模式陪伴中 · 青穗虫笛斜负左肩后，点背笛/双击看「千蝶吐瑞」，点「碧蝶引灵」看吹笛唤蝶'
+                    : isTm ? '正常模式陪伴中 · 青钢机关臂弩斜负左肩后，点背弩/双击看「暴雨梨花针」，点「千机连射」看机关连射'
+                    : isMj ? '正常模式陪伴中 · 波斯双弯刀对称负于身后，点背刀/双击看「净世破魔击」，点「日月连斩」看日月连斩'
+                    : isGb ? '正常模式陪伴中 · 翠竹打狗棒斜负左肩后，点背棒/双击看「亢龙有悔」，点「天下无狗」看打狗棒法'
+                    : isLx ? '正常模式陪伴中 · 玄铁双链刃对称负于身后，点背刃/双击看「乱天狼」，点「斩无常」看双链刃舞'
+                    : isYun ? '正常模式陪伴中 · 铁狮盾＋陌刀负于身后，点背械/双击看「盾飞斩绝」，点「擎盾斩刀」看盾刀合一'
+                    : isBd ? '正常模式陪伴中 · 雪絮双刀错落负于右肩后，点背刀/双击看「项王击鼎」，点「雪絮刀舞」看紫雷风车斩'
+                    : isPl ? '正常模式陪伴中 · 海浪油纸伞斜负左肩后，点背伞/双击看「浮游天地」，点「蓬莱伞舞」看乘风浮游'
+                    : isYt ? '正常模式陪伴中 · 紫晶魂灯悬于左肩后，点魂灯/双击看「鬼星开穴」，点「衍天星灯」看星环结阵'
+                    : isYz ? '正常模式陪伴中 · 竹木药匣负于左肩后，点药匣/双击看「千枝绽蕊」，点「本草济世」看药香施针'
+                    : isDz ? '正常模式陪伴中 · 靛蓝唐横刀斜负左肩后，点背刀/双击看「孤锋破浪」，点「决云断浪」看居合破浪'
+                    : isWl ? '正常模式陪伴中 · 雕花猎弓负于左肩后，点背弓/双击看「白羽流星」，点「引弓逐影」看流星箭雨'
+                    : isDs ? '正常模式陪伴中 · 云纹折扇斜负左肩后，点背扇/双击看「风流云散」，点「清风折扇」看折扇裁风'
+                    : isWx ? '正常模式陪伴中 · 金轮傀儡悬于左肩后，点傀儡/双击看「悬丝戏影」，点「千机幻戏」看悬丝百戏'
                     : '正常模式陪伴中 · 点脑袋摸头 / 双击秀动作 / 拖动拎起')
             status.textContent = prefix + text
             return
@@ -270,7 +318,7 @@ function mount() {
     }
     function location(event) {
         const bounds = stage.getBoundingClientRect(), box = sceneBox()
-        return { x: (event.clientX - bounds.left) / bounds.width * box.width,
+        return { x: box.left + (event.clientX - bounds.left) / bounds.width * box.width,
             y: box.top + (event.clientY - bounds.top) / bounds.height * box.height }
     }
     function keyAt(point) {
@@ -420,14 +468,15 @@ function mount() {
             }
             const pt = location(event), box = sceneBox()
             cursor = pt; pointerMoved = true
-            gazeX = Math.max(-1, Math.min(1, 2 * pt.x / box.width - 1))
+            gazeX = Math.max(-1, Math.min(1, 2 * (pt.x - box.left) / box.width - 1))
             gazeY = Math.max(-1, Math.min(1, 2 * (pt.y - box.top) / box.height - 1))
             schedule(); return
         }
         if (demo || still) return
+        const box = Anatomy.keyboardModel
         cursor = location(event); pointerMoved = true
-        gazeX = 2 * cursor.x / Art.scene.width - 1
-        gazeY = 2 * (cursor.y - Art.scene.top) / Art.scene.height - 1
+        gazeX = Math.max(-1, Math.min(1, 2 * (cursor.x - box.left) / box.width - 1))
+        gazeY = Math.max(-1, Math.min(1, 2 * (cursor.y - box.top) / box.height - 1))
         schedule()
     })
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {

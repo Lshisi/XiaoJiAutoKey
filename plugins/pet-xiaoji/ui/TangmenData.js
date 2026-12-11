@@ -199,9 +199,24 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'tangmen-qianjinu',
+        propPart: 'qianjinu',
+        backMounts: [[8, 33, -130, 1, 0.88]],
+        accent: '#3d998c',
+        accentLight: '#c8fff5',
+        accentDeep: '#1d4d47',
+        lines: {
+            pamper: ['别碰头顶的小齿轮，会卡壳的叽！', '再摸我可要架起机关弩啦叽~', '哼，看在你手轻的份上~'],
+            signature: ['暴雨梨花，百发百中！', '追命锁定，看我机关连弩叽！'],
+            dizzy: ['齿轮全转晕啦叽…', '天旋地转啦…'],
+            practice: ['千机百变，箭无虚发！']
+        }
+    },
     rects: {
         body: [0, 0, 78, 98],
-        collar: [0, 0, 78, 98]
+        collar: [0, 0, 78, 98],
+        qianjinu: [0, 0, 38, 26]
     },
-    sourceSizes: { body: [78, 98], collar: [78, 98] }
+    sourceSizes: { body: [78, 98], collar: [78, 98], qianjinu: [38, 26] }
 }

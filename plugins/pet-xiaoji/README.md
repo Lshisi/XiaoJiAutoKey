@@ -12,7 +12,7 @@
 
 ## 当前已接入的能力
 
-- 透明、不获取键盘焦点的桌面窗口；可拖动摆放，右键进入设置。点击角色触发摸头，拖动时提起身体，放下后回弹。
+- 透明、无边框、不获取键盘焦点的桌面窗口；默认按角色真实模型轮廓（`hitRegions`）接收点击和拖拽，周围透明画布区域直接鼠标穿透到底层桌面或游戏。右键模型进入设置，开启全局「鼠标穿透」可完全忽略输入。
 - 「跟随日常打字」与「跟随连发与循环输出」独立开关。宿主在来源仲裁后记录真正成功转交驱动的输出，被跳过的请求不制造反馈。
 - 真实输入立即点亮对应键帽，手动点按各自反馈，长按保持。高频连发时每只手的可见动作至少相隔 220 毫秒，手腕在键面附近轻敲。相同连发键续显一枚浮标。引擎的输出和按键计数仍使用实际输入。
 - 纯阳对应侧的手正占用时，新增按键可交给仙灵。按画面左侧的键，冰蓝色月牙从右侧剑尖飞出。按右侧的键，月牙从左侧剑尖飞出。命中时目标键帽亮起，键心闪出两点冰屑，霜环贴着键面散开。一次挥剑完整播完，期间只保留最新目标。长按时剑身可以悬停，松开后归鞘。输入保护、关闭动画、拖起和睡眠时收回。
@@ -22,12 +22,12 @@
 - 鼠标靠近键盘左后角。移动、点击或滚动时，纯阳略微探出键盘左沿，左手搭在鼠标上，右手可继续打字。结束后水平回位。鼠标的闭合轮廓外保持透明。[大肥鱼源码对照](design/keyboard/README.md)
 - 桌面与设置页共用 `PetSprite`；预览承载复用相同场景，只注入内存示例事件，不监听本机或发送按键。
 - 清醒时圆眼带一点高光，敲键、用鼠标和张望时，视线先移，头部随后轻转。空闲时自然眨眼，偶尔连眨两下。快打时略收眼睑、脸颊渐暖，摸头和哈欠时眯眼，休息、睡眠和输入保护时闭眼。减弱动画时显示当前输入或休息表情。[眨眼与空闲动作节奏](design/chunyang-hd/README.md#桌面摆位与动作)
-- 「桌宠大小」可逐像素调节窗口宽度，范围为 96～216 个逻辑像素，默认 144×130。拖动时设置页和已显示的桌宠一起缩放，松开保存。旧小、中、大偏好分别对应 108、144、180 像素宽。Mac 试玩按相同逻辑尺寸绘制，浏览器缩放设为 100% 即可对照。角色、键鼠、飞剑和浮标整体等比缩放。
+- 「桌宠大小」按**实际模型本体体积**（键盘模式 `keyboardModel` `452×354`，默认 `144×113 px`；正常模式 `normalModel` `280×318`，默认 `144×164 px`）以逻辑像素宽度 `96～216` 逐像素定标；独立桌面窗口自动外扩透明画布并上报道具／模型真实 `contentInsets` 靠边约束与 `hitRegions` 穿透区，武器挥舞与光效不再被方框裁切。拖动滑块时设置页和已显示的桌宠一起缩放，松开保存。旧小、中、大偏好分别对应 108、144、180 像素宽。Mac 浏览器试玩采用 `overflow: visible` 无裁切透明显式与 `visiblePainted` 模型热区，缩放设为 100% 即可对照。
 - 双翼从领圈下方沿身体两侧接键，遮眼时翻到领圈前方。万花左翼把笔搁到键盘左后角后再抬翼落键，同一条路径用于取笔。右翼按自己的分工展开。试玩可以用内置示例自动演示放笔、假打字、取笔和展翼。
 
 ## 角色素材
 
-`PetAnatomy.register()` 将各母稿的躯干等比放入 `[60,92,243,254]`，水平居中并对齐足底。头饰和长带不计入躯干框；嘴、双眼、双肩、掌尖和衣料挂点随整张原画进行同一个变换，保持相互位置。共用 540×488 舞台，窗口默认 144×130。全部 21 个门派（`shaolin`、3 个先期门派 `*-hd` 与 17 个扩展门派 `*-hd`）均使用 8× 源网格导出的纯像素双图层（`body.png`＋`collar.png`），统一采用 `chubbyArm` 一体连通像素手臂、`pixelEyes` 静态烘焙分眼眨眼（明教左眼支持 `C`/`irisColor` 异色虹膜）与 `attack: null`。[像素母版制作规范](design/character-workflow.md) · [少林拆层](design/shaolin/) · [七秀拆层](design/qixiu-hd/) · [万花拆层](design/wanhua-hd/) · [纯阳拆层](design/chunyang-hd/)
+`PetAnatomy.register()` 将各母稿的躯干等比放入 `[60,92,243,254]`，水平居中并对齐足底。头饰和长带不计入躯干框；嘴、双眼、双肩、掌尖和衣料挂点随整张原画进行同一个变换，保持相互位置。舞台坐标系保留 `540×488`（键盘模式）与 `460×470`（正常模式），对外尺寸改按真实模型可见框 `keyboardModel`（默认 `144×113`）与 `normalModel`（默认 `144×164`）计算，并外扩 `keyboardCanvas` / `normalCanvas` 透明渲染缓冲以容纳全部挥砍与技能特效。全部 21 个门派（`shaolin`、3 个先期门派 `*-hd` 与 17 个扩展门派 `*-hd`）均使用 8× 源网格导出的纯像素双图层（`body.png`＋`collar.png`），统一采用 `chubbyArm` 一体连通像素手臂、`pixelEyes` 静态烘焙分眼眨眼（明教左眼支持 `C`/`irisColor` 异色虹膜）与 `attack: null`。[像素母版制作规范](design/character-workflow.md) · [少林拆层](design/shaolin/) · [七秀拆层](design/qixiu-hd/) · [万花拆层](design/wanhua-hd/) · [纯阳拆层](design/chunyang-hd/)
 
 ## 门派共用框架
 
@@ -81,8 +81,13 @@ Windows UI Automation `IsPassword` 与原生 Edit 的 `ES_PASSWORD` 用于探测
 - 七秀 `skins/qixiu/hd/body.png` 与 `collar.png` 为 `design/qixiu-hd/export_rig.py` 从 `95×98`（8× 网格 `760×784`）导出的原生像素图，双绸缎置于身体层，由前景蝴蝶结领圈遮住肩根；`pixelEyes` 分眼静态烘焙左圆右弯（`• ◠`）像素表情，支持连续挤扁眨眼、高光视差、空闲微张望、悬停／按键视线跟随、摸头双笑弧与睡眠闭眼，`chubbyArm` 渲染像素短臂与固定圆掌，正式桌宠与试玩页共用。
 - `third_party/kurocat/`：原版 MIT 许可和具体移植范围。
 
-- `ui/PetNormal.js`、`PetNormalBackdrop.qml`、`PetNormalCanvas.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`：正常模式统一骨架与门派 `normalKit` 插槽，负责地影、像素阵、前景画卷与留墨/流光拖尾层、悬浮道具、粒子、短气泡及跳步漫步节拍，正式 QML 与浏览器试玩共用。
+- `ui/PetNormal.js`、`PetNormalBackdrop.qml`、`PetNormalCanvas.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`、`PetRig.js`、`PetMotion.js`：正常模式统一骨架与门派 `normalKit` 插槽，提供 24 路矢量特效池（含 `fill`/`fillOpacity` 半透光环填充）、`flipX` 伪 3D 转身与 `vLeft`/`vSign` 手臂镜像联动、`gripPoint` 掌心握持锚定、地影、像素阵、悬浮道具、粒子、短气泡及跳步漫步节拍，正式 QML 与浏览器试玩共用。
 
-此前版本的静态核对记录不代表本轮通过编译或运行验证。本轮已按正常模式逐步实装少林早期样式木质金箍禅杖 `chanzhang.png`（「罗汉舞棍」与「金钟佛光」）、藏剑一轻一重双剑 `qingjian.png`（`64×13`）＋ `zhongjian.png`（`70×19`）（「鹤归孤山」与「啸日换剑」）、天策早期样式红缨长枪 `changqiang.png`（`62×17`）（「龙牙破阵」与「枪舞傲血」）与长歌早期样式桐木青穗古琴 `guqin.png`（`52×16`）（新增 `note` 像素音符粒子、对齐 `ChanggeData.js` 左右眼 `10px` 等宽对称并实装「高山流水」与「平沙落雁」怀抱弹琴演出），并同步导出全部 21 份离线试玩页（`export.mjs`）；静态核对覆盖全 21 份独立门派 HTML 双模式全动作仿真无 `NaN`/异常、QML 静态检查、素材二值单连通检查以及少林、藏剑、天策、长歌多帧拼图目视复核。未执行 QML lint，未编写或运行测试，未编译、打包或启动宿主及预览服务。
+本轮已将桌宠与浏览器试玩改造为**无方框、透明外溢不裁切、按实际模型体积渲染与命中**：
+- 宿主 C++（[PluginWindowSurface.h](../../src/ui/components/PluginWindowSurface.h)、[PluginWindowSurface.cpp](../../src/ui/components/PluginWindowSurface.cpp)、[PluginWindows.cpp](../../src/ui/components/PluginWindows.cpp)、[PluginPageContext.cpp](../../src/ui/components/PluginPageContext.cpp)）：`configureWindow` 新增 `hitRegions`（Windows 下通过 `WM_NCHITTEST` + `WS_EX_TRANSPARENT` 轮询实现透明空白区原生鼠标穿透，仅模型本体和交互区接收鼠标输入）与 `contentInsets`（工作区靠边与 `resetPosition` 按真实模型边缘约束）。
+- 桌宠几何与 QML（`PetAnatomy.js`、`PetSize.js`、`PetSprite.qml`、`Pet.qml`、`PetWindowSettings.qml`、`PetNormal.js`、`PetNormalEffects.qml`、`plugin.json`）：按实际模型体积定标（键盘模式默认 `144×113`、正常模式默认 `144×164`），独立窗口外扩透明渲染画布并动态同步 `hitRegions`，解除 `PetNormal.js` 窄框裁剪。
+- 浏览器离线试玩页（`stage.html`、`scene.mjs`、`render.js`、`input.js`、`export.mjs`）：SVG 启用 `overflow: visible`、外层按钮 `pointer-events: none`、仅模型/道具图层启用 `visiblePainted` 交互，重新导出全部 21 份离线试玩 HTML。
+
+此前版本的静态核对记录不代表本轮通过编译或运行验证。本轮尚未编译、打包或启动宿主及预览服务。
 
 `1.0.0` 本地包中的鼠标 `L`、`R` 标记使用 8 像素，键盘输入保护提示使用 12 像素。这三处 `font.pixelSize` 均为整数，已逐项核对包内 QML 与源码。未编写或运行测试，未编译或启动宿主及预览服务。

@@ -14,7 +14,34 @@ function widthFor(size) {
     return Math.max(minWidth, Math.min(maxWidth, Math.round(units * pixelsPerUnit)))
 }
 
+function modelBoxFor(displayMode) {
+    return displayMode === 'normal' ? Anatomy.normalModel : Anatomy.keyboardModel
+}
+
+function canvasBoxFor(displayMode) {
+    return displayMode === 'normal' ? Anatomy.normalCanvas : Anatomy.keyboardCanvas
+}
+
 function heightFor(width, displayMode) {
-    var box = displayMode === 'normal' ? Anatomy.normalScene : Anatomy.scene
+    var box = modelBoxFor(displayMode)
     return Math.round(width * box.height / box.width)
+}
+
+function surfaceMetrics(modelWidth, displayMode) {
+    var model = modelBoxFor(displayMode)
+    var canvas = canvasBoxFor(displayMode)
+    var scale = modelWidth / model.width
+    var modelHeight = Math.round(modelWidth * model.height / model.width)
+    var left = Math.round((model.left - canvas.left) * scale)
+    var top = Math.round((model.top - canvas.top) * scale)
+    var right = Math.round((canvas.left + canvas.width - (model.left + model.width)) * scale)
+    var bottom = Math.round((canvas.top + canvas.height - (model.top + model.height)) * scale)
+    return {
+        scale: scale,
+        modelWidth: modelWidth,
+        modelHeight: modelHeight,
+        surfaceWidth: left + modelWidth + right,
+        surfaceHeight: top + modelHeight + bottom,
+        insets: { left: left, top: top, right: right, bottom: bottom }
+    }
 }

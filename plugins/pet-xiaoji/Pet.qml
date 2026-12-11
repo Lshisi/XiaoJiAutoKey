@@ -3,6 +3,7 @@ import "ui" as Pet
 import "ui/PetRig.js" as Rig
 import "ui/PetSize.js" as Size
 import "ui/PetCharacters.js" as Characters
+import "ui/KeyboardLayout.js" as Board
 
 Item {
     id: root
@@ -13,6 +14,11 @@ Item {
     readonly property bool normalMode: root.displayMode === "normal"
     readonly property bool wanderEnabled: root.pluginApi.settings.wanderEnabled !== false
     readonly property int sceneWidth: Size.widthFor(root.pluginApi.settings.size)
+    readonly property var surfaceMetrics: Size.surfaceMetrics(root.sceneWidth, root.displayMode)
+    property var appliedMetrics: null
+    property string appliedDisplayMode: ""
+    property string lastHitSignature: ""
+    property double lastHitSyncAt: 0
     readonly property bool draggingNow: headMove.active || bodyMove.active
     readonly property bool walkingNow: root.normalMode && root.wanderEnabled && root.windowVisible && petSession.running
         && (petScene.action === "walk-left" || petScene.action === "walk-right") && !root.draggingNow && petScene.motionEnabled
@@ -20,11 +26,93 @@ Item {
     property int dragLastDir: 0
     property int dragReversals: 0
     property int dragTravel: 0
+    function pushWindowHitRect(rects, parts, sx, sy, sw, sh) {
+        const px = petScene.sceneX + sx * petScene.sceneScale - 3
+        const py = petScene.sceneY + sy * petScene.sceneScale - 3
+        const pw = sw * petScene.sceneScale + 6
+        const ph = sh * petScene.sceneScale + 6
+        const qx = Math.floor(px / 4) * 4
+        const qy = Math.floor(py / 4) * 4
+        const qw = Math.max(8, Math.ceil((px + pw) / 4) * 4 - qx)
+        const qh = Math.max(8, Math.ceil((py + ph) / 4) * 4 - qy)
+        rects.push({ x: qx, y: qy, width: qw, height: qh })
+        parts.push(qx + "," + qy + "," + qw + "," + qh)
+    }
+    function syncHitRegions(force) {
+        if (!root.windowVisible || petScene.sceneScale <= 0 || !petScene.pose) return
+        const now = Date.now()
+        if (!force && now - root.lastHitSyncAt < 90) return
+        const pose = petScene.pose
+        const hb = pose.art.headBounds
+        const corners = [
+            Rig.scene(pose, hb.left - 18, hb.top - 10),
+            Rig.scene(pose, hb.left + hb.width + 18, hb.top - 10),
+            Rig.scene(pose, hb.left - 18, 352),
+            Rig.scene(pose, hb.left + hb.width + 18, 352)
+        ]
+        let minX = corners[0].x, maxX = corners[0].x, minY = corners[0].y, maxY = corners[0].y
+        for (let i = 1; i < corners.length; ++i) {
+            minX = Math.min(minX, corners[i].x)
+            maxX = Math.max(maxX, corners[i].x)
+            minY = Math.min(minY, corners[i].y)
+            maxY = Math.max(maxY, corners[i].y)
+        }
+        const rects = []
+        const parts = []
+        root.pushWindowHitRect(rects, parts, minX, minY, maxX - minX, maxY - minY)
+        if (root.normalMode) {
+            const props = pose.normal && pose.normal.props ? pose.normal.props : []
+            for (let i = 0; i < props.length; ++i) {
+                const p = props[i]
+                if (!p || !p.visible) continue
+                if (p.hitRect) root.pushWindowHitRect(rects, parts, p.hitRect.x, p.hitRect.y, p.hitRect.w, p.hitRect.h)
+            }
+        } else {
+            const bounce = pose.keyboardBounce || 0
+            root.pushWindowHitRect(rects, parts,
+                Board.deck.centerX - Board.deck.bottomHalf - 6,
+                Board.deck.centerY + bounce - Board.deck.height / 2 - 14,
+                Board.deck.bottomHalf * 2 + 12,
+                Board.deck.height + 28)
+            root.pushWindowHitRect(rects, parts, pose.mouseX - 24, pose.mouseY - 26, 48, 56)
+            const backProps = pose.backProps || []
+            for (let i = 0; i < backProps.length; ++i) {
+                const p = backProps[i]
+                if (p && p.visible && p.hitRect)
+                    root.pushWindowHitRect(rects, parts, p.hitRect.x, p.hitRect.y, p.hitRect.w, p.hitRect.h)
+            }
+        }
+        const sig = parts.join(";")
+        if (!force && sig === root.lastHitSignature) return
+        root.lastHitSignature = sig
+        root.lastHitSyncAt = now
+        root.pluginApi.configureWindow(root.windowId, { hitRegions: rects })
+    }
     function applySize() {
         if (!root.windowVisible) return
-        const height = Size.heightFor(root.sceneWidth, root.displayMode)
-        if (root.Window.window.width !== root.sceneWidth || root.Window.window.height !== height)
-            root.pluginApi.configureWindow(root.windowId, { width: root.sceneWidth, height: height })
+        const next = root.surfaceMetrics
+        const win = root.Window.window
+        const sizeChanged = win.width !== next.surfaceWidth || win.height !== next.surfaceHeight
+        const insetsChanged = !root.appliedMetrics
+            || root.appliedMetrics.insets.left !== next.insets.left
+            || root.appliedMetrics.insets.top !== next.insets.top
+            || root.appliedMetrics.insets.right !== next.insets.right
+            || root.appliedMetrics.insets.bottom !== next.insets.bottom
+        const modeChanged = root.appliedDisplayMode.length > 0 && root.appliedDisplayMode !== root.displayMode
+        if (sizeChanged || insetsChanged || modeChanged) {
+            const opts = { width: next.surfaceWidth, height: next.surfaceHeight, contentInsets: next.insets }
+            if (root.appliedMetrics !== null && win && (sizeChanged || modeChanged)) {
+                const prev = root.appliedMetrics
+                const anchorX = win.x + prev.insets.left + prev.modelWidth / 2
+                const anchorY = win.y + prev.insets.top + prev.modelHeight
+                opts.x = Math.round(anchorX - next.insets.left - next.modelWidth / 2)
+                opts.y = Math.round(anchorY - next.insets.top - next.modelHeight)
+            }
+            root.pluginApi.configureWindow(root.windowId, opts)
+            root.appliedMetrics = next
+            root.appliedDisplayMode = root.displayMode
+        }
+        root.syncHitRegions(true)
     }
     function setDragging(active) {
         if (!petSession.running) return
@@ -42,6 +130,8 @@ Item {
     }
     onSceneWidthChanged: root.applySize()
     onDisplayModeChanged: root.applySize()
+    onWidthChanged: root.syncHitRegions(true)
+    onHeightChanged: root.syncHitRegions(true)
     Pet.PetSession { id: petSession; pluginApi: root.pluginApi }
     onWindowVisibleChanged: {
         if (root.windowVisible) { petSession.refresh(); root.applySize() }
@@ -71,8 +161,9 @@ Item {
             const normal = petScene.pose ? petScene.pose.normal : null
             if (!normal || normal.walkAirborne < 0.14 || normal.walkDir === 0) return
             const win = root.Window.window
-            const minX = root.Screen.virtualX + 20
-            const maxX = root.Screen.virtualX + root.Screen.desktopAvailableWidth - win.width - 20
+            const insets = root.surfaceMetrics.insets
+            const minX = root.Screen.virtualX + 20 - insets.left
+            const maxX = root.Screen.virtualX + root.Screen.desktopAvailableWidth - (win.width - insets.right) - 20
             if (maxX <= minX) return
             const step = Math.round(normal.walkDir * (1.8 + normal.walkAirborne * 2.6))
             const nextX = win.x + step
@@ -86,6 +177,7 @@ Item {
     Pet.PetSprite {
         id: petScene
         anchors.fill: parent
+        expandedCanvas: true
         theme: root.pluginApi.theme
         characterId: root.pluginApi.settings.character || "chunyang"
         displayMode: root.displayMode
@@ -98,6 +190,7 @@ Item {
         mode: petSession.mode
         active: root.windowVisible && petSession.running
         motionEnabled: root.pluginApi.theme.motionEnabled !== false
+        onPoseChanged: root.syncHitRegions(false)
         onAnimationFinished: (name, serial) => petSession.finish(name, serial)
         onActivityDetected: petSession.activity()
     }

@@ -174,9 +174,24 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'daozong-hengdao',
+        propPart: 'hengdao',
+        backMounts: [[13, 35, -128, 1, 0.92]],
+        accent: '#4a85e8',
+        accentLight: '#e3f1ff',
+        accentDeep: '#1b3b75',
+        lines: {
+            pamper: ['孤锋行侠，头顶羽毛可别拨歪了叽！', '摸头？先接得住本侠客一记行云势吗叽~', '哼，看你手法不错，姑且收刀让你摸叽'],
+            signature: ['孤锋破浪，一闪斩霜！', '唐刀出鞘，断云碎月叽！'],
+            dizzy: ['身法太快把自己闪晕啦叽…', '眼前全是银刀影…'],
+            practice: ['决云断浪，横刀凛然！']
+        }
+    },
     rects: {
         body: [0, 0, 83, 98],
-        collar: [0, 0, 83, 98]
+        collar: [0, 0, 83, 98],
+        hengdao: [0, 0, 54, 12]
     },
-    sourceSizes: { body: [83, 98], collar: [83, 98] }
+    sourceSizes: { body: [83, 98], collar: [83, 98], hengdao: [54, 12] }
 }

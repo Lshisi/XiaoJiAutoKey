@@ -17,8 +17,11 @@ Item {
     property bool motionEnabled: true
     property string characterId: "chunyang"
     property string displayMode: "keyboard"
+    property bool expandedCanvas: false
     readonly property bool normalMode: root.displayMode === "normal"
     readonly property var sceneBox: root.normalMode ? Art.normalScene : Art.scene
+    readonly property var modelBox: Size.modelBoxFor(root.displayMode)
+    readonly property var activeBox: root.expandedCanvas ? Size.canvasBoxFor(root.displayMode) : root.modelBox
     property var simulation: new Motion.Simulation(Characters.byId[root.characterId].art, root.displayMode)
     property var pose: root.simulation.step(0, 0, 0, root.motionEnabled)
     property bool completed: false
@@ -26,9 +29,9 @@ Item {
     property string staticInput: ""
     property real gazeX: 0
     property real gazeY: 0
-    readonly property real sceneScale: Math.min(root.width / root.sceneBox.width, root.height / root.sceneBox.height)
-    readonly property real sceneX: (root.width - root.sceneBox.width * root.sceneScale) / 2
-    readonly property real sceneY: (root.height - root.sceneBox.height * root.sceneScale) / 2 - root.sceneBox.top * root.sceneScale
+    readonly property real sceneScale: Math.min(root.width / root.activeBox.width, root.height / root.activeBox.height)
+    readonly property real sceneX: (root.width - root.activeBox.width * root.sceneScale) / 2 - root.activeBox.left * root.sceneScale
+    readonly property real sceneY: (root.height - root.activeBox.height * root.sceneScale) / 2 - root.activeBox.top * root.sceneScale
     readonly property bool privacy: root.pose.privacy
     property bool physicalInput: true
     property bool outputInput: true
@@ -76,10 +79,14 @@ Item {
         const privacyChanged = root.simulation.privacy !== (frame.privacy === true)
         root.simulation.consume(frame, root.physicalInput, root.outputInput, animate && motion,
             root.Screen.width, root.Screen.height)
-        if (root.active && root.physicalInput && !frame.privacy && frame.cursorX !== undefined) {
+        if (root.active && root.physicalInput && !frame.privacy && frame.cursorX !== undefined && root.sceneScale > 0) {
             const pointer = root.mapFromGlobal(frame.cursorX, frame.cursorY)
-            root.gazeX = Math.max(-1, Math.min(1, (pointer.x / root.width - 0.5) * 2))
-            root.gazeY = Math.max(-1, Math.min(1, (pointer.y / root.height - 0.5) * 2))
+            const modelCenterX = root.sceneX + (root.modelBox.left + root.modelBox.width / 2) * root.sceneScale
+            const modelCenterY = root.sceneY + (root.modelBox.top + root.modelBox.height / 2) * root.sceneScale
+            const halfW = Math.max(1, root.modelBox.width * root.sceneScale / 2)
+            const halfH = Math.max(1, root.modelBox.height * root.sceneScale / 2)
+            root.gazeX = Math.max(-1, Math.min(1, (pointer.x - modelCenterX) / halfW))
+            root.gazeY = Math.max(-1, Math.min(1, (pointer.y - modelCenterY) / halfH))
         } else { root.gazeX = 0; root.gazeY = 0 }
         if (privacyChanged || !animate || !motion)
             root.pose = root.simulation.step(0, root.gazeX, root.gazeY, motion)

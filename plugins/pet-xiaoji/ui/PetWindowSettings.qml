@@ -32,8 +32,15 @@ ColumnLayout {
             Accessible.name: qsTr("桌宠大小")
             onMoved: {
                 if (!pressed) root.saveSize()
-                else if (root.petWindow.visible)
-                    root.pluginApi.configureWindow("pet", { width: root.previewWidth, height: Size.heightFor(root.previewWidth, root.displayMode) })
+                else if (root.petWindow.visible) {
+                    const next = Size.surfaceMetrics(root.previewWidth, root.displayMode)
+                    const opts = { width: next.surfaceWidth, height: next.surfaceHeight, contentInsets: next.insets }
+                    if (root.petWindow.width > 0 && root.petWindow.height > 0) {
+                        opts.x = root.petWindow.x + Math.round((root.petWindow.width - next.surfaceWidth) / 2)
+                        opts.y = root.petWindow.y + (root.petWindow.height - next.surfaceHeight)
+                    }
+                    root.pluginApi.configureWindow("pet", opts)
+                }
             }
             onPressedChanged: if (!pressed) root.saveSize()
         }

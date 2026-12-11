@@ -122,7 +122,7 @@ Item {
     }
 
     Repeater {
-        model: 14
+        model: 24
         delegate: Shape {
             id: token
             required property int index
@@ -134,7 +134,7 @@ Item {
             ShapePath {
                 strokeColor: token.active && token.item.width > 0 ? Qt.alpha(token.item.color, token.item.opacity) : "transparent"
                 strokeWidth: token.active && token.item.width > 0 ? token.item.width : -1
-                fillColor: token.active && token.item.fill ? Qt.alpha(token.item.fill, token.item.opacity) : "transparent"
+                fillColor: token.active && token.item.fill ? Qt.alpha(token.item.fill, token.item.opacity * (token.item.fillOpacity !== undefined ? token.item.fillOpacity : 1)) : "transparent"
                 capStyle: ShapePath.RoundCap
                 joinStyle: ShapePath.RoundJoin
                 PathSvg { path: token.active ? token.item.d : "M0 0" }

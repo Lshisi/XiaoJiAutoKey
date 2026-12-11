@@ -189,9 +189,24 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'wudu-chongdi',
+        propPart: 'chongdi',
+        backMounts: [[16, 40, -114, -1, 0.96]],
+        accent: '#8a5de0',
+        accentLight: '#b9f5ef',
+        accentDeep: '#3a1f6b',
+        lines: {
+            pamper: ['嘻嘻，头顶的孔雀翎别碰歪啦叽~', '再摸我就吹笛唤灵蝶啦叽~', '嗯哼，算你识趣叽！'],
+            signature: ['千蝶吐瑞，灵光护佑！', '碧蝶翩跹，看我吹笛唤灵叽！'],
+            dizzy: ['蝴蝶转得太多晕啦叽…', '天旋地转啦…'],
+            practice: ['碧蝶引灵，妙音绵绵~']
+        }
+    },
     rects: {
         body: [0, 0, 89, 98],
-        collar: [0, 0, 89, 98]
+        collar: [0, 0, 89, 98],
+        chongdi: [0, 0, 48, 14]
     },
-    sourceSizes: { body: [89, 98], collar: [89, 98] }
+    sourceSizes: { body: [89, 98], collar: [89, 98], chongdi: [48, 14] }
 }

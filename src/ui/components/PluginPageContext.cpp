@@ -323,8 +323,9 @@ bool PluginPageContext::closeWindow(const QString& id) {
     emit windowRequested(QStringLiteral("close"), id, {}); return true;
 }
 bool PluginPageContext::configureWindow(const QString& id, const QVariantMap& options) {
-    if (!active_ || !permissions_.contains(QStringLiteral("ui.window")) || !validMessageName(id) || !validPayload(options)) return false;
-    emit windowRequested(QStringLiteral("configure"), id, options); return true;
+    const auto normalized = normalizeSettingValue(options).toMap();
+    if (!active_ || !permissions_.contains(QStringLiteral("ui.window")) || !validMessageName(id) || !validPayload(normalized)) return false;
+    emit windowRequested(QStringLiteral("configure"), id, normalized); return true;
 }
 bool PluginPageContext::startWindowMove(const QString& id) {
     if (!active_ || !permissions_.contains(QStringLiteral("ui.window")) || !validMessageName(id)) return false;

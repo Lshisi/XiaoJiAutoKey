@@ -102,8 +102,8 @@ function createRenderer(svg, Art, colors) {
         const modeKey = isNormal ? 'normal' : 'keyboard'
         if (lastViewMode !== modeKey) {
             lastViewMode = modeKey
-            const box = isNormal ? Anatomy.normalScene : Anatomy.scene
-            svg.setAttribute('viewBox', `0 ${box.top} ${box.width} ${box.height}`)
+            const box = isNormal ? Anatomy.normalModel : Anatomy.keyboardModel
+            svg.setAttribute('viewBox', `${box.left} ${box.top} ${box.width} ${box.height}`)
             show(board, !isNormal)
             show(mouse, !isNormal)
             show(badges, !isNormal)
@@ -211,7 +211,7 @@ function createRenderer(svg, Art, colors) {
                 }
                 if (st.fill) {
                     el.setAttribute('fill', st.fill)
-                    el.setAttribute('fill-opacity', st.opacity)
+                    el.setAttribute('fill-opacity', st.opacity * (st.fillOpacity !== undefined ? st.fillOpacity : 1))
                 } else {
                     el.setAttribute('fill', 'none')
                 }
@@ -235,6 +235,7 @@ function createRenderer(svg, Art, colors) {
                     : pt.kind === 'dust' ? Normal.shapes.dust
                     : pt.kind === 'ginkgo' ? Normal.shapes.ginkgo
                     : pt.kind === 'note' ? Normal.shapes.note
+                    : pt.kind === 'butterfly' ? Normal.shapes.butterfly
                     : Normal.shapes.star
                 slot.main.setAttribute('d', path)
                 slot.main.setAttribute('fill', pt.color); slot.main.setAttribute('opacity', pt.opacity)
@@ -265,7 +266,8 @@ function createRenderer(svg, Art, colors) {
             show(normalBubble, vis)
             if (vis) {
                 const w = Math.max(92, Math.min(340, b.text.length * 15 + 28))
-                const bx = Math.max(w / 2 + 12, Math.min(448 - w / 2, b.x))
+                const nc = Anatomy.normalCanvas
+                const bx = Math.max(nc.left + w / 2 + 12, Math.min(nc.left + nc.width - w / 2 - 12, b.x))
                 normalBubble.setAttribute('transform', `translate(${bx} ${b.y})`)
                 normalBubble.setAttribute('opacity', b.opacity)
                 nbBg.setAttribute('x', -w / 2); nbBg.setAttribute('width', w)

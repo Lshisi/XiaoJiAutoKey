@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
+import "PetAnatomy.js" as Anatomy
 import "PetNormal.js" as Normal
 
 Item {
@@ -43,6 +44,7 @@ Item {
                             : token.kind === "dust" ? Normal.shapes.dust
                             : token.kind === "ginkgo" ? Normal.shapes.ginkgo
                             : token.kind === "note" ? Normal.shapes.note
+                            : token.kind === "butterfly" ? Normal.shapes.butterfly
                             : Normal.shapes.star
                     }
                 }
@@ -59,7 +61,7 @@ Item {
     Rectangle {
         id: speech
         visible: !!(root.bubble && root.bubble.text.length > 0 && root.bubble.opacity > 0.02)
-        x: root.bubble ? Math.max(12, Math.min(448 - width, root.bubble.x - width / 2)) : 0
+        x: root.bubble ? Math.max(Anatomy.normalCanvas.left + 12, Math.min(Anatomy.normalCanvas.left + Anatomy.normalCanvas.width - 12 - width, root.bubble.x - width / 2)) : 0
         y: root.bubble ? root.bubble.y - height / 2 : 0
         width: Math.min(340, label.implicitWidth + 24)
         height: 28

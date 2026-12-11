@@ -22,7 +22,8 @@ function bodyPlate(pose) {
     var neck = base(pose, knot[0], knot[1]), crown = base(pose, knot[0], f[1])
     var dx = crown.x + pose.head[1] - neck.x, dy = neck.y - crown.y - pose.head[2]
     var angle = Math.atan2(dx, dy) + pose.head[0] + pose.head[3]
-    var scaleX = 1 + pose.body[1] * .3
+    var flipX = pose.flipX !== undefined ? pose.flipX : 1
+    var scaleX = (1 + pose.body[1] * .3) * flipX
     var scaleY = Math.hypot(dx, dy) / (knot[1] - f[1])
     var cosine = Math.cos(angle), sine = Math.sin(angle)
     var a = cosine * scaleX, b = sine * scaleX, c = -sine * scaleY, d = cosine * scaleY

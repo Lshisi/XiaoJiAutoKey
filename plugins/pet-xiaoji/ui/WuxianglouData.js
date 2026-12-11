@@ -174,9 +174,24 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'wuxianglou-kuilei',
+        propPart: 'kuilei',
+        backMounts: [[7, 41, -20, 1, 0.94]],
+        accent: '#c474e8',
+        accentLight: '#fce8ff',
+        accentDeep: '#6a2f8a',
+        lines: {
+            pamper: ['嘿嘿，头顶小桃花的丝线别缠住手指啦叽~', '小傀儡也在偷偷看你呢，一起表演给你看叽！', '戏台虽小，有你摸头陪着可真好叽~'],
+            signature: ['悬丝戏影，百戏落幕！', '指掌牵丝，看我家小木偶登场叽！'],
+            dizzy: ['傀儡丝缠成一团转晕啦叽…', '戏台幕布都在晃悠悠…'],
+            practice: ['千机幻戏，悬丝共舞！']
+        }
+    },
     rects: {
         body: [0, 0, 83, 98],
-        collar: [0, 0, 83, 98]
+        collar: [0, 0, 83, 98],
+        kuilei: [0, 0, 26, 44]
     },
-    sourceSizes: { body: [83, 98], collar: [83, 98] }
+    sourceSizes: { body: [83, 98], collar: [83, 98], kuilei: [26, 44] }
 }

@@ -189,9 +189,24 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'yaozong-yaoxia',
+        propPart: 'yaoxia',
+        backMounts: [[7, 42, -20, 1, 0.94]],
+        accent: '#3cb896',
+        accentLight: '#dcfff0',
+        accentDeep: '#18634d',
+        lines: {
+            pamper: ['别碰呆毛旁的青叶啦，还要入药呢叽~', '药匣里都是鲜草药，闻起来香香的叽！', '嘻嘻，今天顺脉舒气，适合被摸摸头叽~'],
+            signature: ['千枝绽蕊，药香凝露！', '灵素施针，翠叶满春风叽！'],
+            dizzy: ['药香吸多飘飘然啦叽…', '天旋地转，快抓稳小药匣…'],
+            practice: ['本草济世，银杏清芬！']
+        }
+    },
     rects: {
         body: [0, 0, 84, 98],
-        collar: [0, 0, 84, 98]
+        collar: [0, 0, 84, 98],
+        yaoxia: [0, 0, 32, 30]
     },
-    sourceSizes: { body: [84, 98], collar: [84, 98] }
+    sourceSizes: { body: [84, 98], collar: [84, 98], yaoxia: [32, 30] }
 }

@@ -87,7 +87,7 @@ QML 后台在 GUI 线程运行，适合状态、短任务和普通定时器，�
 
 只能操作本插件声明的窗口。除拖动外，窗口操作延迟到当前 QML 回调结束后执行，避免同步销毁发起操作的对象；最终状态与错误通过 `runtime` 返回。
 
-位置与尺寸选项为整数 `x`、`y`、`width`、`height`，开关为 `topmost`、`clickThrough`。透明无边框窗口另支持 `nativeBlur` 和 0–64 的 `cornerRadius`，Windows 模糊不可用时回退主题背景。`anchorWindow` 指定同插件已打开的窗口，配合整数 `anchorX`、`anchorY` 跟随其左上角，空字符串解除附着；宿主拒绝跨插件或循环锚点。
+位置与尺寸选项为整数 `x`、`y`、`width`、`height`，开关为 `topmost`、`clickThrough`。透明无边框窗口另支持 `nativeBlur`、0–64 的 `cornerRadius`、`contentInsets`（包含 `left`、`top`、`right`、`bottom` 整数边距，使工作区约束与 `resetPosition` 对齐真实可见模型而非外层透明画布），以及非模态透明无边框窗口的 `hitRegions`（最多 32 个 `{x, y, width, height}` 逻辑矩形，用于按实际模型区域接收输入、透明空白区自动穿透到底层窗口；传入空数组可恢复整窗交互，单独更新 `hitRegions` 时只刷新原生命中区，不改写保存位置和 `runtime` 状态）。Windows 模糊不可用时回退主题背景。`anchorWindow` 指定同插件已打开的窗口，配合整数 `anchorX`、`anchorY` 跟随其左上角，空字符串解除附着；宿主拒绝跨插件或循环锚点。
 
 清单 `modal: true` 的窗口须允许焦点，显示时使用应用模态并接入宿主全局热键保护，不能开启鼠标穿透。设置窗口也可由宿主原有按钮通过统一窗口入口打开；状态悬浮窗不注册左侧页面，仍使用原来的显示勾选与设置按钮。
 

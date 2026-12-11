@@ -179,9 +179,26 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'badao-shuangdao',
+        propParts: ['changdao', 'qiaodao'],
+        propCount: 2,
+        backMounts: [[56, 39, 124, -1, 0.94], [61, 43, 128, -1, 0.88]],
+        accent: '#9b6bff',
+        accentLight: '#efe6ff',
+        accentDeep: '#4a2b82',
+        lines: {
+            pamper: ['北傲决的毛绒发饰不许乱揉叽！', '本少主的双刀可不是吃素的叽~', '算你有眼光，毛茸茸手感不错吧叽~'],
+            signature: ['项王击鼎，紫雷漫天！', '雪絮金屏，接我霸刀风车斩叽！'],
+            dizzy: ['紫雷刀气转成风车啦叽…', '转晕了，连鞘刀都分不清啦…'],
+            practice: ['雪絮刀舞，破阵裂空！']
+        }
+    },
     rects: {
         body: [0, 0, 87, 98],
-        collar: [0, 0, 87, 98]
+        collar: [0, 0, 87, 98],
+        changdao: [0, 0, 48, 14],
+        qiaodao: [0, 0, 44, 12]
     },
-    sourceSizes: { body: [87, 98], collar: [87, 98] }
+    sourceSizes: { body: [87, 98], collar: [87, 98], changdao: [48, 14], qiaodao: [44, 12] }
 }

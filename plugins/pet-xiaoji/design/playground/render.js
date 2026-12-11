@@ -232,7 +232,9 @@ function createRenderer(svg, Art, colors) {
             } else {
                 show(slot.mote, false); show(slot.main, true)
                 const path = pt.kind === 'heart' ? Normal.shapes.heart
-                    : pt.kind === 'dust' ? Normal.shapes.dust : Normal.shapes.star
+                    : pt.kind === 'dust' ? Normal.shapes.dust
+                    : pt.kind === 'ginkgo' ? Normal.shapes.ginkgo
+                    : Normal.shapes.star
                 slot.main.setAttribute('d', path)
                 slot.main.setAttribute('fill', pt.color); slot.main.setAttribute('opacity', pt.opacity)
                 slot.main.setAttribute('transform', `scale(${pt.size})`)

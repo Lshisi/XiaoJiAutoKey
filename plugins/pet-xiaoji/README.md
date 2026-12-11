@@ -83,6 +83,6 @@ Windows UI Automation `IsPassword` 与原生 Edit 的 `ES_PASSWORD` 用于探测
 
 - `ui/PetNormal.js`、`PetNormalBackdrop.qml`、`PetNormalCanvas.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`：正常模式统一骨架与门派 `normalKit` 插槽，负责地影、像素阵、前景画卷与留墨/流光拖尾层、悬浮道具、粒子、短气泡及跳步漫步节拍，正式 QML 与浏览器试玩共用。
 
-此前版本的静态核对记录不代表本轮通过编译或运行验证。本轮已新增 `ui/PetNormalCanvas.qml` 与浏览器 SVG `normalCanvas` 同步前景画卷/笔画/拖尾层（位于人物前景 `z: 1` 与前景道具 `z: 2` 之间）：万花 `hanmo.png`「挥毫泼墨」升级为宣纸展卷实写「花」→ 折枝梅 →「叽」三幅书画循环（紫毫笔尖锁字留墨、视线实时追笔、红印章落款庆祝）与「墨韵生花」满月墨环留痕；七秀 `chaidie.png` 同步升级「云裳蝶舞」三段双剑拖尾舞与「蝶光绽放」360° 粉紫光环并双翼绽放，并重新导出全部 21 份离线试玩页（`export.mjs`）；静态核对覆盖全 21 门派双模式仿真无 `NaN`/异常、21 份 HTML DOM 冒烟与非 base64 `NaN` 核对、QML 静态检查及万花与七秀多帧图像目视复核。未执行 QML lint，未编写或运行测试，未编译、打包或启动宿主及预览服务。
+此前版本的静态核对记录不代表本轮通过编译或运行验证。本轮已按正常模式逐步实装少林早期样式木质金箍禅杖 `chanzhang.png`（「罗汉舞棍」与「金钟佛光」）与藏剑一轻一重双剑 `qingjian.png`（`64×13`）＋ `zhongjian.png`（`70×19`）（清理 `body.png` 静态粘死剑柄、修复 `CangjianData.js` 左右眼 `happy`/`closed`/`blink` 对称、扩展 `normalKit.propParts` 异构双道具支持、新增像素银杏叶粒子并实装「鹤归孤山」跃起蓄力重剑砸地裂石与「啸日换剑」问水轻剑连斩/啸日日轮切剑/山居重剑蓄势横劈），并同步导出全部 21 份离线试玩页（`export.mjs`）；静态核对覆盖全 21 份独立门派 HTML 双模式全动作仿真无 `NaN`/异常、QML 静态检查、素材二值单连通检查以及少林、藏剑多帧 6 格拼图目视复核。未执行 QML lint，未编写或运行测试，未编译、打包或启动宿主及预览服务。
 
 `1.0.0` 本地包中的鼠标 `L`、`R` 标记使用 8 像素，键盘输入保护提示使用 12 像素。这三处 `font.pixelSize` 均为整数，已逐项核对包内 QML 与源码。未编写或运行测试，未编译或启动宿主及预览服务。

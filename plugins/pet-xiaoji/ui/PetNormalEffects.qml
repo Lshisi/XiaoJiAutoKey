@@ -41,6 +41,7 @@ Item {
                     PathSvg {
                         path: token.kind === "heart" ? Normal.shapes.heart
                             : token.kind === "dust" ? Normal.shapes.dust
+                            : token.kind === "ginkgo" ? Normal.shapes.ginkgo
                             : Normal.shapes.star
                     }
                 }

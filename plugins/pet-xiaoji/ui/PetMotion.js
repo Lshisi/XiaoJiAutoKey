@@ -620,6 +620,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var qixiuDancing = normalMode && !this.privacy && art.normalKit && (
         (art.normalKit.id === 'qixiu-chaidie' && (this.action === 'practice' || (this.action === 'signature' && kin.dancePhase >= 0.15 && kin.dancePhase < 0.86)))
         || (art.normalKit.id === 'wanhua-hanmo' && ((this.action === 'practice' && wCycEye >= 0.76 && wCycEye < 0.94) || (this.action === 'signature' && kin.dancePhase >= 0.18 && kin.dancePhase < 0.78)))
+        || (art.normalKit.id === 'cangjian-shuangjian' && ((this.action === 'practice' && kin.dancePhase >= 0.38 && kin.dancePhase < 0.88) || (this.action === 'signature' && kin.dancePhase >= 0.20 && kin.dancePhase < 0.84)))
     )
     var workingEyes = resting || waiting || dizzy ? 0 : typing && this.expression.tier === 2 ? .86 : 1
     var eyeTarget = (1 - this.sleep) * (1 - pet * .97) * (1 - yawn * .68) * workingEyes
@@ -757,6 +758,39 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
                     target.y += (shoulder.y - 16 + Math.sin(this.time * 16 + (left ? 0 : Math.PI)) * 14 - target.y) * wEnv
                 }
                 engaged = wEnv > 0.08
+            } else if (art.normalKit && art.normalKit.id === 'shaolin-chanzhang') {
+                // Shaolin '金钟佛光': serene Zen palms during levitation -> left hand grips planted staff & right hand raises Zen salute!
+                var sp = kin.dancePhase
+                var sEnv = Rig.smooth(0.10, 0.20, sp) * (1 - Rig.smooth(0.82, 0.94, sp))
+                if (sp < 0.52) {
+                    target.x += (shoulder.x + sign * 42 - target.x) * sEnv
+                    target.y += (shoulder.y - 8 + Math.sin(this.time * 6) * 5 - target.y) * sEnv
+                } else if (left) {
+                    target.x += (shoulder.x - 36 - target.x) * sEnv
+                    target.y += (shoulder.y + 10 - target.y) * sEnv
+                } else {
+                    target.x += (shoulder.x + 28 - target.x) * sEnv
+                    target.y += (shoulder.y - 16 - target.y) * sEnv
+                }
+                engaged = sEnv > 0.08
+            } else if (art.normalKit && art.normalKit.id === 'cangjian-shuangjian') {
+                // Cangjian '鹤归孤山': crouch windup -> airborne dual-lift -> heavy right-hand slam anchor + left balance wing!
+                var cp = kin.dancePhase
+                var cEnv = Rig.smooth(0.08, 0.18, cp) * (1 - Rig.smooth(0.84, 0.94, cp))
+                if (cp < 0.22) {
+                    target.x += (shoulder.x + sign * 42 - target.x) * cEnv
+                    target.y += (shoulder.y + (left ? 6 : -10) - target.y) * cEnv
+                } else if (cp < 0.48) {
+                    target.x += (shoulder.x + sign * 44 - target.x) * cEnv
+                    target.y += (shoulder.y - 22 - target.y) * cEnv
+                } else if (!left) {
+                    target.x += (shoulder.x + 38 - target.x) * cEnv
+                    target.y += (shoulder.y + 10 - target.y) * cEnv
+                } else {
+                    target.x += (shoulder.x - 46 - target.x) * cEnv
+                    target.y += (shoulder.y - 8 - target.y) * cEnv
+                }
+                engaged = cEnv > 0.08
             } else {
                 var sg = this.gestures.signature
                 target.x += (shoulder.x + sign * 58 - target.x) * sg
@@ -804,6 +838,58 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
                 } else {
                     target.x = shoulder.x + 34
                     target.y = shoulder.y + 18
+                }
+                engaged = true
+            } else if (art.normalKit && art.normalKit.id === 'shaolin-chanzhang') {
+                // Shaolin '罗汉舞棍' 3-act arms: windmill twirl + Zen salute -> martial horse-stance sweep -> grip planted staff + Zen salute!
+                var sCyc = kin.dancePhase || ((this.actionTime % 6.0) / 6.0)
+                if (sCyc < 0.38) {
+                    var wmAng = (sCyc / 0.38) * Math.PI * 6
+                    if (left) {
+                        target.x = shoulder.x - 36 + Math.cos(wmAng) * 7
+                        target.y = shoulder.y + 6 + Math.sin(wmAng) * 7
+                    } else {
+                        target.x = shoulder.x + 26
+                        target.y = shoulder.y - 10 + Math.sin(this.time * 5) * 3
+                    }
+                } else if (sCyc < 0.72) {
+                    var swPhi = ((sCyc - 0.38) / 0.34) * Math.PI * 2
+                    target.x = shoulder.x + sign * (40 + Math.sin(swPhi + (left ? 0 : Math.PI)) * 10)
+                    target.y = shoulder.y + Math.cos(swPhi + (left ? 0 : Math.PI)) * 12 - this.keyPulse * 4
+                } else {
+                    if (left) {
+                        target.x = shoulder.x - 36
+                        target.y = shoulder.y + 10
+                    } else {
+                        target.x = shoulder.x + 28
+                        target.y = shoulder.y - 14
+                    }
+                }
+                engaged = true
+            } else if (art.normalKit && art.normalKit.id === 'cangjian-shuangjian') {
+                // Cangjian '啸日换剑' arms: Wenshui left/right slashes -> Xiaori switch raise -> Shanju greatsword charge/cleave/poise!
+                var cCyc = kin.dancePhase || ((this.actionTime % 6.4) / 6.4)
+                if (cCyc < 0.14) {
+                    target.x = shoulder.x + (left ? -42 : 34)
+                    target.y = shoulder.y + (left ? -18 : 6)
+                } else if (cCyc < 0.28) {
+                    target.x = shoulder.x + (left ? -36 : 44)
+                    target.y = shoulder.y + (left ? 6 : -14)
+                } else if (cCyc < 0.38) {
+                    target.x = shoulder.x + sign * 38
+                    target.y = shoulder.y + (left ? -8 : 8) + Math.sin(this.time * 5) * 4
+                } else if (cCyc < 0.54) {
+                    target.x = shoulder.x + sign * 44
+                    target.y = shoulder.y - 18
+                } else if (cCyc < 0.64) {
+                    target.x = shoulder.x + (left ? -38 : 38)
+                    target.y = shoulder.y + (left ? 6 : -22)
+                } else if (cCyc < 0.78) {
+                    target.x = shoulder.x + (left ? -42 : 42)
+                    target.y = shoulder.y + (left ? -8 : 12)
+                } else {
+                    target.x = shoulder.x + (left ? -36 : 38)
+                    target.y = shoulder.y + (left ? -4 : 10)
                 }
                 engaged = true
             } else {

@@ -43,17 +43,17 @@ export function sceneMarkup(Art, Board, Artwork, Rig, Desk, Face, Normal, source
         + `<ellipse data-aura-outer="" rx="114" ry="28" fill="#76c6e6" fill-opacity=".14" stroke="#76c6e6" stroke-width="2.5"/>`
         + `<ellipse data-aura-inner="" rx="84" ry="20" fill="#eefaff" fill-opacity=".08" stroke="#eefaff" stroke-width="1.8"/>`
         + pips + innerPips + `</g></g>`
-    const propPart = Art.normalKit && Art.normalKit.propPart
-    const propCount = propPart ? (Art.normalKit.propCount || 1) : 0
-    const propRect = propPart && Art.rects[propPart]
-    const propW = propRect ? propRect[2] * Art.scale : 0
-    const propH = propRect ? propRect[3] * Art.scale : 0
-    const normalProp = (propPart && sources[propPart])
-        ? Array.from({ length: propCount }, (_, idx) =>
-            `<g data-normal-prop-slot="${idx}" display="none">`
-            + `<g data-normal-prop="${idx}"><g transform="translate(${-propW / 2} ${-propH / 2}) scale(${Art.scale})">${inner(sources[propPart])}</g><path data-prop-glint="" d="${Normal.shapes.star}" fill="#eefaff" opacity="0"/></g>`
-            + `</g>`).join('')
-        : ''
+    const kit = Art.normalKit
+    const kitParts = kit && kit.propParts ? kit.propParts
+        : (kit && kit.propPart ? Array.from({ length: kit.propCount || 1 }, () => kit.propPart) : [])
+    const normalProp = kitParts.map((part, idx) => {
+        const propRect = Art.rects[part]
+        if (!propRect || !sources[part]) return ''
+        const propW = propRect[2] * Art.scale, propH = propRect[3] * Art.scale
+        return `<g data-normal-prop-slot="${idx}" display="none">`
+            + `<g data-normal-prop="${idx}"><g transform="translate(${-propW / 2} ${-propH / 2}) scale(${Art.scale})">${inner(sources[part])}</g><path data-prop-glint="" d="${Normal.shapes.star}" fill="#eefaff" opacity="0"/></g>`
+            + `</g>`
+    }).join('')
     const rollerSvg = tag => `<g data-ns-roller-${tag}="">`
         + `<rect x="0" y="0" width="10" height="90" rx="2" fill="#6b3d4a" stroke="#20071c" stroke-width="2"/>`
         + `<rect data-ns-cap-t="" x="-1" y="-2" width="12" height="6" rx="1.5" fill="#f0c975" stroke="#20071c" stroke-width="1.5"/>`

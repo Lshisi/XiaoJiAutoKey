@@ -92,10 +92,14 @@ function register(art) {
     result.mouth = point(art.mouth)
     result.cheeks = art.cheeks.map(point)
     result.rects = {}
-    var propPart = art.normalKit && art.normalKit.propPart ? art.normalKit.propPart : ''
+    var propParts = {}
+    if (art.normalKit && art.normalKit.propPart) propParts[art.normalKit.propPart] = true
+    if (art.normalKit && art.normalKit.propParts) {
+        for (var pi = 0; pi < art.normalKit.propParts.length; ++pi) propParts[art.normalKit.propParts[pi]] = true
+    }
     for (var part in art.rects) {
         if (part === 'eyesOpen' || part === 'eyesClosed') continue
-        if (part === propPart) {
+        if (propParts[part]) {
             var pr = art.rects[part]
             result.rects[part] = [0, 0, pr[2] * unit, pr[3] * unit]
         } else result.rects[part] = rect(art.rects[part])

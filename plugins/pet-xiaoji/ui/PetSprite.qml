@@ -164,14 +164,16 @@ Item {
         Loader {
             id: normalPropLoader
             anchors.fill: parent
-            active: !!(root.pose.art.normalKit && root.pose.art.normalKit.propPart)
+            active: !!(root.pose.art.normalKit && (root.pose.art.normalKit.propPart
+                || (root.pose.art.normalKit.propParts && root.pose.art.normalKit.propParts.length > 0)))
             z: root.pose.normal && root.pose.normal.props && root.pose.normal.props[0] && root.pose.normal.props[0].front ? 2 : -1
             sourceComponent: Component { PetNormalProp { pose: root.pose; propIndex: 0 } }
         }
         Loader {
             id: normalPropLoader1
             anchors.fill: parent
-            active: !!(root.pose.art.normalKit && root.pose.art.normalKit.propPart && (root.pose.art.normalKit.propCount || 1) > 1)
+            active: !!(root.pose.art.normalKit && ((root.pose.art.normalKit.propPart && (root.pose.art.normalKit.propCount || 1) > 1)
+                || (root.pose.art.normalKit.propParts && root.pose.art.normalKit.propParts.length > 1)))
             z: root.pose.normal && root.pose.normal.props && root.pose.normal.props[1] && root.pose.normal.props[1].front ? 2 : -1
             sourceComponent: Component { PetNormalProp { pose: root.pose; propIndex: 1 } }
         }

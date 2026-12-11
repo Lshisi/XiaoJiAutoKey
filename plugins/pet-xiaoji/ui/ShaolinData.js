@@ -148,9 +148,25 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'shaolin-chanzhang',
+        propPart: 'chanzhang',
+        propSize: [58, 9],
+        backMount: [14, 48, 62],
+        accent: '#f5b841',
+        accentLight: '#fff4cf',
+        accentDeep: '#9c5a14',
+        lines: {
+            pamper: ['阿弥陀佛，戒疤别蹭亮啦叽~', '佛珠要转起来啦！', '善哉善哉，好舒服叽！'],
+            signature: ['阿弥陀佛，金钟佛光护体！', '罗汉棍出，诸邪退散叽！'],
+            dizzy: ['阿弥陀佛…天旋地转啦叽…', '禅心都要摇散啦…'],
+            practice: ['罗汉舞棍，禅武合一！']
+        }
+    },
     rects: {
         body: [0, 0, 86, 98],
-        collar: [0, 0, 86, 98]
+        collar: [0, 0, 86, 98],
+        chanzhang: [0, 0, 58, 9]
     },
-    sourceSizes: { body: [86, 98], collar: [86, 98] }
+    sourceSizes: { body: [86, 98], collar: [86, 98], chanzhang: [58, 9] }
 }

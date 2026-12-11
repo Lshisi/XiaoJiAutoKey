@@ -8,6 +8,7 @@
 - [body-grid.png](body-grid.png)：`688×784`（`86×98` 原生像素网格的 8 倍整倍图）无手主体。
 - [collar-grid.png](collar-grid.png)：`688×784` 念珠与莲纹披肩前景层。
 - [export_rig.py](export_rig.py)：按 1:8 提取原生 `86×98` 的 `skins/shaolin/hd/body.png` 与 `collar.png`（总运行素材仅 ~16 KB），清理 `collar.png` 描边外侧的肚皮／羽毛残边，并**剥离右下角折到背后的暗棕里衬**（保留在 `body.png` 底层），使右手自然夹在袈裟前景金边与暗棕里衬之间，从袈裟里面伸出。
+- `skins/shaolin/hd/chanzhang.png`（道具 `PetNormalProp`，`58×9` 原生 `1:1` 二值透明单连通像素）：参考少林早期版手持禅杖按本体 `#3a1b00` 粗描边、栗木杖身与两端对称暖金双箍重绘。键盘模式与正常模式待机／漫步时斜负左肩后；正常模式引擎运行进入「罗汉舞棍」三段式（体侧旋风舞花 → 齐眉 3D 护身横扫伴金色风纹 → 韦陀立棍震地冲击波）；点背杖／双击触发「金钟佛光」（凌顶旋棍升起发光金钟罩＋顺体侧下落震地绽放佛光），暂停时横杖禅坐、打盹时横卧脚前陪睡。
 
 早期未用的高分非整格源图（`body-source.png`）与刚性贴图手切图（`wing.png`、`leftHand.png`、`rightHand.png`、`wing-source.png`）已清理。
 

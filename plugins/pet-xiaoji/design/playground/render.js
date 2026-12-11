@@ -234,6 +234,7 @@ function createRenderer(svg, Art, colors) {
                 const path = pt.kind === 'heart' ? Normal.shapes.heart
                     : pt.kind === 'dust' ? Normal.shapes.dust
                     : pt.kind === 'ginkgo' ? Normal.shapes.ginkgo
+                    : pt.kind === 'note' ? Normal.shapes.note
                     : Normal.shapes.star
                 slot.main.setAttribute('d', path)
                 slot.main.setAttribute('fill', pt.color); slot.main.setAttribute('opacity', pt.opacity)

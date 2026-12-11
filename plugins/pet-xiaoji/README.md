@@ -83,6 +83,6 @@ Windows UI Automation `IsPassword` 与原生 Edit 的 `ES_PASSWORD` 用于探测
 
 - `ui/PetNormal.js`、`PetNormalBackdrop.qml`、`PetNormalCanvas.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`：正常模式统一骨架与门派 `normalKit` 插槽，负责地影、像素阵、前景画卷与留墨/流光拖尾层、悬浮道具、粒子、短气泡及跳步漫步节拍，正式 QML 与浏览器试玩共用。
 
-此前版本的静态核对记录不代表本轮通过编译或运行验证。本轮已按正常模式逐步实装少林早期样式木质金箍禅杖 `chanzhang.png`（「罗汉舞棍」与「金钟佛光」）与藏剑一轻一重双剑 `qingjian.png`（`64×13`）＋ `zhongjian.png`（`70×19`）（清理 `body.png` 静态粘死剑柄、修复 `CangjianData.js` 左右眼 `happy`/`closed`/`blink` 对称、扩展 `normalKit.propParts` 异构双道具支持、新增像素银杏叶粒子并实装「鹤归孤山」跃起蓄力重剑砸地裂石与「啸日换剑」问水轻剑连斩/啸日日轮切剑/山居重剑蓄势横劈），并同步导出全部 21 份离线试玩页（`export.mjs`）；静态核对覆盖全 21 份独立门派 HTML 双模式全动作仿真无 `NaN`/异常、QML 静态检查、素材二值单连通检查以及少林、藏剑多帧 6 格拼图目视复核。未执行 QML lint，未编写或运行测试，未编译、打包或启动宿主及预览服务。
+此前版本的静态核对记录不代表本轮通过编译或运行验证。本轮已按正常模式逐步实装少林早期样式木质金箍禅杖 `chanzhang.png`（「罗汉舞棍」与「金钟佛光」）、藏剑一轻一重双剑 `qingjian.png`（`64×13`）＋ `zhongjian.png`（`70×19`）（「鹤归孤山」与「啸日换剑」）、天策早期样式红缨长枪 `changqiang.png`（`62×17`）（「龙牙破阵」与「枪舞傲血」）与长歌早期样式桐木青穗古琴 `guqin.png`（`52×16`）（新增 `note` 像素音符粒子、对齐 `ChanggeData.js` 左右眼 `10px` 等宽对称并实装「高山流水」与「平沙落雁」怀抱弹琴演出），并同步导出全部 21 份离线试玩页（`export.mjs`）；静态核对覆盖全 21 份独立门派 HTML 双模式全动作仿真无 `NaN`/异常、QML 静态检查、素材二值单连通检查以及少林、藏剑、天策、长歌多帧拼图目视复核。未执行 QML lint，未编写或运行测试，未编译、打包或启动宿主及预览服务。
 
 `1.0.0` 本地包中的鼠标 `L`、`R` 标记使用 8 像素，键盘输入保护提示使用 12 像素。这三处 `font.pixelSize` 均为整数，已逐项核对包内 QML 与源码。未编写或运行测试，未编译或启动宿主及预览服务。

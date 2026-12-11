@@ -621,6 +621,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         (art.normalKit.id === 'qixiu-chaidie' && (this.action === 'practice' || (this.action === 'signature' && kin.dancePhase >= 0.15 && kin.dancePhase < 0.86)))
         || (art.normalKit.id === 'wanhua-hanmo' && ((this.action === 'practice' && wCycEye >= 0.76 && wCycEye < 0.94) || (this.action === 'signature' && kin.dancePhase >= 0.18 && kin.dancePhase < 0.78)))
         || (art.normalKit.id === 'cangjian-shuangjian' && ((this.action === 'practice' && kin.dancePhase >= 0.38 && kin.dancePhase < 0.88) || (this.action === 'signature' && kin.dancePhase >= 0.20 && kin.dancePhase < 0.84)))
+        || (art.normalKit.id === 'tiance-changqiang' && ((this.action === 'signature' && kin.dancePhase >= 0.62 && kin.dancePhase < 0.84) || (this.action === 'practice' && kin.dancePhase >= 0.80 && kin.dancePhase < 0.94)))
+        || (art.normalKit.id === 'changge-guqin' && ((this.action === 'signature' && kin.dancePhase >= 0.18 && kin.dancePhase < 0.84) || (this.action === 'practice' && kin.dancePhase >= 0.38 && kin.dancePhase < 0.88)))
     )
     var workingEyes = resting || waiting || dizzy ? 0 : typing && this.expression.tier === 2 ? .86 : 1
     var eyeTarget = (1 - this.sleep) * (1 - pet * .97) * (1 - yawn * .68) * workingEyes
@@ -791,6 +793,33 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
                     target.y += (shoulder.y - 8 - target.y) * cEnv
                 }
                 engaged = cEnv > 0.08
+            } else if (art.normalKit && art.normalKit.id === 'tiance-changqiang') {
+                // Tiance '龙牙破阵': martial brace -> left/right lance thrusts -> heroic planted-spear left grip + right salute!
+                var tp = kin.dancePhase
+                var tEnv = Rig.smooth(0.08, 0.18, tp) * (1 - Rig.smooth(0.84, 0.94, tp))
+                if (tp < 0.31) {
+                    target.x += (shoulder.x + (left ? -46 : 36) - target.x) * tEnv
+                    target.y += (shoulder.y + (left ? -6 : 8) - target.y) * tEnv
+                } else if (tp < 0.52) {
+                    target.x += (shoulder.x + (left ? -38 : 48) - target.x) * tEnv
+                    target.y += (shoulder.y + (left ? 6 : -14) - target.y) * tEnv
+                } else {
+                    target.x += (shoulder.x + (left ? -36 : 34) - target.x) * tEnv
+                    target.y += (shoulder.y + (left ? 6 : -12) - target.y) * tEnv
+                }
+                engaged = tEnv > 0.08
+            } else if (art.normalKit && art.normalKit.id === 'changge-guqin') {
+                // Changge '高山流水': draw guqin cleanly then cradle & pluck across chest/belly strings!
+                var gp = kin.dancePhase
+                var gEnv = Rig.smooth(0.10, 0.20, gp) * (1 - Rig.smooth(0.84, 0.94, gp))
+                if (left) {
+                    target.x += (shoulder.x + 20 + Math.sin(this.time * 4.5) * 4 - target.x) * gEnv
+                    target.y += (shoulder.y + 18 + Math.cos(this.time * 4.5) * 4 - target.y) * gEnv
+                } else {
+                    target.x += (shoulder.x - 20 - target.x) * gEnv
+                    target.y += (shoulder.y + 10 + Math.sin(this.time * 10.5) * 9 - target.y) * gEnv
+                }
+                engaged = gEnv > 0.08
             } else {
                 var sg = this.gestures.signature
                 target.x += (shoulder.x + sign * 58 - target.x) * sg
@@ -892,6 +921,39 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
                     target.y = shoulder.y + (left ? -4 : 10)
                 }
                 engaged = true
+            } else if (art.normalKit && art.normalKit.id === 'tiance-changqiang') {
+                // Tiance '枪舞傲血': left windmill twirl -> left/right rapid thrusts -> planted-spear left grip + right poise!
+                var tCyc = kin.dancePhase || ((this.actionTime % 6.2) / 6.2)
+                if (tCyc < 0.36) {
+                    var tWm = (tCyc / 0.36) * Math.PI * 6
+                    if (left) {
+                        target.x = shoulder.x - 36 + Math.cos(tWm) * 7
+                        target.y = shoulder.y + 4 + Math.sin(tWm) * 7
+                    } else {
+                        target.x = shoulder.x + 30
+                        target.y = shoulder.y + 8 + Math.sin(this.time * 5) * 4
+                    }
+                } else if (tCyc < 0.52) {
+                    target.x = shoulder.x + (left ? -46 : 34)
+                    target.y = shoulder.y + (left ? -6 : 8)
+                } else if (tCyc < 0.70) {
+                    target.x = shoulder.x + (left ? -36 : 46)
+                    target.y = shoulder.y + (left ? 8 : -8)
+                } else {
+                    target.x = shoulder.x + (left ? -36 : 34)
+                    target.y = shoulder.y + (left ? 6 : -10)
+                }
+                engaged = true
+            } else if (art.normalKit && art.normalKit.id === 'changge-guqin') {
+                // Changge '平沙落雁': serene two-wing guqin cradling & rhythmic plucking over belly strings!
+                if (left) {
+                    target.x = shoulder.x + 20 + Math.sin(this.time * 3.8) * 4
+                    target.y = shoulder.y + 18 + Math.cos(this.time * 3.8) * 3.5 - this.keyPulse * 3
+                } else {
+                    target.x = shoulder.x - 20
+                    target.y = shoulder.y + 10 + Math.sin(this.time * 8.4) * 8.5 - this.keyPulse * 4
+                }
+                engaged = true
             } else {
                 target.x = shoulder.x + sign * 52
                 target.y = shoulder.y - 4 + Math.sin(this.time * 8.8 + (left ? 0 : Math.PI)) * 12
@@ -957,6 +1019,39 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             } else if (chubbyHands) {
                 target.x += (shoulder.x + sign * (56 + 8 * Math.sin(this.time * 15) * wave) - target.x) * phase
                 target.y += (shoulder.y - 10 + 10 * Math.cos(this.time * 15) * wave - target.y) * phase
+                engaged = true
+            } else if (art.normalKit && art.normalKit.id === 'tiance-changqiang') {
+                // Tiance '枪舞傲血': left windmill twirl -> left/right rapid thrusts -> planted-spear left grip + right poise!
+                var tCyc = kin.dancePhase || ((this.actionTime % 6.2) / 6.2)
+                if (tCyc < 0.36) {
+                    var tWm = (tCyc / 0.36) * Math.PI * 6
+                    if (left) {
+                        target.x = shoulder.x - 36 + Math.cos(tWm) * 7
+                        target.y = shoulder.y + 4 + Math.sin(tWm) * 7
+                    } else {
+                        target.x = shoulder.x + 30
+                        target.y = shoulder.y + 8 + Math.sin(this.time * 5) * 4
+                    }
+                } else if (tCyc < 0.52) {
+                    target.x = shoulder.x + (left ? -46 : 34)
+                    target.y = shoulder.y + (left ? -6 : 8)
+                } else if (tCyc < 0.70) {
+                    target.x = shoulder.x + (left ? -36 : 46)
+                    target.y = shoulder.y + (left ? 8 : -8)
+                } else {
+                    target.x = shoulder.x + (left ? -36 : 34)
+                    target.y = shoulder.y + (left ? 6 : -10)
+                }
+                engaged = true
+            } else if (art.normalKit && art.normalKit.id === 'changge-guqin') {
+                // Changge '平沙落雁': serene two-wing guqin cradling & rhythmic plucking over belly strings!
+                if (left) {
+                    target.x = shoulder.x + 20 + Math.sin(this.time * 3.8) * 4
+                    target.y = shoulder.y + 18 + Math.cos(this.time * 3.8) * 3.5 - this.keyPulse * 3
+                } else {
+                    target.x = shoulder.x - 20
+                    target.y = shoulder.y + 10 + Math.sin(this.time * 8.4) * 8.5 - this.keyPulse * 4
+                }
                 engaged = true
             } else {
                 target.x += (shoulder.x + sign * (64 + 7 * Math.sin(this.time * 15) * wave) - target.x) * phase

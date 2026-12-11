@@ -57,6 +57,10 @@ RowLayout {
                             ? qsTr("少林小叽左肩后斜负木质金箍禅杖。点脑袋摸头（连摸触发彩蛋）、点背杖或双击身体触发「金钟佛光」，运行连发时演练三段「罗汉舞棍」。")
                         : character.characterId === "cangjian"
                             ? qsTr("藏剑小叽背后交叉负一轻一重金银双剑。点脑袋摸头（连摸触发彩蛋）、点背剑或双击身体触发「鹤归孤山」重剑砸地，运行连发时演练「啸日换剑」。")
+                        : character.characterId === "tiance"
+                            ? qsTr("天策小叽左肩后斜负红缨长枪。点脑袋摸头（连摸触发彩蛋）、点背枪或双击身体触发「龙牙破阵」烈焰突刺顿枪，运行连发时演练「枪舞傲血」。")
+                        : character.characterId === "changge"
+                            ? qsTr("长歌小叽左肩后斜负桐木青穗古琴。点脑袋摸头（连摸触发彩蛋）、点背琴或双击身体触发「高山流水」抚琴音域，运行连发时怀抱弹奏「平沙落雁」。")
                             : qsTr("%1站立陪伴在桌面。点脑袋摸头（连摸触发彩蛋）、双击身体秀动作，拎起左右摇晃还会转晕，也可开启桌面漫步。").arg(Characters.byId[character.characterId].name))
                     : qsTr("%1用双翼敲键、侧身按鼠标。%2键盘跟随当前门派配色，可拖动摆放。")
                         .arg(Characters.byId[character.characterId].name)
@@ -76,7 +80,9 @@ RowLayout {
                     : character.characterId === "qixiu" ? qsTr("蝶光绽放")
                     : character.characterId === "wanhua" ? qsTr("墨韵生花")
                     : character.characterId === "shaolin" ? qsTr("金钟佛光")
-                    : character.characterId === "cangjian" ? qsTr("鹤归孤山") : qsTr("招牌动作")
+                    : character.characterId === "cangjian" ? qsTr("鹤归孤山")
+                    : character.characterId === "tiance" ? qsTr("龙牙破阵")
+                    : character.characterId === "changge" ? qsTr("高山流水") : qsTr("招牌动作")
                 onClicked: root.pluginApi.request("interact", { action: "signature" })
             }
         }

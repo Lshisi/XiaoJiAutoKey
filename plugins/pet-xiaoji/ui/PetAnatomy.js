@@ -29,7 +29,7 @@ function register(art) {
     if (result.normalKit && result.normalKit.backMounts) {
         result.normalKit.backMounts = result.normalKit.backMounts.map(function(m) {
             var p = point([m[0], m[1]])
-            return m.length > 3 ? [p[0], p[1], m[2], m[3]] : [p[0], p[1], m[2]]
+            return [p[0], p[1]].concat(m.slice(2))
         })
     }
     result.scale = scale

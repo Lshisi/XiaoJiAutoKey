@@ -119,8 +119,8 @@ function writePlayground(art, name, palette, demo, hint, file) {
     const pose = new Motion.Simulation(art, 'keyboard').step(0, 0, 0, false)
     const scene = sceneMarkup(paint, Board, Artwork, Rig, Desk, Face, Normal, paintSources(plugin, art, Face), pose, Fx, Feedback.limit + Feedback.clickLimit, colors)
     const kitId = art.normalKit ? art.normalKit.id : ''
-    const sigLabel = kitId === 'chunyang-xianling' ? '踏剑悬空' : kitId === 'qixiu-chaidie' ? '蝶光绽放' : kitId === 'wanhua-hanmo' ? '墨韵生花' : kitId === 'shaolin-chanzhang' ? '金钟佛光' : kitId === 'cangjian-shuangjian' ? '鹤归孤山' : '招牌动作'
-    const pracLabel = kitId === 'chunyang-xianling' ? '御剑护阵' : kitId === 'qixiu-chaidie' ? '云裳蝶舞' : kitId === 'wanhua-hanmo' ? '挥毫泼墨' : kitId === 'shaolin-chanzhang' ? '罗汉舞棍' : kitId === 'cangjian-shuangjian' ? '啸日换剑' : '元气运行'
+    const sigLabel = kitId === 'chunyang-xianling' ? '踏剑悬空' : kitId === 'qixiu-chaidie' ? '蝶光绽放' : kitId === 'wanhua-hanmo' ? '墨韵生花' : kitId === 'shaolin-chanzhang' ? '金钟佛光' : kitId === 'cangjian-shuangjian' ? '鹤归孤山' : kitId === 'tiance-changqiang' ? '龙牙破阵' : kitId === 'changge-guqin' ? '高山流水' : '招牌动作'
+    const pracLabel = kitId === 'chunyang-xianling' ? '御剑护阵' : kitId === 'qixiu-chaidie' ? '云裳蝶舞' : kitId === 'wanhua-hanmo' ? '挥毫泼墨' : kitId === 'shaolin-chanzhang' ? '罗汉舞棍' : kitId === 'cangjian-shuangjian' ? '啸日换剑' : kitId === 'tiance-changqiang' ? '枪舞傲血' : kitId === 'changge-guqin' ? '平沙落雁' : '元气运行'
     const markup = stage.replaceAll('chunyang-', art.id + '-').replaceAll('{{name}}', name)
         .replace('{{signatureLabel}}', sigLabel).replace('{{practiceLabel}}', pracLabel)
         .replace('{{hint}}', hint).replace('{{demo}}', demo).replace('<!-- PET_SCENE -->', () => scene)

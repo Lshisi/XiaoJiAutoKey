@@ -42,6 +42,7 @@ Item {
                         path: token.kind === "heart" ? Normal.shapes.heart
                             : token.kind === "dust" ? Normal.shapes.dust
                             : token.kind === "ginkgo" ? Normal.shapes.ginkgo
+                            : token.kind === "note" ? Normal.shapes.note
                             : Normal.shapes.star
                     }
                 }

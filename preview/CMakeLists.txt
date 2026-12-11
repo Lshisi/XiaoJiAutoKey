@@ -122,7 +122,7 @@ set(PET_PLUGIN_ROOT "${PROJECT_ROOT}/plugins/pet-xiaoji")
 file(GLOB_RECURSE PET_PLUGIN_RESOURCES CONFIGURE_DEPENDS RELATIVE "${PET_PLUGIN_ROOT}"
     "${PET_PLUGIN_ROOT}/ui/*.qml" "${PET_PLUGIN_ROOT}/ui/*.js" "${PET_PLUGIN_ROOT}/icons/*.svg"
     "${PET_PLUGIN_ROOT}/skins/chunyang/hd/*.png"
-    "${PET_PLUGIN_ROOT}/skins/common/*.png" "${PET_PLUGIN_ROOT}/skins/qixiu/hd/*.png"
+    "${PET_PLUGIN_ROOT}/skins/qixiu/hd/*.png"
     "${PET_PLUGIN_ROOT}/skins/wanhua/hd/*.png"
     "${PET_PLUGIN_ROOT}/skins/shaolin/hd/*.png"
     "${PET_PLUGIN_ROOT}/skins/cangjian/hd/*.png"
@@ -143,7 +143,7 @@ file(GLOB_RECURSE PET_PLUGIN_RESOURCES CONFIGURE_DEPENDS RELATIVE "${PET_PLUGIN_
     "${PET_PLUGIN_ROOT}/skins/duanshi/hd/*.png"
     "${PET_PLUGIN_ROOT}/skins/wuxianglou/hd/*.png"
     "${PET_PLUGIN_ROOT}/skins/keyboard/*.svg")
-set(PET_PLUGIN_FILES plugin.json Main.qml Background.qml Pet.qml ${PET_PLUGIN_RESOURCES})
+set(PET_PLUGIN_FILES plugin.json Main.qml Background.qml Pet.qml Menu.qml Toast.qml ${PET_PLUGIN_RESOURCES})
 set(PET_PREVIEW_RESOURCES)
 foreach(pet_file IN LISTS PET_PLUGIN_FILES)
     set(pet_path "${PET_PLUGIN_ROOT}/${pet_file}")
@@ -184,10 +184,4 @@ qt_add_resources(XiaoJiPreview preview_overlay PREFIX /plugin-examples FILES ${O
 qt_add_shaders(XiaoJiPreview preview_shaders
     PREFIX /shaders BASE "${PROJECT_ROOT}/src/qml/shaders"
     FILES "${PROJECT_ROOT}/src/qml/shaders/glass-refract.frag"
-          "${PROJECT_ROOT}/src/qml/shaders/puppet-layer.vert"
-          "${PROJECT_ROOT}/src/qml/shaders/puppet-layer.frag"
-)
-qt_add_resources(XiaoJiPreview preview_puppet_notices
-    PREFIX /third-party/kurocat BASE "${PROJECT_ROOT}/third_party/kurocat"
-    FILES "${PROJECT_ROOT}/third_party/kurocat/LICENSE" "${PROJECT_ROOT}/third_party/kurocat/NOTICE.md"
 )

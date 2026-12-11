@@ -6,7 +6,7 @@ Item {
     required property color color
     required property int pixelSize
     property bool preserveColors: false
-    readonly property string imagePath: name.startsWith("plugin-pages/") ? name : "icons/" + name + ".svg"
+    readonly property string imagePath: (name.startsWith("plugin-pages/") || name.startsWith("plugin-inline/")) ? name : "icons/" + name + ".svg"
     implicitWidth: pixelSize
     implicitHeight: pixelSize
     Accessible.ignored: true

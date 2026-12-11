@@ -17,12 +17,15 @@ Item {
     property bool motionEnabled: true
     property string characterId: "chunyang"
     property string displayMode: "keyboard"
+    property string keyboardLayout: "full108"
+    property string keyboardFacing: "pet"
     property bool expandedCanvas: false
     readonly property bool normalMode: root.displayMode === "normal"
     readonly property var sceneBox: root.normalMode ? Art.normalScene : Art.scene
     readonly property var modelBox: Size.modelBoxFor(root.displayMode)
     readonly property var activeBox: root.expandedCanvas ? Size.canvasBoxFor(root.displayMode) : root.modelBox
-    property var simulation: new Motion.Simulation(Characters.byId[root.characterId].art, root.displayMode)
+    property var simulation: new Motion.Simulation(Characters.byId[root.characterId].art, root.displayMode,
+        root.keyboardLayout, root.keyboardFacing)
     property var pose: root.simulation.step(0, 0, 0, root.motionEnabled)
     property bool completed: false
     property bool initialized: false
@@ -38,23 +41,14 @@ Item {
     readonly property PetKeyboard keyboardPaint: keyboardLoader.status === Loader.Ready ? keyboardLoader.item as PetKeyboard : null
     readonly property PetNormalProp normalPropPaint: normalPropLoader.status === Loader.Ready ? normalPropLoader.item as PetNormalProp : null
     readonly property PetNormalProp normalPropPaint1: normalPropLoader1.status === Loader.Ready ? normalPropLoader1.item as PetNormalProp : null
-    readonly property ChunyangSword bladePaint: sword.status === Loader.Ready ? sword.item as ChunyangSword : null
-    readonly property ChunyangScabbard sheathPaint: sheath.status === Loader.Ready ? sheath.item as ChunyangScabbard : null
-    readonly property PetPaint brushPaint: brush.status === Loader.Ready ? brush.item as PetPaint : null
     readonly property bool failed: back.failed || front.failed
         || (keyboardLoader.active && (keyboardLoader.status === Loader.Error || (root.keyboardPaint !== null && root.keyboardPaint.failed)))
         || (normalPropLoader.active && (normalPropLoader.status === Loader.Error || (root.normalPropPaint !== null && root.normalPropPaint.failed)))
         || (normalPropLoader1.active && (normalPropLoader1.status === Loader.Error || (root.normalPropPaint1 !== null && root.normalPropPaint1.failed)))
-        || sword.status === Loader.Error || sheath.status === Loader.Error
-        || (root.bladePaint !== null && root.bladePaint.failed) || (root.sheathPaint !== null && root.sheathPaint.failed)
-        || brush.status === Loader.Error || (root.brushPaint !== null && root.brushPaint.failed)
     readonly property bool ready: back.ready && front.ready
         && (!keyboardLoader.active || (root.keyboardPaint !== null && root.keyboardPaint.ready))
         && (!normalPropLoader.active || (root.normalPropPaint !== null && root.normalPropPaint.ready))
         && (!normalPropLoader1.active || (root.normalPropPaint1 !== null && root.normalPropPaint1.ready))
-        && (!brush.active || (root.brushPaint !== null && root.brushPaint.ready))
-        && (!root.pose.sword
-        || (root.bladePaint !== null && root.sheathPaint !== null && root.bladePaint.ready && root.sheathPaint.ready))
     signal animationFinished(string action, int interactionId)
     signal activityDetected()
     implicitWidth: Size.modelWidthFor(Size.defaultWidth, root.displayMode)
@@ -120,13 +114,21 @@ Item {
     onInteractionIdChanged: if (root.initialized) Qt.callLater(root.select)
     function resetPose() {
         root.staticInput = ""
-        root.simulation = new Motion.Simulation(Characters.byId[root.characterId].art, root.displayMode)
+        root.simulation = new Motion.Simulation(Characters.byId[root.characterId].art, root.displayMode,
+            root.keyboardLayout, root.keyboardFacing)
         root.select()
         root.pose = root.simulation.step(0, 0, 0, root.motionEnabled)
         root.consume(false)
     }
+    function updateKeyboardConfig() {
+        root.simulation.setKeyboardConfig(root.keyboardLayout, root.keyboardFacing)
+        root.pose = root.simulation.step(0, root.gazeX, root.gazeY, root.motionEnabled)
+        root.consume(false)
+    }
     onCharacterIdChanged: if (root.initialized) root.resetPose()
     onDisplayModeChanged: if (root.initialized) root.resetPose()
+    onKeyboardLayoutChanged: if (root.initialized) root.updateKeyboardConfig()
+    onKeyboardFacingChanged: if (root.initialized) root.updateKeyboardConfig()
     onActiveChanged: {
         if (!root.initialized) return
         if (!root.active) root.resetPose()
@@ -184,32 +186,7 @@ Item {
             z: root.pose.normal && root.pose.normal.props && root.pose.normal.props[1] && root.pose.normal.props[1].front ? 2 : -1
             sourceComponent: Component { PetNormalProp { pose: root.pose; propIndex: 1 } }
         }
-        Loader {
-            id: sheath
-            anchors.fill: parent
-            active: !root.normalMode && !!root.pose.sword
-            z: -2
-            sourceComponent: Component { ChunyangScabbard { weapon: root.pose.sword; accent: root.theme.primaryFill } }
-        }
-        Loader {
-            id: sword
-            anchors.fill: parent
-            active: !root.normalMode && !!root.pose.sword
-            z: root.pose.sword && root.pose.sword.front ? 2 : -1
-            sourceComponent: Component { ChunyangSword { pose: root.pose; theme: root.theme } }
-        }
         PetBodyBack { id: back; pose: root.pose }
-        Loader {
-            id: brush
-            active: !root.normalMode && !!root.pose.art.rects.brush
-            asynchronous: true
-            x: root.pose.originX
-            y: root.pose.originY
-            scale: root.pose.art.scale
-            transformOrigin: Item.TopLeft
-            z: root.pose.brushParked ? 0 : 1
-            sourceComponent: Component { PetPaint { pose: root.pose; part: "brush" } }
-        }
         Loader {
             id: keyboardLoader
             anchors.fill: parent
@@ -218,6 +195,8 @@ Item {
                 PetKeyboard {
                     pose: root.pose
                     theme: root.theme
+                    keyboardLayout: root.keyboardLayout
+                    keyboardFacing: root.keyboardFacing
                     onKeyTapped: key => {
                         if (root.active && root.ready && root.motionEnabled && !root.privacy) {
                             root.simulation.releaseMouseForKeycap()

@@ -363,7 +363,6 @@ set(QML_FILES
     src/qml/SettingsPage.qml
     src/qml/AboutPage.qml
     src/qml/OverlayGlass.qml
-    src/qml/PuppetLayer.qml
     src/qml/DialogShell.qml
     src/qml/DialogKeyOverview.qml
     src/qml/KeyOverviewKeyboard.qml
@@ -409,15 +408,6 @@ qt_add_shaders(XiaoJiAutoKey overlay_glass
     PREFIX /shaders
     BASE src/qml/shaders
     FILES src/qml/shaders/glass-refract.frag
-)
-qt_add_shaders(XiaoJiAutoKey puppet_layers
-    PREFIX /shaders
-    BASE src/qml/shaders
-    FILES src/qml/shaders/puppet-layer.vert src/qml/shaders/puppet-layer.frag
-)
-qt_add_resources(XiaoJiAutoKey puppet_notices
-    PREFIX /third-party/kurocat BASE third_party/kurocat
-    FILES third_party/kurocat/LICENSE third_party/kurocat/NOTICE.md
 )
 target_include_directories(XiaoJiAutoKey PRIVATE
     include

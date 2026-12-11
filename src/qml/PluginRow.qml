@@ -18,7 +18,7 @@ Item {
         Item {
             Layout.preferredWidth: 32
             Layout.preferredHeight: 32
-            QuietIcon { anchors.centerIn: parent; name: root.record.hasDriver ? "keyboard" : "puzzle"; color: Theme.muted; pixelSize: 22 }
+            QuietIcon { anchors.centerIn: parent; name: root.record.icon || (root.record.hasDriver ? "keyboard" : "puzzle"); color: Theme.muted; pixelSize: 22 }
         }
         ColumnLayout {
             Layout.fillWidth: true

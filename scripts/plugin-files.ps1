@@ -53,6 +53,15 @@ function Copy-XiaojiPluginFiles([string]$SourceDirectory, [string]$DestinationDi
     Copy-PluginEntry 'plugin.json'
     if ($pluginManifest.native) { Copy-PluginEntry $pluginManifest.native }
     $pageIconNames = @('puzzle', 'keyboard', 'repeat', 'monitor', 'settings', 'info', 'bar-chart', 'music')
+    if ($pluginManifest.PSObject.Properties['icon']) {
+        if ($pluginManifest.icon -isnot [string] -or -not $pluginManifest.icon -or $pluginManifest.icon.Length -gt 256) {
+            throw 'Invalid plugin icon.'
+        }
+        if ($pluginManifest.icon -cnotin $pageIconNames) {
+            if ($pluginManifest.icon -notmatch '\.(svg|png)$') { throw 'Plugin icon must be a shared name or SVG/PNG package path.' }
+            Copy-PluginEntry $pluginManifest.icon
+        }
+    }
     foreach ($page in $pluginManifest.pages) {
         Copy-PluginEntry $page.file
         if ($page.PSObject.Properties['icon']) {

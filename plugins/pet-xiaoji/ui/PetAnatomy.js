@@ -39,22 +39,6 @@ function register(art) {
     result.scale = scale
     result.unit = unit
     result.bodyOrigin = point([0, 0])
-    if (art.handShape) {
-        var shape = art.handShape
-        var offset = function(n) { return n * unit }
-        var curves = function(outline) {
-            return outline.map(function(c) { return [c[0]].concat(c.slice(1).map(offset)) })
-        }
-        result.handShape = Object.assign({}, shape, {
-            width: shape.width * unit,
-            pixelStep: shape.pixelStep * unit,
-            hold: {
-                curves: curves(shape.hold.curves),
-                palm: shape.hold.palm.map(offset)
-            },
-            foldedRight: curves(shape.foldedRight)
-        })
-    }
     if (art.chubbyArm) {
         var chubby = art.chubbyArm
         result.chubbyArm = {
@@ -102,37 +86,10 @@ function register(art) {
         for (var pi = 0; pi < art.normalKit.propParts.length; ++pi) propParts[art.normalKit.propParts[pi]] = true
     }
     for (var part in art.rects) {
-        if (part === 'eyesOpen' || part === 'eyesClosed') continue
         if (propParts[part]) {
             var pr = art.rects[part]
             result.rects[part] = [0, 0, pr[2] * unit, pr[3] * unit]
         } else result.rects[part] = rect(art.rects[part])
     }
-    result.handParts = {}
-    if (art.handParts) {
-        for (var hand in art.handParts) {
-            var skin = art.handParts[hand]
-            var axis = art.axes[hand], bounds = art.rects[skin.part]
-            var pivotX = (skin.pivot[0] - bounds[0]) * unit, pivotY = (skin.pivot[1] - bounds[1]) * unit
-            var dx = skin.contact[0] - skin.pivot[0], dy = skin.contact[1] - skin.pivot[1]
-            var alongX = axis[2] - axis[0], alongY = axis[3] - axis[1]
-            var length = Math.hypot(dx, dy), reach = Math.hypot(alongX, alongY)
-            // Align the painted root with the hand's local Y axis and fit its length once.
-            var stretch = reach / length
-            var a = dy / length, c = -dx / length
-            var b = dx / length * stretch, d = dy / length * stretch
-            result.rects[skin.part] = [0, 0, bounds[2] * unit, bounds[3] * unit]
-            result.handParts[hand] = {
-                part: skin.part,
-                span: reach * unit,
-                restAngle: Math.atan2(alongY, alongX),
-                matrix: [a, b, c, d, -a * pivotX - c * pivotY, -b * pivotX - d * pivotY]
-            }
-        }
-    }
-    var eyes = result.eyeCenters, width = result.eyeSize[0], height = result.eyeSize[1]
-    result.rects.eyesOpen = [Math.min(eyes[0][0],eyes[1][0])-width/2,
-        Math.min(eyes[0][1],eyes[1][1])-height/2,
-        Math.abs(eyes[1][0]-eyes[0][0])+width, Math.abs(eyes[1][1]-eyes[0][1])+height]
     return result
 }

@@ -16,8 +16,6 @@ SDK 位于主仓库 `sdk/`，官方驱动位于 `plugins/driver-xiaoji/`、`plug
 
 仅页面入口支持 `pages[].icon`，可填写宿主共用图标名，或包内 SVG / PNG 相对路径，例如 `icons/status.svg`。宿主按透明度轮廓统一着色，打包脚本自动收集引用文件；声明和素材要求见 [QML 页面](../docs/plugin-development.md#qml-页面)。
 
-当前宿主的 `XiaoJi.UI` 提供 `PuppetLayer` 连续图层组件，插件用源图坐标、脊线和肢体／饰件锚点驱动缓存纹理的 GPU 网格，不需要注册原生 QML 类型。组件及着色器随宿主构建，素材由插件 `resources` 声明；参数见[连续二维图层](../docs/ui-guidelines.md#连续二维图层)。
-
 审核、官方身份、上下架和禁用策略来自平台目录，不能写进插件清单自行授予。审核绑定版本与包哈希，新版本默认为未审核。
 
 完整规范见 [plugin.schema.json](plugin.schema.json)、[开发文档](../docs/plugin-development.md)、[后台、窗口与通信](../docs/plugin-runtime.md) 和 [发布文档](../docs/plugin-release.md)。示例包括 `examples/status-page/`、`native-driver/`、`desktop-pet/` 和 `native-service/`。

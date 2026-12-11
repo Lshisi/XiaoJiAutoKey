@@ -1,17 +1,27 @@
 .pragma library
 .import "KeyboardLayout.js" as Board
 
-// KuroCat 5.1.8, catEngine.ts: spawnBubble, layoutBubbles and drawKeyBubbles (MIT).
+// KuroCat, catEngine.ts: spawnBubble, layoutBubbles and drawKeyBubbles (MIT).
 var limit = 6
 var clickLimit = 2
 var lifetime = 0.94
-var rearEdge = Board.deck.centerY - Board.deck.height / 2
-function Bubbles() { this.items = []; this.buttons = []; this.sequence = 0 }
+function Bubbles(board) {
+    this.board = board || Board.defaultBoard
+    this.items = []
+    this.buttons = []
+    this.sequence = 0
+}
+Bubbles.prototype.setBoard = function(board) {
+    this.board = board || Board.defaultBoard
+}
 Bubbles.prototype.clear = function() { this.items.length = 0; this.buttons.length = 0 }
 Bubbles.prototype.layout = function() {
+    var deck = this.board.deck
+    var minX = deck.centerX - deck.width * 0.38
+    var maxX = deck.centerX + deck.width * 0.42
     var total = Math.max(0, this.items.length - 1) * 3.5
     for (var i = 0; i < this.items.length; ++i) total += this.items[i].width
-    var cursor = Math.max(140, Math.min(458 - total, Board.deck.centerX + 12 - total / 2))
+    var cursor = Math.max(minX, Math.min(maxX - total, deck.centerX + 12 - total / 2))
     for (var i = 0; i < this.items.length; ++i) {
         var b = this.items[i]
         b.targetX = cursor + b.width / 2
@@ -30,9 +40,13 @@ Bubbles.prototype.press = function(key, x, time, automatic) {
         }
     }
     if (this.items.length === limit) this.items.shift()
+    var deck = this.board.deck
+    var rearEdge = deck.centerY - deck.height / 2
+    var minX = deck.centerX - deck.width * 0.38 + 5
+    var maxX = deck.centerX + deck.width * 0.42 - 23
     var index = ++this.sequence, space = key.id === 'space'
     this.items.push({ label: key.bubble, space: space, width: space ? 40 : Math.max(25, key.bubble.length * 7.5 + 14),
-        x: Math.max(145, Math.min(435, x * .45 + Board.deck.centerX * .55)), y: rearEdge + 26,
+        x: Math.max(minX, Math.min(maxX, x * .45 + deck.centerX * .55)), y: rearEdge + 26,
         targetY: rearEdge + 12 + (index % 3 - 1) * 4 + (Math.random() - .5) * 2,
         tilt: (Math.random() - .5) * 4.5, born: time, lastSeen: time, keyId: key.id })
     this.layout()
@@ -70,8 +84,9 @@ Bubbles.prototype.step = function(dt, time) {
 }
 
 // Reduced motion keeps a stationary keycap visible only while the key is held.
-function held(keys) {
-    var row = new Bubbles()
+function held(keys, board) {
+    var row = new Bubbles(board)
+    var rearEdge = row.board.deck.centerY - row.board.deck.height / 2
     for (var i = Math.max(0, keys.length - limit); i < keys.length; ++i) {
         var key = keys[i], space = key.id === 'space'
         row.items.push({ label: key.bubble, space: space, width: space ? 40 : Math.max(25, key.bubble.length * 7.5 + 14),

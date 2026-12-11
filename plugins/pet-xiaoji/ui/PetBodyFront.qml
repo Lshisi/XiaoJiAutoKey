@@ -1,20 +1,15 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
-import "DeskReach.js" as Desk
 import "PetRig.js" as Rig
 import "PetExpression.js" as Face
 
 Item {
     id: root
     required property var pose
-    readonly property PetEyes eyePaint: eyes.status === Loader.Ready ? eyes.item as PetEyes : null
-    readonly property bool failed: collar.failed || leftWing.failed || rightWing.failed || eyes.status === Loader.Error
-        || (root.eyePaint !== null && root.eyePaint.failed)
-    readonly property bool ready: collar.ready && leftWing.ready && rightWing.ready
-        && (!eyes.active || (root.eyePaint !== null && root.eyePaint.ready))
+    readonly property bool failed: collar.failed || leftWing.failed || rightWing.failed || eyes.failed
+    readonly property bool ready: collar.ready && leftWing.ready && rightWing.ready && eyes.ready
     readonly property var mouthPoint: Rig.point(root.pose, root.pose.art.mouth[0], root.pose.art.mouth[1])
-    readonly property var handPaint: root.pose.art.handPaint || Desk.paint
     x: root.pose.originX
     y: root.pose.originY
     scale: root.pose.art.scale
@@ -41,31 +36,10 @@ Item {
             }
         }
     }
-    Loader {
-        id: eyes
-        active: !root.pose.art.paintedEyes
-        sourceComponent: Component { PetEyes { pose: root.pose } }
-    }
-    PetHand {
-        id: leftWing
-        hand: root.pose.hands.leftHand; paint: root.handPaint; art: root.pose.art
-        skin: root.pose.art.handParts.leftHand || null
-    }
-    PetHand {
-        id: rightWing
-        hand: root.pose.hands.rightHand; paint: root.handPaint; art: root.pose.art
-        skin: root.pose.art.handParts.rightHand || null
-    }
+    PetEyes { id: eyes; pose: root.pose }
+    PetHand { id: leftWing; hand: root.pose.hands.leftHand; art: root.pose.art }
+    PetHand { id: rightWing; hand: root.pose.hands.rightHand; art: root.pose.art }
     PetPaint { id: collar; pose: root.pose; part: "collar" }
-    Loader {
-        id: gripWing
-        active: !!root.pose.hands.leftHand.grip
-        opacity: gripWing.active ? root.pose.hands.leftHand.grip.overlap : 0
-        visible: gripWing.opacity > 0
-        sourceComponent: PetHand {
-            hand: root.pose.hands.leftHand; paint: root.handPaint; art: root.pose.art
-        }
-    }
     Shape {
         x: root.mouthPoint.x; y: root.mouthPoint.y
         width: 16; height: 16

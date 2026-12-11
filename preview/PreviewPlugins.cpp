@@ -24,6 +24,18 @@ bool hasPreviewBuiltin(const QVariantList& plugins, const QString& excluded) {
     }
     return false;
 }
+
+QString previewPluginIcon(const QString& pluginId, bool hasDriver, bool invalid) {
+    if (invalid) return hasDriver ? QStringLiteral("keyboard") : QStringLiteral("puzzle");
+    if (pluginId == QStringLiteral("xiaoji.page.usage")) return QStringLiteral("bar-chart");
+    if (pluginId == QStringLiteral("xiaoji.page.baixiaosheng"))
+        return QmlIconProvider::pageIconName(QStringLiteral(":/plugin-examples/baixiaosheng/icons/baixiaosheng.svg"));
+    if (pluginId == QStringLiteral("xiaoji.pet.xiaoji"))
+        return QmlIconProvider::pageIconName(QStringLiteral(":/plugin-examples/xiaoji-pet/icons/pet.svg"));
+    if (pluginId == QStringLiteral("example.status-page"))
+        return QmlIconProvider::pageIconName(QStringLiteral(":/plugin-examples/status/icons/status.svg"));
+    return hasDriver ? QStringLiteral("keyboard") : QStringLiteral("puzzle");
+}
 }
 
 PreviewController::~PreviewController() {
@@ -276,6 +288,8 @@ void PreviewController::refreshPreviewPlugins() {
         const bool overlay = row.value("id").toString() == QStringLiteral("xiaoji.page.overlay");
         const bool installed = row.value("installed", true).toBool();
         row.insert("installed", installed);
+        row.insert("icon", previewPluginIcon(row.value("id").toString(), row.value("hasDriver").toBool(),
+            row.value("invalid").toBool() || row.value("integrityError").toBool()));
         if (!installed) row.insert("enabled", false);
         const bool bundled = row.value("bundled").toBool();
         const bool publisherVerified = !bundled && !row.value("integrityError").toBool()
@@ -344,9 +358,7 @@ void PreviewController::refreshPreviewPlugins() {
         if (row.value("hasPage").toBool()) {
             pages.append(QVariantMap{{"id", QStringLiteral("plugin:") + row.value("id").toString() + (pet ? QStringLiteral("/settings") : QStringLiteral("/main"))},
                 {"pluginId", row.value("id")}, {"version", row.value("version")}, {"title", usage ? tr("使用统计") : baixiaosheng ? tr("百晓生") : pet ? tr("江湖桌宠") : tr("运行面板")},
-                {"icon", usage ? QStringLiteral("bar-chart") : QmlIconProvider::pageIconName(baixiaosheng ? QStringLiteral(":/plugin-examples/baixiaosheng/icons/baixiaosheng.svg")
-                    : pet ? QStringLiteral(":/plugin-examples/xiaoji-pet/icons/pet.svg")
-                    : QStringLiteral(":/plugin-examples/status/icons/status.svg"))},
+                {"icon", previewPluginIcon(row.value("id").toString(), false, false)},
                 {"source", QUrl(usage ? QStringLiteral("qrc:/plugin-examples/usage/Main.qml") : baixiaosheng ? QStringLiteral("qrc:/plugin-examples/BaixiaoshengPreview.qml")
                     : pet ? QStringLiteral("qrc:/plugin-examples/xiaoji-pet/Main.qml") : QStringLiteral("qrc:/plugin-examples/status/Main.qml"))}});
         }
@@ -394,6 +406,7 @@ void PreviewController::refreshPreviewPlugins() {
             break;
         }
         const auto pluginId = row.value("id").toString();
+        row.insert("icon", previewPluginIcon(pluginId, row.value("hasDriver").toBool(), false));
         row.insert("minHostVersion", pluginId == baixiaoshengContext_.pluginId() || pluginId == QStringLiteral("xiaoji.page.usage")
             || pluginId == QStringLiteral("xiaoji.page.overlay") ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
         row.insert("publisherVerified", true);

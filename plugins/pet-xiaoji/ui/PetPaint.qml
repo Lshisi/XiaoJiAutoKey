@@ -5,7 +5,7 @@ Item {
     required property var pose
     required property string part
     readonly property var rect: root.pose.art.rects[root.part]
-    readonly property var m: root.pose.cloth[root.part] || root.pose.plate.matrix
+    readonly property var m: root.pose.plate.matrix
     readonly property bool ready: paint.status === Image.Ready
     readonly property bool failed: paint.status === Image.Error
     transform: Matrix4x4 {

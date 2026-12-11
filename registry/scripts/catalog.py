@@ -23,6 +23,8 @@ MAX_UNPACKED_BYTES = 256 * 1024 * 1024
 MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
 PERMISSIONS = {"driver.provide", "device.identify", "device.serial", "ui.page", "ui.panel", "engine.read",
     "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "messaging.own", "storage.own", "engine.inspect", "input.observe", "ui.notify"}
+SHARED_ICON_NAMES = {"puzzle", "keyboard", "repeat", "monitor", "settings", "info", "bar-chart", "music"}
+MAX_CATALOG_ICON_BYTES = 32 * 1024
 
 
 def string_list(value, maximum: int) -> bool:
@@ -52,7 +54,7 @@ def write_json(path: Path, value):
     temporary.replace(path)
 
 
-def check_package(body: bytes, expected_id: str) -> tuple[dict, str]:
+def check_package(body: bytes, expected_id: str) -> tuple[dict, str, dict]:
     with zipfile.ZipFile(io.BytesIO(body)) as archive:
         entries = archive.infolist()
         if not entries or len(entries) > 4096 or sum(item.file_size for item in entries) > MAX_UNPACKED_BYTES:
@@ -107,6 +109,14 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str]:
             resource = relative_path(resource)
             if resource not in files and not any(name.startswith(resource + "/") for name in files):
                 raise ValueError("资源不在包内")
+        top_icon = manifest.get("icon")
+        if top_icon is not None:
+            if not isinstance(top_icon, str) or not top_icon or len(top_icon) > 256:
+                raise ValueError("插件图标声明无效")
+            if top_icon not in SHARED_ICON_NAMES:
+                top_icon_path = relative_path(top_icon)
+                if top_icon_path not in files or not top_icon_path.lower().endswith((".svg", ".png")):
+                    raise ValueError("插件图标须为内置图标名或包内 SVG、PNG 文件")
         contributions = 0
         for field, maximum in (("drivers", 16), ("pages", 8)):
             rows = manifest.get(field, [])
@@ -127,7 +137,7 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str]:
                     icon = row.get("icon", "puzzle")
                     if not isinstance(icon, str) or not icon or len(icon) > 256:
                         raise ValueError("页面图标声明无效")
-                    if icon not in {"puzzle", "keyboard", "repeat", "monitor", "settings", "info", "bar-chart", "music"}:
+                    if icon not in SHARED_ICON_NAMES:
                         icon = relative_path(icon)
                         if icon not in files or not icon.lower().endswith((".svg", ".png")):
                             raise ValueError("页面图标须为内置图标名或包内 SVG、PNG 文件")
@@ -242,7 +252,25 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str]:
             contents.update(path)
             contents.update(len(data).to_bytes(8, "big"))
             contents.update(hashlib.sha256(data).digest())
-        return manifest, contents.hexdigest()
+        chosen_icon = top_icon
+        if chosen_icon is None:
+            for page in manifest.get("pages", []):
+                candidate_icon = page.get("icon", "puzzle")
+                if candidate_icon and candidate_icon != "puzzle":
+                    chosen_icon = candidate_icon
+                    break
+        icon_meta = {}
+        if chosen_icon in SHARED_ICON_NAMES:
+            icon_meta = {"icon": chosen_icon}
+        elif chosen_icon:
+            icon_path = relative_path(chosen_icon)
+            icon_bytes = archive.read(files[icon_path])
+            if 0 < len(icon_bytes) <= MAX_CATALOG_ICON_BYTES:
+                icon_meta = {
+                    "iconFormat": "png" if icon_path.lower().endswith(".png") else "svg",
+                    "iconData": base64.b64encode(icon_bytes).decode("ascii"),
+                }
+        return manifest, contents.hexdigest(), icon_meta
 
 
 def releases(source: dict) -> list[dict]:
@@ -325,7 +353,7 @@ def register_issue(path: Path):
     checked = None
     for candidate in candidates:
         try:
-            checked, _ = check_package(download(candidate["url"], MAX_PACKAGE_BYTES), source["id"])
+            checked, _, _ = check_package(download(candidate["url"], MAX_PACKAGE_BYTES), source["id"])
             break
         except (ValueError, zipfile.BadZipFile):
             continue
@@ -475,6 +503,7 @@ def collect(bootstrap: bool = False):
         validate_identity(plugin_id)
         known = {row["version"]: row for row in old.get(plugin_id, {}).get("versions", [])}
         manifest = None
+        newest_icon = {}
         locations = [(source, False)]
         locations.extend(({**source, "repository": address}, False) for address in source.get("mirrors", []))
         locations.extend((candidate, True) for candidate in source.get("candidateMirrors", []))
@@ -484,7 +513,7 @@ def collect(bootstrap: bool = False):
                 for release in releases(location):
                     package = download(release["url"], MAX_PACKAGE_BYTES)
                     try:
-                        candidate, contents_hash = check_package(package, plugin_id)
+                        candidate, contents_hash, icon_meta = check_package(package, plugin_id)
                     except (ValueError, zipfile.BadZipFile) as error:
                         errors.append({"id": plugin_id, "error": str(error)})
                         continue
@@ -508,6 +537,7 @@ def collect(bootstrap: bool = False):
                             "notes": release["notes"], "publishedAt": release["publishedAt"]}
                     if manifest is None or tuple(map(int, version.split("."))) > tuple(map(int, manifest["version"].split("."))):
                         manifest = candidate
+                        newest_icon = icon_meta
             except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as error:
                 errors.append({"id": plugin_id, "repository": address, "error": str(error)})
         if not known:
@@ -520,7 +550,7 @@ def collect(bootstrap: bool = False):
                     package = download(address, MAX_PACKAGE_BYTES)
                     if hashlib.sha256(package).hexdigest() != version["sha256"].lower():
                         raise ValueError("历史发行包与原签名目录的哈希不一致")
-                    candidate, contents_hash = check_package(package, plugin_id)
+                    candidate, contents_hash, _ = check_package(package, plugin_id)
                     if candidate["version"] != version["version"]:
                         raise ValueError("历史发行包版本不一致")
                     version["contentsSha256"] = contents_hash
@@ -536,6 +566,9 @@ def collect(bootstrap: bool = False):
             row["hasPanel"] = bool(manifest.get("panels"))
             row["hasBackground"] = bool(manifest.get("background"))
             row["hasWindow"] = bool(manifest.get("windows"))
+            for key in ("icon", "iconFormat", "iconData"):
+                row.pop(key, None)
+            row.update(newest_icon)
         for version in known.values():
             version["reviewed"] = any(item.get("id") == plugin_id and item.get("version") == version["version"]
                 and item.get("sha256", "").lower() == version["sha256"] and item.get("status") == "approved" for item in reviews)

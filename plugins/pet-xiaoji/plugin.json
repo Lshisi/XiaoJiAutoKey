@@ -6,7 +6,7 @@
   "apiVersion": 1,
   "minHostVersion": "1.1.9",
   "author": "小叽官方",
-  "description": "可选剑网3二十一门派像素风小叽，支持键盘模式与正常陪伴模式：键盘模式随真实键鼠亮灯敲键；正常模式展示全身站姿、视线跟随、连摸与晃晕彩蛋及桌面漫步，已接入纯阳「仙灵」御剑、七秀「钗蝶语双」云裳蝶舞与万花「紫毫毛笔」挥毫泼墨。",
+  "description": "可选剑网3二十一门派纯像素风小叽，支持键盘模式与正常陪伴模式：键盘模式支持 65%/98/108 三种键盘布局与面向小叽／面向观众双视角，随真实键鼠亮灯敲键；正常模式包含全二十一门派专属兵器双动作演练、视线跟随、连摸与晃晕彩蛋及桌面漫步。",
   "platforms": [
     "windows-x64"
   ],
@@ -37,6 +37,28 @@
       "file": "Pet.qml",
       "width": 178,
       "height": 167,
+      "transparent": true,
+      "frameless": true,
+      "topmost": true,
+      "focusable": false
+    },
+    {
+      "id": "menu",
+      "title": "桌宠菜单",
+      "file": "Menu.qml",
+      "width": 228,
+      "height": 280,
+      "transparent": true,
+      "frameless": true,
+      "topmost": true,
+      "focusable": true
+    },
+    {
+      "id": "toast",
+      "title": "桌宠提示",
+      "file": "Toast.qml",
+      "width": 300,
+      "height": 38,
       "transparent": true,
       "frameless": true,
       "topmost": true,
@@ -73,7 +95,6 @@
     "skins/duanshi/hd",
     "skins/wuxianglou/hd",
     "skins/keyboard",
-    "skins/common",
     "third_party/kurocat"
   ]
 }

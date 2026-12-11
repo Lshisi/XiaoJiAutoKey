@@ -87,6 +87,24 @@ bool safeUrl(const QString& address) {
     return url.isValid() && url.scheme() == QStringLiteral("https") && !url.host().isEmpty()
         && url.userInfo().isEmpty() && url.fragment().isEmpty() && (url.port(-1) == -1 || url.port() == 443);
 }
+QString manifestIconName(const Manifest& manifest) {
+    const auto resolved = manifest.resolvedIcon();
+    return resolved.file.isEmpty() ? resolved.name : QmlIconProvider::pageIconName(resolved.file);
+}
+QString catalogIconName(const QJsonObject& record, bool hasDriver) {
+    const auto format = record.value(QStringLiteral("iconFormat")).toString();
+    const auto data = record.value(QStringLiteral("iconData")).toString();
+    if ((format == QStringLiteral("svg") || format == QStringLiteral("png")) && !data.isEmpty()) {
+        const auto decoded = QByteArray::fromBase64Encoding(data.toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+        if (decoded) {
+            const auto icon = QmlIconProvider::inlineIconName(format, decoded.decoded);
+            if (!icon.isEmpty()) return icon;
+        }
+    }
+    const auto shared = record.value(QStringLiteral("icon")).toString();
+    if (isSharedIconName(shared)) return shared;
+    return hasDriver ? QStringLiteral("keyboard") : QStringLiteral("puzzle");
+}
 }
 
 class PluginService::DialogGuard {
@@ -796,6 +814,9 @@ void PluginService::updateModel() {
         row.insert("error", record.error);
         row.insert("blocked", !record.error.isEmpty());
         row.insert("invalid", record.invalid);
+        row.insert("icon", !record.invalid && !record.integrityError
+            ? manifestIconName(record.manifest)
+            : (record.manifest.drivers.isEmpty() ? QStringLiteral("puzzle") : QStringLiteral("keyboard")));
         const auto& preference = config_.plugins.at(id.toStdString());
         row.insert("installed", !preference.removed);
         row.insert("removalPendingRestart", preference.removalPendingRestart);
@@ -860,6 +881,8 @@ void PluginService::updateModel() {
         const auto latest = catalogVersion(catalog_, id);
         if (latest.isEmpty() || !validSha256(latest.value(QStringLiteral("contentsSha256")).toString())) continue;
         auto row = record.toVariantMap();
+        row.remove(QStringLiteral("iconFormat"));
+        row.remove(QStringLiteral("iconData"));
         row.insert("version", latest.value(QStringLiteral("version")).toString());
         row.insert("reviewed", latest.value(QStringLiteral("reviewed")).toBool());
         row.insert("publisherVerified", true);
@@ -867,6 +890,9 @@ void PluginService::updateModel() {
         const auto preference = config_.plugins.find(id.toStdString());
         const auto current = records_.find(id);
         const bool present = current != records_.end() && preference != config_.plugins.end() && !preference->second.removed;
+        row.insert("icon", present && !current->second.invalid && !current->second.integrityError
+            ? manifestIconName(current->second.manifest)
+            : catalogIconName(record, row.value("hasDriver").toBool()));
         row.insert("installed", present);
         row.insert("installedVersion", present ? current->second.manifest.version : QString());
         row.insert("latestVersion", latest.value(QStringLiteral("version")));

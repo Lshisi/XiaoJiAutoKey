@@ -113,6 +113,13 @@ function Copy-Entry([string]$relative) {
 Copy-Entry 'plugin.json'
 if ($manifest.native) { Copy-Entry $manifest.native }
 $iconNames = @('puzzle', 'keyboard', 'repeat', 'monitor', 'settings', 'info', 'bar-chart', 'music')
+if ($manifest.PSObject.Properties['icon']) {
+    if ($manifest.icon -isnot [string] -or -not $manifest.icon -or $manifest.icon.Length -gt 256) { throw 'Invalid plugin icon.' }
+    if ($manifest.icon -cnotin $iconNames) {
+        if ($manifest.icon -notmatch '\.(svg|png)$') { throw 'Plugin icon must be a shared name or SVG/PNG package path.' }
+        Copy-Entry $manifest.icon
+    }
+}
 foreach ($page in $pages) {
     Copy-Entry $page.file
     if ($page.PSObject.Properties['icon']) {

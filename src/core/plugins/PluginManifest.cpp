@@ -31,6 +31,12 @@ bool within(const QString& root, const QString& path) {
 }
 }
 
+bool isSharedIconName(const QString& icon) {
+    static const QSet<QString> icons{QStringLiteral("puzzle"), QStringLiteral("keyboard"), QStringLiteral("repeat"),
+        QStringLiteral("monitor"), QStringLiteral("settings"), QStringLiteral("info"), QStringLiteral("bar-chart"), QStringLiteral("music")};
+    return icons.contains(icon);
+}
+
 bool validPluginId(const QString& id) {
     static const QRegularExpression pattern(QStringLiteral("^[a-z0-9][a-z0-9.-]{1,94}[a-z0-9]$"));
     return pattern.match(id).hasMatch() && !id.contains(QStringLiteral(".."));
@@ -90,6 +96,20 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     manifest.minHostVersion = object.value(QStringLiteral("minHostVersion")).toString();
     manifest.maxHostVersion = object.value(QStringLiteral("maxHostVersion")).toString();
     manifest.native = object.value(QStringLiteral("native")).toString();
+    const auto topIcon = object.value(QStringLiteral("icon"));
+    if (!topIcon.isUndefined()) {
+        if (!topIcon.isString() || topIcon.toString().isEmpty() || topIcon.toString().size() > 256)
+            return fail(error, QStringLiteral("插件图标声明无效。"));
+        manifest.icon = topIcon.toString();
+        if (!isSharedIconName(manifest.icon)) {
+            if (!manifest.icon.endsWith(QStringLiteral(".svg"), Qt::CaseInsensitive)
+                && !manifest.icon.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive))
+                return fail(error, QStringLiteral("插件图标须为内置图标名或包内 SVG、PNG 路径。"));
+            manifest.iconFile = containedFile(directory, manifest.icon);
+            if (manifest.iconFile.isEmpty())
+                return fail(error, QStringLiteral("插件图标文件缺失或路径无效。"));
+        }
+    }
     if (!validPluginId(manifest.id) || !validVersion(manifest.version)
         || manifest.name.isEmpty() || manifest.name.size() > 80 || manifest.author.isEmpty() || manifest.author.size() > 120
         || manifest.description.isEmpty() || manifest.description.size() > 2000 || !validVersion(manifest.minHostVersion))
@@ -171,9 +191,7 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
         if (!icon.isUndefined() && (!icon.isString() || icon.toString().isEmpty() || icon.toString().size() > 256))
             return fail(error, QStringLiteral("插件页面图标声明无效：%1").arg(page.title));
         page.icon = icon.toString(QStringLiteral("puzzle"));
-        static const QSet<QString> icons{QStringLiteral("puzzle"), QStringLiteral("keyboard"), QStringLiteral("repeat"),
-            QStringLiteral("monitor"), QStringLiteral("settings"), QStringLiteral("info"), QStringLiteral("bar-chart"), QStringLiteral("music")};
-        if (!icons.contains(page.icon)) {
+        if (!isSharedIconName(page.icon)) {
             if (!page.icon.endsWith(QStringLiteral(".svg"), Qt::CaseInsensitive)
                 && !page.icon.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive))
                 return fail(error, QStringLiteral("插件页面图标须为内置图标名或包内 SVG、PNG 路径：%1").arg(page.title));
@@ -314,6 +332,14 @@ bool readManifest(const QString& path, Manifest* result, QString* error) {
     if (parseError.error != QJsonParseError::NoError || !document.isObject())
         return fail(error, QStringLiteral("插件清单不是有效的 JSON 对象。"));
     return parseManifest(document.object(), QFileInfo(path).absolutePath(), result, error);
+}
+
+ResolvedIcon Manifest::resolvedIcon() const {
+    if (!icon.isEmpty()) return {icon, iconFile};
+    for (const auto& page : pages)
+        if (!page.iconFile.isEmpty() || (!page.icon.isEmpty() && page.icon != QStringLiteral("puzzle")))
+            return {page.icon, page.iconFile};
+    return {drivers.isEmpty() ? QStringLiteral("puzzle") : QStringLiteral("keyboard"), {}};
 }
 
 QVariantMap Manifest::presentation() const {

@@ -15,18 +15,18 @@ xiao-ji-auto-key/
 │   ├── page-baixiaosheng/      百晓生资料页面与提醒后台，独立分发
 │   ├── page-usage/             使用统计页面与后台插件，独立分发
 │   ├── page-overlay/           状态悬浮窗内置插件，亦可独立分发
-│   └── pet-xiaoji/             小叽桌宠插件、门派皮肤、设计图与待办，独立分发
+│   └── pet-xiaoji/             小叽桌宠插件与二十一门派像素皮肤，独立分发
 ├── registry/                  双平台自动发现、审核、上下架、禁用、签名及镜像发布
 ├── cmake/                     工程共用的 CMake 模块
 ├── scripts/                   构建、打包及维护脚本
 ├── preview/                   复用正式页面的界面预览承载
 ├── assets/                    图标、音频与离线说明
-├── third_party/               宿主共用的第三方依赖与许可（miniz、KuroCat）
+├── third_party/               宿主共用的第三方依赖与许可（miniz）
 ├── firmware/                  现有硬件固件资料
 └── docs/                      按需读取的需求、开发规范与操作说明
 ```
 
-桌宠插件在 `plugins/pet-xiaoji/` 维护设置页、后台、透明窗口与门派素材。`skins/shaolin/hd/`、`skins/chunyang/hd/`、`skins/qixiu/hd/`、`skins/wanhua/hd/` 存放各派运行部件；`ui/` 中的 `PetCharacters` 与 `PetAnatomy` 维护门派登记与公共躯干适配，`PetMotion`、`DeskReach`、`PetEyes` 共用输入、手部与双眼（少林、七秀、万花、纯阳现已全部完成像素母版落地，统一采用 `chubbyArm` 静态烘焙像素一体连通短臂＋固定像素圆球掌与 `attack: null`），`PetAttacks` 登记可选攻击能力。`KeyboardLayout` 与 `KeyboardArtwork` 提供 108 键、鼠标及主题反馈。母稿、裁层与坐标导出见 `design/shaolin/`（母版模板）、`design/chunyang-hd/`、`design/qixiu-hd/`、`design/wanhua-hd/`；共用场景和静帧导出在 `design/playground/`，原始门派裁片与确认稿在 `design/v2-actions/reference/`，原版键鼠对照在 `design/keyboard/`，设计资料均不进入运行包。桌面、设置页与 Qt 预览共用实现，离线试玩共用姿态及图层。插件独立分发，许可副本随插件保留。详见[桌宠说明](../plugins/pet-xiaoji/README.md)与[像素母版制作规范](../plugins/pet-xiaoji/design/character-workflow.md)。
+桌宠插件在 `plugins/pet-xiaoji/` 维护设置页、后台、透明无边框窗口与 21 门派像素皮肤素材（位于 `skins/<门派>/hd/`）。`ui/` 中的 `PetCharacters` 与 `PetAnatomy` 维护门派登记与公共模型坐标，`PetMotion`、`DeskReach`、`PetExpression`、`PetEyes`、`PetHand` 共用键鼠输入、像素短臂与分眼闪烁，`PetNormal` 及相关 QML 组件提供全门派正常模式站姿与武器动作演出，`KeyboardLayout` 与 `KeyboardArtwork` 提供 108 键、鼠标及主题反馈。桌面、设置页与 Qt 预览共用同一实现。插件独立分发，许可副本随插件保留，详见[桌宠说明](../plugins/pet-xiaoji/README.md)。
 
 ## 源码命名
 

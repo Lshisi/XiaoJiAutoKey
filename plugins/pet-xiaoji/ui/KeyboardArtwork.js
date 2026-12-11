@@ -1,9 +1,9 @@
 .pragma library
 .import "KeyboardLayout.js" as Board
 
-var rimPath = Board.trapezoid(Board.deck.topHalf, Board.deck.bottomHalf, -44.5, 53.5, 6.5)
-var shellPath = Board.trapezoid(Board.deck.topHalf, Board.deck.bottomHalf, -48, 48, 6.5)
-var platePath = Board.trapezoid(Board.deck.topHalf - 5, Board.deck.bottomHalf - 5, -44, 44, 3.5)
+var rimPath = Board.defaultBoard.rimPath
+var shellPath = Board.defaultBoard.shellPath
+var platePath = Board.defaultBoard.platePath
 
 // KuroCat keyboard geometry; the palette is rebuilt only when the host theme changes.
 function mix(a, b, amount) {
@@ -42,14 +42,16 @@ function roundRect(x, y, width, height, fill) {
     return '<rect x="' + x + '" y="' + y + '" width="' + width + '" height="' + height + '" rx="1.8" fill="' + fill + '"/>'
 }
 
-function keyboard(colors, keyPoses, interactive) {
+function keyboard(colors, keyPoses, interactive, board) {
+    var b = board || Board.defaultBoard
     var shapes = [
-        '<path fill="' + colors.rim + '" d="' + rimPath + '"/>',
-        '<path fill="' + colors.shell + '" stroke="' + colors.outline + '" stroke-width="1.1" d="' + shellPath + '"/>',
-        '<path fill="' + colors.plate + '" d="' + platePath + '"/>'
+        '<path fill="' + colors.rim + '" d="' + b.rimPath + '"/>',
+        '<path fill="' + colors.shell + '" stroke="' + colors.outline + '" stroke-width="1.1" d="' + b.shellPath + '"/>',
+        '<path fill="' + colors.plate + '" d="' + b.platePath + '"/>'
     ]
-    for (var i = 0; i < Board.keys.length; ++i) {
-        var key = Board.keys[i], g = key.geometry, depth = keyPoses ? keyPoses[i].depth : 0
+    var rotSuffix = b.legendRotation ? ' rotate(' + b.legendRotation + ')' : ''
+    for (var i = 0; i < b.keys.length; ++i) {
+        var key = b.keys[i], g = key.geometry, depth = keyPoses ? keyPoses[i].depth : 0
         var paint = keyColors(key, colors, depth > .14)
         shapes.push('<g transform="translate(' + g.x + ' ' + g.y + ')"' + (interactive ? ' data-cap="' + i + '"' : '')
             + '><g transform="translate(0 ' + depth * 2 + ')">')
@@ -58,10 +60,13 @@ function keyboard(colors, keyPoses, interactive) {
         if (g.legend) {
             var legend = g.legend.replace(/&/g, "&amp;").replace(/</g, "&lt;")
             shapes.push('<text transform="translate(' + g.width / 2 + ' ' + (g.height - 0.9) / 2
-                + ') rotate(180)" font-family="Segoe UI, sans-serif" font-size="' + g.fontSize
+                + ')' + rotSuffix + '" font-family="Segoe UI, sans-serif" font-size="' + g.fontSize
                 + '" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="' + paint.ink + '">' + legend + '</text>')
         }
         shapes.push('</g></g>')
     }
-    return '<svg xmlns="http://www.w3.org/2000/svg" width="904" height="272" viewBox="-226 -68 452 136"><title>KuroCat 108-key keyboard · MIT</title>' + shapes.join("") + '</svg>'
+    var viewW = b.deck.cacheWidth, viewH = b.deck.cacheHeight
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="' + (viewW * 2) + '" height="' + (viewH * 2)
+        + '" viewBox="' + (-viewW / 2) + ' ' + (-viewH / 2) + ' ' + viewW + ' ' + viewH
+        + '"><title>KuroCat ' + b.id + ' (' + b.facing + ') keyboard · MIT</title>' + shapes.join("") + '</svg>'
 }

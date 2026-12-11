@@ -39,6 +39,14 @@ Popup {
             spacing: 12
             RowLayout {
                 Layout.fillWidth: true
+                spacing: 8
+                QuietIcon {
+                    name: popup.record.icon || (popup.record.hasDriver ? "keyboard" : "puzzle")
+                    color: Theme.muted
+                    pixelSize: 20
+                    Layout.preferredWidth: 20
+                    Layout.preferredHeight: 20
+                }
                 QuietHeading { text: popup.record.name; Layout.fillWidth: true }
                 IconButton { iconName: "close"; hint: qsTr("关闭插件详情"); onClicked: popup.close() }
             }

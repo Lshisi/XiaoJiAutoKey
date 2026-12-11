@@ -160,26 +160,3 @@ var rig = {
     },
     sourceSizes: { body: [88, 98], collar: [88, 98], xianling: [94, 16] }
 }
-
-// Legacy weapon exports retained for SwordSilk.js / PetSword.js module initialization while Chunyang uses attack: null.
-var scene = { width: 540, height: 488, top: -18, statusY: 445 }
-var weapon = {
-    mount: [280, 158],
-    angle: 2.059488517353309,
-    scale: 0.79,
-    seat: 22,
-    length: 227,
-    loop: [-106.46, 3.094],
-    cordLength: 24,
-    silkJoints: [41, 40],
-    cordColor: '#7593a3',
-    cordWidth: 1.55,
-    reflection: ''
-}
-var rects = {
-    body: [0, 0, 88, 98],
-    collar: [0, 0, 88, 98],
-    sword: [-112, -22, 342, 44],
-    scabbard: [-9, -21, 235, 42],
-    swordKnot: [-5, -2, 11, 20]
-}

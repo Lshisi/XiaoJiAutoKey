@@ -3,7 +3,6 @@
 .import "PetAnatomy.js" as Anatomy
 .import "PetCharacters.js" as Characters
 .import "PetRig.js" as Rig
-.import "PetAttacks.js" as Attacks
 .import "KeyBubbles.js" as Feedback
 .import "DeskReach.js" as Desk
 .import "PetExpression.js" as Face
@@ -32,17 +31,12 @@ var durations = { finish: 0.9, pet: 1.3, land: 0.8, wake: 1.2,
     dizzy: Normal.durations.dizzy,
     'walk-left': Normal.durations['walk-left'], 'walk-right': Normal.durations['walk-right'] }
 var blinkDuration = .36
-var wingOpenTime = .20
-var wingFoldTime = .36
-var brushWorkTime = .43
-var brushReturnTime = .48
-var brushDockAt = .29 / brushWorkTime
 function nextBlinkDelay() { return 2.0 + Math.random() * 1.8 }
-var releasedKey = { depth: 0, glow: 0 }
-var restingKeyboard = Board.keys.map(function() { return releasedKey })
-function Simulation(art, displayMode) {
+var releasedKey = Board.releasedKey
+function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
     this.art = art || Characters.byId.chunyang.art
     this.displayMode = displayMode === 'normal' ? 'normal' : 'keyboard'
+    this.board = Board.resolve(keyboardLayout, keyboardFacing)
     this.normal = new Normal.State(this.art)
     this.time = 0
     this.action = "idle"
@@ -51,9 +45,6 @@ function Simulation(art, displayMode) {
     this.finished = false
     this.lastInput = -10
     this.lastMouse = -10
-    this.brushProgress = 0
-    this.brushRestAfter = -10
-    this.rightReady = 0
     this.lastCursor = null
     this.cursorVelocity = 0
     this.privacy = false
@@ -62,9 +53,7 @@ function Simulation(art, displayMode) {
     this.heat = 0
     this.travel = new Spring(0, 2.01, .71)
     this.deskLean = new Spring(0, 2.9, 1)
-    this.handLean = new Spring(0, 2.9, 1)
     this.roll = new Spring(0, 2.14, .63)
-    this.lastAttackBeat = -10
     this.automaticStroke = false
     this.lastKeyPoint = null
     this.lastOwner = ''
@@ -99,12 +88,11 @@ function Simulation(art, displayMode) {
     this.wheel = 0
     this.downKeys = []
     this.pressOrder = 0
-    this.bubbles = new Feedback.Bubbles()
+    this.bubbles = new Feedback.Bubbles(this.board)
     this.lastBias = 0
-    this.attack = Attacks.create(this.art.attack, this.art)
-    this.keys = Board.keys.map(function() { return { down: false, depth: 0, side: '', order: 0 } })
+    this.keys = this.board.keys.map(function() { return { down: false, depth: 0, side: '', order: 0 } })
     this.movingKeys = new Set()
-    this.keyPoses = restingKeyboard
+    this.keyPoses = this.board.restingKeyboard
     this.pressedKeys = []
     this.left = new Desk.Hand('leftHand', -1, this.art.axes.leftHand)
     this.right = new Desk.Hand('rightHand', 1, this.art.axes.rightHand)
@@ -114,7 +102,6 @@ function Simulation(art, displayMode) {
     this.squash = new Spring(0, 2.6, 0.54)
     this.gaze = new Spring(0, 9.5, 0.96)
     this.gazeY = new Spring(0, 9.5, 0.96)
-    this.ribbon = new Spring(0, 3.1, 0.38)
     this.scruff = new Spring(0, 5, 0.72)
     this.swing = new Spring(0, 2.9, 0.24)
     this.hop = new Spring(0, 5, 0.72)
@@ -127,6 +114,15 @@ Simulation.prototype.setDisplayMode = function(mode) {
     this.displayMode = next
     this.clearInput()
     this.normal.reset()
+}
+
+Simulation.prototype.setKeyboardConfig = function(keyboardLayout, keyboardFacing) {
+    var next = Board.resolve(keyboardLayout, keyboardFacing)
+    if (next === this.board) return
+    this.board = next
+    this.bubbles.setBoard(next)
+    this.keys = next.keys.map(function() { return { down: false, depth: 0, side: '', order: 0 } })
+    this.clearInput()
 }
 
 Simulation.prototype.select = function(action, serial) {
@@ -172,17 +168,12 @@ Simulation.prototype.frameInterval = function() {
     if (this.sleep < .5 && (this.action === 'blink' || this.nextBlink - this.time <= .16
         || this.time - this.blinkAt < blinkDuration * 1.35)) return 22
     if (this.art.pixelEyes && (Math.abs(this.gaze.v) > .05 || Math.abs(this.gazeY.v) > .05 || this.glancePop > .02)) return 22
-    if (this.art.axes.brushGrip && ((this.brushProgress > 0 && this.brushProgress < 1)
-        || (this.rightReady > 0 && this.rightReady < 1)
-        || (this.brushProgress < 1 && (this.left.held || this.left.lastPoint || this.usingMouse()))
-        || (this.rightReady < 1 && (this.right.held || this.right.lastPoint)))) return 22
-    if ((this.art.handParts.leftHand || this.art.chubbyArm) && (this.time - this.lastInput < Desk.tapWindow
+    if (this.art.chubbyArm && (this.time - this.lastInput < Desk.tapWindow
         || this.time - this.lastMouseClick < Desk.tapWindow || this.usingMouse())) return 22
     if (this.action === 'drag' || (durations[this.action] && !this.finished)
-        || Attacks.busy(this.attack) || this.downKeys.length
+        || this.downKeys.length
         || this.bubbles.items.length || this.bubbles.buttons.length
         || this.time - this.lastInput < Desk.tapWindow || this.time - this.lastMouseClick < Desk.tapWindow
-        || (this.art.axes.brushGrip && this.time - Math.max(this.left.strokeAt, this.right.strokeAt) < Desk.tapWindow)
         || this.mouseLeft || this.mouseRight || this.mouseMiddle) return 33
     if (this.action === 'sleep' && this.sleep > .95) return 100
     if (this.time - this.lastMouse < Desk.mouseWindow + .35 || this.action === 'sleep') return 44
@@ -190,28 +181,15 @@ Simulation.prototype.frameInterval = function() {
 }
 
 Simulation.prototype.owner = function(spec) {
-    var side = Board.handSide(Board.center(spec))
-    if (this.attack === null) return side === 'left' && this.usingMouse() ? 'right' : side
-    if (side === 'left' && this.usingMouse()) return 'attack'
-    for (var i = 0; i < this.keys.length; ++i) {
-        var key = this.keys[i]
-        if (i !== spec.index && key.down && key.side === side) return 'attack'
-    }
-    return side
-}
-
-Simulation.prototype.strokeTime = function(hand) {
-    if (!this.art.axes.brushGrip) return this.time
-    // Feedback is immediate. A brief tap stays queued until its own wing can land.
-    var travel = hand === this.left ? (1 - this.brushProgress) * brushWorkTime
-        : (1 - this.rightReady) * wingOpenTime
-    return this.time + Math.max(0, travel - Desk.tapContact)
+    var side = Board.handSide(Board.center(spec, this.board), this.board)
+    return side === 'left' && this.usingMouse() ? 'right' : side
 }
 
 Simulation.prototype.hit = function(spec, count, owner, automatic) {
+    if (!spec || spec.index < 0 || spec.index >= this.keys.length) return
     var key = this.keys[spec.index]
     var side = owner || this.owner(spec), left = side === "left"
-    var point = Board.center(spec)
+    var point = Board.center(spec, this.board)
     var hand = left ? this.left : this.right
     key.side = side
     key.depth = 1
@@ -219,23 +197,18 @@ Simulation.prototype.hit = function(spec, count, owner, automatic) {
     this.lastInput = this.time
     this.expression.press(this.time, count)
     this.heat = Math.min(1.2, this.heat + Math.min(count, 4) * 0.18)
-    if (side === "attack") this.attack.hit(spec, point, this.time, automatic)
-    var lastBeat = side === "attack" ? this.lastAttackBeat : hand.hitAt
-    if (automatic && this.time - lastBeat < Desk.repeatBeat) return
-    if (side === "attack") this.lastAttackBeat = this.time
+    if (automatic && this.time - hand.hitAt < Desk.repeatBeat) return
     this.automaticStroke = !!automatic
     this.keyboardBounce = Math.min(1, this.keyboardBounce + (automatic ? .14 : .45))
-    if (side !== "attack") {
-        hand.lastPoint = point
-        hand.hitAt = this.time
-        hand.strokeAt = this.strokeTime(hand)
-        hand.automatic = !!automatic
-        hand.squash = automatic ? .72 : 1
-    }
+    hand.lastPoint = point
+    hand.hitAt = this.time
+    hand.strokeAt = this.time
+    hand.automatic = !!automatic
+    hand.squash = automatic ? .72 : 1
     this.bubbles.press(spec, point.x, this.time, automatic)
     this.lastKeyPoint = point
     this.lastOwner = side
-    this.lastBias = Desk.bias(point)
+    this.lastBias = Desk.bias(point, this.board)
     if (!automatic) {
         this.groovePhase += .65
         this.head.v += (left ? -1 : 1) * .32
@@ -276,9 +249,8 @@ Simulation.prototype.clearInput = function() {
     this.left.automatic = this.right.automatic = false
     this.left.squash = this.right.squash = 0
     this.left.lastPoint = this.right.lastPoint = null
-    if (this.attack !== null) this.attack.clear()
     this.movingKeys.clear()
-    this.keyPoses = restingKeyboard
+    this.keyPoses = this.board.restingKeyboard
     this.pressedKeys = []
     for (var i = 0; i < this.keys.length; ++i) {
         this.keys[i].down = false
@@ -296,7 +268,6 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
         return
     }
     if (!animate) {
-        if (this.attack !== null) this.attack.clear()
         this.bubbles.clear()
         this.expression.clear()
         this.lastKeyPoint = null
@@ -304,7 +275,6 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
         this.mouseStrokeAt = -10
         this.left.hitAt = this.right.hitAt = -10
         this.left.strokeAt = this.right.strokeAt = -10
-        this.lastAttackBeat = -10
         this.left.automatic = this.right.automatic = false
         this.automaticStroke = this.automaticClick = false
     }
@@ -335,7 +305,7 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
     }
     if (frame.wheel && (physical || output) && animate) {
         this.wheel = 1; this.lastMouse = this.lastMouseClick = this.time
-        this.mouseStrokeAt = this.strokeTime(this.left)
+        this.mouseStrokeAt = this.time
     }
     if (frame.pointerMoved && output && animate) this.lastMouse = this.time
     this.mouseLeft = false
@@ -343,7 +313,6 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
     this.mouseMiddle = false
     this.left.held = null
     this.right.held = null
-    if (this.attack !== null) this.attack.held = null
     var records = frame.keys || []
     if (!records.length && !this.downKeys.length) return
     this.downKeys = []
@@ -376,14 +345,14 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
                     this.automaticClick = automatic
                     if (!automatic) this.squash.v += .35
                     this.lastMouseClick = this.time
-                    this.mouseStrokeAt = this.strokeTime(this.left)
+                    this.mouseStrokeAt = this.time
                     this.left.squash = automatic ? .72 : 1
                     this.bubbles.mouse(record.code, Board.mouse.centerX + this.mouseOffsetX, Board.mouse.centerY + this.mouseOffsetY, this.time)
                 }
             }
             continue
         }
-        var spec = Board.byCode[record.code]
+        var spec = this.board.byCode[record.code]
         if (!spec) continue
         var state = this.keys[spec.index]
         state.down = state.down || down
@@ -402,19 +371,19 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
         }
         if (animate && entry.hits > 0) this.hit(entry.spec, entry.hits, state.side, entry.automatic)
     }
-    for (var k = 0; k < Board.keys.length; ++k) {
+    for (var k = 0; k < this.board.keys.length; ++k) {
         if (this.keys[k].down) {
-            this.downKeys.push(Board.keys[k])
+            this.downKeys.push(this.board.keys[k])
             this.movingKeys.add(k)
         }
         else { this.keys[k].side = ''; this.keys[k].order = 0 }
     }
-    var latest = { left: -1, right: -1, attack: -1 }
+    var latest = { left: -1, right: -1 }
     for (var k = 0; k < this.downKeys.length; ++k) {
         var held = this.downKeys[k], state = this.keys[held.index], side = state.side
         if (state.order > latest[side]) {
             latest[side] = state.order
-            var point = Board.center(held)
+            var point = Board.center(held, this.board)
             this[side].held = point
         }
     }
@@ -447,17 +416,11 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var env = duration ? Math.sin(Math.PI * clamp(this.actionTime / duration, 0, 1)) : 0
     var art = this.art
     var normalMode = this.displayMode === 'normal'
-    var compactHands = !normalMode && !!art.axes.brushGrip
-    var anchoredHands = !normalMode && !!art.handParts.leftHand
-    var chubbyHands = !!art.chubbyArm
-    var shortHands = compactHands || anchoredHands
     for (var name in this.gestures)
         this.gestures[name] += ((this.action === name ? env : 0) - this.gestures[name]) * approach(12, dt)
     if (duration && this.actionTime >= duration) this.finished = true
     var holding = !normalMode && this.downKeys.length > 0
-    var lastStroke = Math.max(this.left.strokeAt, this.right.strokeAt)
-    var typing = !normalMode && !this.privacy && (holding || (motion && (this.time - this.lastInput < .55
-        || (compactHands && this.time - lastStroke < Desk.tapWindow))))
+    var typing = !normalMode && !this.privacy && (holding || (motion && this.time - this.lastInput < .55))
     var drag = this.action === 'drag'
     var petting = (this.action === 'pet' || this.action === 'pamper') && this.lastInput <= this.time - this.actionTime
     var dizzy = this.action === 'dizzy'
@@ -466,8 +429,6 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var mousing = atDesk && (motion ? this.usingMouse() : this.mouseLeft || this.mouseRight || this.mouseMiddle)
     var hands = [this.left, this.right]
     var keyPoints = normalMode ? [null, null] : [this.left.keyPoint(this.time, motion), this.right.keyPoint(this.time, motion)]
-    var leftWorking = mousing || (atDesk && !!keyPoints[0])
-    var rightWorking = atDesk && !!keyPoints[1]
     var dance = motion && Characters.byId[art.id].ambient.indexOf('dance') >= 0 && this.action === 'dance' && !this.privacy && !typing && !mousing
         ? env * Math.sin(2 * Math.PI * clamp(this.actionTime / duration, 0, 1)) : 0
     var kin = normalMode ? Normal.bodyKinematics(this.action, this.actionTime, this.time, duration, motion, art) : null
@@ -482,25 +443,6 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var stretch = this.gestures.stretch
     var yawn = this.gestures.yawn
     var finish = this.gestures.finish
-    var dock = null, placed = 0, leftReach = 1, rightReach = 1
-    if (compactHands) {
-        var leftBusy = leftWorking || this.privacy || drag || petting || this.action === 'sleep'
-            || (motion && (stretch > .01 || this.gestures.ruffle > .01))
-        if (leftBusy) this.brushRestAfter = this.time + .13
-        var needsFreeWing = leftBusy || (motion && this.time < this.brushRestAfter)
-        // A single reversible path keeps the brush in the same place at release and pickup.
-        this.brushProgress = motion && !this.privacy
-            ? clamp(this.brushProgress + (needsFreeWing ? dt/brushWorkTime : -dt/brushReturnTime), 0, 1)
-            : leftBusy ? 1 : 0
-        placed = Rig.smooth(0, brushDockAt, this.brushProgress)
-        leftReach = Rig.smooth(brushDockAt, 1, this.brushProgress)
-        dock = { x: art.brushDock[0], y: art.brushDock[1] - 11 * Math.sin(Math.PI * placed),
-            weight: placed * (1 - leftReach) }
-        this.rightReady = motion
-            ? clamp(this.rightReady + (rightWorking ? dt/wingOpenTime : -dt/wingFoldTime), 0, 1)
-            : rightWorking ? 1 : 0
-        rightReach = Rig.smooth(0, 1, this.rightReady)
-    }
     var waiting = this.action === "waiting" && !typing && !mousing
     var resting = this.action === "rest" && !typing && !mousing
     this.mouseAimX = mousing && motion ? clamp(gazeX, -1, 1) * 3.5 : 0
@@ -511,7 +453,6 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var mx = Board.mouse.centerX + (motion ? this.mouseOffsetX : 0)
     var my = Board.mouse.centerY + (motion ? this.mouseOffsetY : 0)
     var button = Board.mouseButton(mx, my, this.mouseLeft, this.mouseRight)
-    var mouseContact = anchoredHands ? { x: button.x + 2, y: button.y - 4 } : button
     if (!holding && this.time - this.lastInput >= .95) this.lastKeyPoint = null
     var mouseClickedRecently = this.mouseLeft || this.mouseRight || this.mouseMiddle || this.time - this.lastMouseClick < .65
     var cursorHover = mousing && !mouseClickedRecently && (Math.abs(gazeX) > .02 || Math.abs(gazeY) > .02)
@@ -555,50 +496,30 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         deskX = kin.shiftX
         deskTilt = kin.tilt
     } else if (mousing) {
-        deskX = Desk.mouseShift
-        if (shortHands || chubbyHands) {
-            var leftAxis = art.axes.leftHand
-            var shoulderX = art.origin[0] + leftAxis[0] * art.scale
-            var targetShoulderX = chubbyHands ? mx + 48 : mx + 16
-            if (anchoredHands) {
-                var armLength = art.handParts.leftHand.span * art.scale
-                targetShoulderX = mouseContact.x + armLength * .48
-            }
-            deskX = targetShoulderX - shoulderX
-        }
-        deskX += clamp(gazeX, -1, 1) * 2
-        var mouseTravel = compactHands ? Rig.smooth(.16, .85, this.brushProgress) : 1
-        deskX *= mouseTravel
-        deskTilt = (chubbyHands ? -.055 : -.045) * mouseTravel
+        var leftAxis = art.axes.leftHand
+        var shoulderX = art.origin[0] + leftAxis[0] * art.scale
+        deskX = (mx + 48) - shoulderX + clamp(gazeX, -1, 1) * 2
+        deskTilt = -.055
     } else if (atDesk && typing) {
-        deskX = this.lastBias * (shortHands ? 12 : chubbyHands ? 18 : Desk.typingShift)
-        deskTilt = this.lastBias * (shortHands ? .035 : chubbyHands ? .065 : .095)
-        if (this.lastOwner === 'attack') {
-            deskX = this.lastBias >= 0 ? -7 : 8
-            deskTilt = this.lastBias >= 0 ? -.075 : .055
-        }
+        deskX = this.lastBias * 18
+        deskTilt = this.lastBias * .065
         if (this.automaticStroke) { deskX *= .28; deskTilt *= .28 }
     }
     var bodyShift = motion ? (normalMode && (this.action === 'signature' || kin.walkDir !== 0) ? deskX : this.travel.step(deskX + dance * 16, dt)) : deskX
     var bodyTilt = motion ? (normalMode && (this.action === 'signature' || this.action === 'dizzy' || kin.walkDir !== 0) ? deskTilt : this.roll.step(deskTilt + dance * .11, dt)) : deskTilt
-    // Bring the hands over the rear row with a slight bow.
-    var deskDrop = 0
-    if (atDesk && (typing || mousing)) deskDrop = anchoredHands ? 12 : chubbyHands ? 13 : shortHands ? 4 : 9
-    var deskLean = normalMode ? 0 : (motion ? this.deskLean.step(deskDrop, dt) : (anchoredHands || chubbyHands) ? deskDrop : 0)
+    var deskDrop = atDesk && (typing || mousing) ? 13 : 0
+    var deskLean = normalMode ? 0 : (motion ? this.deskLean.step(deskDrop, dt) : deskDrop)
     this.groovePhase += dt * (4.8 + this.energy * 5.2)
     var groove = Math.sin(this.groovePhase) * this.energy
-    var breathingTilt = art.pixelArt ? 0 : Math.sin(this.breathPhase * .5) * .014 * (1 - this.sleep) * (1 - this.energy)
-    var tilt = this.head.step(gaze * .045 + look * .095 + listen + ruffle * .045 + groove * .032 + pet * .08 + breathingTilt
+    var tilt = this.head.step(gaze * .045 + look * .095 + listen + ruffle * .045 + groove * .032 + pet * .08
         + (waiting ? Math.sin(this.time * 1.1) * 0.05 : 0), dt)
     var squash = this.squash.step(this.sleep * 0.12 + pet * 0.035 - stretch * 0.1 + hunch * 0.015 + (normalMode ? kin.squash : 0), dt)
     var lift = this.scruff.step(drag ? 1 : 0, dt)
     var swing = this.swing.step(drag ? this.cursorVelocity : 0, dt)
     this.cursorVelocity *= Math.exp(-5 * dt)
-    var ribbon = this.ribbon.step(tilt * 0.7 + lean * 0.07 + swing * 0.13 + groove * 0.025 - dance * .23, dt)
     var hopTarget = this.action === "hop" ? Math.max(0, Math.sin(Math.PI * clamp(this.actionTime / 0.65, 0, 1))) * 42 : 0
     var hop = Math.max(0, this.hop.step(hopTarget + Math.abs(dance)*11, dt))
     this.breathPhase += dt * (2.7 - this.sleep * 0.5 - (resting ? 0.5 : 0))
-    var breath = art.pixelArt ? 0 : Math.sin(this.breathPhase) * (2.3 - this.sleep * .6)
     if (this.sleep >= .5 || resting || waiting || this.privacy) {
         this.secondBlink = false
         this.nextBlink = this.time + 1.4
@@ -649,19 +570,16 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var normalLift = normalMode && motion ? kin.liftY : 0
     var sigPop = normalMode && this.action === 'signature' && kin.sigRide > 0.25 ? 0.07 : 0
     var pose = {
-        art: art, displayMode: this.displayMode,
+        art: art, displayMode: this.displayMode, board: this.board, boardKey: this.board.cacheKey,
         originX: baseOrigin[0] + bodyShift,
         originY: baseOrigin[1] + deskLean - (motion ? lift * 24 + hop + normalLift : 0),
         spine: motion ? [lean * 58 + groove * 8 + ruffle * 2.3,
             hunch * 13 + this.sleep * 16.5 - yawn * 6.5 + finish * 8 - this.gestures.wake * 4,
             stretch, lift] : [0, 0, 0, 0],
-        body: motion ? [breath, squash, swing, this.sleep * 0.045 + this.energy * 0.018 - lift * 0.05] : [0, 0, 0, 0],
+        body: motion ? [0, squash, swing, this.sleep * 0.045 + this.energy * 0.018 - lift * 0.05] : [0, 0, 0, 0],
         head: motion ? [tilt + ruffle * .045, gaze * 1.3, gazeVertical, bodyTilt] : [0, 0, 0, bodyTilt],
-        parts: {
-            eyesOpen: [eyeOpen, eyeX, eyeY],
-            ribbon: [motion ? ribbon : 0, motion ? this.energy * 1.8 + Math.abs(swing) * 3 : 0, this.time * 6, bodyTilt],
-            tassel: [motion ? -ribbon * .9 - tilt * .22 : 0, motion ? this.energy * .6 : 0, this.time * 7 - .7, bodyTilt] },
-        hands: {}, yawn: motion ? yawn : 0, eyeOpen: eyeOpen, lidPath: Face.aperture(art, eyeOpen),
+        parts: { eyesOpen: [eyeOpen, eyeX, eyeY] },
+        hands: {}, yawn: motion ? yawn : 0, eyeOpen: eyeOpen,
         pixelEyes: art.pixelEyes ? Face.pixelEyePose(art, eyeOpen, blink, Math.max(pet, qixiuDancing ? .72 : 0), this.sleep,
             resting || waiting || dizzy, yawn, gaze, gazeVertical, motion, this.privacy,
             { pop: blinkRebound + this.glancePop * .07 - this.keyPulse * .04 + sigPop }) : null,
@@ -671,39 +589,12 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         mouseX: mx, mouseY: my, blush: Math.max(blush, this.gestures.pamper * .85, qixiuDancing ? .55 : 0)
     }
     pose.plate = Rig.bodyPlate(pose)
-    // Let the body lean slightly while the brush-holding character reaches the desk.
-    var handDrop = 0
-    if (compactHands && atDesk) {
-        for (var i = 0; i < hands.length; ++i) {
-            var arm = hands[i]
-            var keyPoint = keyPoints[i]
-            var shoulder = Rig.scene(pose, arm.axis[0], arm.axis[1]), contact = null
-            if (arm === this.left && mousing)
-                contact = { x: clamp(button.x, shoulder.x - 20, shoulder.x + 10), y: button.y }
-            else if (keyPoint) {
-                contact = Desk.typingPoint(keyPoint, shoulder, arm.side)
-                contact.y += 2
-            }
-            if (!contact) continue
-            var radius = art.reach * art.scale
-            var distanceX = contact.x - shoulder.x
-            var reach = i === 0 ? leftReach : rightReach
-            if (Math.abs(distanceX) < radius)
-                handDrop = Math.max(handDrop, (contact.y-shoulder.y-Math.sqrt(radius*radius-distanceX*distanceX)) * reach)
-        }
-    }
-    handDrop = Math.min(handDrop, 8)
-    pose.originY += motion ? this.handLean.step(handDrop, dt) : handDrop
     // Leave room for the two crown tips when stretching or being lifted.
     var crown = art.crownBounds
     var sceneTop = normalMode ? Anatomy.normalScene.top : Anatomy.scene.top
     var crownTop = Math.min(Rig.scene(pose, crown[0], crown[1]).y,
         Rig.scene(pose, crown[0] + crown[2], crown[1]).y)
     pose.originY += Math.max(0, sceneTop + 2 - crownTop)
-    pose.cloth = {}
-    for (var cloth of ['ribbon', 'tassel']) {
-        if (art.rects[cloth]) pose.cloth[cloth] = Rig.clothMatrix(pose, cloth)
-    }
     pose.cheeks = blush > .08 ? art.cheeks.map(function(p) { return Rig.point(pose, p[0], p[1]) }) : []
     this.privacyBlend = motion
         ? this.privacyBlend + ((this.privacy ? 1 : 0) - this.privacyBlend) * approach(16, dt)
@@ -713,35 +604,28 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         var flipDir = pose.flipX < 0 ? -1 : 1
         var vLeft = flipDir < 0 ? !left : left
         var vSign = vLeft ? -1 : 1
-        var painted = art.handParts[hand.part]
-        var reach = left ? 1 : rightReach
-        var wave = (compactHands ? !left : left) ? this.gestures.waving : 0
+        var wave = left ? this.gestures.waving : 0
         var anchorX = axis[0], anchorY = axis[1]
-        if (chubbyHands && art.privacyShoulders && this.privacyBlend > .001) {
+        if (art.privacyShoulders && this.privacyBlend > .001) {
             var ps = art.privacyShoulders[i]
             anchorX += (ps[0] - anchorX) * this.privacyBlend
             anchorY += (ps[1] - anchorY) * this.privacyBlend
         }
         var shoulder = Rig.scene(pose, anchorX, anchorY), rest = Rig.scene(pose, axis[2], axis[3])
-        if (normalMode && chubbyHands) {
+        if (normalMode) {
             // Natural relaxed standing posture along the flanks in normal desktop pet mode.
             rest.x -= vSign * 4 * art.scale
             rest.y += 5 * art.scale
         }
-        if (compactHands) {
-            var ready = left ? (leftWorking ? leftReach : 0) : rightReach
-            rest.y += (Board.rearY(rest.x, this.keyboardBounce * 1.1) - 2 - rest.y) * ready
-        }
         var target = { x: rest.x, y: rest.y }, liftHand = 0, pressure = 0, engaged = false
         var age = this.time - hand.strokeAt
         var keyPoint = keyPoints[i]
-        var maxReach = (chubbyHands && normalMode && (this.action === 'signature' || this.action === 'practice')) ? 44 : art.reach
+        var maxReach = (normalMode && (this.action === 'signature' || this.action === 'practice')) ? 44 : art.reach
         if (this.privacy) {
             var eyeCenter = art.eyeCenters[i]
             target = Rig.scene(pose, eyeCenter[0], eyeCenter[1])
-            if (chubbyHands && motion) target.y += sign * Math.sin(this.time * 8) * 2
-            if (chubbyHands) maxReach = Math.max(maxReach || 0, 46 * art.unit)
-            engaged = true
+            if (motion) target.y += sign * Math.sin(this.time * 8) * 2
+            maxReach = Math.max(maxReach || 0, 46 * art.unit)
         } else if (motion && normalMode && this.action === 'pamper') {
             var pam = this.gestures.pamper
             target.x += (shoulder.x + sign * 60 - target.x) * pam
@@ -1395,328 +1279,37 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             target.y = shoulder.y + 4 + Math.cos(this.time * 24 + (left ? 0 : 1.1)) * 15
             engaged = true
         } else if (motion && pet > .01) {
-            if (compactHands || painted) {
-                target.x += sign * 3 * pet
-                target.y -= 5 * pet
-            } else if (chubbyHands) {
-                target.x += (shoulder.x + sign * 56 - target.x) * pet
-                target.y += (shoulder.y + 4 + sign * Math.sin(this.time * 16) * 8 - target.y) * pet
-            } else {
-                target.x += (shoulder.x + sign * 38 - target.x) * pet
-                target.y += (shoulder.y + 28 + sign * Math.sin(this.time * 16) * 5 - target.y) * pet
-            }
+            target.x += (shoulder.x + sign * 56 - target.x) * pet
+            target.y += (shoulder.y + 4 + sign * Math.sin(this.time * 16) * 8 - target.y) * pet
         } else if (left && mousing) {
-            var contact = compactHands ? { x: clamp(button.x, shoulder.x - 20, shoulder.x + 10), y: button.y } : mouseContact
             var mouseHeld = this.mouseLeft || this.mouseRight || this.mouseMiddle
-            var pressOff = chubbyHands && mouseHeld ? 2.5 : 0
-            target.x += (contact.x - rest.x) * reach
-            target.y += (contact.y + pressOff - rest.y) * reach
+            var pressOff = mouseHeld ? 2.5 : 0
+            target.x += button.x - rest.x
+            target.y += button.y + pressOff - rest.y
             var clickAge = this.time - this.mouseStrokeAt
             var click = Desk.stroke(clickAge, mouseHeld, motion, this.automaticClick)
-            liftHand = (mouseHeld || clickAge < .15 ? click.lift * .58 : 4) * reach
-            pressure = click.pressure * reach; engaged = true
-            if (chubbyHands && art.mouseReach) maxReach = art.mouseReach
+            liftHand = mouseHeld || clickAge < .15 ? click.lift * .58 : 4
+            pressure = click.pressure
+            if (art.mouseReach) maxReach = art.mouseReach
         } else if (atDesk && keyPoint) {
-            var contact = painted ? Desk.paintedContact(keyPoint, shoulder, painted.span * art.scale, this.keyboardBounce * 1.1)
-                : chubbyHands ? Desk.chubbyTypingPoint(keyPoint, shoulder, sign, this.keyboardBounce * 1.1)
-                : Desk.typingPoint(keyPoint, shoulder, compactHands ? sign : 0)
+            var contact = Desk.chubbyTypingPoint(keyPoint, shoulder, sign, this.keyboardBounce * 1.1, this.board)
             var tap = Desk.stroke(age, !!hand.held, motion, hand.automatic)
             var releaseAt = hand.automatic ? Desk.repeatBeat + .05 : .17
-            var weight = (hand.held ? 1 : 1 - Rig.smooth(releaseAt, Desk.tapWindow, age)) * reach
-            if (painted && motion && !hand.automatic) weight *= Rig.smooth(.012, .068, age)
+            var weight = hand.held ? 1 : 1 - Rig.smooth(releaseAt, Desk.tapWindow, age)
             target.x += (contact.x - rest.x) * weight
-            target.y += (contact.y + (painted || chubbyHands ? 0 : 2 + this.keyboardBounce * 1.1) - rest.y) * weight
-            liftHand = tap.lift * weight * (compactHands ? 1.6 : 1)
-            pressure = tap.pressure * reach; engaged = true
+            target.y += (contact.y - rest.y) * weight
+            liftHand = tap.lift * weight
+            pressure = tap.pressure
         } else if (dance) {
             target.x += sign * Math.abs(dance) * 14
             target.y -= Math.max(0, sign*dance) * 25
         } else if (motion && (stretch > .01 || (!typing && wave > .01))) {
             var phase = Math.max(stretch, wave)
-            if (compactHands) {
-                target.x += (shoulder.x + sign * (94 + 4 * Math.sin(this.time * 15) * wave) - target.x) * phase
-                target.y += (shoulder.y - 36 + 8 * Math.cos(this.time * 15) * wave - target.y) * phase
-                engaged = true
-            } else if (painted) {
-                target.x += sign * (5 + 2 * Math.sin(this.time * 15) * wave) * phase
-                target.y -= 7 * phase
-            } else if (chubbyHands) {
-                target.x += (shoulder.x + sign * (56 + 8 * Math.sin(this.time * 15) * wave) - target.x) * phase
-                target.y += (shoulder.y - 10 + 10 * Math.cos(this.time * 15) * wave - target.y) * phase
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'tiance-changqiang') {
-                // Tiance '枪舞傲血·战八方': Act 1 alternating thrusts -> Act 2 whirlwind spin wings -> Act 3 leap slam!
-                var tCyc = kin.dancePhase || ((this.actionTime % 6.2) / 6.2)
-                if (tCyc < 0.36) {
-                    var tBeat = Math.floor((tCyc / 0.36) * 3)
-                    var tActLeft = tBeat !== 1
-                    target.x = shoulder.x + vSign * (vLeft === tActLeft ? 52 : 34)
-                    target.y = shoulder.y + (vLeft === tActLeft ? -6 : 8) - this.keyPulse * 4
-                } else if (tCyc < 0.70) {
-                    var tOrb = ((tCyc - 0.36) / 0.34) * Math.PI * 4
-                    target.x = shoulder.x + vSign * (50 + Math.sin(tOrb) * 8)
-                    target.y = shoulder.y - 10 + Math.cos(tOrb + (vLeft ? 0 : Math.PI)) * 12
-                } else {
-                    target.x = shoulder.x + (vLeft ? -42 : 38)
-                    target.y = shoulder.y + (vLeft ? (tCyc < 0.80 ? -16 : 8) : -14)
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'changge-guqin') {
-                // Changge '平沙落雁': Act 1 cradle & pluck -> Act 2 levitating spin conduct -> Act 3 finale raise!
-                var cgCyc = kin.dancePhase || ((this.actionTime % 6.4) / 6.4)
-                if (cgCyc < 0.36) {
-                    if (vLeft) {
-                        target.x = shoulder.x + 20 + Math.sin(this.time * 3.8) * 4
-                        target.y = shoulder.y + 18 + Math.cos(this.time * 3.8) * 3.5 - this.keyPulse * 3
-                    } else {
-                        target.x = shoulder.x - 20
-                        target.y = shoulder.y + 10 + Math.sin(this.time * 8.4) * 8.5 - this.keyPulse * 4
-                    }
-                } else if (cgCyc < 0.70) {
-                    var cgPhi = ((cgCyc - 0.36) / 0.34) * Math.PI * 4
-                    target.x = shoulder.x + vSign * (44 + Math.sin(cgPhi) * 8)
-                    target.y = shoulder.y - 10 + Math.cos(cgPhi + (vLeft ? 0 : Math.PI)) * 12 - this.keyPulse * 4
-                } else {
-                    target.x = shoulder.x + vSign * 46
-                    target.y = shoulder.y - 16 + Math.sin(this.time * 10 + vSign) * 6
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'wudu-chongdi') {
-                // Wudu '碧蝶引灵': left cradles flute during Act 1 & 3 -> wide spinning butterfly dance in Act 2!
-                var wCyc = kin.dancePhase || ((this.actionTime % 6.4) / 6.4)
-                if (wCyc < 0.36 || wCyc >= 0.70) {
-                    if (vLeft) {
-                        target.x = shoulder.x - 18
-                        target.y = shoulder.y - 10 + Math.sin(this.time * 4.2) * 3.5
-                    } else {
-                        target.x = shoulder.x + 44
-                        target.y = shoulder.y - 10 + Math.cos(this.time * 5.2) * 10
-                    }
-                } else {
-                    var wPhi = ((wCyc - 0.36) / 0.34) * Math.PI * 4
-                    target.x = shoulder.x + vSign * (48 + Math.sin(wPhi) * 8)
-                    target.y = shoulder.y - 8 - Math.cos(wPhi + (vLeft ? 0 : Math.PI)) * 12 - this.keyPulse * 4
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'tangmen-qianjinu') {
-                // Tangmen '千机连射': guerrilla 3-angle aim -> spin barrel roll & aerial fan -> sniper brace & recoil!
-                var mCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (mCyc < 0.34) {
-                    var lIdx = Math.min(2, Math.floor((mCyc / 0.34) * 3))
-                    var lBounce = Math.sin(((mCyc / 0.34) * 3 % 1) * Math.PI)
-                    target.x = shoulder.x + (vLeft ? -48 + lBounce * 8 : 36 + lBounce * 6)
-                    target.y = shoulder.y + (vLeft ? (lIdx === 0 ? 6 : lIdx === 1 ? -4 : -16) : 4 - lBounce * 8)
-                } else if (mCyc < 0.68) {
-                    target.x = shoulder.x + vSign * 48
-                    target.y = shoulder.y + (mCyc < 0.44 ? -18 : -10 + Math.sin(this.time * 12 + vSign) * 6)
-                } else if (mCyc < 0.81) {
-                    target.x = shoulder.x + (vLeft ? -40 : 50)
-                    target.y = shoulder.y + (vLeft ? 10 : -12)
-                } else if (mCyc < 0.93) {
-                    target.x = shoulder.x + vSign * 48
-                    target.y = shoulder.y - 16 + Math.sin(this.time * 18) * 6
-                } else {
-                    target.x = shoulder.x + vSign * 42
-                    target.y = shoulder.y - 14
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'mingjiao-wandao') {
-                // Mingjiao '日月连斩': Act 1 fiery right slashes + left guard -> Act 2 mid-air conductor -> Act 3 crouched pullback & X-slash!
-                var mjCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (mjCyc < 0.34) {
-                    var mlU = ((mjCyc / 0.34) * 3) % 1
-                    target.x = shoulder.x + (vLeft ? -40 : 48 + Math.sin(mlU * Math.PI) * 6)
-                    target.y = shoulder.y + (vLeft ? 6 + Math.sin(this.time * 10) * 5 : -16 + mlU * 26)
-                } else if (mjCyc < 0.68) {
-                    var orbP = ((mjCyc - 0.34) / 0.34) * Math.PI * 4
-                    target.x = shoulder.x + vSign * (48 + Math.sin(orbP) * 8)
-                    target.y = shoulder.y - 10 + Math.cos(orbP + (vLeft ? 0 : Math.PI)) * 12
-                } else if (mjCyc < 0.80) {
-                    target.x = shoulder.x + vSign * 40
-                    target.y = shoulder.y - 18
-                } else if (mjCyc < 0.93) {
-                    target.x = shoulder.x + vSign * 54
-                    target.y = shoulder.y + 8 + Math.sin(this.time * 18) * 5
-                } else {
-                    target.x = shoulder.x + vSign * 44
-                    target.y = shoulder.y - 10
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'gaibang-dagoubang') {
-                // Gaibang '天下无狗': Act 1 alternating sweeps -> Act 2 overhead helicopter whirl -> Act 3 high gather & slam!
-                var gCyc2 = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (gCyc2 < 0.34) {
-                    var glSub = (gCyc2 / 0.34) * 3
-                    var glIdx = Math.floor(glSub)
-                    var glU = glSub % 1
-                    var actDir = glIdx === 1 ? -1 : 1
-                    target.x = shoulder.x + sign * (38 + (sign === actDir ? 8 : 0))
-                    target.y = shoulder.y + (sign === actDir ? (-14 + glU * 24) : 6)
-                } else if (gCyc2 < 0.68) {
-                    target.x = shoulder.x + sign * 44
-                    target.y = shoulder.y - 16 + Math.sin(this.time * 14 + (left ? 0 : Math.PI)) * 6
-                } else if (gCyc2 < 0.80) {
-                    target.x = shoulder.x + sign * 42
-                    target.y = shoulder.y - 18
-                } else if (gCyc2 < 0.93) {
-                    target.x = shoulder.x + sign * 48
-                    target.y = shoulder.y + 12
-                } else {
-                    target.x = shoulder.x + sign * 40
-                    target.y = shoulder.y - 10
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'lingxuege-lianren') {
-                // Lingxuege '斩无常': Act 1 chain-whip thrusts -> Act 2 aerial double-chain orbit -> Act 3 pullback & execution!
-                var lxCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (lxCyc < 0.34) {
-                    var lIdx4 = Math.floor((lxCyc / 0.34) * 3)
-                    var whipDir = lIdx4 === 1 ? -1 : 1
-                    target.x = shoulder.x + vSign * (vSign === whipDir ? 54 : 36)
-                    target.y = shoulder.y + (vSign === whipDir ? (lIdx4 === 2 ? -14 : -4) : 8)
-                } else if (lxCyc < 0.68) {
-                    var orbPx = ((lxCyc - 0.34) / 0.34) * Math.PI * 4
-                    target.x = shoulder.x + vSign * (48 + Math.sin(orbPx) * 8)
-                    target.y = shoulder.y - 10 + Math.cos(orbPx + (vLeft ? 0 : Math.PI)) * 12
-                } else if (lxCyc < 0.80) {
-                    target.x = shoulder.x + vSign * 40
-                    target.y = shoulder.y - 18
-                } else if (lxCyc < 0.93) {
-                    target.x = shoulder.x + vSign * 56
-                    target.y = shoulder.y + 8 + Math.sin(this.time * 18) * 5
-                } else {
-                    target.x = shoulder.x + vSign * 44
-                    target.y = shoulder.y - 10
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'cangyun-dundao') {
-                var cyCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (cyCyc < 0.34) {
-                    target.x = shoulder.x + (left ? -46 : 48)
-                    target.y = shoulder.y + (left ? 2 : -4)
-                } else if (cyCyc < 0.68) {
-                    target.x = shoulder.x + sign * 46
-                    target.y = shoulder.y - 14 + Math.sin(this.time * 12) * 8
-                } else if (cyCyc < 0.80) {
-                    target.x = shoulder.x + (left ? -44 : 26)
-                    target.y = shoulder.y - 18
-                } else {
-                    target.x = shoulder.x + (left ? -46 : 56)
-                    target.y = shoulder.y + (left ? 4 : 12)
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'badao-shuangdao') {
-                var bdCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (bdCyc < 0.34) {
-                    target.x = shoulder.x + sign * 50
-                    target.y = shoulder.y + Math.sin(this.time * 14 + (left ? 0 : Math.PI)) * 10
-                } else if (bdCyc < 0.68) {
-                    target.x = shoulder.x + sign * 48
-                    target.y = shoulder.y - 14 + Math.cos(this.time * 16 + sign) * 8
-                } else {
-                    target.x = shoulder.x + sign * 52
-                    target.y = shoulder.y + (bdCyc < 0.80 ? -18 : 12)
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'penglai-yusan') {
-                var plCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (plCyc < 0.34) {
-                    target.x = shoulder.x + sign * 42
-                    target.y = shoulder.y - 4 + Math.sin(this.time * 10) * 8
-                } else if (plCyc < 0.68) {
-                    target.x = shoulder.x + (left ? -24 : 38)
-                    target.y = shoulder.y + (left ? -18 : 6)
-                } else {
-                    target.x = shoulder.x + sign * 40
-                    target.y = shoulder.y - 8 + Math.cos(this.time * 8) * 6
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'yantianzong-hundeng') {
-                var ytCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (ytCyc < 0.34) {
-                    target.x = shoulder.x + (left ? -48 : 36)
-                    target.y = shoulder.y + (left ? -10 : 6)
-                } else if (ytCyc < 0.68) {
-                    target.x = shoulder.x + sign * 44
-                    target.y = shoulder.y - 12 + Math.sin(this.time * 12) * 8
-                } else {
-                    target.x = shoulder.x + sign * 38
-                    target.y = shoulder.y - 18
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'yaozong-yaoxia') {
-                var yzCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (yzCyc < 0.34) {
-                    target.x = shoulder.x + (left ? -44 : 46)
-                    target.y = shoulder.y + (left ? 4 : -6)
-                } else if (yzCyc < 0.68) {
-                    target.x = shoulder.x + sign * 44
-                    target.y = shoulder.y - 10 + Math.sin(this.time * 11) * 8
-                } else {
-                    target.x = shoulder.x + sign * 38
-                    target.y = shoulder.y - 16
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'daozong-hengdao') {
-                var dzCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (dzCyc < 0.34) {
-                    target.x = shoulder.x + sign * 52
-                    target.y = shoulder.y - 4 + Math.sin(this.time * 15) * 10
-                } else if (dzCyc < 0.68) {
-                    target.x = shoulder.x + sign * 46
-                    target.y = shoulder.y - 12
-                } else {
-                    target.x = shoulder.x + (left ? -38 : (dzCyc < 0.80 ? 28 : 56))
-                    target.y = shoulder.y + (dzCyc < 0.80 ? 8 : -4)
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'wanling-changgong') {
-                var wlCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (wlCyc < 0.68) {
-                    target.x = shoulder.x + (left ? -22 : 54)
-                    target.y = shoulder.y - 6 + Math.sin(this.time * 12) * 6
-                } else {
-                    target.x = shoulder.x + (left ? -24 : 58)
-                    target.y = shoulder.y - 6
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'duanshi-zheshan') {
-                var dsCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (dsCyc < 0.34) {
-                    target.x = shoulder.x + (left ? -48 : 34)
-                    target.y = shoulder.y - 6 + Math.sin(this.time * 14) * 8
-                } else if (dsCyc < 0.68) {
-                    target.x = shoulder.x + sign * 42
-                    target.y = shoulder.y - 16
-                } else {
-                    target.x = shoulder.x + (left ? -36 : 48)
-                    target.y = shoulder.y - 4 + Math.cos(this.time * 10) * 6
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'wuxianglou-kuilei') {
-                var wxCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (wxCyc < 0.34) {
-                    target.x = shoulder.x + sign * 46
-                    target.y = shoulder.y - 8 + Math.sin(this.time * 14 + (left ? 0 : Math.PI)) * 10
-                } else if (wxCyc < 0.68) {
-                    target.x = shoulder.x + sign * 48
-                    target.y = shoulder.y - 14 + Math.cos(this.time * 14) * 8
-                } else {
-                    target.x = shoulder.x + (left ? -38 : 52)
-                    target.y = shoulder.y - 8
-                }
-                engaged = true
-            } else {
-                target.x += (shoulder.x + sign * (64 + 7 * Math.sin(this.time * 15) * wave) - target.x) * phase
-                target.y += (shoulder.y + 8 + 9 * Math.cos(this.time * 15) * wave - target.y) * phase
-            }
+            target.x += (shoulder.x + sign * (56 + 8 * Math.sin(this.time * 15) * wave) - target.x) * phase
+            target.y += (shoulder.y - 10 + 10 * Math.cos(this.time * 15) * wave - target.y) * phase
         } else if (motion && this.action === 'ruffle') {
             target.x += sign * (7 * this.gestures.ruffle + 3 * ruffle)
             target.y -= 6 * this.gestures.ruffle + 4 * ruffle
-        } else if (motion && !art.pixelArt && this.action === 'idle' && !typing && !mousing) {
-            var featherBreath = Math.sin(this.breathPhase - .45)
-            target.x += sign * 2.4 * featherBreath
-            target.y -= 1.8 * featherBreath
         } else if (motion && normalMode && this.action === 'idle') {
             var calmSway = Math.sin(this.time * 2.3 + sign * 0.5)
             target.x += sign * 2.2 * calmSway
@@ -1724,31 +1317,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         } else if (motion && drag) {
             target.x += swing * 24; target.y += 18
         }
-        var tuck = 0
-        if (compactHands) {
-            var gesture = motion ? Math.max(pet, stretch, typing ? 0 : wave, this.gestures.ruffle, lift) : 0
-            tuck = left ? 1 - placed : 1 - Math.max(rightReach, this.privacy ? 1 : Rig.smooth(.01, .65, gesture))
-        }
-        var handFront = chubbyHands ? (this.privacyBlend > .25) : (!!painted && !left && atDesk && !!keyPoint)
-        hand.solve(pose, shoulder, target, liftHand, pressure, engaged, dt, motion, tuck, left ? dock : null,
-            handFront, maxReach)
-    }
-    if (compactHands) {
-        pose.brushParked = this.brushProgress >= brushDockAt
-        var palm = pose.brushParked ? Rig.local(pose, art.brushDock[0], art.brushDock[1])
-            : pose.hands.leftHand.grip
-        var anchor = art.axes.brushGrip
-        var brushAngle = pose.plate.angle + (art.brushDock[2] - pose.plate.angle) * placed
-        var c = Math.cos(brushAngle), s = Math.sin(brushAngle)
-        pose.cloth.brush = [c,s,-s,c,palm.x-c*anchor[0]+s*anchor[1],palm.y-s*anchor[0]-c*anchor[1]]
-    }
-    var attack = (normalMode || this.attack === null) ? null
-        : this.attack.step(dt, this.time, pose, motion && !this.privacy && !drag && this.sleep < 0.5)
-    pose.sword = !normalMode && art.attack === 'sword' ? attack : null
-    if (attack !== null && attack.impactIndex >= 0) {
-        this.keys[attack.impactIndex].depth = 1
-        this.movingKeys.add(attack.impactIndex)
-        this.keyboardBounce = Math.min(1, this.keyboardBounce + 0.35)
+        var handFront = this.privacyBlend > .25
+        hand.solve(pose, shoulder, target, liftHand, pressure, dt, motion, handFront, maxReach)
     }
     if (!normalMode) this.updateKeyPoses(dt, motion)
     this.mouseLeftGlow += ((this.mouseLeft ? 1 : 0) - this.mouseLeftGlow) * approach(9, dt)
@@ -1761,9 +1331,9 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     pose.mouseMiddle = normalMode ? 0 : motion ? this.mouseMiddleGlow : (this.mouseMiddle ? 1 : 0)
     pose.keyboardBounce = normalMode ? 0 : motion ? this.keyboardBounce * 1.1 : 0
     pose.wheel = normalMode ? 0 : this.wheel
-    pose.keys = normalMode ? restingKeyboard : this.keyPoses
+    pose.keys = normalMode ? this.board.restingKeyboard : this.keyPoses
     pose.pressedKeys = normalMode ? [] : this.pressedKeys
-    pose.bubbles = (normalMode || this.privacy) ? [] : motion ? this.bubbles.step(dt, this.time) : Feedback.held(this.downKeys)
+    pose.bubbles = (normalMode || this.privacy) ? [] : motion ? this.bubbles.step(dt, this.time) : Feedback.held(this.downKeys, this.board)
     pose.normal = normalMode ? Normal.step(this.normal, this, dt, pose, kin, motion) : null
     pose.backProps = !normalMode ? Normal.backMountedProps(pose, art, 0) : []
     pose.backProp = pose.backProps.length ? pose.backProps[0] : null

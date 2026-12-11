@@ -18,6 +18,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `minHostVersion` / `maxHostVersion` | 最低版本必填，最高版本可选；首版 SDK 最低宿主为 `1.1.8` |
 | `platforms` | 首版包含 `windows-x64` |
 | `name` / `author` / `description` | 用户可读、非空，长度上限分别为 80、120、2000 字符；名称和作者自述不接受换行或隐藏控制字符；`author` 不用于发布身份认证 |
+| `icon` | 可选的插件总图标，用于插件中心列表、详情和签名目录展示；可填共用图标名或包内 SVG / PNG 相对路径，省略时回退到首个非默认 `pages[].icon`，否则使用默认驱动／拼图图标 |
 | `native` | 可选的 DLL 相对路径；声明驱动时必填 |
 | `drivers` | 最多 16 个提供方，每项有唯一的本插件内 `id` 和名称；完整 ID 为 `插件ID/提供方ID`；可选 `diagnostics`、`selfCheck` 布尔值声明诊断和自检入口，默认不显示 |
 | `pages` | 最多 8 个页面，每项有本插件内 `id`、标题、QML 相对路径和可选 `icon`；图标为共用图标名或包内 SVG / PNG 路径，详见下方页面图标约定；路由为 `plugin:插件ID/页面ID` |
@@ -95,25 +96,24 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 
 参考 [status-page](../sdk/examples/status-page)，无需原生模块。根对象为可显示的 `Item` 或其派生组件，声明 `required property QtObject pluginApi`。可 `import XiaoJi.UI` 复用 `Theme`、`QuietCard`、`QuietLabel`、`ActionButton`、输入框及滚动条；首版 UI 模块仅承诺本版公开的组件和主题入口，不暴露宿主私有页面模型。
 
-连续二维角色可复用本版 `PuppetLayer`，通过源图坐标、脊线参数和翼／肢／布料锚点驱动 GPU 网格；素材仍由插件声明并持有，不向宿主注册新原生类型。组件和着色器随宿主构建，插件无需自行编译着色器，必须使用包含该组件的宿主源码版本。坐标与参数说明见[共用连续图层](ui-guidelines.md#连续二维图层)。
-
 百晓生使用异步 `XMLHttpRequest` 获取日历和资料，可选后台通过宿主发送 Windows 通知。正式和预览共用页面，预览注入内存示例。[百晓生插件说明](../plugins/page-baixiaosheng/README.md)
 
 插件引擎的网络访问由宿主的域名白名单网络工厂提供：只放行 HTTPS，统一附加浏览器 User-Agent；对拒绝无来源请求的图床（目前为 `*.sinaimg.cn`）自动附带对应 Referer，单次响应上限 8 MB。插件在 QML 里直接使用 `Image { source: 网络地址 }` 即可显示这类图片，不需要申请额外权限或调用专用接口。这是方便远程配图的辅助层，不是对插件代码的网络沙箱。宿主自己的页面引擎不经过这个工厂。
 
 插件页面与宿主页面同级显示在左侧导航，首次出现时追加到最下方，不再作为插件中心的子菜单。全部标签可拖动排序，宿主按稳定路由 ID 保存顺序；停用、卸载后保留该 ID 的位置，重新出现时恢复。交互和配置规则见 [左侧导航](ui-guidelines.md#左侧导航)。插件清单不控制宿主标签顺序。
 
-`pages[].icon` 只用于页面的左侧导航入口，需要插件声明 `pages` 和 `ui.page`；它不是插件包、驱动、后台或独立窗口的通用图标字段。同一插件的各页面可以分别指定图标。省略时使用 `puzzle`；内置图标名支持 `puzzle`、`keyboard`、`repeat`、`monitor`、`settings`、`info`、`bar-chart`、`music`，也可以填写相对于 `plugin.json` 所在目录的 SVG / PNG 文件路径：
+`icon`（顶层）和 `pages[].icon` 使用同一套图标约定：可填内置图标名 `puzzle`、`keyboard`、`repeat`、`monitor`、`settings`、`info`、`bar-chart`、`music`，或填写相对于 `plugin.json` 所在目录的 SVG / PNG 文件路径。顶层 `icon` 用于插件中心（已安装、内置、发现列表及插件详情）展示；省略时优先复用首个声明了非 `puzzle` 图标的页面图标，若仍无则驱动插件回退 `keyboard`、其余回退 `puzzle`（异常或未通过校验的本地插件同样只显示默认图标，不加载包内图标文件）。`pages[].icon` 用于左侧导航入口，同一插件的各页面可以分别指定图标，省略时使用 `puzzle`：
 
 ```json
+"icon": "icons/status.svg",
 "pages": [
   {"id": "main", "title": "运行面板", "file": "Main.qml", "icon": "icons/status.svg"}
 ]
 ```
 
-自带图标沿用宿主的导航尺寸、DPI 缩放、深浅色和选中颜色；宿主按透明度轮廓统一着色，不保留图片原色，建议使用单色 SVG 或透明背景 PNG。图标必须为插件版本目录内的实际文件，沿用包内路径与链接限制，不接受网络地址、绝对路径或目录外文件。显式填写的图标名、扩展名或文件路径无效时，宿主拒绝该清单并显示原因，不替换成拼图图标。
+自带图标沿用宿主的尺寸、DPI 缩放、深浅色和选中颜色；宿主按透明度轮廓统一着色，不保留图片原色，建议使用单色 SVG 或透明背景 PNG。图标必须为插件版本目录内的实际文件，沿用包内路径与链接限制，不接受网络地址、绝对路径或目录外文件。显式填写的图标名、扩展名或文件路径无效时，宿主拒绝该清单并显示原因，不替换成拼图图标。目录构建脚本会在打包校验时按相同规则提取插件图标（本地 SVG/PNG 上限 32 KB）随签名目录分发，使「发现」页未安装的插件也能展示对应图标。
 
-`scripts/package-plugin.ps1` 自动收集 `pages[].icon` 引用的图标文件，无需再将同一文件写入 `resources`。使用 `xiaoji_add_plugin` 的原生插件应将图标所在目录传入 `RESOURCES`，确保构建输出包含图标，再从输出目录打包。状态面板和桌宠设置示例均附有独立 SVG；预览使用这些相同素材与正式图标提供器。
+`scripts/package-plugin.ps1` 自动收集顶层 `icon` 和 `pages[].icon` 引用的图标文件，无需再将同一文件写入 `resources`。使用 `xiaoji_add_plugin` 的原生插件应将图标所在目录传入 `RESOURCES`，确保构建输出包含图标，再从输出目录打包。状态面板和桌宠设置示例均附有独立 SVG；预览使用这些相同素材与正式图标提供器。
 
 | `pluginApi` 成员 | 内容 |
 | --- | --- |

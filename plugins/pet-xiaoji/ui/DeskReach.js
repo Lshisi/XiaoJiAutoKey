@@ -9,7 +9,6 @@ var tapWindow = .36
 var tapContact = .085
 var mouseShift = -76
 var typingShift = 22
-var paint = { ink: '#352a20', top: '#c7eafa', middle: '#bbe2f4', underside: '#9acbe2' }
 
 // 12x12 native pixel-art round chibi palm template modeled directly on the
 // Shaolin reference artwork: crisp dark pixel outline (#), soft top highlight
@@ -53,36 +52,17 @@ var defaultEdgeInkPattern = [
 
 var armJointCount = 10
 
-function bias(point) {
-    return Rig.clamp((point.x - Board.deck.centerX) / (Board.deck.width * .46), -1, 1)
+function bias(point, board) {
+    var deck = (board && board.deck) || Board.deck
+    return Rig.clamp((point.x - deck.centerX) / (deck.width * .46), -1, 1)
 }
-function typingPoint(point, shoulder, side) {
-    var x = Rig.clamp(point.x, shoulder.x - 38, shoulder.x + 38)
-    if (side) x = shoulder.x + side * Rig.clamp(side * (x - shoulder.x), -12, 16)
-    var edge = Board.rearY(x, 0)
-    return { x: x, y: Rig.clamp(point.y, edge + 7, edge + 13) }
-}
-
-// KuroCat BigFish-style comfortable reach for chubby arms: land cleanly on the
-// upper/middle key rows around each shoulder without over-stretching into a stick.
-function chubbyTypingPoint(point, shoulder, side, bounce) {
+function chubbyTypingPoint(point, shoulder, side, bounce, board) {
     var inner = 58, outer = 48
     var minX = shoulder.x - (side < 0 ? outer : inner)
     var maxX = shoulder.x + (side < 0 ? inner : outer)
     var x = Rig.clamp(point.x, minX, maxX)
-    var edge = Board.rearY(x, bounce || 0)
+    var edge = Board.rearY(x, bounce || 0, board)
     return { x: x, y: Rig.clamp(point.y + (bounce || 0), edge + 6, edge + 22) }
-}
-
-function paintedContact(point, shoulder, span, bounce) {
-    // Aim at the input while keeping the palm over the desk and close to vertical.
-    var tilt = Board.deck.tilt * Math.PI / 180
-    var key = Rig.rotate(point.x - shoulder.x, point.y + bounce - shoulder.y, -tilt)
-    var nearRow = (Board.rearY(shoulder.x, bounce) - shoulder.y) * Math.cos(tilt) + 8
-    var swing = Math.min(Math.PI / 6, Math.acos(Rig.clamp(nearRow / span, 0, 1)))
-    var aim = Rig.clamp(Math.atan2(key.x, key.y), -swing, swing)
-    var tip = Rig.rotate(span * Math.sin(aim), span * Math.cos(aim), tilt)
-    return { x: shoulder.x + tip.x, y: shoulder.y + tip.y }
 }
 
 // The input pulse and the held state are separate: repeating one key gives
@@ -128,88 +108,35 @@ Hand.prototype.keyPoint = function(time, motion) {
         : this.held || (motion ? this.lastPoint : null)
 }
 
-Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, engaged, dt, motion, tuck, dock, front, maxReach) {
-    var skin = pose.art.handParts[this.part]
+Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, dt, motion, front, maxReach) {
     var chubby = pose.art.chubbyArm
-    var follow = motion ? 1 - Math.exp(-(skin ? 37 : 26) * dt) : 1
+    var follow = motion ? 1 - Math.exp(-26 * dt) : 1
     var root = Rig.local(pose, shoulder.x, shoulder.y)
-    if (chubby) {
-        this.dx += ((target.x - shoulder.x) / pose.art.scale - this.dx) * follow
-        this.dy += ((target.y - shoulder.y - lift) / pose.art.scale - this.dy) * follow
-        this.pressure += (pressure - this.pressure) * (motion ? 1 - Math.exp(-44 * dt) : 1)
-        this.squash = motion ? this.squash * Math.exp(-14 * dt) : (pressure > .2 ? .55 : 0)
-        var maxLen = maxReach || pose.art.reach || (this.restSpan * 1.65)
-        var localVec = Rig.rotate(this.dx, this.dy, -pose.plate.angle)
-        var rawLen = Math.hypot(localVec.x, localVec.y)
-        var clampedLen = Math.min(rawLen, maxLen)
-        var scaleLen = rawLen > 1e-4 ? clampedLen / rawLen : 1
-        var dx = n(localVec.x * scaleLen)
-        var dy = n(localVec.y * scaleLen)
-        var sq = Math.round(Rig.clamp(Math.max(this.squash, this.pressure * .55, pose.privacy ? .26 : 0), 0, 1) * 40) / 40
-        if (!this.drawing || this.drawing.dx !== dx || this.drawing.dy !== dy || this.drawing.sq !== sq) {
-            this.drawing = pixelRigArm(dx, dy, this.side, sq, chubby)
-        }
-        pose.hands[this.part] = {
-            part: this.part,
-            x: root.x,
-            y: root.y,
-            angle: pose.plate.angle * 180 / Math.PI,
-            side: this.side,
-            // Behind collar/beads/cape during normal use; lifts over them during privacy eye-cover.
-            front: !!front,
-            art: this.drawing
-        }
-        return
-    }
-    if (skin) {
-        var rest = skin.restAngle + pose.plate.angle
-        var toward = Math.atan2(target.y - lift - shoulder.y, target.x - shoulder.x) - rest - this.turn
-        this.turn += Math.atan2(Math.sin(toward), Math.cos(toward)) * follow
-        var direction = rest + this.turn
-        pose.hands[this.part] = {
-            part: this.part, x: root.x, y: root.y,
-            angle: (direction - Math.PI / 2) * 180 / Math.PI,
-            side: this.side, front: front || pose.privacy && Math.sin(direction) < 0
-        }
-        return
-    }
     this.dx += ((target.x - shoulder.x) / pose.art.scale - this.dx) * follow
     this.dy += ((target.y - shoulder.y - lift) / pose.art.scale - this.dy) * follow
-    var dx = this.dx, dy = this.dy
-    if (dock) {
-        dx += ((dock.x - shoulder.x) / pose.art.scale - dx) * dock.weight
-        dy += ((dock.y - shoulder.y) / pose.art.scale - dy) * dock.weight
-        pressure *= 1 - dock.weight
-    }
-    var angle = Math.atan2(-dx, dy), distance = Math.hypot(dx, dy)
-    if (tuck) {
-        var turn = pose.plate.angle - angle
-        angle += Math.atan2(Math.sin(turn), Math.cos(turn)) * tuck
-    }
-    var hand = { part: this.part, x: root.x, y: root.y, angle: angle * 180 / Math.PI,
-        side: this.side, front: dy < 0 && tuck < .5 }
     this.pressure += (pressure - this.pressure) * (motion ? 1 - Math.exp(-44 * dt) : 1)
-    this.limit += ((engaged ? pose.art.reach : this.restSpan) - this.limit) * follow
-    var style = pose.art.handShape
-    var span = Rig.clamp(distance, 34, this.limit)
-    if (dock) span += (distance + style.width * .09 - span) * dock.weight
-    span = Math.round(span * 4) / 4
-    var press = Math.round(this.pressure * 28) / 28
-    var fold = Math.round((1 - Rig.smooth(this.restSpan + 4, this.restSpan + 28, span)) * 24) / 24
-    var shapeTuck = Math.round(tuck * 40) / 40
-    if (!this.drawing || this.drawing.span !== span || this.drawing.pressure !== press
-        || this.drawing.fold !== fold || this.drawing.tuck !== shapeTuck)
-        this.drawing = style ? pixelPalm(span, press, fold, style, shapeTuck, this.side < 0)
-            : featherPalm(span, press, fold)
-    hand.art = this.drawing
-    if (dock) {
-        var tip = hand.art.palm
-        var palm = Rig.rotate(this.side * tip.x, tip.y, angle)
-        hand.grip = { x: root.x + palm.x, y: root.y + palm.y,
-            // Blend the occluded part as the grip slips back under the scarf.
-            overlap: hand.front ? 0 : Rig.smooth(.51, .75, tuck) }
+    this.squash = motion ? this.squash * Math.exp(-14 * dt) : (pressure > .2 ? .55 : 0)
+    var maxLen = maxReach || pose.art.reach || (this.restSpan * 1.65)
+    var localVec = Rig.rotate(this.dx, this.dy, -pose.plate.angle)
+    var rawLen = Math.hypot(localVec.x, localVec.y)
+    var clampedLen = Math.min(rawLen, maxLen)
+    var scaleLen = rawLen > 1e-4 ? clampedLen / rawLen : 1
+    var dx = n(localVec.x * scaleLen)
+    var dy = n(localVec.y * scaleLen)
+    var sq = Math.round(Rig.clamp(Math.max(this.squash, this.pressure * .55, pose.privacy ? .26 : 0), 0, 1) * 40) / 40
+    if (!this.drawing || this.drawing.dx !== dx || this.drawing.dy !== dy || this.drawing.sq !== sq) {
+        this.drawing = pixelRigArm(dx, dy, this.side, sq, chubby)
     }
-    pose.hands[this.part] = hand
+    pose.hands[this.part] = {
+        part: this.part,
+        x: root.x,
+        y: root.y,
+        angle: pose.plate.angle * 180 / Math.PI,
+        side: this.side,
+        // Behind collar/beads/cape during normal use; lifts over them during privacy eye-cover.
+        front: !!front,
+        art: this.drawing
+    }
 }
 
 // Convert a static binary pixel mask into seamless closed orthogonal SVG paths.
@@ -383,83 +310,4 @@ function pixelRigArm(dx, dy, side, squash, style) {
         palmSx: n(1 + squash * .15),
         palmSy: n(1 - squash * .12)
     }
-}
-
-// Two shallow clefts make three rounded fingertips on one contact surface.
-function featherPalm(h, pressure, fold) {
-    var w = 1 - fold * .06 + pressure * .055
-    var root = 12
-    var x = function(v, along) {
-        var curve = Math.sin(Math.PI * along)
-        return n(v*w + fold * 5.5 * curve * curve)
-    }
-    var y = function(offset) { return n(h - offset * (1 - pressure * .13)) }
-    var curves = [
-        ['M', -root, -4],
-        ['C', -root-2, 6, x(-13,.32), n(h*.32), x(-15,.65), n(h*.65)],
-        ['C', x(-16,.79), n(h*.79), x(-17,1), y(8), x(-13,1), y(4)],
-        ['Q', x(-10,1), y(.8), x(-5.4,1), y(.8)],
-        ['Q', x(-2.7,1), y(.7), x(-4.7,1), y(5)],
-        ['C', x(-3.3,1), y(3.5), x(-1.8,1), h, x(2.9,1), h],
-        ['Q', x(10.5,1), h, x(7.6,1), y(5.8)],
-        ['Q', x(11,1), y(1.2), x(14.4,1), y(3.5)],
-        ['C', x(19.8,1), y(6.6), x(20.8,.92), y(13), x(20.3,.75), n(h*.75)],
-        ['C', x(21,.51), n(h*.51), x(18,.23), n(h*.23), root, -3],
-        ['Q', 1, -9, -root, -4]
-    ]
-    var shape = curves.map(function(c) { return c[0] + c.slice(1).join(' ') }).join('') + 'Z'
-    return { span: h, shadeSpan: h, pressure: pressure, fold: fold, tuck: 0, shape: shape }
-}
-
-// Follow the spread reference's shallow upper edge and curved lower edge.
-function pixelPalm(h, pressure, fold, style, tuck, left) {
-    var w = style.width * (1 + pressure * .04)
-    var tip = h - pressure * 2
-    var curves = [
-        ['M', -.16*w, -3],
-        ['C', -.29*w, tip*.04, -.32*w, tip*.13, -.28*w, tip*.23],
-        ['C', -.24*w, tip*.49, -.17*w, tip*.77, -.10*w, tip*.91],
-        ['C', -.07*w, tip*.97, -.035*w, tip, 0, tip],
-        ['C', .065*w, tip, .14*w, tip*.98, .163*w, tip*.89],
-        ['C', .188*w, tip*.70, .195*w, tip*.50, .207*w, tip*.32],
-        ['C', .22*w, tip*.16, .225*w, tip*.05, .15*w, -2],
-        ['Q', 0, -8, -.16*w, -3]
-    ]
-    var palm = { x: 0, y: h - style.width * .09 }
-    if (tuck) {
-        var folded = left ? style.hold.curves : style.foldedRight
-        for (var i = 0; i < curves.length; ++i) {
-            for (var j = 1; j < curves[i].length; ++j)
-                curves[i][j] += (folded[i][j] - curves[i][j]) * tuck
-        }
-        if (left) {
-            palm.x += (style.hold.palm[0] - palm.x) * tuck
-            palm.y += (style.hold.palm[1] - palm.y) * tuck
-        }
-    }
-    return { span: h, shadeSpan: h, pressure: pressure, fold: fold, tuck: tuck, palm: palm,
-        shape: steppedPalm(curves, style.pixelStep) }
-}
-
-// Sample the same contour at fine square-pixel intervals matching the body's
-// painted edges. Keep hard corners and the source artwork's shading detail.
-function steppedPalm(curves, step) {
-    var startX = curves[0][1], startY = curves[0][2]
-    var x = Math.round(startX / step) * step, y = Math.round(startY / step) * step
-    var path = 'M' + x + ' ' + y
-    for (var i = 1; i < curves.length; ++i) {
-        var c = curves[i], cubic = c[0] === 'C'
-        for (var j = 1; j <= 32; ++j) {
-            var t = j / 32, u = 1 - t
-            var px = cubic ? u*u*u*startX + 3*u*u*t*c[1] + 3*u*t*t*c[3] + t*t*t*c[5]
-                : u*u*startX + 2*u*t*c[1] + t*t*c[3]
-            var py = cubic ? u*u*u*startY + 3*u*u*t*c[2] + 3*u*t*t*c[4] + t*t*t*c[6]
-                : u*u*startY + 2*u*t*c[2] + t*t*c[4]
-            var nextX = Math.round(px / step) * step, nextY = Math.round(py / step) * step
-            if (nextX !== x) { path += 'H' + nextX; x = nextX }
-            if (nextY !== y) { path += 'V' + nextY; y = nextY }
-        }
-        startX = c[c.length - 2]; startY = c[c.length - 1]
-    }
-    return path + 'Z'
 }

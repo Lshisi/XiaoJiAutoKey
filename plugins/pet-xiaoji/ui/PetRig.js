@@ -48,15 +48,3 @@ function headContains(pose, x, y) {
     var px = (m[3]*dx-m[2]*dy)/det, py = (m[0]*dy-m[1]*dx)/det
     return px >= headBounds.left && px <= headBounds.left+headBounds.width && py >= headBounds.top && py <= headBounds.bottom
 }
-
-// The painted ribbons hang from the same transformed collar as the shoulders.
-// Compose local lag after the body transform; their root never separates when leaning.
-function clothMatrix(pose, name, parentMatrix) {
-    var axis = pose.art.axes[name], movement = pose.parts[name], m = parentMatrix || pose.plate.matrix
-    if (name === 'ribbon' && pose.art.ribbonStatic) return m
-    var angle = movement[0] + movement[1] * .009 * Math.sin(movement[2])
-    var c = Math.cos(angle), s = Math.sin(angle)
-    var a = m[0]*c + m[2]*s, b = m[1]*c + m[3]*s
-    var u = m[2]*c - m[0]*s, v = m[3]*c - m[1]*s
-    return [a,b,u,v, m[4]+(m[0]-a)*axis[0]+(m[2]-u)*axis[1], m[5]+(m[1]-b)*axis[0]+(m[3]-v)*axis[1]]
-}

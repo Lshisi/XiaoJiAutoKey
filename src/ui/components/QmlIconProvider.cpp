@@ -1,5 +1,6 @@
 #include "QmlIconProvider.h"
 
+#include <QBuffer>
 #include <QColor>
 #include <QImageReader>
 #include <QPainter>
@@ -73,6 +74,13 @@ QString QmlIconProvider::pageIconName(const QString& file) {
         + QString::fromLatin1(file.toUtf8().toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
 }
 
+QString QmlIconProvider::inlineIconName(const QString& format, const QByteArray& data) {
+    if ((format != QStringLiteral("svg") && format != QStringLiteral("png"))
+        || data.isEmpty() || data.size() > 32 * 1024) return {};
+    return QStringLiteral("plugin-inline/") + format + QLatin1Char('/')
+        + QString::fromLatin1(data.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+}
+
 QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize) {
     if (id.startsWith(QStringLiteral("windows/"))) {
         QImage image;
@@ -86,7 +94,24 @@ QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize
     QString path = id.section('/', 0, -2);
     const bool preserveColors = id.section('/', -1) == QStringLiteral("original");
     const QColor color = preserveColors ? QColor() : QColor(QStringLiteral("#") + id.section('/', -1));
-    if (path.startsWith(QStringLiteral("plugin-pages/"))) {
+    QByteArray inlineData;
+    QBuffer inlineBuffer;
+    bool isInline = false;
+    bool png = false;
+    if (path.startsWith(QStringLiteral("plugin-inline/"))) {
+        isInline = true;
+        const QString inlineFormat = path.section('/', 1, 1);
+        const QString encoded = path.section('/', 2);
+        const auto decoded = QByteArray::fromBase64Encoding(encoded.toLatin1(),
+            QByteArray::Base64UrlEncoding | QByteArray::AbortOnBase64DecodingErrors);
+        if (!decoded || decoded.decoded.isEmpty() || decoded.decoded.size() > 32 * 1024
+            || (inlineFormat != QStringLiteral("svg") && inlineFormat != QStringLiteral("png"))) {
+            qWarning() << "Invalid inline plugin icon:" << id;
+            return {};
+        }
+        inlineData = decoded.decoded;
+        png = inlineFormat == QStringLiteral("png");
+    } else if (path.startsWith(QStringLiteral("plugin-pages/"))) {
         const auto decoded = QByteArray::fromBase64Encoding(path.section('/', 1).toLatin1(),
             QByteArray::Base64UrlEncoding | QByteArray::AbortOnBase64DecodingErrors);
         if (!decoded) {
@@ -94,8 +119,10 @@ QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize
             return {};
         }
         path = QString::fromUtf8(decoded.decoded);
+        png = path.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive);
     } else {
         path = QStringLiteral(":/assets/%1").arg(path);
+        png = path.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive);
     }
     if (!preserveColors && !color.isValid()) {
         qWarning() << "Invalid QML icon:" << id;
@@ -104,8 +131,17 @@ QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize
     QSvgRenderer renderer;
     QImageReader pngReader;
     QSize intrinsicSize;
-    const bool png = path.endsWith(QStringLiteral(".png"), Qt::CaseInsensitive);
-    if (png) {
+    if (isInline) {
+        if (png) {
+            inlineBuffer.setData(inlineData);
+            if (!inlineBuffer.open(QIODevice::ReadOnly)) return {};
+            pngReader.setDevice(&inlineBuffer);
+            pngReader.setFormat(QByteArrayLiteral("png"));
+            intrinsicSize = pngReader.size();
+        } else if (renderer.load(inlineData)) {
+            intrinsicSize = renderer.defaultSize();
+        }
+    } else if (png) {
         pngReader.setFileName(path);
         pngReader.setFormat(QByteArrayLiteral("png"));
         intrinsicSize = pngReader.size();
@@ -113,7 +149,7 @@ QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize
         intrinsicSize = renderer.defaultSize();
     }
     if (!intrinsicSize.isValid() || intrinsicSize.isEmpty()) {
-        qWarning() << "Invalid QML icon file:" << path;
+        qWarning() << "Invalid QML icon file:" << (isInline ? QStringLiteral("inline") : path);
         return {};
     }
     if (size) *size = intrinsicSize;

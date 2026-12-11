@@ -166,7 +166,13 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
     if (operation == QStringLiteral("close")) { close(id); return true; }
     if (found == windows_.end()) { error_ = tr("请先打开插件窗口。"); return false; }
     auto* window = found->second;
-    if (operation == QStringLiteral("show")) { window->show(); constrain(window); window->raise(); }
+    if (operation == QStringLiteral("show")) {
+        window->show();
+        constrain(window);
+        window->raise();
+        if (declaration->focusable && !window->flags().testFlag(Qt::WindowTransparentForInput))
+            window->requestActivate();
+    }
     else if (operation == QStringLiteral("hide")) window->hide();
     else if (operation == QStringLiteral("move")) return window->startSystemMove();
     else if (operation == QStringLiteral("configure")) {
@@ -185,7 +191,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
                     visited.insert(target);
                     target = anchor->second->property("pluginAnchorWindow").toString();
                 }
-            } else if (it.key() == QStringLiteral("topmost") || it.key() == QStringLiteral("clickThrough") || it.key() == QStringLiteral("resetPosition") || it.key() == QStringLiteral("nativeBlur")) {
+            } else if (it.key() == QStringLiteral("topmost") || it.key() == QStringLiteral("clickThrough") || it.key() == QStringLiteral("altUnlockClickThrough") || it.key() == QStringLiteral("resetPosition") || it.key() == QStringLiteral("nativeBlur")) {
                 if (it.value().metaType().id() != QMetaType::Bool) { error_ = tr("窗口开关必须是布尔值。"); return false; }
             } else if (it.key() == QStringLiteral("contentInsets")) {
                 if (it.value().metaType().id() != QMetaType::QVariantMap) { error_ = tr("窗口边距无效。"); return false; }
@@ -242,6 +248,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
             error_ = tr("透明区域设置需要透明无边框窗口。"); return false;
         }
         if (declaration->modal && options.value("clickThrough").toBool()) { error_ = tr("模态窗口不能开启鼠标穿透。"); return false; }
+        if (declaration->modal && options.value("altUnlockClickThrough").toBool()) { error_ = tr("模态窗口不支持穿透临时解锁。"); return false; }
         if (declaration->modal && hasHitRegions) { error_ = tr("模态窗口不支持局部鼠标穿透。"); return false; }
         auto* surface = static_cast<PluginWindowSurface*>(window);
         if (hasHitRegions && options.size() == 1) {
@@ -274,7 +281,11 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
             }
         }
         constrain(window);
-        if (visible) window->show();
+        if (visible) {
+            window->show();
+            if (declaration->focusable && !window->flags().testFlag(Qt::WindowTransparentForInput))
+                window->requestActivate();
+        }
         if (options.contains("anchorWindow")) {
             const auto anchor = options.value("anchorWindow").toString();
             window->setProperty("pluginAnchorWindow", anchor);
@@ -283,6 +294,8 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         for (const auto& key : {QStringLiteral("anchorX"), QStringLiteral("anchorY")})
             if (options.contains(key)) window->setProperty((QStringLiteral("plugin") + key.left(1).toUpper() + key.mid(1)).toUtf8().constData(), options.value(key));
         surface->setGlobalClickThrough(window->flags().testFlag(Qt::WindowTransparentForInput));
+        if (options.contains("altUnlockClickThrough"))
+            surface->setAltUnlockClickThrough(options.value("altUnlockClickThrough").toBool());
         if (hasHitRegions) surface->setHitRegions(parsedHitRegions);
         if (options.contains("nativeBlur") || options.contains("cornerRadius"))
             surface->configureSurface(options.value("nativeBlur", surface->nativeBlur()).toBool(), options.value("cornerRadius", surface->cornerRadius()).toInt());
@@ -345,6 +358,7 @@ QVariantList PluginWindows::presentation() const {
         const auto* window = found == windows_.end() ? nullptr : found->second;
         rows.append(QVariantMap{{"id", declaration.id}, {"title", declaration.title}, {"open", window != nullptr},
             {"visible", window && window->isVisible()}, {"clickThrough", window && window->flags().testFlag(Qt::WindowTransparentForInput)},
+            {"altUnlocked", window && window->property("pluginAltUnlocked").toBool()},
             {"topmost", window ? window->flags().testFlag(Qt::WindowStaysOnTopHint) : declaration.topmost},
             {"focusable", declaration.focusable}, {"modal", declaration.modal},
             {"x", window ? window->x() : 0}, {"y", window ? window->y() : 0},

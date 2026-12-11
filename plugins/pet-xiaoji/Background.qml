@@ -4,6 +4,8 @@ import "ui" as Pet
 QtObject {
     id: root
     required property QtObject pluginApi
+    property var pendingToast: null
+    property double pendingToastExpiresAt: 0
     function syncInputSources() {
         root.pluginApi.setInputActivitySources(root.pluginApi.settings.observeTyping !== false, root.pluginApi.settings.linkRunning !== false)
     }
@@ -21,6 +23,24 @@ QtObject {
             root.syncInputSources()
             root.pluginApi.showWindow("pet")
             root.pluginApi.publish("pet.state", root.controller.snapshot())
+        }
+        function onEventReceived(topic, payload) {
+            if (topic === "pet.toast") {
+                root.pendingToast = payload
+                const ms = payload && typeof payload.durationMs === "number" && payload.durationMs > 0 ? payload.durationMs : 3500
+                root.pendingToastExpiresAt = payload && payload.sticky ? 0 : Date.now() + ms
+            } else if (topic === "pet.toast.hide") {
+                root.pendingToast = null
+                root.pendingToastExpiresAt = 0
+            } else if (topic === "pet.toast.clearSticky") {
+                if (root.pendingToast && root.pendingToast.sticky) {
+                    root.pendingToast = null
+                    root.pendingToastExpiresAt = 0
+                }
+            } else if (topic === "pet.toast.ready") {
+                if (root.pendingToast && (root.pendingToast.sticky || Date.now() < root.pendingToastExpiresAt))
+                    root.pluginApi.publish("pet.toast", root.pendingToast)
+            }
         }
         function onCommandReceived(requestId, command, payload) {
             const action = payload.action === undefined ? "pet" : payload.action

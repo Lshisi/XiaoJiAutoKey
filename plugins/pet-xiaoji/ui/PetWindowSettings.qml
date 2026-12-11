@@ -73,6 +73,6 @@ ColumnLayout {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.muted
-        text: qsTr("关闭鼠标穿透可恢复交互。开启桌宠后，下次随小叽恢复；关闭桌宠会取消自动恢复。")
+        text: qsTr("开启鼠标穿透后不遮挡底层点击；按住 Alt 悬停桌宠可临时拖动或右键打开菜单解锁，也可在此关闭开关。开启桌宠后，下次随小叽恢复；关闭桌宠会取消自动恢复。")
     }
 }

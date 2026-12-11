@@ -89,6 +89,19 @@ bool decodeCatalog(const QByteArray& envelope, const QByteArray& publicKey, qint
             || !plugin.value(QStringLiteral("official")).isBool() || !plugin.value(QStringLiteral("listed")).isBool() || !validPublisher(plugin)
             || !plugin.value(QStringLiteral("versions")).isArray() || plugin.value(QStringLiteral("versions")).toArray().size() > 128)
             return fail(error, QStringLiteral("目录中存在无效或重复的插件。"));
+        const auto icon = plugin.value(QStringLiteral("icon"));
+        if (!icon.isUndefined() && (!icon.isString() || !isSharedIconName(icon.toString())))
+            return fail(error, QStringLiteral("目录中存在无效的插件图标。"));
+        if (plugin.contains(QStringLiteral("iconFormat")) || plugin.contains(QStringLiteral("iconData"))) {
+            const auto format = plugin.value(QStringLiteral("iconFormat"));
+            const auto data = plugin.value(QStringLiteral("iconData"));
+            if (!format.isString() || !data.isString()
+                || (format.toString() != QStringLiteral("svg") && format.toString() != QStringLiteral("png")))
+                return fail(error, QStringLiteral("目录中存在无效的插件图标。"));
+            const auto decoded = QByteArray::fromBase64Encoding(data.toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+            if (!decoded || decoded.decoded.isEmpty() || decoded.decoded.size() > 32 * 1024)
+                return fail(error, QStringLiteral("目录中存在无效的插件图标。"));
+        }
         ids.insert(id);
         QSet<QString> versions;
         for (const auto versionValue : plugin.value(QStringLiteral("versions")).toArray()) {

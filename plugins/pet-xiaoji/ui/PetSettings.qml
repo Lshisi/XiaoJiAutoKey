@@ -1,13 +1,17 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import XiaoJi.UI
 import "PetCharacters.js" as Characters
+import "KeyboardLayout.js" as Board
 
 ColumnLayout {
     id: root
     required property QtObject pluginApi
     readonly property string displayMode: root.pluginApi.settings.displayMode === "normal" ? "normal" : "keyboard"
     readonly property bool normalMode: root.displayMode === "normal"
+    readonly property string keyboardLayout: Board.normalizeLayout(root.pluginApi.settings.keyboardLayout)
+    readonly property string keyboardFacing: Board.normalizeFacing(root.pluginApi.settings.keyboardFacing)
     spacing: 12
     RowLayout {
         Layout.fillWidth: true
@@ -35,7 +39,56 @@ ColumnLayout {
         Layout.fillWidth: true
         text: root.normalMode
             ? qsTr("隐藏键鼠露出全身小叽，支持点击／连摸互动、双击或点佩剑触发招牌动作，以及拎起晃动彩蛋（已接入纯阳「仙灵」御剑、七秀「钗蝶语双」剑舞）。")
-            : qsTr("桌宠配 108 键桌面键盘与鼠标，随真实输入亮灯敲键。")
+            : qsTr("桌宠配桌面键盘与鼠标，随真实输入亮灯敲键。")
+        color: Theme.muted
+        wrapMode: Text.WordWrap
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        visible: !root.normalMode
+        QuietLabel { text: qsTr("键盘布局"); Layout.fillWidth: true }
+        RowLayout {
+            spacing: 6
+            Repeater {
+                model: Board.layouts
+                delegate: ActionButton {
+                    id: layoutOption
+                    required property var modelData
+                    compact: true
+                    accented: root.keyboardLayout === layoutOption.modelData.id
+                    text: layoutOption.modelData.id === "compact65" ? qsTr("65% 紧凑")
+                        : layoutOption.modelData.id === "compact98" ? qsTr("98 紧凑")
+                        : qsTr("108 全尺寸")
+                    Accessible.name: qsTr("键盘布局：%1").arg(text)
+                    onClicked: root.pluginApi.saveSetting("keyboardLayout", layoutOption.modelData.id)
+                }
+            }
+        }
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        visible: !root.normalMode
+        QuietLabel { text: qsTr("键盘朝向"); Layout.fillWidth: true }
+        RowLayout {
+            spacing: 6
+            Repeater {
+                model: Board.facings
+                delegate: ActionButton {
+                    id: facingOption
+                    required property var modelData
+                    compact: true
+                    accented: root.keyboardFacing === facingOption.modelData.id
+                    text: facingOption.modelData.id === "viewer" ? qsTr("面向观众") : qsTr("面向小叽")
+                    Accessible.name: qsTr("键盘朝向：%1").arg(text)
+                    onClicked: root.pluginApi.saveSetting("keyboardFacing", facingOption.modelData.id)
+                }
+            }
+        }
+    }
+    QuietLabel {
+        Layout.fillWidth: true
+        visible: !root.normalMode
+        text: qsTr("支持 65% 紧凑、98 紧凑与 108 全尺寸配列；面向小叽按桌宠视角摆放，面向观众以正向键位显示，适合录屏与演示。")
         color: Theme.muted
         wrapMode: Text.WordWrap
     }

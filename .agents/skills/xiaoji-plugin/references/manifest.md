@@ -15,6 +15,7 @@
 | `maxHostVersion` | 可选，须不小于 `minHostVersion` |
 | `author` | 1–120 字符，字符限制同 `name`。只是作者自述，不用于发布者、官方或审核认证 |
 | `description` | 1–2000 字符 |
+| `icon` | 可选，插件中心（列表／详情／目录）展示的插件图标：共用图标名或包内单色 SVG、透明 PNG 相对路径；省略时优先复用首个非 `puzzle` 的 `pages[].icon` |
 | `platforms` | 非空，且必须包含 `windows-x64` |
 | `permissions` | 见下方权限表，出现不认识的权限名会被拒绝 |
 
@@ -34,7 +35,7 @@
 | `resources` | 最多 32 项，包内相对路径，可以是文件或目录，必须存在。QML 引用的子组件、图片、JS 都要列在这里 |
 | `management` | 对象，可选 `install`、`repair`、`uninstall`。每项有 `file`（包内 `.exe`）、`arguments`（最多 24 个，每个 1–256 字符）、`confirmation`（1–1500 字符，给用户看的确认说明） |
 
-页面图标 `pages[].icon` 只用于左侧导航入口：内置名 `puzzle`（默认）、`keyboard`、`repeat`、`monitor`、`settings`、`info`、`bar-chart`、`music`，或包内单色 SVG、透明 PNG 的相对路径。宿主按透明度轮廓统一着色，不保留原色；显式填写的值无效时整个清单被拒，不会回退成拼图图标。
+图标约定（顶层 `icon` 与 `pages[].icon`）：内置名 `puzzle`（页面默认）、`keyboard`、`repeat`、`monitor`、`settings`、`info`、`bar-chart`、`music`，或包内单色 SVG、透明 PNG 的相对路径。宿主按透明度轮廓统一着色，不保留原色；显式填写的值无效时整个清单被拒，不会回退成拼图图标。顶层 `icon` 用于插件中心，省略时自动复用首个非 `puzzle` 的页面图标，再无则回退默认驱动／拼图图标；`pages[].icon` 用于左侧导航入口。
 
 ## 权限
 
@@ -93,6 +94,6 @@
 - 能力字段与权限没有成对声明。
 - `commands[].target` 指向不存在的入口：`background` 但没有 `background.file`，`native` 但没有 `native`。
 - `modal: true` 的窗口同时写了 `focusable: false`。
-- `pages[].icon` 写了不存在的内置名、网络地址或缺失的文件。
+- `icon` 或 `pages[].icon` 写了不存在的内置名、网络地址或缺失的文件。
 - `resources` 指向不存在的路径，或 DLL、QML 入口缺失。
 - ZIP 外面多套了一层文件夹，或者包里带了 `config.json`。

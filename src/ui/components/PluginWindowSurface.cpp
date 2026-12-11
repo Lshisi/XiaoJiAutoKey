@@ -26,8 +26,23 @@ void PluginWindowSurface::configureSurface(bool blur, int radius) {
 void PluginWindowSurface::setGlobalClickThrough(bool enabled) {
     globalClickThrough_ = enabled;
     if (enabled) regionPassThrough_ = false;
+    else setAltUnlockedState(false);
     updateHitWatch();
     updateHitPassThrough();
+}
+
+void PluginWindowSurface::setAltUnlockClickThrough(bool enabled) {
+    if (altUnlockClickThrough_ == enabled) return;
+    altUnlockClickThrough_ = enabled;
+    if (!enabled) setAltUnlockedState(false);
+    updateHitWatch();
+    updateHitPassThrough();
+}
+
+void PluginWindowSurface::setAltUnlockedState(bool unlocked) {
+    altUnlocked_ = unlocked;
+    if (property("pluginAltUnlocked").toBool() != unlocked)
+        setProperty("pluginAltUnlocked", unlocked);
 }
 
 void PluginWindowSurface::setHitRegions(const QList<QRectF>& regions) {
@@ -39,7 +54,7 @@ void PluginWindowSurface::setHitRegions(const QList<QRectF>& regions) {
 }
 
 void PluginWindowSurface::updateHitWatch() {
-    if (isVisible() && !globalClickThrough_ && !hitRegions_.isEmpty()) {
+    if (isVisible() && ((!globalClickThrough_ && !hitRegions_.isEmpty()) || (globalClickThrough_ && altUnlockClickThrough_))) {
         if (!hitTimer_.isActive()) hitTimer_.start();
     } else if (hitTimer_.isActive()) {
         hitTimer_.stop();
@@ -72,9 +87,38 @@ void PluginWindowSurface::updateHitPassThrough() {
     if (!handle()) return;
     if (globalClickThrough_) {
         regionPassThrough_ = false;
-        applyNativeClickThrough(true);
+        if (!altUnlockClickThrough_ || !isVisible()) {
+            setAltUnlockedState(false);
+            applyNativeClickThrough(true);
+            return;
+        }
+        const bool buttonDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0
+            || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
+        if (buttonDown && altUnlocked_) return;
+        const bool altDown = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
+        if (!altDown) {
+            setAltUnlockedState(false);
+            applyNativeClickThrough(true);
+            return;
+        }
+        POINT pt{};
+        RECT rect{};
+        const auto hwnd = reinterpret_cast<HWND>(winId());
+        if (!GetCursorPos(&pt) || !GetWindowRect(hwnd, &rect)) {
+            setAltUnlockedState(false);
+            applyNativeClickThrough(true);
+            return;
+        }
+        const double dpr = std::max(0.5, static_cast<double>(devicePixelRatio()));
+        const QPointF local((pt.x - rect.left) / dpr, (pt.y - rect.top) / dpr);
+        const bool inBounds = hitRegions_.isEmpty()
+            ? QRectF(0, 0, width(), height()).contains(local)
+            : containsLogicalPoint(local);
+        setAltUnlockedState(inBounds);
+        applyNativeClickThrough(!inBounds);
         return;
     }
+    setAltUnlockedState(false);
     if (hitRegions_.isEmpty() || !isVisible()) {
         regionPassThrough_ = false;
         applyNativeClickThrough(false);
@@ -93,6 +137,7 @@ void PluginWindowSurface::updateHitPassThrough() {
     applyNativeClickThrough(regionPassThrough_);
 #else
     regionPassThrough_ = false;
+    setAltUnlockedState(false);
 #endif
 }
 
@@ -151,7 +196,7 @@ bool PluginWindowSurface::nativeEvent(const QByteArray& type, void* message, qin
     const auto* native = static_cast<MSG*>(message);
     if (native && (native->message == WM_DPICHANGED || native->message == WM_DWMCOMPOSITIONCHANGED || native->message == WM_DISPLAYCHANGE))
         QTimer::singleShot(0, this, [this] { applySurface(); });
-    if (native && native->message == WM_NCHITTEST && result && !globalClickThrough_ && !hitRegions_.isEmpty()) {
+    if (native && native->message == WM_NCHITTEST && result && (!globalClickThrough_ || altUnlocked_) && !hitRegions_.isEmpty()) {
         const bool buttonDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0
             || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;
         RECT rect{};

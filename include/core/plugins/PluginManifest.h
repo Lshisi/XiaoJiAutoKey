@@ -25,6 +25,11 @@ struct PageContribution {
     QString iconFile;
 };
 
+struct ResolvedIcon {
+    QString name;
+    QString file;
+};
+
 struct PanelContribution {
     QString id;
     QString slot;
@@ -67,6 +72,8 @@ struct Manifest {
     QString maxHostVersion;
     QString native;
     QString directory;
+    QString icon;
+    QString iconFile;
     QString contentsSha256; // Assigned by the host, never read from plugin.json.
     QStringList platforms;
     QStringList permissions;
@@ -86,9 +93,11 @@ struct Manifest {
 
     QString providerId(const QString& localId) const { return id + QLatin1Char('/') + localId; }
     QString pageId(const QString& localId) const { return QStringLiteral("plugin:") + providerId(localId); }
+    ResolvedIcon resolvedIcon() const;
     QVariantMap presentation() const;
 };
 
+bool isSharedIconName(const QString& icon);
 bool validPluginId(const QString& id);
 bool validVersion(const QString& version);
 int compareVersions(const QString& left, const QString& right);

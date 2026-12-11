@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import XiaoJi.UI
 import "PetSize.js" as Size
 import "PetCharacters.js" as Characters
+import "KeyboardLayout.js" as Board
 
 RowLayout {
     id: root
@@ -10,6 +11,8 @@ RowLayout {
     required property int sceneWidth
     readonly property string displayMode: root.pluginApi.settings.displayMode === "normal" ? "normal" : "keyboard"
     readonly property bool normalMode: root.displayMode === "normal"
+    readonly property string keyboardLayout: Board.normalizeLayout(root.pluginApi.settings.keyboardLayout)
+    readonly property string keyboardFacing: Board.normalizeFacing(root.pluginApi.settings.keyboardFacing)
     spacing: Theme.cardGap
     PetSession { id: petSession; pluginApi: root.pluginApi; active: root.visible }
     Item {
@@ -24,6 +27,8 @@ RowLayout {
             theme: root.pluginApi.theme
             characterId: root.pluginApi.settings.character || "chunyang"
             displayMode: root.displayMode
+            keyboardLayout: root.keyboardLayout
+            keyboardFacing: root.keyboardFacing
             inputActivity: character.active ? root.pluginApi.inputActivity : ({})
             physicalInput: root.pluginApi.settings.observeTyping !== false
             outputInput: root.pluginApi.settings.linkRunning !== false
@@ -110,27 +115,7 @@ RowLayout {
             }
             ActionButton {
                 visible: root.normalMode && petSession.running
-                text: character.characterId === "chunyang" ? qsTr("踏剑悬空")
-                    : character.characterId === "qixiu" ? qsTr("蝶光绽放")
-                    : character.characterId === "wanhua" ? qsTr("墨韵生花")
-                    : character.characterId === "shaolin" ? qsTr("金钟佛光")
-                    : character.characterId === "cangjian" ? qsTr("鹤归孤山")
-                    : character.characterId === "tiance" ? qsTr("龙牙破阵")
-                    : character.characterId === "changge" ? qsTr("高山流水")
-                    : character.characterId === "wudu" ? qsTr("千蝶吐瑞")
-                    : character.characterId === "tangmen" ? qsTr("暴雨梨花针")
-                    : character.characterId === "mingjiao" ? qsTr("净世破魔击")
-                    : character.characterId === "gaibang" ? qsTr("亢龙有悔")
-                    : character.characterId === "lingxuege" ? qsTr("乱天狼")
-                    : character.characterId === "cangyun" ? qsTr("盾飞斩绝")
-                    : character.characterId === "badao" ? qsTr("项王击鼎")
-                    : character.characterId === "penglai" ? qsTr("浮游天地")
-                    : character.characterId === "yantianzong" ? qsTr("鬼星开穴")
-                    : character.characterId === "yaozong" ? qsTr("千枝绽蕊")
-                    : character.characterId === "daozong" ? qsTr("孤锋破浪")
-                    : character.characterId === "wanling" ? qsTr("白羽流星")
-                    : character.characterId === "duanshi" ? qsTr("风流云散")
-                    : character.characterId === "wuxianglou" ? qsTr("悬丝戏影") : qsTr("招牌动作")
+                text: Characters.signatureLabel(character.characterId)
                 onClicked: root.pluginApi.request("interact", { action: "signature" })
             }
         }

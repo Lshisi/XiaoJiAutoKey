@@ -531,9 +531,14 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     this.glancePop *= Math.exp(-8.5 * dt)
     this.keyPulse *= Math.exp(-14 * dt)
     var gx = gazeX + this.idleGlanceX, gy = gazeY + this.idleGlanceY
+    var wanhuaGaze = normalMode && !this.privacy && art.normalKit && art.normalKit.id === 'wanhua-hanmo'
+        && this.action === 'practice' && this.normal.wanhuaWrite && this.normal.wanhuaWrite.active && !this.normal.wanhuaWrite.admiring
     if (normalMode && kin.walkDir !== 0) {
         gx = kin.walkDir * .88
         gy = .10
+    } else if (wanhuaGaze) {
+        gx = clamp((this.normal.wanhuaWrite.x - 248) / 86, -0.92, 0.92)
+        gy = 0.78
     } else if (lookAt) {
         var eye = art.axes.eyesOpen
         var local = Rig.rotate(lookAt.x - art.origin[0] - eye[0]*art.scale - this.travel.x,
@@ -611,8 +616,11 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         blink = Math.max(blink, Rig.smooth(0.04, 0.34, blinkPhase) * (1 - Rig.smooth(0.5, 0.92, blinkPhase)))
     }
     var blush = this.expression.step(this.time, dt, Math.max(pet, this.gestures.pamper * 1.4), this.privacy, motion)
-    var qixiuDancing = normalMode && !this.privacy && art.normalKit && art.normalKit.id === 'qixiu-chaidie'
-        && (this.action === 'practice' || (this.action === 'signature' && kin.dancePhase >= 0.16 && kin.dancePhase < 0.86))
+    var wCycEye = (this.actionTime % 5.6) / 5.6
+    var qixiuDancing = normalMode && !this.privacy && art.normalKit && (
+        (art.normalKit.id === 'qixiu-chaidie' && (this.action === 'practice' || (this.action === 'signature' && kin.dancePhase >= 0.15 && kin.dancePhase < 0.86)))
+        || (art.normalKit.id === 'wanhua-hanmo' && ((this.action === 'practice' && wCycEye >= 0.76 && wCycEye < 0.94) || (this.action === 'signature' && kin.dancePhase >= 0.18 && kin.dancePhase < 0.78)))
+    )
     var workingEyes = resting || waiting || dizzy ? 0 : typing && this.expression.tier === 2 ? .86 : 1
     var eyeTarget = (1 - this.sleep) * (1 - pet * .97) * (1 - yawn * .68) * workingEyes
     this.eyeRest = motion ? this.eyeRest + (eyeTarget - this.eyeRest) * approach(14, dt) : eyeTarget
@@ -724,11 +732,31 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
                 target.y += (shoulder.y - 8 + Math.sin(this.time * 7 + sign) * 6 - target.y) * ride
                 engaged = ride > 0.1
             } else if (art.normalKit && art.normalKit.id === 'qixiu-chaidie') {
-                // Qixiu '名动四方 · 云裳蝶舞': joyful uplifted wings as twin swords cross & bloom overhead!
-                var qEnv = Rig.smooth(0.12, 0.24, kin.dancePhase) * (1 - Rig.smooth(0.76, 0.92, kin.dancePhase))
-                target.x += (shoulder.x + sign * 52 - target.x) * qEnv
-                target.y += (shoulder.y - 16 + Math.sin(this.time * 13 + (left ? 0 : Math.PI)) * 12 - target.y) * qEnv
+                // Qixiu '蝶光绽放': sweeping circular arms in Act 2, jubilant uplifted butterfly cheer in Act 3!
+                var qp = kin.dancePhase
+                var qEnv = Rig.smooth(0.10, 0.20, qp) * (1 - Rig.smooth(0.80, 0.94, qp))
+                if (qp >= 0.15 && qp < 0.52) {
+                    var qCirc = ((qp - 0.15) / 0.37) * Math.PI * 2 + (left ? Math.PI : 0)
+                    target.x += (shoulder.x + sign * (44 + Math.cos(qCirc) * 12) - target.x) * qEnv
+                    target.y += (shoulder.y - 8 + Math.sin(qCirc) * 16 - target.y) * qEnv
+                } else {
+                    target.x += (shoulder.x + sign * 54 - target.x) * qEnv
+                    target.y += (shoulder.y - 18 + Math.sin(this.time * 16 + (left ? 0 : Math.PI)) * 13 - target.y) * qEnv
+                }
                 engaged = qEnv > 0.08
+            } else if (art.normalKit && art.normalKit.id === 'wanhua-hanmo') {
+                // Wanhua '墨韵生花': expressive conducting arcs matching the 360° ink circle & 3-beat blossom dabs!
+                var wp = kin.dancePhase
+                var wEnv = Rig.smooth(0.10, 0.20, wp) * (1 - Rig.smooth(0.78, 0.94, wp))
+                if (wp >= 0.14 && wp < 0.54) {
+                    var cPh = ((wp - 0.14) / 0.40) * Math.PI * 2 + (left ? Math.PI : 0)
+                    target.x += (shoulder.x + sign * (42 + Math.cos(cPh) * 14) - target.x) * wEnv
+                    target.y += (shoulder.y - 10 + Math.sin(cPh) * 18 - target.y) * wEnv
+                } else {
+                    target.x += (shoulder.x + sign * 50 - target.x) * wEnv
+                    target.y += (shoulder.y - 16 + Math.sin(this.time * 16 + (left ? 0 : Math.PI)) * 14 - target.y) * wEnv
+                }
+                engaged = wEnv > 0.08
             } else {
                 var sg = this.gestures.signature
                 target.x += (shoulder.x + sign * 58 - target.x) * sg
@@ -743,10 +771,40 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
                 target.y = shoulder.y + 8 - hoverBreath * 8 - this.keyPulse * 5
                 engaged = true
             } else if (art.normalKit && art.normalKit.id === 'qixiu-chaidie') {
-                // Qixiu '云裳蝶舞': cute lower cheer-flutter wings cleanly separated below her hovering butterfly swords!
-                var qBeat = this.actionTime * 3.6
-                target.x = shoulder.x + sign * (34 + Math.sin(qBeat + (left ? 0 : Math.PI)) * 5)
-                target.y = shoulder.y + 8 + Math.sin(qBeat * 2 + (left ? 0 : Math.PI)) * 10 - this.keyPulse * 4
+                // Qixiu '云裳蝶舞' 3-act choreography: rhythmic sway -> figure-8 butterfly conductor -> overhead cheer!
+                var qCyc = kin.dancePhase || ((this.actionTime % 6.0) / 6.0)
+                if (qCyc < 0.38) {
+                    var qb1 = (qCyc / 0.38) * Math.PI * 4
+                    target.x = shoulder.x + sign * (38 + Math.sin(qb1 + (left ? 0 : Math.PI)) * 7)
+                    target.y = shoulder.y + 4 + Math.cos(qb1 + (left ? 0 : Math.PI)) * 12 - this.keyPulse * 4
+                } else if (qCyc < 0.72) {
+                    var qPhi = ((qCyc - 0.38) / 0.34) * Math.PI * 2
+                    target.x = shoulder.x + sign * (42 + Math.sin(qPhi) * 10)
+                    target.y = shoulder.y - 4 - Math.sin(qPhi * 2) * 14 - this.keyPulse * 4
+                } else {
+                    var qCheer = Math.sin(this.time * 15 + (left ? 0 : Math.PI)) * 10
+                    target.x = shoulder.x + sign * 48
+                    target.y = shoulder.y - 16 + qCheer
+                }
+                engaged = true
+            } else if (art.normalKit && art.normalKit.id === 'wanhua-hanmo') {
+                // Wanhua '挥毫泼墨': left hand steadies scroll edge; right hand guides brush handle, cheering on seal stamp!
+                var wCyc = (this.actionTime % 5.6) / 5.6
+                var ww = this.normal.wanhuaWrite
+                if (wCyc >= 0.76 && wCyc < 0.94) {
+                    var admTap = Math.sin(((wCyc - 0.76) / 0.18) * Math.PI * 4)
+                    target.x = shoulder.x + sign * 42
+                    target.y = shoulder.y - 12 + admTap * 10
+                } else if (left) {
+                    target.x = shoulder.x - 10 + Math.sin(this.time * 2.2) * 3
+                    target.y = shoulder.y + 38 + Math.cos(this.time * 2.2) * 2
+                } else if (ww && ww.active) {
+                    target.x = clamp(ww.handleX, shoulder.x + 8, shoulder.x + 54)
+                    target.y = clamp(ww.handleY, shoulder.y - 14, shoulder.y + 46)
+                } else {
+                    target.x = shoulder.x + 34
+                    target.y = shoulder.y + 18
+                }
                 engaged = true
             } else {
                 target.x = shoulder.x + sign * 52

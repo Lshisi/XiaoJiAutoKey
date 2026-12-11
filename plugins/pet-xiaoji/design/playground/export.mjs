@@ -119,8 +119,8 @@ function writePlayground(art, name, palette, demo, hint, file) {
     const pose = new Motion.Simulation(art, 'keyboard').step(0, 0, 0, false)
     const scene = sceneMarkup(paint, Board, Artwork, Rig, Desk, Face, Normal, paintSources(plugin, art, Face), pose, Fx, Feedback.limit + Feedback.clickLimit, colors)
     const kitId = art.normalKit ? art.normalKit.id : ''
-    const sigLabel = kitId === 'chunyang-xianling' ? '踏剑悬空' : kitId === 'qixiu-chaidie' ? '蝶光绽放' : '招牌动作'
-    const pracLabel = kitId === 'chunyang-xianling' ? '御剑护阵' : kitId === 'qixiu-chaidie' ? '云裳蝶舞' : '元气运行'
+    const sigLabel = kitId === 'chunyang-xianling' ? '踏剑悬空' : kitId === 'qixiu-chaidie' ? '蝶光绽放' : kitId === 'wanhua-hanmo' ? '墨韵生花' : '招牌动作'
+    const pracLabel = kitId === 'chunyang-xianling' ? '御剑护阵' : kitId === 'qixiu-chaidie' ? '云裳蝶舞' : kitId === 'wanhua-hanmo' ? '挥毫泼墨' : '元气运行'
     const markup = stage.replaceAll('chunyang-', art.id + '-').replaceAll('{{name}}', name)
         .replace('{{signatureLabel}}', sigLabel).replace('{{practiceLabel}}', pracLabel)
         .replace('{{hint}}', hint).replace('{{demo}}', demo).replace('<!-- PET_SCENE -->', () => scene)

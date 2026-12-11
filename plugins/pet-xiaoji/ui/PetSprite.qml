@@ -222,6 +222,13 @@ Item {
         }
         PetBodyFront { id: front; pose: root.pose; z: 1 }
         Loader {
+            id: normalCanvasLoader
+            anchors.fill: parent
+            active: root.normalMode
+            z: 1.5
+            sourceComponent: Component { PetNormalCanvas { pose: root.pose } }
+        }
+        Loader {
             id: normalEffectsLoader
             anchors.fill: parent
             active: root.normalMode

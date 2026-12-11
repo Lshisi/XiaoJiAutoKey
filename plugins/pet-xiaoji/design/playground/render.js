@@ -47,6 +47,21 @@ function createRenderer(svg, Art, colors) {
         glint: wrap.querySelector('[data-prop-glint]'),
         lastFront: null
     }))
+    const normalCanvas = get('normal-canvas')
+    const nScroll = get('n-scroll'), nsPaper = get('ns-paper'), nsInner = get('ns-inner')
+    const setupRoller = tag => {
+        const g = get(`ns-roller-${tag}`)
+        if (!g) return null
+        return {
+            g,
+            rod: g.firstElementChild,
+            capT: g.querySelector('[data-ns-cap-t]'),
+            capB: g.querySelector('[data-ns-cap-b]')
+        }
+    }
+    const nsRollerL = setupRoller('l'), nsRollerR = setupRoller('r')
+    const nsSeal = get('ns-seal'), nsSealText = get('ns-seal-text')
+    const nStrokes = list('n-stroke')
     const normalEffects = get('normal-effects')
     const nParticles = list('n-particle').map(node => ({
         node,
@@ -93,6 +108,7 @@ function createRenderer(svg, Art, colors) {
             show(mouse, !isNormal)
             show(badges, !isNormal)
             if (normalBackdrop) show(normalBackdrop, isNormal)
+            if (normalCanvas) show(normalCanvas, isNormal)
             if (normalEffects) show(normalEffects, isNormal)
         }
         drawProps(isNormal ? pose.normal.props : pose.backProps)
@@ -138,6 +154,66 @@ function createRenderer(svg, Art, colors) {
                     ip.setAttribute('y', Math.sin(th) * a.ry * .52 - 2.5)
                     ip.setAttribute('fill', a.lightColor)
                     ip.setAttribute('opacity', a.opacity * .72)
+                }
+            }
+        }
+        if (normalCanvas) {
+            const sc = n.scroll
+            if (nScroll) {
+                const scVis = !!(sc && sc.visible && sc.opacity > .01)
+                show(nScroll, scVis)
+                if (scVis) {
+                    const open = Math.max(.08, Math.min(1, sc.openProgress !== undefined ? sc.openProgress : 1))
+                    const w = sc.width * open, h = sc.height
+                    const px = sc.x - w / 2, py = sc.y - h / 2
+                    nScroll.setAttribute('opacity', sc.opacity)
+                    nsPaper.setAttribute('x', px); nsPaper.setAttribute('y', py)
+                    nsPaper.setAttribute('width', w); nsPaper.setAttribute('height', h)
+                    const showInner = w > 20
+                    show(nsInner, showInner)
+                    if (showInner) {
+                        nsInner.setAttribute('x', px + 5); nsInner.setAttribute('y', py + 5)
+                        nsInner.setAttribute('width', w - 10); nsInner.setAttribute('height', h - 10)
+                    }
+                    const rh = h + 12
+                    if (nsRollerL) {
+                        nsRollerL.g.setAttribute('transform', `translate(${px - 9} ${py - 6})`)
+                        nsRollerL.rod.setAttribute('height', rh)
+                        nsRollerL.capB.setAttribute('y', rh - 4)
+                    }
+                    if (nsRollerR) {
+                        nsRollerR.g.setAttribute('transform', `translate(${px + w - 1} ${py - 6})`)
+                        nsRollerR.rod.setAttribute('height', rh)
+                        nsRollerR.capB.setAttribute('y', rh - 4)
+                    }
+                    const sealVis = !!sc.sealVisible
+                    show(nsSeal, sealVis)
+                    if (sealVis) {
+                        const sScale = sc.sealScale || 1
+                        nsSeal.setAttribute('transform', `translate(${sc.sealX} ${sc.sealY}) scale(${sScale})`)
+                        if (nsSealText.textContent !== sc.sealText) nsSealText.textContent = sc.sealText
+                    }
+                }
+            }
+            const strokes = n.strokes || []
+            for (let i = 0; i < nStrokes.length; ++i) {
+                const el = nStrokes[i], st = strokes[i]
+                const vis = !!(st && st.d && st.d.length > 0 && st.opacity > .01)
+                show(el, vis)
+                if (!vis) continue
+                el.setAttribute('d', st.d)
+                if (st.width > 0) {
+                    el.setAttribute('stroke', st.color)
+                    el.setAttribute('stroke-width', st.width)
+                    el.setAttribute('stroke-opacity', st.opacity)
+                } else {
+                    el.setAttribute('stroke', 'none')
+                }
+                if (st.fill) {
+                    el.setAttribute('fill', st.fill)
+                    el.setAttribute('fill-opacity', st.opacity)
+                } else {
+                    el.setAttribute('fill', 'none')
                 }
             }
         }

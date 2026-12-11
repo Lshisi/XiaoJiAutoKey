@@ -162,9 +162,25 @@ var rig = {
     },
     pixelArt: true,
     nearestNeighbor: true,
+    normalKit: {
+        id: 'wanhua-hanmo',
+        propPart: 'hanmo',
+        propSize: [27, 49],
+        backMount: [5, 39, -5],
+        accent: '#b48ae6',
+        accentLight: '#f6edff',
+        accentDeep: '#5b3a8c',
+        lines: {
+            pamper: ['叽~ 花簪别弄乱啦！', '墨还没干呢，轻点摸~', '嘻嘻，好舒服叽！'],
+            signature: ['墨韵生花，落笔成春~', '提笔挥毫，花满晴昼！'],
+            dizzy: ['摇得墨水都要洒啦叽…', '头晕晕啦…'],
+            practice: ['挥毫泼墨，雅意满满！']
+        }
+    },
     rects: {
         body: [0, 0, 80, 98],
-        collar: [0, 0, 80, 98]
+        collar: [0, 0, 80, 98],
+        hanmo: [0, 0, 27, 49]
     },
-    sourceSizes: { body: [80, 98], collar: [80, 98] }
+    sourceSizes: { body: [80, 98], collar: [80, 98], hanmo: [27, 49] }
 }

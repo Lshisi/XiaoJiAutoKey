@@ -54,6 +54,20 @@ export function sceneMarkup(Art, Board, Artwork, Rig, Desk, Face, Normal, source
             + `<g data-normal-prop="${idx}"><g transform="translate(${-propW / 2} ${-propH / 2}) scale(${Art.scale})">${inner(sources[propPart])}</g><path data-prop-glint="" d="${Normal.shapes.star}" fill="#eefaff" opacity="0"/></g>`
             + `</g>`).join('')
         : ''
+    const rollerSvg = tag => `<g data-ns-roller-${tag}="">`
+        + `<rect x="0" y="0" width="10" height="90" rx="2" fill="#6b3d4a" stroke="#20071c" stroke-width="2"/>`
+        + `<rect data-ns-cap-t="" x="-1" y="-2" width="12" height="6" rx="1.5" fill="#f0c975" stroke="#20071c" stroke-width="1.5"/>`
+        + `<rect data-ns-cap-b="" x="-1" y="86" width="12" height="6" rx="1.5" fill="#f0c975" stroke="#20071c" stroke-width="1.5"/></g>`
+    const strokePool = Array.from({ length: 14 }, (_, i) =>
+        `<path data-n-stroke="${i}" display="none" fill="none" stroke-linecap="round" stroke-linejoin="round" d=""/>`).join('')
+    const normalCanvas = `<g data-normal-canvas="" display="none">`
+        + `<g data-n-scroll="" display="none">`
+        + `<rect data-ns-paper="" fill="#fdf6e3" stroke="#20071c" stroke-width="2.5" rx="2"/>`
+        + `<rect data-ns-inner="" fill="none" stroke="#e8d8b8" stroke-width="1"/>`
+        + rollerSvg('l') + rollerSvg('r')
+        + `<g data-ns-seal="" display="none"><rect x="-10" y="-10" width="20" height="20" rx="2" fill="#cc3a3a" stroke="#7d1c1c" stroke-width="1.5"/>`
+        + `<text data-ns-seal-text="" y="0.5" text-anchor="middle" dominant-baseline="central" font-family="PingFang SC,Microsoft YaHei,serif" font-size="12" font-weight="700" fill="#fff7ee"></text></g>`
+        + `</g>${strokePool}</g>`
     const particlePool = Array.from({ length: 24 }, () =>
         `<g data-n-particle="" display="none"><rect data-np-mote="" x="-3" y="-3" width="6" height="6"/><path data-np-main="" d=""/><path data-np-accent="" d=""/></g>`).join('')
     const zzz = Array.from({ length: 3 }, (_, i) =>
@@ -62,5 +76,5 @@ export function sceneMarkup(Art, Board, Artwork, Rig, Desk, Face, Normal, source
         + `<g data-normal-bubble="" display="none"><rect data-nb-bg="" x="-60" y="-14" width="120" height="28" rx="14" fill="#f7fcff" stroke="#73b8d1" stroke-width="1.5"/>`
         + `<text data-nb-text="" y="1" text-anchor="middle" dominant-baseline="central" font-family="PingFang SC,Microsoft YaHei,sans-serif" font-size="14" font-weight="500" fill="#244d5e"></text></g></g>`
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="pet-scene" viewBox="0 ${Art.scene.top} ${Art.scene.width} ${Art.scene.height}" aria-hidden="true">${normalBackdrop}${normalProp}${sheath}${pose.sword?.front ? '' : sword}${back}${desk}${front}${pose.sword?.front ? sword : ''}${normalEffects}<g data-badges="">${bubbles}</g></svg>`
+    return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="pet-scene" viewBox="0 ${Art.scene.top} ${Art.scene.width} ${Art.scene.height}" aria-hidden="true">${normalBackdrop}${normalProp}${sheath}${pose.sword?.front ? '' : sword}${back}${desk}${front}${pose.sword?.front ? sword : ''}${normalCanvas}${normalEffects}<g data-badges="">${bubbles}</g></svg>`
 }

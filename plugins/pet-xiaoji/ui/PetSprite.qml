@@ -57,8 +57,8 @@ Item {
         || (root.bladePaint !== null && root.sheathPaint !== null && root.bladePaint.ready && root.sheathPaint.ready))
     signal animationFinished(string action, int interactionId)
     signal activityDetected()
-    implicitWidth: Size.defaultWidth
-    implicitHeight: Size.heightFor(implicitWidth, root.displayMode)
+    implicitWidth: Size.modelWidthFor(Size.defaultWidth, root.displayMode)
+    implicitHeight: Size.heightFor(Size.defaultWidth, root.displayMode)
     Accessible.ignored: true
 
     function consume(animate) {

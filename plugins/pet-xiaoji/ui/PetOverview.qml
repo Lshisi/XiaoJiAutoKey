@@ -12,25 +12,31 @@ RowLayout {
     readonly property bool normalMode: root.displayMode === "normal"
     spacing: Theme.cardGap
     PetSession { id: petSession; pluginApi: root.pluginApi; active: root.visible }
-    PetSprite {
-        id: character
-        theme: root.pluginApi.theme
-        characterId: root.pluginApi.settings.character || "chunyang"
-        displayMode: root.displayMode
+    Item {
         Layout.preferredWidth: root.sceneWidth
-        Layout.preferredHeight: Size.heightFor(root.sceneWidth, root.displayMode)
-        inputActivity: character.active ? root.pluginApi.inputActivity : ({})
-        physicalInput: root.pluginApi.settings.observeTyping !== false
-        outputInput: root.pluginApi.settings.linkRunning !== false
-        action: petSession.action
-        interactionId: petSession.interactionId
-        statusText: petSession.statusText
-        mode: petSession.mode
-        active: petSession.running && root.visible
-            && Window.window !== null && Window.window.visible && Window.window.visibility !== Window.Minimized
-        motionEnabled: Theme.motionEnabled
-        onActivityDetected: petSession.activity()
-        onAnimationFinished: (name, serial) => { if (!petSession.desktopVisible) petSession.finish(name, serial) }
+        Layout.preferredHeight: Math.max(Size.heightFor(root.sceneWidth, "keyboard"), Size.heightFor(root.sceneWidth, "normal"))
+        Accessible.ignored: true
+        PetSprite {
+            id: character
+            anchors.centerIn: parent
+            width: Size.modelWidthFor(root.sceneWidth, root.displayMode)
+            height: Size.heightFor(root.sceneWidth, root.displayMode)
+            theme: root.pluginApi.theme
+            characterId: root.pluginApi.settings.character || "chunyang"
+            displayMode: root.displayMode
+            inputActivity: character.active ? root.pluginApi.inputActivity : ({})
+            physicalInput: root.pluginApi.settings.observeTyping !== false
+            outputInput: root.pluginApi.settings.linkRunning !== false
+            action: petSession.action
+            interactionId: petSession.interactionId
+            statusText: petSession.statusText
+            mode: petSession.mode
+            active: petSession.running && root.visible
+                && Window.window !== null && Window.window.visible && Window.window.visibility !== Window.Minimized
+            motionEnabled: Theme.motionEnabled
+            onActivityDetected: petSession.activity()
+            onAnimationFinished: (name, serial) => { if (!petSession.desktopVisible) petSession.finish(name, serial) }
+        }
     }
     ColumnLayout {
         Layout.fillWidth: true

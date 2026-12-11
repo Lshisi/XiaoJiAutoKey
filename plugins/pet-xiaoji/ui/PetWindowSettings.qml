@@ -45,7 +45,7 @@ ColumnLayout {
             onPressedChanged: if (!pressed) root.saveSize()
         }
         QuietLabel {
-            text: qsTr("%1 × %2").arg(root.previewWidth).arg(Size.heightFor(root.previewWidth, root.displayMode))
+            text: qsTr("%1 × %2").arg(Size.modelWidthFor(root.previewWidth, root.displayMode)).arg(Size.heightFor(root.previewWidth, root.displayMode))
             Accessible.name: qsTr("桌宠窗口尺寸，单位为逻辑像素")
         }
     }

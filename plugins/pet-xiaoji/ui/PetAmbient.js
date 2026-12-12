@@ -3,22 +3,35 @@
 
 var actions = ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving']
 var normalExtra = ['hop']
-var interruptible = actions.concat('dance', 'hop', 'walk-left', 'walk-right')
+var interruptible = actions.concat('dance', 'hop', 'walk-left', 'walk-right', 'signature')
 
-function Sequence(now) {
+// 每只桌宠独立记录随机动作和下一次招牌前剩余的小动作数。
+function Sequence(now, displayMode) {
     this.remaining = []
     this.last = ''
     this.mode = 'keyboard'
-    this.reset(now)
+    this.reset(now, displayMode)
 }
 
-Sequence.prototype.reset = function(now) {
-    this.next = now + 4500 + Math.random() * 2000
+// 正常模式先做两个小动作，键盘模式沿用原来的空闲等待时间。
+Sequence.prototype.reset = function(now, displayMode) {
+    this.beforeSignature = 2
+    this.next = now + (displayMode === 'normal' ? 2000 : 4500) + Math.random() * 2000
 }
 
-Sequence.prototype.take = function(now, character, displayMode) {
+// 招牌和漫步各占一次播放机会，不消耗随机池里的小动作。
+Sequence.prototype.take = function(now, character, displayMode, walkDue) {
     var mode = displayMode === 'normal' ? 'normal' : 'keyboard'
     if (now < this.next) return ''
+    if (mode === 'normal') {
+        this.next = now + 4000 + Math.random() * 3000
+        if (this.beforeSignature === 0) {
+            this.beforeSignature = 3 + Math.floor(Math.random() * 3)
+            return 'signature'
+        }
+        if (walkDue) return 'walk'
+        --this.beforeSignature
+    } else this.next = now + 8500 + Math.random() * 5500
     if (!this.remaining.length || character !== this.character || mode !== this.mode) {
         this.character = character
         this.mode = mode
@@ -33,6 +46,5 @@ Sequence.prototype.take = function(now, character, displayMode) {
     var chosen = choices[Math.floor(Math.random() * choices.length)]
     this.remaining.splice(this.remaining.indexOf(chosen), 1)
     this.last = chosen
-    this.next = now + 8500 + Math.random() * 5500
     return chosen
 }

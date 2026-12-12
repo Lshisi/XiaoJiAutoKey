@@ -202,17 +202,6 @@ Item {
                 Layout.fillWidth: true
                 compact: true
                 visible: root.normalMode
-                leadingIcon: "sparkles"
-                text: Characters.signatureLabel(root.characterId)
-                onClicked: {
-                    root.pluginApi.request("interact", { action: "signature" })
-                    root.closeMenu()
-                }
-            }
-            ActionButton {
-                Layout.fillWidth: true
-                compact: true
-                visible: root.normalMode
                 enabled: root.pluginApi.settings.dockEnabled !== true
                 accented: enabled && root.wanderEnabled
                 leadingIcon: accented ? "check" : ""

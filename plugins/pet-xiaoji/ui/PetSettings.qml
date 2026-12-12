@@ -38,7 +38,7 @@ ColumnLayout {
     QuietLabel {
         Layout.fillWidth: true
         text: root.normalMode
-            ? qsTr("隐藏键鼠，显示完整角色。点脑袋摸头，连续摸三次有彩蛋。双击身体或点击背后道具可触发门派招牌动作。")
+            ? qsTr("桌宠会自己活动，偶尔展示门派招牌动作。连续摸三次脑袋还有彩蛋。")
             : qsTr("桌宠配桌面键盘与鼠标，随真实输入亮灯敲键。")
         color: Theme.muted
         wrapMode: Text.WordWrap

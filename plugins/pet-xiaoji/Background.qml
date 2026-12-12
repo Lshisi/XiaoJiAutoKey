@@ -72,6 +72,7 @@ QtObject {
             else if (id === "settings") root.pluginApi.navigate("plugin:" + root.pluginApi.pluginId + "/settings")
             else if (id === "stop") root.pluginApi.setBackgroundRunning(false)
         }
+        // 只接收窗口交互和状态同步，门派招牌动作由后台自行安排。
         function onCommandReceived(requestId, command, payload) {
             const action = payload.action === undefined ? "pet" : payload.action
             if (command !== "interact") {
@@ -80,7 +81,6 @@ QtObject {
             }
             if (action === "activity") root.controller.activity()
             else if (action === "pet") root.controller.pet()
-            else if (action === "signature") root.controller.signature()
             else if (action === "walk") root.controller.walk(typeof payload.dir === "number" ? payload.dir : 0, payload.auto !== true)
             else if (action === "flipWalk") root.controller.flipWalk()
             else if (action === "drag" && typeof payload.active === "boolean") root.controller.drag(payload.active, payload.dizzy === true)

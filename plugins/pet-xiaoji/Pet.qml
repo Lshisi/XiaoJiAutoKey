@@ -243,31 +243,6 @@ Item {
         workArea: root.workArea
         statusText: petSession.mode !== "idle" ? petSession.statusText : ""
     }
-    Repeater {
-        model: 2
-        delegate: Item {
-            id: propArea
-            required property int index
-            readonly property var list: root.normalMode && petScene.pose.normal && petScene.pose.normal.props
-                ? petScene.pose.normal.props : []
-            readonly property var hit: propArea.index < propArea.list.length && propArea.list[propArea.index]
-                ? propArea.list[propArea.index].hitRect : null
-            visible: !!propArea.hit
-            x: propArea.hit ? petScene.sceneX + propArea.hit.x * petScene.sceneScale : 0
-            y: propArea.hit ? petScene.sceneY + propArea.hit.y * petScene.sceneScale : 0
-            width: propArea.hit ? propArea.hit.w * petScene.sceneScale : 0
-            height: propArea.hit ? propArea.hit.h * petScene.sceneScale : 0
-            Accessible.role: Accessible.Button
-            Accessible.name: qsTr("点击背剑触发招牌动作")
-            TapHandler {
-                acceptedButtons: Qt.LeftButton
-                onTapped: {
-                    if (root.menuVisible) root.pluginApi.hideWindow("menu")
-                    if (petSession.running) root.pluginApi.request("interact", { action: "signature" })
-                }
-            }
-        }
-    }
     Item {
         id: headArea
         readonly property var bounds: petScene.pose.art.headBounds
@@ -288,33 +263,17 @@ Item {
         TapHandler {
             acceptedButtons: Qt.LeftButton
             onTapped: {
-                if (root.menuVisible) root.pluginApi.hideWindow("menu")
+                if (!root.normalMode && root.menuVisible) root.pluginApi.hideWindow("menu")
                 if (petSession.running) root.pluginApi.request("interact")
             }
         }
     }
-    Item {
-        id: bodyArea
-        visible: root.normalMode
-        readonly property var bounds: petScene.pose.art.headBounds
-        readonly property real artScale: petScene.pose.art.scale * petScene.sceneScale
-        readonly property var corner: Rig.scene(petScene.pose, bodyArea.bounds.left, bodyArea.bounds.bottom)
-        x: petScene.sceneX + bodyArea.corner.x * petScene.sceneScale
-        y: petScene.sceneY + bodyArea.corner.y * petScene.sceneScale
-        width: bodyArea.bounds.width * artScale
-        height: Math.max(24, (346 - bodyArea.bounds.bottom) * artScale)
-        Accessible.role: Accessible.Button
-        Accessible.name: qsTr("%1身体，双击触发招牌动作，拖动移动").arg(Characters.byId[petScene.characterId].name)
-        TapHandler {
-            acceptedButtons: Qt.LeftButton
-            onTapped: if (root.menuVisible) root.pluginApi.hideWindow("menu")
-            onDoubleTapped: {
-                if (root.menuVisible) root.pluginApi.hideWindow("menu")
-                if (petSession.running) root.pluginApi.request("interact", { action: "signature" })
-            }
-        }
+    // 宿主已限定命中区域，身体和道具保留拖动与收起菜单的操作。
+    TapHandler {
+        enabled: root.normalMode && root.menuVisible
+        acceptedButtons: Qt.LeftButton
+        onTapped: root.pluginApi.hideWindow("menu")
     }
-    // The host already limits input to the body, props, keyboard and mouse.
     DragHandler {
         id: petMove
         target: null

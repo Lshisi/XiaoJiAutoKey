@@ -11,7 +11,7 @@ QtObject {
     property bool initialized: false
     property bool finishPending: false
     property double idleSince: Date.now()
-    readonly property var ambient: new Ambient.Sequence(Date.now())
+    readonly property var ambient: new Ambient.Sequence(Date.now(), root.displayMode)
     property string lastMode: "idle"
     property bool yawned: false
     property double lastPetAt: 0
@@ -206,9 +206,10 @@ QtObject {
     function snapshot() {
         return { action: root.action, interactionId: root.interactionId, statusText: root.statusText, mode: root.workMode }
     }
-    function resetIdle() {
+    // 正常模式下日常键鼠活动只延后入睡，直接与桌宠互动才重排动作。
+    function resetIdle(inputOnly = false) {
         root.idleSince = Date.now()
-        root.ambient.reset(root.idleSince)
+        if (!inputOnly || !root.normalMode) root.ambient.reset(root.idleSince, root.displayMode)
         root.yawned = false
     }
     function play(name, interaction = true) {
@@ -224,9 +225,12 @@ QtObject {
             root.play("finish")
         } else root.gesture = ""
     }
+    // 隐私遮眼优先于自动动作，只有已开启的输入来源能推迟入睡。
     function noteInput() {
         if (!root.live) return
         const frame = root.pluginApi.inputActivity
+        if (root.normalMode && frame.privacy && Ambient.interruptible.indexOf(root.gesture) >= 0)
+            root.gesture = ""
         const physical = root.pluginApi.settings.observeTyping !== false
         const output = root.linked
         const keys = frame.keys || []
@@ -235,15 +239,14 @@ QtObject {
         if (!busy && !((physical || output) && frame.wheel) && !(physical && frame.physicalActivity) && !(output && frame.outputActivity)) return
         root.activity()
     }
+    // 键盘模式让位给敲键反馈，正常模式仅在打哈欠或睡着时响应唤醒。
     function activity() {
         const wasSleeping = root.sleeping
-        root.resetIdle()
+        root.resetIdle(!wasSleeping && !root.yawned)
         root.sleeping = false
         if (wasSleeping) root.play("wake", false)
-        else if (Ambient.interruptible.indexOf(root.gesture) >= 0 || root.gesture === "yawn") {
-            if (!root.normalMode || (root.gesture !== "walk-left" && root.gesture !== "walk-right"))
-                root.gesture = ""
-        }
+        else if (root.gesture === "yawn" || (!root.normalMode && Ambient.interruptible.indexOf(root.gesture) >= 0))
+            root.gesture = ""
     }
     function pet() {
         if (root.dragging) return
@@ -256,12 +259,6 @@ QtObject {
             root.petCombo = 0
             root.play("pamper")
         } else root.play("pet")
-    }
-    function signature() {
-        if (!root.dragging && root.normalMode) {
-            root.petCombo = 0
-            root.play("signature")
-        }
     }
     function walk(dir, interaction = true) {
         if (root.dragging || !root.normalMode) return
@@ -289,6 +286,7 @@ QtObject {
             root.play(dizzy && root.normalMode ? "dizzy" : "land")
         }
     }
+    // 自动动作不刷新睡眠计时，隐私遮眼时暂停正常模式的表演。
     function idleTick() {
         root.noteInput()
         if (root.gesture.length) return
@@ -299,22 +297,21 @@ QtObject {
             root.yawned = true
             root.play("yawn", false)
         } else if (!root.yawned) {
-            if (root.normalMode && root.wanderEnabled && !root.clickThrough && now >= root.nextWanderAt) {
-                root.walk(0, false)
-                return
-            }
-            const action = root.ambient.take(now, root.characterId, root.displayMode)
-            if (action) root.play(action, false)
+            if (root.normalMode && root.pluginApi.inputActivity.privacy) return
+            const walkDue = root.wanderEnabled && !root.clickThrough && now >= root.nextWanderAt
+            const action = root.ambient.take(now, root.characterId, root.displayMode, walkDue)
+            if (action === "walk") root.walk(0, false)
+            else if (action) root.play(action, false)
         }
     }
     onActionChanged: Qt.callLater(root.changed)
-    onCharacterIdChanged: { root.gesture = ""; root.petCombo = 0; root.ambient.reset(Date.now()) }
+    onCharacterIdChanged: { root.gesture = ""; root.petCombo = 0; root.ambient.reset(Date.now(), root.displayMode) }
     onDisplayModeChanged: {
         if (!root.initialized) return
         root.gesture = ""
         root.petCombo = 0
         root.nextWanderAt = Date.now() + 12000 + Math.random() * 8000
-        root.ambient.reset(Date.now())
+        root.ambient.reset(Date.now(), root.displayMode)
         Qt.callLater(root.changed)
     }
     onWanderEnabledChanged: {
@@ -330,7 +327,8 @@ QtObject {
         root.sleeping = false
         root.resetIdle()
         root.finishPending = false
-        if (root.gesture === "walk-left" || root.gesture === "walk-right") root.gesture = ""
+        // 引擎接管正常模式时立即结束自动动作，保留摸头等直接互动。
+        if (root.normalMode && Ambient.interruptible.indexOf(root.gesture) >= 0) root.gesture = ""
         if (root.engineMode === "idle") {
             if (root.windowVisible && !root.dragging) {
                 if (!root.gesture.length) root.play("finish")

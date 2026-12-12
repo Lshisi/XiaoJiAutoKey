@@ -6,6 +6,7 @@
   "apiVersion": 1,
   "minHostVersion": "1.1.8",
   "author": "小叽官方",
+  "icon": "icons/driver.svg",
   "description": "通过 DD 运行库提供键盘、鼠标移动与滚轮输出。",
   "platforms": ["windows-x64"],
   "native": "xiaoji-plugin-dd.dll",

@@ -173,7 +173,7 @@ foreach(usage_file IN LISTS USAGE_PLUGIN_FILES)
 endforeach()
 qt_add_resources(XiaoJiPreview preview_usage PREFIX /plugin-examples FILES ${USAGE_PREVIEW_RESOURCES})
 set(OVERLAY_PLUGIN_FILES plugin.json Background.qml Panel.qml Window.qml Lock.qml Settings.qml
-    ui/OverlayDefaults.js ui/OverlayModel.qml ui/OverlayOptions.qml ui/OverlayStatusBlock.qml ui/OverlayLockButton.qml)
+    icons/overlay.svg ui/OverlayDefaults.js ui/OverlayModel.qml ui/OverlayOptions.qml ui/OverlayStatusBlock.qml ui/OverlayLockButton.qml)
 set(OVERLAY_PREVIEW_RESOURCES)
 foreach(overlay_file IN LISTS OVERLAY_PLUGIN_FILES)
     set(overlay_path "${PROJECT_ROOT}/plugins/page-overlay/${overlay_file}")
@@ -181,6 +181,14 @@ foreach(overlay_file IN LISTS OVERLAY_PLUGIN_FILES)
     list(APPEND OVERLAY_PREVIEW_RESOURCES "${overlay_path}")
 endforeach()
 qt_add_resources(XiaoJiPreview preview_overlay PREFIX /plugin-examples FILES ${OVERLAY_PREVIEW_RESOURCES})
+set_source_files_properties("${PROJECT_ROOT}/plugins/driver-xiaoji/icons/driver.svg" PROPERTIES QT_RESOURCE_ALIAS "driver-xiaoji/icons/driver.svg")
+set_source_files_properties("${PROJECT_ROOT}/plugins/driver-dd/icons/driver.svg" PROPERTIES QT_RESOURCE_ALIAS "driver-dd/icons/driver.svg")
+set_source_files_properties("${PROJECT_ROOT}/plugins/driver-usb/icons/usb.svg" PROPERTIES QT_RESOURCE_ALIAS "driver-usb/icons/usb.svg")
+qt_add_resources(XiaoJiPreview preview_driver_icons PREFIX /plugin-examples
+    FILES "${PROJECT_ROOT}/plugins/driver-xiaoji/icons/driver.svg"
+          "${PROJECT_ROOT}/plugins/driver-dd/icons/driver.svg"
+          "${PROJECT_ROOT}/plugins/driver-usb/icons/usb.svg"
+)
 qt_add_shaders(XiaoJiPreview preview_shaders
     PREFIX /shaders BASE "${PROJECT_ROOT}/src/qml/shaders"
     FILES "${PROJECT_ROOT}/src/qml/shaders/glass-refract.frag"

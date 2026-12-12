@@ -6,6 +6,7 @@
   "apiVersion": 1,
   "minHostVersion": "1.1.8",
   "author": "小叽官方",
+  "icon": "icons/usb.svg",
   "description": "通过 CH552 USB 设备提供键盘与鼠标按键输出。",
   "platforms": ["windows-x64"],
   "native": "xiaoji-plugin-usb.dll",

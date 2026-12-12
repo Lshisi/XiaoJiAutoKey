@@ -304,7 +304,7 @@ Item {
 
 `PuppetLayer` 的 `sourceRect` 为源图原画坐标 `[x,y,width,height]`，`profile` 为 `[中心x,身体顶y,脚底y,面部中心y]`。`bindingMode` 分别为随脊线 `0`、肢体 `1`、刚性饰件 `2`、布料 `3`；`restAxis` 记录原画根部与末端，`liveTip` 使用变形后的同一原画坐标。素材仍放在插件资源目录，动画时钟随可见性与后台停止，不用整图反复裁切或生成 SVG 字符串。组件负责绘制，角色自己的完整图层、遮挡底图与绑定参数仍须由插件提供。
 
-宿主内置图标名：`add`、`bar-chart`、`check`、`chevron-down`、`close`、`copy`、`delete`、`drag-handle`、`drumstick`、`edit`、`export`、`import`、`info`、`keyboard`、`lock`、`minimize`、`monitor`、`more`、`music`、`play`、`puzzle`、`refresh`、`rename`、`repeat`、`resize`、`settings`、`sparkles`、`stop`、`unlock`。
+宿主内置图标名：`add`、`bar-chart`、`check`、`chevron-down`、`close`、`copy`、`cpu`、`delete`、`drag-handle`、`drumstick`、`edit`、`export`、`import`、`info`、`keyboard`、`lock`、`minimize`、`monitor`、`more`、`music`、`play`、`puzzle`、`refresh`、`rename`、`repeat`、`resize`、`settings`、`sparkles`、`stop`、`unlock`。
 
 写法约定：Qt 6 的 import 不带版本号；用户可见文字用 `qsTr()`；纯图标控件给 `Accessible.name`；布局里的子项用 `Layout.fillWidth`、`Layout.preferredWidth` 等属性定尺寸，不要同时写 `anchors`；`Loader.item` 只在 `status === Loader.Ready` 后访问；不要改写内置控件的 `background`、`contentItem`，需要不同外观就自己组合。
 

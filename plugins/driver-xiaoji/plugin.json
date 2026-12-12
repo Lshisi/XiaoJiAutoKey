@@ -6,6 +6,7 @@
   "apiVersion": 1,
   "minHostVersion": "1.1.8",
   "author": "小叽官方",
+  "icon": "icons/driver.svg",
   "description": "默认输入驱动，支持多键保持、扩展键、鼠标移动与滚轮。",
   "platforms": ["windows-x64"],
   "native": "xiaoji-plugin-xiaoji.dll",

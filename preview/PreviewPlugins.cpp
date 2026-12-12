@@ -27,6 +27,14 @@ bool hasPreviewBuiltin(const QVariantList& plugins, const QString& excluded) {
 
 QString previewPluginIcon(const QString& pluginId, bool hasDriver, bool invalid) {
     if (invalid) return hasDriver ? QStringLiteral("keyboard") : QStringLiteral("puzzle");
+    if (pluginId == QStringLiteral("xiaoji.driver.xiaoji"))
+        return QmlIconProvider::pageIconName(QStringLiteral(":/plugin-examples/driver-xiaoji/icons/driver.svg"));
+    if (pluginId == QStringLiteral("xiaoji.driver.dd"))
+        return QmlIconProvider::pageIconName(QStringLiteral(":/plugin-examples/driver-dd/icons/driver.svg"));
+    if (pluginId == QStringLiteral("xiaoji.driver.usb"))
+        return QmlIconProvider::pageIconName(QStringLiteral(":/plugin-examples/driver-usb/icons/usb.svg"));
+    if (pluginId == QStringLiteral("xiaoji.page.overlay"))
+        return QmlIconProvider::pageIconName(QStringLiteral(":/plugin-examples/overlay/icons/overlay.svg"));
     if (pluginId == QStringLiteral("xiaoji.page.usage")) return QStringLiteral("bar-chart");
     if (pluginId == QStringLiteral("xiaoji.page.baixiaosheng"))
         return QmlIconProvider::pageIconName(QStringLiteral(":/plugin-examples/baixiaosheng/icons/baixiaosheng.svg"));

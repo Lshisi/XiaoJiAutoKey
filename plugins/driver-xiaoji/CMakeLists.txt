@@ -17,7 +17,8 @@ endif()
 xiaoji_add_plugin(XiaoJiPluginXiaoji MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json"
     OUTPUT_NAME xiaoji-plugin-xiaoji
     SOURCES src/Plugin.cpp src/XiaojiDriver.cpp src/XiaojiKeyMap.cpp
-    LIBRARIES XiaoJiPluginNative user32)
+    LIBRARIES XiaoJiPluginNative user32
+    RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/icons")
 target_include_directories(XiaoJiPluginXiaoji PRIVATE src)
 
 add_executable(XiaoJiPluginManager third_party/xiaoji/management_cli.cpp)

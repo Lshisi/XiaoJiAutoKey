@@ -13,7 +13,7 @@ QuietIcon {
         switch (iconId) {
         case "keys": return "keyboard"
         case "macro": return "repeat"
-        case "driver": return "monitor"
+        case "driver": return "cpu"
         case "settings": return "settings"
         case "about": return "info"
         }

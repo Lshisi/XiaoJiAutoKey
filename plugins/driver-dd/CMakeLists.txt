@@ -8,5 +8,5 @@ xiaoji_add_plugin(XiaoJiPluginDD MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/plugin.js
     OUTPUT_NAME xiaoji-plugin-dd
     SOURCES src/Plugin.cpp src/DdDriver.cpp
     LIBRARIES user32 advapi32
-    RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/driver")
+    RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/driver" "${CMAKE_CURRENT_SOURCE_DIR}/icons")
 target_include_directories(XiaoJiPluginDD PRIVATE src)

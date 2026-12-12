@@ -22,6 +22,7 @@ function(xiaoji_deploy_builtin_plugins target)
             VERBATIM)
         add_custom_command(TARGET ${target}BuiltinPlugins POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_FILE_DIR:${plugin_target}>/driver" "${destination}/driver"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory "$<TARGET_FILE_DIR:${plugin_target}>/icons" "${destination}/icons"
             VERBATIM)
     endforeach()
     set(overlay_source "${CMAKE_SOURCE_DIR}/plugins/page-overlay")
@@ -33,6 +34,7 @@ function(xiaoji_deploy_builtin_plugins target)
     add_custom_command(TARGET ${target}BuiltinPlugins POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E make_directory "${overlay_destination}"
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${overlay_source}/ui" "${overlay_destination}/ui"
+        COMMAND ${CMAKE_COMMAND} -E copy_directory "${overlay_source}/icons" "${overlay_destination}/icons"
         VERBATIM)
     foreach(overlay_file plugin.json Background.qml Panel.qml Window.qml Lock.qml Settings.qml LICENSE)
         add_custom_command(TARGET ${target}BuiltinPlugins POST_BUILD

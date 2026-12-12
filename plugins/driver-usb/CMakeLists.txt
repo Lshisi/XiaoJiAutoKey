@@ -7,5 +7,6 @@ endif()
 xiaoji_add_plugin(XiaoJiPluginUSB MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json"
     OUTPUT_NAME xiaoji-plugin-usb
     SOURCES src/Plugin.cpp src/Ch552UsbDriver.cpp
-    LIBRARIES setupapi user32)
+    LIBRARIES setupapi user32
+    RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/icons")
 target_include_directories(XiaoJiPluginUSB PRIVATE src)

@@ -63,13 +63,19 @@ public:
     Q_INVOKABLE QString request(const QString& command, const QVariantMap& payload = {});
     Q_INVOKABLE void reply(const QString& requestId, bool ok, const QVariantMap& result = {}, const QString& error = {});
     Q_INVOKABLE void publish(const QString& topic, const QVariantMap& payload = {});
+    Q_INVOKABLE bool setTrayMenu(const QVariantList& entries);
+    QVariantList trayMenu() const { return trayMenu_; }
+    quint64 trayRevision() const { return trayRevision_; }
+    void triggerTrayAction(const QString& id, quint64 revision);
     Q_INVOKABLE bool setBackgroundRunning(bool running);
+    Q_INVOKABLE bool showContextMenu(const QString& menuId, const QString& ownerId);
     Q_INVOKABLE bool showWindow(const QString& windowId);
     Q_INVOKABLE bool hideWindow(const QString& windowId);
     Q_INVOKABLE bool closeWindow(const QString& windowId);
     Q_INVOKABLE bool configureWindow(const QString& windowId, const QVariantMap& options);
     Q_INVOKABLE bool startWindowMove(const QString& windowId);
 signals:
+    void trayActionTriggered(const QString& id);
     void activeChanged();
     void themeChanged();
     void stateChanged();
@@ -109,6 +115,8 @@ private:
     bool observeOutput_ = false;
     QVariantMap settings_;
     QVariantMap runtime_;
+    QVariantList trayMenu_;
+    quint64 trayRevision_ = 0;
     bool active_ = true;
     bool stoppingData_ = false;
     bool systemSuspended_ = false;

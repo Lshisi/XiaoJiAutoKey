@@ -83,13 +83,6 @@ Popup {
                 ActionButton { visible: !!popup.record.repository; text: qsTr("查看发布仓库"); hint: popup.record.repository || ""; onClicked: popup.perform("repository") }
                 ActionButton { visible: popup.record.pending === true || (popup.record.integrityError === true && popup.record.repairRequiresRestart === true); text: qsTr("重启应用"); enabled: !popup.page.state.busy; onClicked: popup.perform("restart") }
                 ActionButton { visible: popup.record.integrityError === true && popup.record.canRepair === true; text: qsTr("重新安装此版本"); enabled: !popup.page.state.busy && !popup.record.repairRequiresRestart; hint: popup.record.repairRequiresRestart ? qsTr("此版本的原生模块仍在使用，请先重启应用。") : qsTr("重新下载原版插件并保留现有设置。"); onClicked: popup.perform("repair-plugin") }
-                ActionButton { visible: popup.record.hasPage === true && popup.record.enabled === true; text: qsTr("打开页面"); onClicked: popup.perform("open") }
-                ActionButton {
-                    visible: popup.record.hasBackground === true && popup.record.backgroundMode !== "enabled" && popup.record.enabled === true && popup.record.runtimeStatus !== undefined && !popup.record.blocked
-                    text: popup.record.backgroundRunning ? qsTr("停止后台") : qsTr("启动后台")
-                    enabled: !popup.page.state.busy && popup.record.runtimeStatus !== "starting" && popup.record.runtimeStatus !== "stopping"
-                    onClicked: popup.perform("background", !popup.record.backgroundRunning)
-                }
                 ActionButton { visible: popup.record.updateAvailable === true; text: qsTr("下载更新"); enabled: !popup.page.state.busy; onClicked: popup.perform("update") }
                 ActionButton { visible: popup.record.hasManagement === true && popup.record.enabled === true; text: qsTr("安装 / 修复系统驱动"); enabled: !popup.page.state.busy; onClicked: popup.perform("manage") }
                 ActionButton { visible: popup.record.hasSystemDriverUninstall === true && popup.record.enabled === true; text: qsTr("卸载系统驱动"); enabled: !popup.page.state.busy; onClicked: popup.perform("uninstall-system") }

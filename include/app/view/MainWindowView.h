@@ -84,7 +84,8 @@ private:
     PluginCenterModel* pluginCenter_ = nullptr;
     SidebarModel* sidebar_ = nullptr;
     QSystemTrayIcon* trayIcon_ = nullptr;
-    QMenu* trayMenu_ = nullptr;
+    void showTrayMenu(QMainWindow* window);
+    QPointer<QMenu> trayMenu_;
     QIcon idleIcon_;
     QIcon activeIcon_;
     bool activityIconActive_ = false;

@@ -15,7 +15,7 @@
 | `plugins/builtin/xiaoji.driver.dd/<插件版本>/` | DD 驱动插件的清单、DLL、DD 运行库、INF 和许可证，版本取自其 `plugin.json` |
 | `plugins/builtin/xiaoji.page.overlay/<插件版本>/` | 状态悬浮窗的清单、后台、窗口、设置与 QML 组件、许可证，版本取自其 `plugin.json` |
 
-小叽驱动、DD 驱动和状态悬浮窗默认随程序提供；须保留至少一种可用内置驱动，悬浮窗不计入该数量限制。全部插件都可从发现安装、独立发版和更新，不提供随包恢复或专用内置安装操作。USB、百晓生、使用统计、江湖桌宠按需安装，不进入完整应用包。DD 运行库 `DD32.dll` / `DD64.dll` 和 INF 位于 DD 插件的 `driver/`，不放在 exe 根目录。小叽驱动管理工具、本机签名组件及许可证在小叽插件的 `driver/xiaoji/`，包括 `xiaoji.exe`、`xiaoji-setup.exe`；可选已签名包在该目录的 `package/`。旧 HID 输入文件不再发布，仅保留必要的历史安装清理能力。
+小叽驱动、DD 驱动和状态悬浮窗默认随程序提供；须保留至少一种可用内置驱动，悬浮窗不计入该数量限制。全部插件都可从发现安装、独立发版和更新，不提供随包恢复或专用内置安装操作。USB、百晓生、使用统计、江湖啾伴按需安装，不进入完整应用包。DD 运行库 `DD32.dll` / `DD64.dll` 和 INF 位于 DD 插件的 `driver/`，不放在 exe 根目录。小叽驱动管理工具、本机签名组件及许可证在小叽插件的 `driver/xiaoji/`，包括 `xiaoji.exe`、`xiaoji-setup.exe`；可选已签名包在该目录的 `package/`。旧 HID 输入文件不再发布，仅保留必要的历史安装清理能力。
 
 发布包必须排除：
 

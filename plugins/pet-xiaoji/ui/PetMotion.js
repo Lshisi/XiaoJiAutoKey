@@ -33,8 +33,10 @@ var durations = { finish: 0.9, pet: 1.3, land: 0.8, wake: 1.2,
 var blinkDuration = .36
 function nextBlinkDelay() { return 2.0 + Math.random() * 1.8 }
 var releasedKey = Board.releasedKey
+// 每个桌宠独立持有动作状态，眼神速度取当前门派素材里的配置。
 function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
     this.art = art || Characters.byId.chunyang.art
+    this.eyeStyle = this.art.pixelEyes?.style ?? {}
     this.displayMode = displayMode === 'normal' ? 'normal' : 'keyboard'
     this.board = Board.resolve(keyboardLayout, keyboardFacing)
     this.normal = new Normal.State(this.art)
@@ -47,6 +49,7 @@ function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
     this.lastMouse = -10
     this.lastCursor = null
     this.cursorVelocity = 0
+    this.lastDragX = NaN
     this.privacy = false
     this.privacyBlend = 0
     this.energy = 0
@@ -88,6 +91,7 @@ function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
     this.wheel = 0
     this.downKeys = []
     this.pressOrder = 0
+    this.showKeyBubbles = true
     this.bubbles = new Feedback.Bubbles(this.board)
     this.lastBias = 0
     this.keys = this.board.keys.map(function() { return { down: false, depth: 0, side: '', order: 0 } })
@@ -100,8 +104,9 @@ function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
     this.spine = new Spring(0, 1.9, 0.72)
     this.hunch = new Spring(0, 2, 0.68)
     this.squash = new Spring(0, 2.6, 0.54)
-    this.gaze = new Spring(0, 9.5, 0.96)
-    this.gazeY = new Spring(0, 9.5, 0.96)
+    var gazeHz = this.eyeStyle.gazeHz ?? 9.5
+    this.gaze = new Spring(0, gazeHz, 0.96)
+    this.gazeY = new Spring(0, gazeHz, 0.96)
     this.scruff = new Spring(0, 5, 0.72)
     this.swing = new Spring(0, 2.9, 0.24)
     this.hop = new Spring(0, 5, 0.72)
@@ -127,6 +132,7 @@ Simulation.prototype.setKeyboardConfig = function(keyboardLayout, keyboardFacing
 
 Simulation.prototype.select = function(action, serial) {
     if (action === this.action && serial === this.serial) return
+    if (action !== 'drag') this.lastDragX = NaN
     this.action = action
     this.serial = serial
     this.actionTime = 0
@@ -149,35 +155,6 @@ Simulation.prototype.releaseMouseForKeycap = function() {
 
 Simulation.prototype.usingMouse = function() {
     return this.mouseLeft || this.mouseRight || this.mouseMiddle || this.time - this.lastMouse < Desk.mouseWindow
-}
-
-Simulation.prototype.frameInterval = function() {
-    if (this.displayMode === 'normal') {
-        if (this.action === 'signature' || this.action === 'pamper' || this.action === 'dizzy'
-            || this.action === 'walk-left' || this.action === 'walk-right' || this.action === 'hop'
-            || this.action === 'practice') return 22
-        if (this.sleep < .5 && (this.action === 'blink' || this.nextBlink - this.time <= .16
-            || this.time - this.blinkAt < blinkDuration * 1.35)) return 22
-        if (this.art.pixelEyes && (Math.abs(this.gaze.v) > .05 || Math.abs(this.gazeY.v) > .05 || this.glancePop > .02)) return 22
-        if (this.action === 'drag' || (durations[this.action] && !this.finished)
-            || this.normal.particles.length > 0 || this.time - this.normal.bubbleAt < this.normal.bubbleDuration) return 33
-        if (this.action === 'sleep' && this.sleep > .95) return 100
-        if (this.art.normalKit || this.action === 'sleep') return 44
-        return 66
-    }
-    if (this.sleep < .5 && (this.action === 'blink' || this.nextBlink - this.time <= .16
-        || this.time - this.blinkAt < blinkDuration * 1.35)) return 22
-    if (this.art.pixelEyes && (Math.abs(this.gaze.v) > .05 || Math.abs(this.gazeY.v) > .05 || this.glancePop > .02)) return 22
-    if (this.art.chubbyArm && (this.time - this.lastInput < Desk.tapWindow
-        || this.time - this.lastMouseClick < Desk.tapWindow || this.usingMouse())) return 22
-    if (this.action === 'drag' || (durations[this.action] && !this.finished)
-        || this.downKeys.length
-        || this.bubbles.items.length || this.bubbles.buttons.length
-        || this.time - this.lastInput < Desk.tapWindow || this.time - this.lastMouseClick < Desk.tapWindow
-        || this.mouseLeft || this.mouseRight || this.mouseMiddle) return 33
-    if (this.action === 'sleep' && this.sleep > .95) return 100
-    if (this.time - this.lastMouse < Desk.mouseWindow + .35 || this.action === 'sleep') return 44
-    return 66
 }
 
 Simulation.prototype.owner = function(spec) {
@@ -205,7 +182,7 @@ Simulation.prototype.hit = function(spec, count, owner, automatic) {
     hand.strokeAt = this.time
     hand.automatic = !!automatic
     hand.squash = automatic ? .72 : 1
-    this.bubbles.press(spec, point.x, this.time, automatic)
+    if (this.showKeyBubbles) this.bubbles.press(spec, point.x, this.time, automatic)
     this.lastKeyPoint = point
     this.lastOwner = side
     this.lastBias = Desk.bias(point, this.board)
@@ -260,6 +237,7 @@ Simulation.prototype.clearInput = function() {
     }
 }
 
+// 按输入来源处理当前帧，鼠标反馈跟随当前配列的鼠标，隐私模式下不展示输入。
 Simulation.prototype.consume = function(frame, physical, output, animate, pointerWidth, pointerHeight) {
     var wasPrivate = this.privacy
     this.privacy = frame.privacy === true
@@ -347,7 +325,12 @@ Simulation.prototype.consume = function(frame, physical, output, animate, pointe
                     this.lastMouseClick = this.time
                     this.mouseStrokeAt = this.time
                     this.left.squash = automatic ? .72 : 1
-                    this.bubbles.mouse(record.code, Board.mouse.centerX + this.mouseOffsetX, Board.mouse.centerY + this.mouseOffsetY, this.time)
+                    if (this.showKeyBubbles) {
+                        // 提示默认向左偏移，锚点取鼠标右下侧，避免窄窗口裁掉文字。
+                        var anchorX = this.board.mouse.centerX + this.mouseOffsetX + this.board.mouse.width / 2
+                        var anchorY = this.board.mouse.centerY + this.mouseOffsetY + this.board.mouse.height / 4
+                        this.bubbles.mouse(record.code, anchorX, anchorY, this.time)
+                    }
                 }
             }
             continue
@@ -407,8 +390,8 @@ Simulation.prototype.updateKeyPoses = function(dt, motion) {
     for (var index of this.movingKeys) this.pressedKeys.push(poses[index])
 }
 
-Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
-    // Deep sleep frames are 100 ms apart. Keep their real duration while bounding a stall.
+// 按实际秒数推进身体和双手，先算身体位置再决定伸手幅度，卡顿时限制单步时长。
+Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     dt = clamp(dt, 0, .125)
     this.time += dt
     this.actionTime += dt
@@ -422,10 +405,21 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var holding = !normalMode && this.downKeys.length > 0
     var typing = !normalMode && !this.privacy && (holding || (motion && this.time - this.lastInput < .55))
     var drag = this.action === 'drag'
+    var bracing = drag && !normalMode && !this.privacy
+    // Measure the moving window even when physical input observation is disabled.
+    var dragSpeed = this.cursorVelocity
+    if (bracing && motion && dt > 0 && Number.isFinite(dragWindowX)) {
+        dragSpeed = Number.isFinite(this.lastDragX)
+            ? clamp((dragWindowX - this.lastDragX) / (dt * 900), -1, 1) : 0
+        this.lastDragX = dragWindowX
+    }
+    var swing = this.swing.step(drag ? dragSpeed : 0, dt)
+    var sway = bracing && motion ? clamp(swing, -1, 1) : 0
+    this.cursorVelocity *= Math.exp(-5 * dt)
     var petting = (this.action === 'pet' || this.action === 'pamper') && this.lastInput <= this.time - this.actionTime
     var dizzy = this.action === 'dizzy'
     var atDesk = !normalMode && !this.privacy && !drag && this.action !== 'sleep' && !petting && !dizzy
-    var canGaze = !this.privacy && !drag && this.action !== 'sleep' && !petting && !dizzy
+    var canGaze = !this.privacy && (!drag || bracing) && this.action !== 'sleep' && !petting && !dizzy
     var mousing = atDesk && (motion ? this.usingMouse() : this.mouseLeft || this.mouseRight || this.mouseMiddle)
     var hands = [this.left, this.right]
     var keyPoints = normalMode ? [null, null] : [this.left.keyPoint(this.time, motion), this.right.keyPoint(this.time, motion)]
@@ -450,8 +444,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     var mouseFollow = approach(14, dt)
     this.mouseOffsetX += (this.mouseAimX - this.mouseOffsetX) * mouseFollow
     this.mouseOffsetY += (this.mouseAimY - this.mouseOffsetY) * mouseFollow
-    var mx = Board.mouse.centerX + (motion ? this.mouseOffsetX : 0)
-    var my = Board.mouse.centerY + (motion ? this.mouseOffsetY : 0)
+    var mx = this.board.mouse.centerX + (motion ? this.mouseOffsetX : 0)
+    var my = this.board.mouse.centerY + (motion ? this.mouseOffsetY : 0)
     var button = Board.mouseButton(mx, my, this.mouseLeft, this.mouseRight)
     if (!holding && this.time - this.lastInput >= .95) this.lastKeyPoint = null
     var mouseClickedRecently = this.mouseLeft || this.mouseRight || this.mouseMiddle || this.time - this.lastMouseClick < .65
@@ -467,14 +461,18 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         this.idleGlanceX = r < .24 ? 0 : (r < .62 ? -1 : 1) * (.62 + Math.random() * .35)
         this.idleGlanceY = this.idleGlanceX === 0 ? 0 : (Math.random() - .55) * .65
         if (Math.abs(this.idleGlanceX - prevX) > .25) this.glancePop = 1
-        this.nextGlance = this.time + (this.idleGlanceX === 0 ? 1.1 + Math.random() * 1.1 : .9 + Math.random() * 1.1)
+        var glanceDuration = (this.idleGlanceX === 0 ? 1.1 : .9) + Math.random() * 1.1
+        this.nextGlance = this.time + glanceDuration * (this.eyeStyle.glanceHold ?? 1)
     }
     this.glancePop *= Math.exp(-8.5 * dt)
     this.keyPulse *= Math.exp(-14 * dt)
     var gx = gazeX + this.idleGlanceX, gy = gazeY + this.idleGlanceY
     var wanhuaGaze = normalMode && !this.privacy && art.normalKit && art.normalKit.id === 'wanhua-hanmo'
         && this.action === 'practice' && this.normal.wanhuaWrite && this.normal.wanhuaWrite.active && !this.normal.wanhuaWrite.admiring
-    if (normalMode && kin.walkDir !== 0) {
+    if (bracing) {
+        gx = sway * .85
+        gy = .45 - Math.abs(sway) * .35
+    } else if (normalMode && kin.walkDir !== 0) {
         gx = kin.walkDir * .88
         gy = .10
     } else if (wanhuaGaze) {
@@ -495,6 +493,10 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     if (normalMode) {
         deskX = kin.shiftX
         deskTilt = kin.tilt
+    } else if (bracing) {
+        // The keyboard leads, the body trails, and the eyes look into the turn.
+        deskX = -sway * 18
+        deskTilt = -.065 * (1 - Math.abs(sway)) - sway * .17
     } else if (mousing) {
         var leftAxis = art.axes.leftHand
         var shoulderX = art.origin[0] + leftAxis[0] * art.scale
@@ -507,16 +509,16 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     }
     var bodyShift = motion ? (normalMode && (this.action === 'signature' || kin.walkDir !== 0) ? deskX : this.travel.step(deskX + dance * 16, dt)) : deskX
     var bodyTilt = motion ? (normalMode && (this.action === 'signature' || this.action === 'dizzy' || kin.walkDir !== 0) ? deskTilt : this.roll.step(deskTilt + dance * .11, dt)) : deskTilt
-    var deskDrop = atDesk && (typing || mousing) ? 13 : 0
+    // 鼠标移到键盘中线后让身体多前倾，手掌仍能落到按键上，拖动与打字保持原姿势。
+    var deskDrop = bracing ? 10 : mousing ? 24 : atDesk && typing ? 13 : 0
     var deskLean = normalMode ? 0 : (motion ? this.deskLean.step(deskDrop, dt) : deskDrop)
     this.groovePhase += dt * (4.8 + this.energy * 5.2)
     var groove = Math.sin(this.groovePhase) * this.energy
     var tilt = this.head.step(gaze * .045 + look * .095 + listen + ruffle * .045 + groove * .032 + pet * .08
         + (waiting ? Math.sin(this.time * 1.1) * 0.05 : 0), dt)
-    var squash = this.squash.step(this.sleep * 0.12 + pet * 0.035 - stretch * 0.1 + hunch * 0.015 + (normalMode ? kin.squash : 0), dt)
-    var lift = this.scruff.step(drag ? 1 : 0, dt)
-    var swing = this.swing.step(drag ? this.cursorVelocity : 0, dt)
-    this.cursorVelocity *= Math.exp(-5 * dt)
+    var squash = this.squash.step(this.sleep * 0.12 + pet * 0.035 - stretch * 0.1 + hunch * 0.015
+        + (normalMode ? kin.squash : bracing ? .105 + Math.abs(sway) * .015 : 0), dt)
+    var lift = this.scruff.step(normalMode && drag ? 1 : 0, dt)
     var hopTarget = this.action === "hop" ? Math.max(0, Math.sin(Math.PI * clamp(this.actionTime / 0.65, 0, 1))) * 42 : 0
     var hop = Math.max(0, this.hop.step(hopTarget + Math.abs(dance)*11, dt))
     this.breathPhase += dt * (2.7 - this.sleep * 0.5 - (resting ? 0.5 : 0))
@@ -528,7 +530,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         this.secondBlink = !this.secondBlink && Math.random() < .28
         this.nextBlink = this.time + (this.secondBlink ? .48 : nextBlinkDelay())
     }
-    var blinkTime = (this.time - this.blinkAt) / blinkDuration
+    // 门派节奏只调整自然眨眼，主动眨眼仍按动作时长播放。
+    var blinkTime = (this.time - this.blinkAt) / (this.eyeStyle.blinkDuration ?? blinkDuration)
     var blink = Rig.smooth(0, .42, blinkTime) * (1 - Rig.smooth(.52, 1, blinkTime))
     var blinkRebound = motion && blinkTime > .82 && blinkTime < 1.32
         ? Math.sin(Math.PI * (blinkTime - .82) / .50) * .08 : 0
@@ -582,7 +585,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
         hands: {}, yawn: motion ? yawn : 0, eyeOpen: eyeOpen,
         pixelEyes: art.pixelEyes ? Face.pixelEyePose(art, eyeOpen, blink, Math.max(pet, qixiuDancing ? .72 : 0), this.sleep,
             resting || waiting || dizzy, yawn, gaze, gazeVertical, motion, this.privacy,
-            { pop: blinkRebound + this.glancePop * .07 - this.keyPulse * .04 + sigPop }) : null,
+            { pop: blinkRebound + this.glancePop * .07 - this.keyPulse * .04 + sigPop + Math.abs(sway) * .10 }) : null,
         privacy: this.privacy,
         flipX: normalMode && motion && kin.flipX !== undefined ? kin.flipX : 1,
         sleepTime: this.action === 'sleep' ? this.actionTime : 0,
@@ -626,6 +629,12 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             target = Rig.scene(pose, eyeCenter[0], eyeCenter[1])
             if (motion) target.y += sign * Math.sin(this.time * 8) * 2
             maxReach = Math.max(maxReach || 0, 46 * art.unit)
+        } else if (bracing) {
+            // Plant both palms on the sloped rear rim, independent of key layout and facing.
+            var deck = this.board.deck
+            target.x = deck.centerX + sign * deck.topHalf * .56
+            target.y = Board.rearY(target.x, this.keyboardBounce * 1.1, this.board) + 6
+            pressure = .55 + Math.max(0, -sign * sway) * .35
         } else if (motion && normalMode && this.action === 'pamper') {
             var pam = this.gestures.pamper
             target.x += (shoulder.x + sign * 60 - target.x) * pam
@@ -1282,15 +1291,20 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             target.x += (shoulder.x + sign * 56 - target.x) * pet
             target.y += (shoulder.y + 4 + sign * Math.sin(this.time * 16) * 8 - target.y) * pet
         } else if (left && mousing) {
+            // 身体先靠近，最后一段才从肩旁抬手落下。到位后留出小幅跟随鼠标的余量，避免反复收手。
+            var remaining = Math.hypot(deskX - bodyShift, deskDrop - deskLean)
+            var reachWeight = motion ? 1 - Rig.smooth(10, 34, remaining) : 1
             var mouseHeld = this.mouseLeft || this.mouseRight || this.mouseMiddle
             var pressOff = mouseHeld ? 2.5 : 0
-            target.x += button.x - rest.x
-            target.y += button.y + pressOff - rest.y
+            target.x += (button.x - rest.x) * reachWeight
+            target.y += (button.y + pressOff - rest.y) * reachWeight
             var clickAge = this.time - this.mouseStrokeAt
             var click = Desk.stroke(clickAge, mouseHeld, motion, this.automaticClick)
-            liftHand = mouseHeld || clickAge < .15 ? click.lift * .58 : 4
-            pressure = click.pressure
-            if (art.mouseReach) maxReach = art.mouseReach
+            var clickLift = mouseHeld || clickAge < .15 ? click.lift * .58 : 4
+            liftHand = clickLift * reachWeight + 10 * Math.sin(Math.PI * reachWeight)
+            pressure = click.pressure * reachWeight
+            // 只在落手过程中逐渐放宽臂长，连续移动和点击沿用已到位的姿势。
+            if (art.mouseReach) maxReach += (art.mouseReach * 1.2 - maxReach) * reachWeight
         } else if (atDesk && keyPoint) {
             var contact = Desk.chubbyTypingPoint(keyPoint, shoulder, sign, this.keyboardBounce * 1.1, this.board)
             var tap = Desk.stroke(age, !!hand.held, motion, hand.automatic)
@@ -1314,8 +1328,6 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
             var calmSway = Math.sin(this.time * 2.3 + sign * 0.5)
             target.x += sign * 2.2 * calmSway
             target.y -= 2.4 * calmSway
-        } else if (motion && drag) {
-            target.x += swing * 24; target.y += 18
         }
         var handFront = this.privacyBlend > .25
         hand.solve(pose, shoulder, target, liftHand, pressure, dt, motion, handFront, maxReach)
@@ -1333,7 +1345,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion) {
     pose.wheel = normalMode ? 0 : this.wheel
     pose.keys = normalMode ? this.board.restingKeyboard : this.keyPoses
     pose.pressedKeys = normalMode ? [] : this.pressedKeys
-    pose.bubbles = (normalMode || this.privacy) ? [] : motion ? this.bubbles.step(dt, this.time) : Feedback.held(this.downKeys, this.board)
+    pose.bubbles = (!this.showKeyBubbles || normalMode || this.privacy) ? [] : motion ? this.bubbles.step(dt, this.time) : Feedback.held(this.downKeys, this.board)
     pose.normal = normalMode ? Normal.step(this.normal, this, dt, pose, kin, motion) : null
     pose.backProps = !normalMode ? Normal.backMountedProps(pose, art, 0) : []
     pose.backProp = pose.backProps.length ? pose.backProps[0] : null

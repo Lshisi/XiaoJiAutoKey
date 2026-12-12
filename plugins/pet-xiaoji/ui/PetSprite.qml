@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import XiaoJi.UI
 import "PetAnatomy.js" as Art
 import "PetCharacters.js" as Characters
 import "PetMotion.js" as Motion
@@ -10,15 +11,16 @@ Item {
     required property var theme
     property var inputActivity: ({ keys: [], privacy: false })
     property string action: "idle"
+    property real dragWindowX: NaN
     property int interactionId: 0
     property bool active: false
-    property string statusText: ""
-    property string mode: "idle"
     property bool motionEnabled: true
     property string characterId: "chunyang"
     property string displayMode: "keyboard"
     property string keyboardLayout: "full108"
     property string keyboardFacing: "pet"
+    property bool showKeyBubbles: true
+    property bool gamePowerSaving: false
     property bool expandedCanvas: false
     readonly property bool normalMode: root.displayMode === "normal"
     readonly property var sceneBox: root.normalMode ? Art.normalScene : Art.scene
@@ -34,7 +36,8 @@ Item {
     property real gazeY: 0
     readonly property real sceneScale: Math.min(root.width / root.activeBox.width, root.height / root.activeBox.height)
     readonly property real sceneX: (root.width - root.activeBox.width * root.sceneScale) / 2 - root.activeBox.left * root.sceneScale
-    readonly property real sceneY: (root.height - root.activeBox.height * root.sceneScale) / 2 - root.activeBox.top * root.sceneScale
+    readonly property real sceneY: (root.expandedCanvas ? 0 : (root.height - root.activeBox.height * root.sceneScale) / 2)
+        - root.activeBox.top * root.sceneScale
     readonly property bool privacy: root.pose.privacy
     property bool physicalInput: true
     property bool outputInput: true
@@ -51,10 +54,11 @@ Item {
         && (!normalPropLoader1.active || (root.normalPropPaint1 !== null && root.normalPropPaint1.ready))
     signal animationFinished(string action, int interactionId)
     signal activityDetected()
-    implicitWidth: Size.modelWidthFor(Size.defaultWidth, root.displayMode)
-    implicitHeight: Size.heightFor(Size.defaultWidth, root.displayMode)
+    implicitWidth: Size.defaultWidth
+    implicitHeight: Size.heightFor(Size.defaultWidth)
     Accessible.ignored: true
 
+    // 输入变化只更新模拟状态。隐私切换和静态模式必须立即重绘，不能等下一帧。
     function consume(animate) {
         const frame = root.active ? root.inputActivity : { keys: [], privacy: false }
         const motion = root.motionEnabled && root.ready
@@ -84,26 +88,14 @@ Item {
         } else { root.gazeX = 0; root.gazeY = 0 }
         if (privacyChanged || !animate || !motion)
             root.pose = root.simulation.step(0, root.gazeX, root.gazeY, motion)
-        root.updatePacing()
     }
-    function updatePacing() {
-        if (!animationClock.running) return
-        const interval = root.simulation.frameInterval()
-        if (interval === animationClock.interval) return
-        if (interval < animationClock.interval) {
-            // Show the first input now. Time spent waiting for an idle frame predates this strike.
-            animationClock.lastFrameAt = Date.now()
-            root.pose = root.simulation.step(0, root.gazeX, root.gazeY, true)
-        }
-        animationClock.interval = interval
-    }
+    // 切换动作不重启帧时钟，减弱动画时仍按原时长结束手势。
     function select() {
         root.simulation.select(root.action, root.interactionId)
         root.completed = false
         if (!root.motionEnabled && root.ready)
             root.pose = root.simulation.step(0, root.gazeX, root.gazeY, false)
         if (reducedHold.running) reducedHold.restart()
-        root.updatePacing()
     }
     function finish() {
         if (root.completed) return
@@ -116,6 +108,7 @@ Item {
         root.staticInput = ""
         root.simulation = new Motion.Simulation(Characters.byId[root.characterId].art, root.displayMode,
             root.keyboardLayout, root.keyboardFacing)
+        root.simulation.showKeyBubbles = root.showKeyBubbles
         root.select()
         root.pose = root.simulation.step(0, 0, 0, root.motionEnabled)
         root.consume(false)
@@ -124,6 +117,13 @@ Item {
         root.simulation.setKeyboardConfig(root.keyboardLayout, root.keyboardFacing)
         root.pose = root.simulation.step(0, root.gazeX, root.gazeY, root.motionEnabled)
         root.consume(false)
+    }
+    // 关闭气泡时立即清空残留，保留键帽按压和隐私遮罩。
+    onShowKeyBubblesChanged: {
+        if (!root.initialized) return
+        root.simulation.showKeyBubbles = root.showKeyBubbles
+        root.simulation.bubbles.clear()
+        root.pose = root.simulation.step(0, root.gazeX, root.gazeY, root.motionEnabled)
     }
     onCharacterIdChanged: if (root.initialized) root.resetPose()
     onDisplayModeChanged: if (root.initialized) root.resetPose()
@@ -148,21 +148,6 @@ Item {
         width: root.sceneBox.width; height: root.sceneBox.height
         scale: root.sceneScale
         transformOrigin: Item.TopLeft
-        Rectangle {
-            z: 3
-            x: (root.normalMode ? Art.normalScene.centerX : 278) - width / 2; y: root.sceneBox.statusY
-            width: Math.min(340, status.implicitWidth + 22); height: 20; radius: height / 2
-            color: "#eaf5f4"; border.width: 1; border.color: "#88b8bd"
-            visible: root.mode !== "idle" && root.statusText.length > 0 && !root.failed
-            Text {
-                id: status
-                anchors.centerIn: parent
-                width: Math.min(318, implicitWidth)
-                text: root.statusText; color: "#28545f"; font.pixelSize: 13
-                elide: Text.ElideRight
-                Accessible.ignored: true
-            }
-        }
         Loader {
             id: normalBackdropLoader
             anchors.fill: parent
@@ -195,13 +180,14 @@ Item {
                 PetKeyboard {
                     pose: root.pose
                     theme: root.theme
+                    sceneScale: root.sceneScale
+                    miniature: !root.expandedCanvas
                     keyboardLayout: root.keyboardLayout
                     keyboardFacing: root.keyboardFacing
                     onKeyTapped: key => {
                         if (root.active && root.ready && root.motionEnabled && !root.privacy) {
                             root.simulation.releaseMouseForKeycap()
                             root.simulation.hit(key, 1)
-                            root.updatePacing()
                         }
                         root.activityDetected()
                     }
@@ -225,7 +211,7 @@ Item {
         }
         Loader {
             anchors.fill: parent
-            active: !root.normalMode
+            active: !root.normalMode && root.showKeyBubbles
             z: 3
             sourceComponent: Component {
                 PetKeyBubbles {
@@ -242,26 +228,38 @@ Item {
             motionEnabled: root.motionEnabled
             elapsed: root.pose.sleepTime
         }
-        Text {
-            x: root.normalMode ? 20 : 60; y: root.sceneBox.statusY; width: root.normalMode ? 420 : 420
-            visible: root.failed
-            text: qsTr("桌宠渲染失败，请检查插件和应用版本。")
-            horizontalAlignment: Text.AlignHCenter
-            color: "#b64b45"; font.pixelSize: 13
+    }
+    Rectangle {
+        visible: root.active && !root.normalMode && root.privacy && root.keyboardPaint !== null
+        x: root.sceneX + root.pose.board.deck.centerX * root.sceneScale - width / 2
+        y: root.sceneY + root.pose.board.deck.centerY * root.sceneScale - height / 2
+        width: protection.implicitWidth + 10
+        height: protection.implicitHeight + 4
+        radius: 5
+        color: "#282337"
+        QuietLabel {
+            id: protection
+            anchors.centerIn: parent
+            text: qsTr("输入保护中")
+            color: "#fff2f8"
         }
     }
-    Timer {
-        id: animationClock
-        property double lastFrameAt: 0
-        interval: 66
-        repeat: true
+    FrameAnimation {
+        readonly property real period: 1 / (root.gamePowerSaving ? 30 : 60)
+        property real phase: 0
+        property real pendingTime: 0
         running: root.active && root.visible && root.ready && root.motionEnabled
-        onRunningChanged: if (running) lastFrameAt = Date.now()
+        // 隐藏后丢弃未用时间，恢复时不补播。切换帧率只重置调度相位。
+        onRunningChanged: { phase = 0; pendingTime = 0 }
+        onPeriodChanged: phase = 0
+        // 按显示帧累积秒数，允许 1 毫秒抖动。卡顿后只推进一次，避免连续补帧。
         onTriggered: {
-            const now = Date.now()
-            root.pose = root.simulation.step((now - lastFrameAt) / 1000, root.gazeX, root.gazeY, true)
-            lastFrameAt = now
-            interval = root.simulation.frameInterval()
+            phase += frameTime
+            pendingTime += frameTime
+            if (phase + 0.001 < period) return
+            phase = Math.min(phase - period, period / 2)
+            root.pose = root.simulation.step(pendingTime, root.gazeX, root.gazeY, true, root.dragWindowX)
+            pendingTime = 0
             if (root.simulation.finished) root.finish()
         }
     }

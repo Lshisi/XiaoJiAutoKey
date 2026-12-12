@@ -6,7 +6,7 @@
 
 SDK 位于主仓库 `sdk/`，官方驱动位于 `plugins/driver-xiaoji/`、`plugins/driver-dd/`、`plugins/driver-usb/`。各模块使用同一 SDK，不复制 ABI 头文件。源码同仓库维护，各插件分别构建和分发；外部开发者也可以单独获取 SDK 安装包。
 
-应用默认随包提供小叽、DD 驱动和状态悬浮窗，至少保留一种可用内置驱动；USB、百晓生、使用统计和江湖桌宠按需下载。全部插件均可独立发版，通过“发现”安装和更新，也可导入本地 ZIP；不提供随包恢复或专用内置安装操作。
+应用默认随包提供小叽、DD 驱动和状态悬浮窗，至少保留一种可用内置驱动；USB、百晓生、使用统计和江湖啾伴按需下载。全部插件均可独立发版，通过“发现”安装和更新，也可导入本地 ZIP；不提供随包恢复或专用内置安装操作。
 
 ## 清单
 
@@ -33,6 +33,8 @@ SDK 位于主仓库 `sdk/`，官方驱动位于 `plugins/driver-xiaoji/`、`plug
 宿主 `1.1.9` 起，QML 插件可声明 `storage.own`，通过 `readData(name)` 和带修订号的 `writeData(name, data, expectedRevision)` 原子保存长期 JSON 数据；`clock()` 与 `powerStateChanged` 用于可靠间隔计时和休眠处理。数据、错误和退出结算规则见[插件运行时](../docs/plugin-runtime.md#数据存储与计时)，正式用例见[使用统计](../plugins/page-usage/README.md)。
 
 ABI 1.0 保持原结构前缀；新增 `handle_request` 与宿主 `reply` / `publish_event`，通过 `XJ_HAS_FIELD` 检查后使用。后台和命令在专属工作线程串行调用，不同步等待 UI；输入/钩子回调仍可能并发。详见运行时文档。
+
+运行中的后台可声明 `ui.tray`，通过 `setTrayMenu(entries)` 注册托盘子菜单并监听 `trayActionTriggered(id)`。声明 `ui.window` 的插件可使用 `showContextMenu(menuId, ownerId)` 在窗口旁打开自己的 QML 菜单。参见[菜单及窗口 API](../docs/plugin-runtime.md#托盘子菜单)。旧宿主会拒绝未知权限，发布前请确认宿主支持这些接口。
 
 宿主 `1.1.9` 为声明 `ui.notify` 的运行中后台提供 `pluginApi.notify(title, message, pageId)`。宿主在 Windows 通知中标注插件名称，用户点击通知时打开 `pageId` 对应的本插件页面；Windows 拒绝原生通知时退回托盘气泡。`pluginApi.notificationState()` 返回系统通知开关状态。实际用例见[百晓生](../plugins/page-baixiaosheng/README.md)。
 

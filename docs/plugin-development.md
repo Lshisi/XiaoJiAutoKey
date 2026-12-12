@@ -44,6 +44,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `device.identify` | 声明 `deviceTokens`，供设备发现与自身输出过滤；条件至少 5 字符，不能填写泛化的所有键盘/鼠标身份 |
 | `device.serial` | 声明串口通信用途，通信细节由插件处理 |
 | `ui.page` | 注册 QML 页面 |
+| `ui.tray` | 需声明后台，运行后使用 [托盘子菜单](plugin-runtime.md#托盘子菜单) 注册本插件操作 |
 | `ui.notify` | 运行中的插件后台可请求 Windows 通知，点击可打开本插件页面；宿主拒绝时退回托盘气泡 |
 | `ui.panel` | 向宿主公开插槽注册插件控件，获取该位置的有限状态快照 |
 | `runtime.background` | 声明常驻后台，用户启动后独立于页面运行 |
@@ -119,7 +120,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | --- | --- |
 | `pluginId`、`theme` | 当前插件身份与框架主题 |
 | `active` | 当前 API 是否有效；停用、撤销或退出后为 `false`，宿主同步销毁承载的界面 |
-| `state` | `version`、`driver`、`repeatRunning`、`macroRunning`、`repeatActive`、`macroActive`、`repeatPaused`、`macroPaused`、`gameGatePaused`；需要读取或控制引擎权限 |
+| `state` | `version`、`driver`、`repeatRunning`、`macroRunning`、`repeatActive`、`macroActive`、`repeatPaused`、`macroPaused`、`gameForeground`、`gameGatePaused`；需要读取或控制引擎权限 |
 | `settings` / `saveSetting(key, value)` | 自己名下的 JSON 设置；最多 128 项，总计 64 KB，键最多 64 字符 |
 | `saveSettings(updates)` | 合并校验多项自有设置，一次提交；用于设置弹窗保存 |
 | `engineDetails` | 当前连发配置和所选循环的只读详情；需 `engine.inspect`，不暴露私有页面模型 |
@@ -129,6 +130,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `requestEngine(macro, running)` | 请求启动/停止对应引擎，需 `engine.control` |
 | `log(message)` | 最多 2000 字符的框架日志，需 `log.write` |
 | `showMessage(title, message)` | 框架消息界面，显示插件来源；标题最多 80 字符，正文最多 2000 字符，已有插件操作时不弹出 |
+| `setTrayMenu(entries)` | 需 `ui.tray` 和运行中的后台，注册或撤下本插件的托盘子菜单。点击通过 `trayActionTriggered(id)` 返回 |
 | `notify(title, message, pageId)` | 需 `ui.notify`，后台运行且宿主未休眠时请求 Windows 通知。标题限 80 字符、正文限 256 字符，宿主注明插件名称。`pageId` 可选，填本插件页面的完整路由（如 `plugin:<id>/main`），用户点击通知时打开该页；只接受本插件自己的页面。Windows 拒绝原生通知时退回托盘气泡。 |
 | `notificationState()` | 返回 `{available, enabled, reason, backgroundRunning}`：系统通知开关是否可用、被什么关闭（用户可读的原因）、后台是否运行中。用于设置页显示提示和“测试通知”结果；不新增权限。 |
 | `requestConfirmation(requestId, title, message)` | 框架确认界面，通过 `confirmationFinished(requestId, accepted)` 返回；操作繁忙时返回拒绝 |
@@ -138,7 +140,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 
 插件请求启动引擎还需经过一次明确的宿主确认，防止页面加载、安装或后台回调直接开始发送按键。框架消息和确认界面沿用现有主题、模态与热键保护。
 
-`repeatRunning`/`macroRunning` 表示任务已开启，`macroRunning` 汇总所有循环，不随当前所选循环改变。`repeatActive`/`macroActive` 表示未被完全暂停或前台限制挂起的逻辑活动状态，不代表每一刻都有按键输出；连发部分暂停时仍有活动长按项则保持活动。`repeatPaused` 可与 `repeatActive` 同时为真，表示部分暂停；`macroPaused` 表示运行中的循环全部暂停，`gameGatePaused` 表示有已开启任务受游戏前台限制。插件通过 `stateChanged` 读取汇总，不从这些字段推断具体键位、输出次数或宏步骤，也不自行修改引擎状态。旧宿主缺少活动字段时，仅可回退到运行/停止展示。
+`repeatRunning`/`macroRunning` 表示任务已开启，`macroRunning` 汇总所有循环，不随当前所选循环改变。`repeatActive`/`macroActive` 表示未被完全暂停或前台限制挂起的逻辑活动状态，不代表每一刻都有按键输出；连发部分暂停时仍有活动长按项则保持活动。`repeatPaused` 可与 `repeatActive` 同时为真，表示部分暂停；`macroPaused` 表示运行中的循环全部暂停，`gameGatePaused` 表示有已开启任务受游戏前台限制。`gameForeground` 单独表示前台匹配剑网3 客户端或已配置的自定义游戏进程，即使未开启前台限制或没有运行任务也会更新，只提供布尔值。插件通过 `stateChanged` 读取汇总，不从这些字段推断具体键位、输出次数或宏步骤，也不自行修改引擎状态。旧宿主缺少活动字段时，仅可回退到运行/停止展示。
 
 每个侧栏插件页面有独立的 `QQmlEngine`。主窗口绘出首帧后，宿主利用空闲时间逐页在工作线程校验文件、异步加载 QML 组件。首次选中时才在界面线程分批创建控件并执行 `Component.onCompleted`，当前选中的前台页面获得更高的孵化时间片，切走后降回后台节流。已经预热的组件在首次创建前再校验一次文件。用户可以在加载期间继续切页，先前选中的页面完成后留在自己的缓存中。
 
@@ -166,7 +168,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `keys.hotkey` | 按键页“启动触发”卡片的提示音行之后 | `{slot, running}`，`running` 为该面板的运行状态 |
 | `macro.hotkey` | 循环页“启动触发”卡片的提示音行之后 | `{slot, running}`，`running` 为该面板的运行状态 |
 
-`id` 沿用本插件内标识格式，完整界面扩展 ID 为 `插件ID/扩展ID`。`order` 默认为 `0`，范围为 `-1000..1000`；同一插槽按 `order`、完整 ID 升序排列。未知插槽、重复 ID、非整数排序和无效包内 QML 路径均拒绝加载。插槽允许多个插件追加控件；本版不提供任意宿主布局替换或菜单扩展。
+`id` 沿用本插件内标识格式，完整界面扩展 ID 为 `插件ID/扩展ID`。`order` 默认为 `0`，范围为 `-1000..1000`；同一插槽按 `order`、完整 ID 升序排列。未知插槽、重复 ID、非整数排序和无效包内 QML 路径均拒绝加载。插槽允许多个插件追加控件；菜单扩展使用独立的[托盘子菜单](plugin-runtime.md#托盘子菜单)和[窗口菜单接口](plugin-runtime.md#独立窗口-api)，不替换宿主布局。
 
 根对象使用 `Item` 或其派生组件，声明 `required property QtObject pluginApi` 和 `required property var panelContext`。后者由宿主传入并更新，是该插槽允许公开的值快照，不能修改宿主页面状态，不包含页面模型或其他插件对象。`pluginApi` 只提供本插件已申请的能力，设置、窗口和消息操作沿用现有权限校验。
 
@@ -192,7 +194,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 
 插件中心的发现列表和更新信息来自签名目录；进入页面自动异步刷新，已有数据先展示，网络结果返回后更新。刷新触发、请求合并和失败展示约定见 [联网与更新交互](release-process.md#联网与更新交互)。
 
-应用默认部署小叽驱动、DD 驱动和状态悬浮窗，在内置和已安装列表中标记“内置”；USB、百晓生、使用统计和江湖桌宠按需安装。内置只代表默认附带，全部插件仍可从“发现”安装、独立发版和更新，也可导入可信本地包；不提供恢复随包版本或专用内置安装操作。至少保留一种可用内置驱动的限制只适用于小叽／DD，不适用于悬浮窗。已卸载的插件不在正常启动时自动装回。历史试用包遗留在 `plugins/builtin/` 的 USB 不作为有效预装来源自动加载，用户安装和设置继续保留。
+应用默认部署小叽驱动、DD 驱动和状态悬浮窗，在内置和已安装列表中标记“内置”；USB、百晓生、使用统计和江湖啾伴按需安装。内置只代表默认附带，全部插件仍可从“发现”安装、独立发版和更新，也可导入可信本地包；不提供恢复随包版本或专用内置安装操作。至少保留一种可用内置驱动的限制只适用于小叽／DD，不适用于悬浮窗。已卸载的插件不在正常启动时自动装回。历史试用包遗留在 `plugins/builtin/` 的 USB 不作为有效预装来源自动加载，用户安装和设置继续保留。
 
 用户安装入口为插件中心下载和“导入”本地 ZIP；地址安装和目录设置已移除。安装确认分别展示发布者、作者自述、审核、发布仓库和实际下载源或本地文件绝对路径；实际来源随安装记录保存供诊断使用。插件详情显示发布账号、仓库链接和安装来源类别，不展示本机路径和能力代码；能力声明与权限约束继续在内部生效。发布来源变化时，在最终安装确认中列出原、新发布者和来源，并明确使用“更换来源并安装”；同 ID 不能被视为相同发布者，镜像下载不改变目录绑定的发布身份。
 

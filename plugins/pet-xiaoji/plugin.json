@@ -1,18 +1,19 @@
 {
   "schemaVersion": 1,
   "id": "xiaoji.pet.xiaoji",
-  "name": "小叽 · 江湖桌宠",
+  "name": "江湖啾伴",
   "version": "1.0.0",
   "apiVersion": 1,
   "minHostVersion": "1.1.9",
   "author": "小叽官方",
-  "description": "可选剑网3二十一门派纯像素风小叽，支持键盘模式与正常陪伴模式：键盘模式支持 65%/98/108 三种键盘布局与面向小叽／面向观众双视角，随真实键鼠亮灯敲键；正常模式包含全二十一门派专属兵器双动作演练、视线跟随、连摸与晃晕彩蛋及桌面漫步。",
+  "description": "剑网3 二十一门派像素桌宠。键盘模式跟随键鼠输入，支持三种配列和两种朝向。正常模式可摸头、漫步、触发门派招牌动作，还会跟随连发和循环演练。",
   "platforms": [
     "windows-x64"
   ],
   "permissions": [
     "ui.page",
     "ui.window",
+    "ui.tray",
     "runtime.background",
     "messaging.own",
     "settings.own",
@@ -25,7 +26,7 @@
   "pages": [
     {
       "id": "settings",
-      "title": "江湖桌宠",
+      "title": "江湖啾伴",
       "file": "Main.qml",
       "icon": "icons/pet.svg"
     }
@@ -33,10 +34,10 @@
   "windows": [
     {
       "id": "pet",
-      "title": "小叽",
+      "title": "江湖啾伴",
       "file": "Pet.qml",
-      "width": 178,
-      "height": 167,
+      "width": 198,
+      "height": 217,
       "transparent": true,
       "frameless": true,
       "topmost": true,
@@ -57,8 +58,8 @@
       "id": "toast",
       "title": "桌宠提示",
       "file": "Toast.qml",
-      "width": 300,
-      "height": 38,
+      "width": 192,
+      "height": 32,
       "transparent": true,
       "frameless": true,
       "topmost": true,

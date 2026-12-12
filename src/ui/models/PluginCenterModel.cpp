@@ -10,6 +10,11 @@ PluginCenterModel::PluginCenterModel(QObject* parent) : PageModel(parent) {
 }
 
 void PluginCenterModel::setSnapshot(const QVariantList& installed, const QVariantList& discover, const QVariantList& pages, const QVariantList& builtin, const QVariantList& panels) {
+    auto orderedInstalled = installed;
+    // Keep the existing driver order within each group, including after a built-in package update.
+    std::stable_partition(orderedInstalled.begin(), orderedInstalled.end(), [](const QVariant& entry) {
+        return entry.toMap().value("builtin").toBool();
+    });
     auto orderedPanels = panels;
     std::stable_sort(orderedPanels.begin(), orderedPanels.end(), [](const QVariant& left, const QVariant& right) {
         const auto a = left.toMap();
@@ -21,12 +26,23 @@ void PluginCenterModel::setSnapshot(const QVariantList& installed, const QVarian
     const bool panelsChanged = panelContributions() != orderedPanels;
     int updates = 0;
     for (const auto& value : installed) if (value.toMap().value("updateAvailable").toBool()) ++updates;
-    state_.insert("installed", installed);
+    state_.insert("installed", orderedInstalled);
     state_.insert("discover", discover);
     state_.insert("pages", pages);
     state_.insert("panels", orderedPanels);
     state_.insert("builtin", builtin);
     state_.insert("updates", updates);
+    if (pagesChanged) emit pageContributionsChanged();
+    emit stateChanged();
+    if (panelsChanged) emit panelContributionsChanged();
+}
+
+void PluginCenterModel::withdrawAllPluginUi() {
+    const bool pagesChanged = !pageContributions().isEmpty();
+    const bool panelsChanged = !panelContributions().isEmpty();
+    if (!pagesChanged && !panelsChanged) return;
+    state_.insert("pages", QVariantList{});
+    state_.insert("panels", QVariantList{});
     if (pagesChanged) emit pageContributionsChanged();
     emit stateChanged();
     if (panelsChanged) emit panelContributionsChanged();

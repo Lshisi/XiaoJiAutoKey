@@ -1,10 +1,20 @@
 .pragma library
 .import "PetAnatomy.js" as Anatomy
 
-var minWidth = 96
+var minWidth = 72
 var maxWidth = 216
 var pixelsPerUnit = 1.5
 var defaultWidth = 144
+var presets = [50, 75, 100, 125, 150]
+
+function percent(width) {
+    return Math.round(width * 100 / defaultWidth)
+}
+
+function applyPercent(api, value) {
+    var width = Math.round(defaultWidth * value / 100)
+    api.saveSetting("size", width / pixelsPerUnit)
+}
 
 function widthFor(size) {
     if (size === undefined) return defaultWidth
@@ -26,28 +36,22 @@ function scaleFor(baseWidth) {
     return baseWidth / Anatomy.keyboardModel.width
 }
 
-function modelWidthFor(baseWidth, displayMode) {
-    var box = modelBoxFor(displayMode)
-    return displayMode === 'normal'
-        ? Math.round(box.width * scaleFor(baseWidth))
-        : Math.round(baseWidth)
+function heightFor(baseWidth) {
+    return Math.round(Anatomy.keyboardModel.height * scaleFor(baseWidth))
 }
 
-function heightFor(baseWidth, displayMode) {
-    var box = modelBoxFor(displayMode)
-    return Math.round(box.height * scaleFor(baseWidth))
-}
-
-function surfaceMetrics(baseWidth, displayMode) {
-    var model = modelBoxFor(displayMode)
-    var canvas = canvasBoxFor(displayMode)
+// Both modes use the same frame and padding. Only the scene origin differs.
+function surfaceMetrics(baseWidth) {
+    var model = Anatomy.keyboardModel
+    var canvas = Anatomy.keyboardCanvas
     var scale = scaleFor(baseWidth)
-    var modelWidth = modelWidthFor(baseWidth, displayMode)
-    var modelHeight = heightFor(baseWidth, displayMode)
+    var modelWidth = Math.round(baseWidth)
+    var modelHeight = heightFor(baseWidth)
     var left = Math.round((model.left - canvas.left) * scale)
     var top = Math.round((model.top - canvas.top) * scale)
     var right = Math.round((canvas.left + canvas.width - (model.left + model.width)) * scale)
-    var bottom = Math.round((canvas.top + canvas.height - (model.top + model.height)) * scale)
+    // Reserve space for readable captions without changing the model or its resize anchor.
+    var bottom = Math.max(48, Math.round((canvas.top + canvas.height - (model.top + model.height)) * scale))
     return {
         scale: scale,
         modelWidth: modelWidth,
@@ -55,5 +59,14 @@ function surfaceMetrics(baseWidth, displayMode) {
         surfaceWidth: left + modelWidth + right,
         surfaceHeight: top + modelHeight + bottom,
         insets: { left: left, top: top, right: right, bottom: bottom }
+    }
+}
+
+function windowOptions(metrics) {
+    return {
+        width: metrics.surfaceWidth,
+        height: metrics.surfaceHeight,
+        contentInsets: metrics.insets,
+        keepContentTopRight: true
     }
 }

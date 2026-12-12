@@ -8,10 +8,18 @@ Item {
     id: root
     required property var pose
     required property var theme
+    // 门派配色来自当前姿态；旧素材没有门派配色时沿用宿主主题。
+    readonly property var kit: root.pose && root.pose.art ? root.pose.art.normalKit : null
+    readonly property string schoolAccent: root.kit ? root.kit.accent : root.theme.primaryFill
+    readonly property string schoolPressed: root.kit ? root.kit.accentDeep : root.theme.primaryPressed
+    readonly property string schoolForeground: root.kit ? "#ffffff" : root.theme.primaryForeground
     required property string keyboardLayout
     required property string keyboardFacing
+    required property real sceneScale
+    required property bool miniature
     readonly property var board: Board.resolve(root.keyboardLayout, root.keyboardFacing)
-    readonly property var palette: Artwork.palette(root.theme.primaryFill, root.theme.primaryPressed, root.theme.primaryForeground)
+    readonly property var palette: Artwork.palette(root.schoolAccent, root.schoolPressed, root.schoolForeground,
+                                                    root.kit ? root.kit.accentLight : "")
     readonly property var pressedKeys: root.pose.pressedKeys
     readonly property bool ready: mouse.ready
     readonly property bool failed: mouse.failed
@@ -39,6 +47,7 @@ Item {
             color: cap.pressedColor ? cap.colors.pressedTop : cap.paint.top
             Text {
                 anchors.centerIn: parent
+                visible: !root.miniature
                 text: cap.geometry.legend
                 rotation: cap.legendRotation
                 font.family: "Segoe UI"
@@ -57,27 +66,32 @@ Item {
         width: root.board.deck.cacheWidth; height: root.board.deck.cacheHeight
         rotation: root.board.deck.tilt
         transformOrigin: Item.Center
+        // Paint the shell directly so its outline stays crisp under the cached keycaps.
+        Shape {
+            x: deck.width / 2; y: deck.height / 2; width: deck.width; height: deck.height
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: root.palette.rim; strokeWidth: -1
+                PathSvg { path: root.board.rimPath }
+            }
+            ShapePath {
+                fillColor: root.palette.shell
+                strokeColor: root.palette.outline
+                strokeWidth: Math.max(1.1, 1 / Math.max(.15, root.sceneScale))
+                PathSvg { path: root.board.shellPath }
+            }
+            ShapePath {
+                fillColor: root.palette.plate; strokeWidth: -1
+                PathSvg { path: root.board.platePath }
+            }
+        }
         Item {
             anchors.fill: parent
             layer.enabled: true
             layer.smooth: true
-            layer.mipmap: true
-            Shape {
-                x: deck.width / 2; y: deck.height / 2; width: deck.width; height: deck.height
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    fillColor: root.palette.rim; strokeWidth: -1
-                    PathSvg { path: root.board.rimPath }
-                }
-                ShapePath {
-                    fillColor: root.palette.shell; strokeColor: root.palette.outline; strokeWidth: 1.1
-                    PathSvg { path: root.board.shellPath }
-                }
-                ShapePath {
-                    fillColor: root.palette.plate; strokeWidth: -1
-                    PathSvg { path: root.board.platePath }
-                }
-            }
+            // 常用尺寸直接采样键帽缓存，避免多级缩图把键缝和字形混在一起。
+            // 缩到不足原图三分之一时仍用多级缩图，减少细线随位置变化闪烁。
+            layer.mipmap: root.sceneScale < 1 / 3
             Repeater {
                 model: root.board.keys
                 delegate: Keycap {
@@ -123,15 +137,6 @@ Item {
                 fillColor: "#bd0f1420"; strokeColor: "#73f472b6"; strokeWidth: 1.4
                 PathSvg { path: root.board.privacyOutline }
             }
-        }
-        Text {
-            x: (deck.width - width) / 2; y: deck.height / 2 - 8
-            width: Math.max(180, root.board.deck.width - 28); height: 16
-            visible: root.pose.privacy
-            text: qsTr("输入保护中，键位已隐藏")
-            horizontalAlignment: Text.AlignHCenter
-            color: "#fbcfe8"; font.pixelSize: 12; font.weight: Font.Bold
-            Accessible.ignored: true
         }
     }
     PetMouse { id: mouse; pose: root.pose; palette: root.palette }

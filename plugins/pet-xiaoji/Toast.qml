@@ -1,84 +1,77 @@
 import QtQuick
 import QtQuick.Layouts
 import XiaoJi.UI
+import "ui/PetAnatomy.js" as Art
 
 Item {
     id: root
     required property QtObject pluginApi
     required property string windowId
-    property string message: ""
-    property string tone: "info"
-    property bool sticky: false
-    property int lastSerial: 0
-    readonly property bool accentTone: root.tone === "locked" || root.tone === "alt"
-    readonly property string iconName: root.tone === "locked" || root.tone === "alt" ? "lock"
-        : root.tone === "unlocked" ? "unlock" : "info"
+    readonly property var pet: (root.pluginApi.runtime.windows || []).find(w => w.id === "pet")
+    readonly property bool locked: !!root.pet && root.pet.clickThrough
+    readonly property int petWidth: root.pet ? root.pet.width : 0
+    readonly property int panelWidth: Math.ceil(content.implicitWidth) + 16
+    readonly property int panelHeight: Math.max(32, Math.ceil(content.implicitHeight) + 8)
+    readonly property bool shown: root.Window.window !== null && root.Window.window.visible
 
-    function applyPayload(payload) {
-        if (!payload || typeof payload.text !== "string" || payload.text.length === 0) return
-        if (typeof payload.serial === "number" && payload.serial < root.lastSerial) return
-        if (typeof payload.serial === "number") root.lastSerial = payload.serial
-        root.message = payload.text
-        root.tone = typeof payload.tone === "string" ? payload.tone : "info"
-        root.sticky = payload.sticky === true
-        hideTimer.stop()
-        if (!root.sticky) {
-            const ms = typeof payload.durationMs === "number" && payload.durationMs > 0 ? payload.durationMs : 3500
-            hideTimer.interval = ms
-            hideTimer.restart()
-        }
+    function positionToast() {
+        if (!root.shown || !root.pluginApi.active || !root.petWidth) return
+        // Both modes share the same insets. Use the live width during slider drags.
+        const top = Math.round((Art.keyboardModel.top - Art.keyboardCanvas.top) * root.petWidth / Art.keyboardCanvas.width)
+        const closeWidth = closeButton.implicitWidth + 8
+        root.pluginApi.configureWindow(root.windowId, {
+            width: root.panelWidth, height: root.panelHeight,
+            anchorWindow: "pet", anchorX: Math.round((root.petWidth - root.panelWidth) / 2),
+            anchorY: top - root.panelHeight - 8,
+            clickThrough: false, topmost: true,
+            hitRegions: [{ x: root.panelWidth - closeWidth, y: 0, width: closeWidth, height: root.panelHeight }]
+        })
     }
+    onShownChanged: if (root.shown) Qt.callLater(root.positionToast)
+    onPetWidthChanged: if (root.shown) Qt.callLater(root.positionToast)
+    onPanelWidthChanged: if (root.shown) Qt.callLater(root.positionToast)
+    onPanelHeightChanged: if (root.shown) Qt.callLater(root.positionToast)
 
-    function hideToast() {
-        hideTimer.stop()
-        root.sticky = false
-        root.pluginApi.hideWindow(root.windowId)
+    function dismiss() {
+        if (root.shown && root.pluginApi.active) root.pluginApi.hideWindow(root.windowId)
     }
 
     Timer {
-        id: hideTimer
-        repeat: false
-        onTriggered: root.hideToast()
+        interval: root.locked ? 3000 : 2200
+        running: root.shown
+        onTriggered: root.dismiss()
     }
-
-    Connections {
-        target: root.pluginApi
-        function onEventReceived(topic, payload) {
-            if (topic === "pet.toast") root.applyPayload(payload)
-            else if (topic === "pet.toast.clearSticky") {
-                if (root.sticky) root.hideToast()
-            } else if (topic === "pet.toast.hide") {
-                root.hideToast()
-            }
-        }
-    }
-
-    Component.onCompleted: root.pluginApi.publish("pet.toast.ready")
 
     Rectangle {
-        anchors.centerIn: parent
-        visible: root.message.length > 0
-        width: Math.min(root.width - 8, pillLayout.implicitWidth + 22)
-        height: 30
-        radius: 15
+        anchors.fill: parent
+        anchors.margins: 2
+        radius: height / 2
         color: Theme.surface
         border.width: 1
-        border.color: root.accentTone ? Theme.accentBorder : Theme.border
+        border.color: root.locked ? Theme.accentBorder : Theme.border
         RowLayout {
-            id: pillLayout
-            anchors.centerIn: parent
-            spacing: 6
+            id: content
+            anchors.fill: parent
+            anchors.leftMargin: 9
+            anchors.rightMargin: 3
+            spacing: 5
             QuietIcon {
-                name: root.iconName
-                color: root.accentTone ? Theme.accent : Theme.muted
+                name: root.locked ? "lock" : "unlock"
+                color: root.locked ? Theme.accent : Theme.muted
                 pixelSize: Theme.smallIconGlyphSize
             }
             QuietLabel {
-                text: root.message
-                color: root.accentTone ? Theme.text : Theme.bodyText
-                font.pixelSize: 11
+                wrapMode: Text.NoWrap
+                text: root.locked ? qsTr("按住 Alt 拖动或右键解锁") : qsTr("已解除鼠标穿透")
+                color: Theme.text
                 elide: Text.ElideRight
-                Layout.maximumWidth: root.width - 56
+            }
+            IconButton {
+                id: closeButton
+                compact: true
+                iconName: "close"
+                hint: qsTr("关闭提示")
+                onClicked: root.dismiss()
             }
         }
     }

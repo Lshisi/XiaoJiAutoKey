@@ -9,6 +9,7 @@
 #include "DiagLog.h"
 #include <QScopeGuard>
 #include <QCoreApplication>
+#include <QElapsedTimer>
 
 namespace {
 QString builtinId(DriverMode mode) {
@@ -21,13 +22,26 @@ void MainWindow::prepareForApplicationExit() {
     if (applicationExitPrepared_) return;
     applicationExitPrepared_ = true;
     exitRequested_ = true;
+    QElapsedTimer timer;
+    timer.start();
+    // Let the last in-flight UI Automation call finish during plugin cleanup.
+    if (inputActivityMonitor_) inputActivityMonitor_->requestStop();
     if (pluginService_) pluginService_->beginShutdown();
+    const auto pagesMs = timer.elapsed();
     (void)engineStateCoordinator_.setRepeatRunningFast(false);
     macroEngine_.StopAll();
     inputDriver_.ReleaseAll(); inputDriver_.ClearAllStates(); inputDriver_.SetDriver(nullptr);
-    if (inputActivityMonitor_) inputActivityMonitor_->stop();
+    const auto inputMs = timer.elapsed();
     if (pluginService_) pluginService_->shutdownRuntimes();
+    const auto pluginsMs = timer.elapsed();
+    if (inputActivityMonitor_) inputActivityMonitor_->stop();
+    const auto monitorMs = timer.elapsed();
     ToastService::unregisterActivator();
+    const auto totalMs = timer.elapsed();
+    if (totalMs >= 100)
+        DiagLog::Write(QStringLiteral("exit cleanup ms: entry=%1 input=%2 plugins=%3 privacyWait=%4 toast=%5 total=%6")
+            .arg(pagesMs).arg(inputMs - pagesMs).arg(pluginsMs - inputMs).arg(monitorMs - pluginsMs)
+            .arg(totalMs - monitorMs).arg(totalMs).toStdString());
 }
 
 void MainWindow::showToastActivation(const QString& pageId) {

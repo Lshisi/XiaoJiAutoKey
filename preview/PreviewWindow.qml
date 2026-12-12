@@ -15,6 +15,25 @@ Window {
     title: qsTr("小叽按键 · 全界面预览")
     color: "transparent"
 
+    DropArea {
+        anchors.fill: parent
+        enabled: !dialogModel.visible && !overviewDialogModel.visible
+        // 预览只统计本地 ZIP 数量，不打开或传递真实文件。
+        function packageCount(event) {
+            let count = 0
+            for (const url of event.urls) {
+                if (/^file:\/\/\/[a-z]:\/.*\.zip$/i.test(url.toString())) ++count
+            }
+            return count
+        }
+        onEntered: drag => { drag.accepted = packageCount(drag) > 0 && !!(drag.supportedActions & Qt.CopyAction) }
+        onDropped: drop => {
+            const count = packageCount(drop)
+            if (!count) return
+            drop.accept(Qt.CopyAction)
+            pluginCenterModel.dispatch("import", "", count)
+        }
+    }
     ColumnLayout {
         anchors.fill: parent
         spacing: 0

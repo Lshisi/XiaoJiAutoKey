@@ -36,6 +36,8 @@ public:
     void reload(bool startup = false);
     void refreshCatalog(bool manual = false);
     void refreshBackgroundChecks();
+    // 主窗口拖放和文件选择器共用本地导入，路径不由插件页面传入。
+    void importPackages(QStringList paths);
     NativePluginDriver* openDriver(const QString& providerId, QString* error);
     NativePluginDriver* activeDriver() const;
     QString pluginDirectory(const QString& id) const;
@@ -119,8 +121,13 @@ private:
     void finishCatalogRefresh(const QString& error = {});
     void deferCatalogRefresh();
     void downloadPackage(QStringList sources, const QString& id, const QString& hash, bool repair = false, const QString& lastError = {});
-    void stage(const QByteArray& zip, const QString& source, const QString& expectedId = {}, const QString& expectedHash = {}, bool repair = false);
-    void installStaged(const QString& directory, const QString& hash, const Manifest& manifest, const QString& source, bool fromCatalog, bool repair);
+    struct PackageRequest;
+    // 本地文件逐个读取，目录下载仍须匹配指定插件和包摘要。
+    void stage(const QStringList& sources, const QByteArray& download = {}, const QString& expectedId = {}, const QString& expectedHash = {}, bool repair = false);
+    // 生成逐包确认信息，失败时返回原因。
+    QString reviewPackage(PackageRequest& request, const QString& expectedId, const QString& expectedHash) const;
+    // 安装单个已确认的包，累计本批是否需要重启。
+    QString installStaged(PackageRequest& request, bool fromCatalog, bool repair, bool& needsRestart);
     QString disableBlockedReason(const QString& id) const;
     bool hasAvailableBuiltin(const QString& excluded = {}) const;
     void setEnabled(const QString& id, bool enabled, bool ask = true);
@@ -160,6 +167,8 @@ private:
     qint64 lastHeartbeat_ = 0;
     quint64 healthGeneration_ = 0;
     bool shuttingDown_ = false;
+    bool runtimeShutdownStarted_ = false;
+    bool shutdownWindowStateDirty_ = false;
     bool systemSuspended_ = false;
     bool pageDialogOpen_ = false;
     bool lastDialogOpen_ = false;

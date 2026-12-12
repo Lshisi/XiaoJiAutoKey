@@ -108,7 +108,7 @@ private:
         QStringLiteral("ui.panel"), QStringLiteral("engine.read"), QStringLiteral("engine.inspect"), QStringLiteral("settings.own")}};
     PluginPageContext usageContext_{QStringLiteral("xiaoji.page.usage"), {QStringLiteral("ui.page"), QStringLiteral("runtime.background"),
         QStringLiteral("engine.read"), QStringLiteral("storage.own"), QStringLiteral("messaging.own"), QStringLiteral("log.write")}};
-    PluginPageContext petContext_{QStringLiteral("xiaoji.pet.xiaoji"), {QStringLiteral("ui.page"), QStringLiteral("ui.window"),
+    PluginPageContext petContext_{QStringLiteral("xiaoji.pet.xiaoji"), {QStringLiteral("ui.page"), QStringLiteral("ui.tray"), QStringLiteral("ui.window"),
         QStringLiteral("runtime.background"), QStringLiteral("messaging.own"), QStringLiteral("settings.own"), QStringLiteral("engine.read"), QStringLiteral("input.observe")}};
     QTimer petInputTimer_;
     unsigned petInputStep_ = 0;

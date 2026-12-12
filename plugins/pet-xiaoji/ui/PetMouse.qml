@@ -9,7 +9,8 @@ Item {
     readonly property bool ready: base.status === Image.Ready
     readonly property bool failed: base.status === Image.Error
     x: root.pose.mouseX - width / 2; y: root.pose.mouseY - height / 2
-    width: 45; height: 55
+    width: Board.mouse.width; height: Board.mouse.height
+    scale: Board.mouse.scale
     rotation: Board.mouse.rotation * 180 / Math.PI
     transformOrigin: Item.Center
     Accessible.ignored: true

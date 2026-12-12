@@ -22,7 +22,7 @@ QtObject {
     readonly property string characterId: root.pluginApi.settings.character || "chunyang"
     readonly property string displayMode: root.pluginApi.settings.displayMode === "normal" ? "normal" : "keyboard"
     readonly property bool normalMode: root.displayMode === "normal"
-    readonly property bool wanderEnabled: root.pluginApi.settings.wanderEnabled !== false
+    readonly property bool wanderEnabled: root.pluginApi.settings.wanderEnabled !== false && root.pluginApi.settings.dockEnabled !== true
     readonly property bool clickThrough: {
         const windows = root.pluginApi.runtime.windows || []
         for (let i = 0; i < windows.length; ++i)
@@ -48,7 +48,7 @@ QtObject {
     readonly property string action: root.dragging ? "drag" : root.gesture.length ? root.gesture
         : root.workMode === "waiting" ? "waiting" : root.workMode === "rest" ? "rest"
         : root.workMode !== "idle" ? (root.normalMode ? "practice" : "typing") : root.sleeping ? "sleep" : "idle"
-    readonly property string statusText: root.dragging ? qsTr("被拎起来啦")
+    readonly property string statusText: root.dragging ? (root.normalMode ? qsTr("被拎起来啦") : qsTr("抱紧键盘啦"))
         : root.gesture === "pamper" ? (root.characterId === "chunyang" ? qsTr("叽~ 道冠要歪啦")
             : root.characterId === "qixiu" ? qsTr("叽~ 蝴蝶发簪要歪啦")
             : root.characterId === "wanhua" ? qsTr("叽~ 花簪别弄乱啦")

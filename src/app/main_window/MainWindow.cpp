@@ -21,6 +21,7 @@
 #include "core/plugins/DeviceDiscovery.h"
 
 #include <QAction>
+#include <QDir>
 #include <QFileInfo>
 #include <QApplication>
 #include <QClipboard>
@@ -37,6 +38,7 @@
 #include <QString>
 #include <QThread>
 #include <QTimer>
+#include <QUrl>
 #include <QtGlobal>
 #include <QWindow>
 #include <Windows.h>
@@ -49,6 +51,53 @@
 #include <sstream>
 
 namespace {
+// 拖放只取本机盘符下的 ZIP 路径，忽略网址、网络共享、设备路径和其他文件。
+bool isDroppedPackage(const QString& path) {
+    const auto local = QDir::fromNativeSeparators(path);
+    return local.size() > 3 && local[0].isLetter() && local[1] == QLatin1Char(':') && local[2] == QLatin1Char('/')
+        && local.indexOf(QLatin1Char(':'), 2) < 0 && local.endsWith(QStringLiteral(".zip"), Qt::CaseInsensitive);
+}
+
+// 只接受复制操作，拖入安装不应让来源程序移走原始 ZIP。
+QStringList droppedPackages(QDropEvent* event) {
+    QStringList paths;
+    if (!event->possibleActions().testFlag(Qt::CopyAction) || !event->mimeData()->hasUrls()) return paths;
+    for (const auto& url : event->mimeData()->urls()) {
+        if (!url.isLocalFile()) continue;
+        const auto path = url.toLocalFile();
+        if (isDroppedPackage(path)) paths.append(path);
+    }
+    if (!paths.isEmpty()) {
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
+    }
+    return paths;
+}
+
+// 管理员窗口接收普通资源管理器的文件拖入。仅对主窗口允许文件投递及其配套数据消息。
+void enableExplorerDrops(HWND window) {
+    constexpr UINT copyGlobalData = 0x0049; // WM_COPYGLOBALDATA
+    ChangeWindowMessageFilterEx(window, WM_DROPFILES, MSGFLT_ALLOW, nullptr);
+    ChangeWindowMessageFilterEx(window, copyGlobalData, MSGFLT_ALLOW, nullptr);
+    DragAcceptFiles(window, TRUE);
+}
+
+// 先复制文件路径再释放系统拖放句柄，不在消息处理期间读包或弹窗。
+QStringList explorerPackages(HDROP drop) {
+    const auto count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+    QStringList paths;
+    for (UINT i = 0; i < count; ++i) {
+        const auto length = DragQueryFileW(drop, i, nullptr, 0);
+        if (!length) continue;
+        std::wstring buffer(length + 1, L'\0');
+        const auto copied = DragQueryFileW(drop, i, buffer.data(), length + 1);
+        const auto path = QString::fromWCharArray(buffer.data(), copied);
+        if (isDroppedPackage(path)) paths.append(path);
+    }
+    DragFinish(drop);
+    return paths;
+}
+
 constexpr int kBaseWindowWidth = 780;
 constexpr int kBaseWindowHeight = 560;
 constexpr int kBaseDpi = 96;
@@ -863,8 +912,10 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
     return QMainWindow::eventFilter(watched, event);
 }
 
+// 窗口跨屏重建后也要注册新句柄，首次启动流程仍只执行一次。
 void MainWindow::showEvent(QShowEvent* event) {
     QMainWindow::showEvent(event);
+    enableExplorerDrops(reinterpret_cast<HWND>(winId()));
     if (onboardingStartupScheduled_) return;
     onboardingStartupScheduled_ = true;
     if (!pendingSelfCheckPrompt_) {
@@ -913,7 +964,18 @@ bool MainWindow::acceptShareTextDrag(const QMimeData* mimeData) {
         && ShareCodec::LooksLikeShareText(mimeData->text().trimmed().toStdString());
 }
 
+// 等系统的拖放事件结束再交给宿主处理，退出或已有模态窗口时不叠加安装窗口。
+void MainWindow::importDroppedPackages(const QStringList& paths) {
+    if (paths.isEmpty()) return;
+    QTimer::singleShot(0, this, [this, paths] {
+        if (!pluginService_ || exitRequested_ || systemShutdownRequested_ || !isVisible() || QApplication::activeModalWidget()) return;
+        pluginService_->importPackages(paths);
+    });
+}
+
+// 主窗口所有页面接受 ZIP，保留原来的分享文本入口。
 void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
+    if (!droppedPackages(event).isEmpty()) return;
     if (acceptShareTextDrag(event->mimeData())) {
         event->acceptProposedAction();
         return;
@@ -921,7 +983,9 @@ void MainWindow::dragEnterEvent(QDragEnterEvent* event) {
     QMainWindow::dragEnterEvent(event);
 }
 
+// 移动期间只判断文件类型，松手后再读取插件包。
 void MainWindow::dragMoveEvent(QDragMoveEvent* event) {
+    if (!droppedPackages(event).isEmpty()) return;
     if (acceptShareTextDrag(event->mimeData())) {
         event->acceptProposedAction();
         return;
@@ -929,7 +993,13 @@ void MainWindow::dragMoveEvent(QDragMoveEvent* event) {
     QMainWindow::dragMoveEvent(event);
 }
 
+// ZIP 交给插件服务批量导入，分享文本仍打开配置预览。
 void MainWindow::dropEvent(QDropEvent* event) {
+    const auto paths = droppedPackages(event);
+    if (!paths.isEmpty()) {
+        importDroppedPackages(paths);
+        return;
+    }
     if (acceptShareTextDrag(event->mimeData())) {
         event->acceptProposedAction();
         openImportDialog(event->mimeData()->text());
@@ -938,6 +1008,7 @@ void MainWindow::dropEvent(QDropEvent* event) {
     QMainWindow::dropEvent(event);
 }
 
+// 原生文件投递与 Qt 拖放共用导入入口，其余消息仍走原来的窗口处理。
 bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr* result) {
     Q_UNUSED(eventType)
 #ifdef Q_OS_WIN
@@ -947,6 +1018,10 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
             rawInput_.handleNativeMessage(msg, result);
         }
         switch (msg->message) {
+        case WM_DROPFILES:
+            importDroppedPackages(explorerPackages(reinterpret_cast<HDROP>(msg->wParam)));
+            *result = 0;
+            return true;
         case WM_POWERBROADCAST:
             if (msg->wParam == PBT_APMSUSPEND) {
                 if (pluginService_) pluginService_->setSystemSuspended(true);
@@ -1306,7 +1381,8 @@ void MainWindow::refreshPluginState() {
     const auto macroStatus = macro ? macroEngine_.GetStatus(macro->id) : MacroStatus{};
     const bool repeatRunning = repeatStatus.running;
     const bool macroRunning = macroStatus.running;
-    const bool gameGatePaused = config_.gameGateEnabled && !gameWatcher_.IsGameForeground();
+    const bool gameForeground = gameWatcher_.IsGameForeground();
+    const bool gameGatePaused = config_.gameGateEnabled && !gameForeground;
     const bool repeatActive = repeatRunning && (!repeatStatus.paused || !repeatStatus.holdKeys.empty());
     if (pluginService_) {
         bool anyMacroRunning = false;
@@ -1322,7 +1398,7 @@ void MainWindow::refreshPluginState() {
             {"repeatActive", repeatActive && !gameGatePaused}, {"macroActive", anyMacroActive && !gameGatePaused},
             {"repeatPaused", repeatRunning && (repeatStatus.paused || gameGatePaused)},
             {"macroPaused", anyMacroRunning && (!anyMacroActive || gameGatePaused)},
-            {"gameGatePaused", gameGatePaused && (repeatRunning || anyMacroRunning)}});
+            {"gameForeground", gameForeground}, {"gameGatePaused", gameGatePaused && (repeatRunning || anyMacroRunning)}});
     }
     if (pluginService_) pluginService_->setEngineDetails(pluginEngineDetails(profile, repeatStatus, macro, macroStatus));
     if (auto* keyPage = view_.keyPage()) {

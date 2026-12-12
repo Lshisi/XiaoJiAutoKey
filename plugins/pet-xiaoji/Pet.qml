@@ -2,6 +2,7 @@ import QtQuick
 import "ui" as Pet
 import "ui/PetRig.js" as Rig
 import "ui/PetSize.js" as Size
+import "ui/PetDock.js" as Dock
 import "ui/PetCharacters.js" as Characters
 import "ui/KeyboardLayout.js" as Board
 
@@ -14,25 +15,23 @@ Item {
     readonly property var menuWindow: root.windowById("menu")
     readonly property var toastWindow: root.windowById("toast")
     readonly property bool clickThrough: root.petWindow.clickThrough === true
-    readonly property bool altUnlocked: root.petWindow.altUnlocked === true
     readonly property bool menuVisible: root.menuWindow.visible === true
     readonly property string displayMode: root.pluginApi.settings.displayMode === "normal" ? "normal" : "keyboard"
     readonly property bool normalMode: root.displayMode === "normal"
     readonly property string keyboardLayout: Board.normalizeLayout(root.pluginApi.settings.keyboardLayout)
     readonly property string keyboardFacing: Board.normalizeFacing(root.pluginApi.settings.keyboardFacing)
-    readonly property bool wanderEnabled: root.pluginApi.settings.wanderEnabled !== false
+    readonly property bool pinned: root.pluginApi.settings.dockEnabled === true
+    readonly property bool wanderEnabled: root.pluginApi.settings.wanderEnabled !== false && !root.pinned
+    readonly property string displayLayout: JSON.stringify(root.pluginApi.runtime.screens || [])
+    readonly property var workArea: (root.pluginApi.runtime.screens || []).find(s => s.name === root.petWindow.screen)
     readonly property int sceneWidth: Size.widthFor(root.pluginApi.settings.size)
-    readonly property var surfaceMetrics: Size.surfaceMetrics(root.sceneWidth, root.displayMode)
-    property var appliedMetrics: null
-    property string appliedDisplayMode: ""
+    readonly property var surfaceMetrics: Size.surfaceMetrics(root.sceneWidth)
     property string lastHitSignature: ""
     property double lastHitSyncAt: 0
-    property bool observedClickThroughInit: false
-    property bool lastClickThrough: false
-    property int toastSerial: 0
-    readonly property bool draggingNow: headMove.active || bodyMove.active
+    readonly property bool draggingNow: petMove.active
     readonly property bool walkingNow: root.normalMode && root.wanderEnabled && root.windowVisible && petSession.running
-        && (petScene.action === "walk-left" || petScene.action === "walk-right") && !root.draggingNow && petScene.motionEnabled
+        && (petScene.action === "walk-left" || petScene.action === "walk-right") && !root.draggingNow
+        && !root.menuVisible && !resizePause.running && petScene.motionEnabled
     property int dragLastX: 0
     property int dragLastDir: 0
     property int dragReversals: 0
@@ -43,53 +42,14 @@ Item {
             if (windows[i].id === id) return windows[i]
         return { open: false, visible: false, topmost: true, clickThrough: false, altUnlocked: false }
     }
-    function showToast(text, tone, durationMs, sticky) {
-        if (!root.windowVisible) return
-        const metrics = root.appliedMetrics || root.surfaceMetrics
-        const toastW = 300
-        const toastH = 38
-        const anchorX = Math.round(metrics.insets.left + metrics.modelWidth / 2 - toastW / 2)
-        const anchorY = Math.round(metrics.insets.top - toastH - 10)
-        const payload = {
-            serial: ++root.toastSerial,
-            text: text,
-            tone: tone || "info",
-            durationMs: durationMs || 3500,
-            sticky: sticky === true
-        }
-        root.pluginApi.publish("pet.toast", payload)
-        const opts = {
-            anchorWindow: root.windowId,
-            anchorX: anchorX,
-            anchorY: anchorY,
-            width: toastW,
-            height: toastH,
-            clickThrough: true,
-            topmost: true
-        }
-        if (root.toastWindow.open) {
-            root.pluginApi.configureWindow("toast", opts)
-            if (!root.toastWindow.visible) root.pluginApi.showWindow("toast")
-        } else {
-            root.pluginApi.showWindow("toast")
-            root.pluginApi.configureWindow("toast", opts)
-        }
+    function showToast() {
+        if (!root.windowVisible || !root.pluginApi.active || !petSession.running) return
+        root.pluginApi.showWindow("toast")
     }
-    function openContextMenu(localPos) {
+    function openContextMenu() {
         if (!root.windowVisible) return
-        const win = root.Window.window
-        if (!win) return
-        root.pluginApi.publish("pet.toast.clearSticky")
-        const gx = Math.round(win.x + localPos.x + 6)
-        const gy = Math.round(win.y + localPos.y + 6)
-        const opts = { x: gx, y: gy, topmost: true, clickThrough: false }
-        if (root.menuWindow.open) {
-            root.pluginApi.configureWindow("menu", opts)
-            root.pluginApi.showWindow("menu")
-        } else {
-            root.pluginApi.showWindow("menu")
-            root.pluginApi.configureWindow("menu", opts)
-        }
+        if (root.toastWindow.visible) root.pluginApi.hideWindow("toast")
+        root.pluginApi.showContextMenu("menu", root.windowId)
     }
     function pushWindowHitRect(rects, parts, sx, sy, sw, sh) {
         const px = petScene.sceneX + sx * petScene.sceneScale - 3
@@ -103,8 +63,9 @@ Item {
         rects.push({ x: qx, y: qy, width: qw, height: qh })
         parts.push(qx + "," + qy + "," + qw + "," + qh)
     }
+    // 根据当前姿势同步可拖动区域，键盘和鼠标仅在键盘模式下参与命中。
     function syncHitRegions(force) {
-        if (!root.windowVisible || petScene.sceneScale <= 0 || !petScene.pose) return
+        if (!root.pluginApi.active || !root.windowVisible || petScene.sceneScale <= 0 || !petScene.pose) return
         const now = Date.now()
         if (!force && now - root.lastHitSyncAt < 90) return
         const pose = petScene.pose
@@ -140,7 +101,9 @@ Item {
                 deck.centerY + bounce - deck.height / 2 - 14,
                 deck.bottomHalf * 2 + 12,
                 deck.height + 28)
-            root.pushWindowHitRect(rects, parts, pose.mouseX - 24, pose.mouseY - 26, 48, 56)
+            const mouse = (pose.board || Board.defaultBoard).mouse
+            root.pushWindowHitRect(rects, parts, pose.mouseX - mouse.width / 2, pose.mouseY - mouse.height / 2,
+                                   mouse.width, mouse.height)
             const backProps = pose.backProps || []
             for (let i = 0; i < backProps.length; ++i) {
                 const p = backProps[i]
@@ -155,46 +118,25 @@ Item {
         root.pluginApi.configureWindow(root.windowId, { hitRegions: rects })
     }
     function applySize() {
-        if (!root.windowVisible) return
-        const next = root.surfaceMetrics
-        const win = root.Window.window
-        const sizeChanged = win.width !== next.surfaceWidth || win.height !== next.surfaceHeight
-        const insetsChanged = !root.appliedMetrics
-            || root.appliedMetrics.insets.left !== next.insets.left
-            || root.appliedMetrics.insets.top !== next.insets.top
-            || root.appliedMetrics.insets.right !== next.insets.right
-            || root.appliedMetrics.insets.bottom !== next.insets.bottom
-        const modeChanged = root.appliedDisplayMode.length > 0 && root.appliedDisplayMode !== root.displayMode
-        if (sizeChanged || insetsChanged || modeChanged) {
-            const opts = {
-                width: next.surfaceWidth,
-                height: next.surfaceHeight,
-                contentInsets: next.insets,
-                altUnlockClickThrough: true
-            }
-            if (root.appliedMetrics !== null && win && (sizeChanged || modeChanged)) {
-                const prev = root.appliedMetrics
-                const anchorX = win.x + prev.insets.left + prev.modelWidth / 2
-                const anchorY = win.y + prev.insets.top + prev.modelHeight
-                opts.x = Math.round(anchorX - next.insets.left - next.modelWidth / 2)
-                opts.y = Math.round(anchorY - next.insets.top - next.modelHeight)
-            }
-            root.pluginApi.configureWindow(root.windowId, opts)
-            root.appliedMetrics = next
-            root.appliedDisplayMode = root.displayMode
-            if (root.toastWindow.visible) {
-                root.pluginApi.configureWindow("toast", {
-                    anchorWindow: root.windowId,
-                    anchorX: Math.round(next.insets.left + next.modelWidth / 2 - 150),
-                    anchorY: Math.round(next.insets.top - 48)
-                })
-            }
-        }
+        if (!root.windowVisible || !root.pluginApi.active) return
+        const opts = Size.windowOptions(root.surfaceMetrics)
+        opts.altUnlockClickThrough = true
+        opts.themedDragHand = true
+        root.pluginApi.configureWindow(root.windowId, opts)
         root.syncHitRegions(true)
     }
+    function restoreDock() {
+        if (!root.windowVisible || !root.pluginApi.active || !petSession.running || root.draggingNow) return
+        const pending = root.pluginApi.settings.dockPending === true
+        if (!root.pinned && !pending) return
+        Dock.place(root.pluginApi)
+        if (pending) root.pluginApi.saveSetting("dockPending", false)
+    }
+    onDisplayLayoutChanged: if (root.pinned && root.windowVisible) Qt.callLater(root.restoreDock)
     function setDragging(active) {
-        if (!petSession.running) return
+        if (!root.pluginApi.active || !petSession.running) return
         if (active) {
+            if (root.pinned) root.pluginApi.saveSetting("dockEnabled", false)
             if (root.menuVisible) root.pluginApi.hideWindow("menu")
             root.dragLastX = root.Window.window ? root.Window.window.x : 0
             root.dragLastDir = 0
@@ -207,47 +149,28 @@ Item {
             root.pluginApi.request("interact", { action: "drag", active: false, dizzy: dizzy })
         }
     }
-    onSceneWidthChanged: root.applySize()
-    onDisplayModeChanged: root.applySize()
+    onSurfaceMetricsChanged: Qt.callLater(root.applySize)
+    onDisplayModeChanged: Qt.callLater(root.syncHitRegions, true)
     onKeyboardLayoutChanged: root.syncHitRegions(true)
-    onWidthChanged: root.syncHitRegions(true)
+    onWidthChanged: {
+        if (root.windowVisible) resizePause.restart()
+        root.syncHitRegions(true)
+    }
+    Timer { id: resizePause; interval: 600 }
     onHeightChanged: root.syncHitRegions(true)
     Pet.PetSession { id: petSession; pluginApi: root.pluginApi }
     onWindowVisibleChanged: {
         if (root.windowVisible) {
             petSession.refresh()
             root.applySize()
-            if (!root.observedClickThroughInit) {
-                root.lastClickThrough = root.clickThrough
-                root.observedClickThroughInit = true
-                if (root.clickThrough)
-                    root.showToast(qsTr("鼠标穿透已开启 · 按住 Alt 可拖动或右键解锁"), "locked", 5500, false)
-            }
-        } else {
-            root.observedClickThroughInit = false
-            root.pluginApi.hideWindow("menu")
-            root.pluginApi.publish("pet.toast.hide")
-            root.pluginApi.hideWindow("toast")
+            Qt.callLater(root.restoreDock)
+            if (root.clickThrough) Qt.callLater(root.showToast)
+        } else if (root.pluginApi.active && petSession.running) {
+            if (root.menuVisible) root.pluginApi.hideWindow("menu")
+            if (root.toastWindow.visible) root.pluginApi.hideWindow("toast")
         }
     }
-    onClickThroughChanged: {
-        if (!root.windowVisible || !root.observedClickThroughInit) return
-        if (root.clickThrough === root.lastClickThrough) return
-        root.lastClickThrough = root.clickThrough
-        if (root.clickThrough) {
-            root.showToast(qsTr("已开启鼠标穿透 · 按住 Alt 可拖动或右键解锁"), "locked", 4800, false)
-        } else {
-            root.pluginApi.publish("pet.toast.clearSticky")
-            root.showToast(qsTr("已解除鼠标穿透 · 恢复正常交互"), "unlocked", 2400, false)
-        }
-    }
-    onAltUnlockedChanged: {
-        if (!root.windowVisible || !root.clickThrough) return
-        if (root.altUnlocked && !root.menuVisible)
-            root.showToast(qsTr("鼠标穿透中 · 拖动移动 / 右键菜单"), "alt", 0, true)
-        else
-            root.pluginApi.publish("pet.toast.clearSticky")
-    }
+    onClickThroughChanged: if (root.windowVisible && root.petWindow.visible) Qt.callLater(root.showToast)
     Timer {
         id: shakeWatch
         interval: 35
@@ -274,8 +197,10 @@ Item {
             if (!normal || normal.walkAirborne < 0.14 || normal.walkDir === 0) return
             const win = root.Window.window
             const insets = root.surfaceMetrics.insets
-            const minX = root.Screen.virtualX + 20 - insets.left
-            const maxX = root.Screen.virtualX + root.Screen.desktopAvailableWidth - (win.width - insets.right) - 20
+            const left = root.workArea ? root.workArea.x : root.Screen.virtualX
+            const width = root.workArea ? root.workArea.width : root.Screen.width
+            const minX = left + 20 - insets.left
+            const maxX = left + width - (win.width - insets.right) - 20
             if (maxX <= minX) return
             const step = Math.round(normal.walkDir * (1.8 + normal.walkAirborne * 2.6))
             const nextX = win.x + step
@@ -296,12 +221,13 @@ Item {
         keyboardLayout: root.keyboardLayout
         keyboardFacing: root.keyboardFacing
         inputActivity: root.pluginApi.inputActivity
+        showKeyBubbles: root.pluginApi.settings.showKeyBubbles !== false
+        gamePowerSaving: root.pluginApi.settings.gamePowerSaving !== false && root.pluginApi.state.gameForeground === true
         physicalInput: root.pluginApi.settings.observeTyping !== false
         outputInput: root.pluginApi.settings.linkRunning !== false
         action: root.draggingNow ? "drag" : petSession.action
+        dragWindowX: root.draggingNow && !root.normalMode && root.Window.window ? root.Window.window.x : NaN
         interactionId: petSession.interactionId
-        statusText: petSession.statusText
-        mode: petSession.mode
         active: root.windowVisible && petSession.running
         motionEnabled: root.pluginApi.theme.motionEnabled !== false
         onPoseChanged: root.syncHitRegions(false)
@@ -310,6 +236,12 @@ Item {
             if (root.menuVisible) root.pluginApi.hideWindow("menu")
             petSession.activity()
         }
+    }
+    Pet.PetCaption {
+        anchors.fill: parent
+        sprite: petScene
+        workArea: root.workArea
+        statusText: petSession.mode !== "idle" ? petSession.statusText : ""
     }
     Repeater {
         model: 2
@@ -353,12 +285,6 @@ Item {
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("%1，点击摸头，拖动移动").arg(Characters.byId[petScene.characterId].name)
         Accessible.description: petSession.statusText
-        DragHandler {
-            id: headMove
-            target: null
-            acceptedButtons: Qt.LeftButton
-            onActiveChanged: root.setDragging(active)
-        }
         TapHandler {
             acceptedButtons: Qt.LeftButton
             onTapped: {
@@ -379,12 +305,6 @@ Item {
         height: Math.max(24, (346 - bodyArea.bounds.bottom) * artScale)
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("%1身体，双击触发招牌动作，拖动移动").arg(Characters.byId[petScene.characterId].name)
-        DragHandler {
-            id: bodyMove
-            target: null
-            acceptedButtons: Qt.LeftButton
-            onActiveChanged: root.setDragging(active)
-        }
         TapHandler {
             acceptedButtons: Qt.LeftButton
             onTapped: if (root.menuVisible) root.pluginApi.hideWindow("menu")
@@ -394,8 +314,15 @@ Item {
             }
         }
     }
+    // The host already limits input to the body, props, keyboard and mouse.
+    DragHandler {
+        id: petMove
+        target: null
+        acceptedButtons: Qt.LeftButton
+        onActiveChanged: root.setDragging(active)
+    }
     TapHandler {
         acceptedButtons: Qt.RightButton
-        onTapped: eventPoint => root.openContextMenu(eventPoint.position)
+        onTapped: root.openContextMenu()
     }
 }

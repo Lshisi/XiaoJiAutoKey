@@ -25,7 +25,6 @@
 #include "dialogs/QmlDialog.h"
 #include "FactionTheme.h"
 
-#include <QAction>
 #include <QApplication>
 #include <QCursor>
 #include <QLayout>
@@ -302,26 +301,15 @@ bool MainWindowView::setup(QMainWindow* window, QObject* onboarding) {
 void MainWindowView::initializeTray(QMainWindow* window) {
     if (trayIcon_ || !window) return;
     trayIcon_ = new QSystemTrayIcon(activityIconActive_ ? activeIcon_ : idleIcon_, window);
-    trayMenu_ = new QMenu(window);
-    auto* showAction = trayMenu_->addAction(tr("显示主窗口"));
-    auto* quitAction = trayMenu_->addAction(tr("退出"));
-    trayIcon_->setContextMenu(trayMenu_);
-    trayIcon_->show();
-    connect(showAction, &QAction::triggered, window, [window]() {
-        window->showNormal();
-        window->raise();
-        window->activateWindow();
-    });
-    connect(quitAction, &QAction::triggered, window, [this]() {
-        emit exitRequested();
-    });
-    connect(trayIcon_, &QSystemTrayIcon::activated, window, [window](QSystemTrayIcon::ActivationReason reason) {
-        if (reason == QSystemTrayIcon::DoubleClick) {
+    connect(trayIcon_, &QSystemTrayIcon::activated, this, [this, window](QSystemTrayIcon::ActivationReason reason) {
+        if (reason == QSystemTrayIcon::Context) showTrayMenu(window);
+        else if (reason == QSystemTrayIcon::DoubleClick) {
             window->showNormal();
             window->raise();
             window->activateWindow();
         }
     });
+    trayIcon_->show();
 }
 
 void MainWindowView::showTrayNotification(QMainWindow* window, const QString& title, const QString& message) {
@@ -416,5 +404,6 @@ void MainWindowView::refreshRuntimeVisuals(QMainWindow* window, bool dpiChanged,
 }
 
 void MainWindowView::hideTrayIcon() {
+    if (trayMenu_) trayMenu_->close();
     if (trayIcon_) trayIcon_->hide();
 }

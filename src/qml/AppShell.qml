@@ -5,6 +5,19 @@ import XiaoJi.UI
 
 Rectangle {
     id: shell
+    QuietToolTip {
+        id: importResult
+        delay: 0
+        x: Math.round((shell.width - width) / 2)
+        y: shell.height - Theme.statusBarHeight - height - 8
+    }
+    Connections {
+        target: pluginCenterModel
+        // 插件中心已有结果栏，其他页面用短提示避免再点一次确认。
+        function onLocalImportFinished(message) {
+            if (appView.currentPage !== "plugins") importResult.show(message)
+        }
+    }
     color: Theme.surfaceTint
     radius: 10
     readonly property Item workspaceDialogAnchor: {

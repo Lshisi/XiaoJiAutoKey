@@ -8,17 +8,23 @@ Item {
     readonly property QtObject page: pluginCenterModel
     readonly property bool busy: page.state.busy
     readonly property bool refreshing: page.state.catalogRefreshing
-    property int tab: 2
+    property int tab: 0
+    readonly property bool installedTab: tab === 0
+    readonly property bool builtinTab: tab === 1
+    readonly property bool discoveryTab: tab === 2
     property var detail: null
     readonly property var rows: {
-        const input = tab === 0 ? page.state.builtin : tab === 1 ? page.state.discover : page.state.installed
+        if (builtinTab) return page.state.builtin
+        const input = discoveryTab ? page.state.discover : page.state.installed
         const query = search.text.trim().toLowerCase()
-        return input.filter(row => (tab !== 0 || row.builtin)
-            && (!query.length || (row.name + " " + row.author + " " + (row.publisher || "") + " " + row.id).toLowerCase().indexOf(query) >= 0)
+        return input.filter(row => (!query.length || (row.name + " " + row.author + " " + (row.publisher || "") + " " + row.id).toLowerCase().indexOf(query) >= 0)
             && (kind.currentIndex === 0 || (kind.currentIndex === 1 ? row.hasDriver : kind.currentIndex === 2 ? row.hasPage : kind.currentIndex === 3 ? row.hasBackground : row.hasWindow))
             && (publisher.currentIndex === 0 || (publisher.currentIndex === 1 ? row.official : publisher.currentIndex === 2 ? row.publisherVerified && !row.official : !row.publisherVerified && !row.bundled))
             && (review.currentIndex === 0 || (review.currentIndex === 1 ? row.reviewed : review.currentIndex === 2 ? !row.reviewed && !row.bundled : row.bundled)))
     }
+    readonly property int builtinCount: installedTab ? rows.filter(row => row.builtin).length : 0
+    function resetScroll() { list.positionViewAtBeginning() }
+    onTabChanged: Qt.callLater(root.resetScroll)
     Component.onCompleted: root.page.dispatch("refresh")
     QuietCard {
         anchors.fill: parent
@@ -32,15 +38,9 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                QuietHeading { text: qsTr("插件中心"); pageTitle: true; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop }
-                ActionButton { text: qsTr("导入"); leadingIcon: "import"; enabled: !root.busy; onClicked: root.page.dispatch("import") }
-                IconButton { iconName: "refresh"; hint: qsTr("刷新插件列表与更新信息"); enabled: !root.busy && !root.refreshing; onClicked: root.page.dispatch("refresh") }
-            }
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
+                QuietHeading { text: qsTr("插件中心"); pageTitle: true; Layout.rightMargin: 10; Layout.alignment: Qt.AlignTop }
                 Repeater {
-                    model: [qsTr("内置"), qsTr("发现"), qsTr("已安装")]
+                    model: [qsTr("已安装"), qsTr("内置"), qsTr("发现")]
                     delegate: ActionButton {
                         required property string modelData
                         required property int index
@@ -52,27 +52,42 @@ Item {
                 }
                 Item { Layout.fillWidth: true }
                 QuietLabel { visible: root.page.state.updates > 0; text: qsTr("%1 个更新").arg(root.page.state.updates); color: Theme.accent }
+                ActionButton {
+                    text: qsTr("导入")
+                    leadingIcon: "import"
+                    hint: qsTr("可多选 ZIP 插件包，也可直接拖到主窗口任意页面")
+                    enabled: !root.busy
+                    onClicked: root.page.dispatch("import")
+                }
+                IconButton { iconName: "refresh"; hint: qsTr("刷新插件列表与更新信息"); enabled: !root.busy && !root.refreshing; onClicked: root.page.dispatch("refresh") }
             }
             RowLayout {
                 Layout.fillWidth: true
+                visible: !root.builtinTab
                 spacing: 8
-                QuietTextField { id: search; Layout.fillWidth: true; Layout.minimumWidth: 80; placeholderText: qsTr("搜索名称、发布者或作者"); Accessible.name: qsTr("搜索插件") }
-                QuietCombo { id: publisher; Layout.preferredWidth: 100; model: [qsTr("全部发布者"), qsTr("官方"), qsTr("社区"), qsTr("未验证")]; Accessible.name: qsTr("插件发布者") }
-                QuietCombo { id: kind; Layout.preferredWidth: 88; model: [qsTr("全部类型"), qsTr("驱动"), qsTr("页面"), qsTr("后台"), qsTr("窗口")]; Accessible.name: qsTr("插件类型") }
-                QuietCombo { id: review; Layout.preferredWidth: 100; model: [qsTr("全部审核"), qsTr("已审核"), qsTr("未审核"), qsTr("随程序提供")]; Accessible.name: qsTr("审核状态") }
+                QuietTextField { id: search; onTextChanged: Qt.callLater(root.resetScroll); Layout.fillWidth: true; Layout.minimumWidth: 80; placeholderText: qsTr("搜索名称、发布者或作者"); Accessible.name: qsTr("搜索插件") }
+                QuietCombo { id: publisher; onCurrentIndexChanged: Qt.callLater(root.resetScroll); Layout.preferredWidth: 100; model: [qsTr("全部发布者"), qsTr("官方"), qsTr("社区"), qsTr("未验证")]; Accessible.name: qsTr("插件发布者") }
+                QuietCombo { id: kind; onCurrentIndexChanged: Qt.callLater(root.resetScroll); Layout.preferredWidth: 88; model: [qsTr("全部类型"), qsTr("驱动"), qsTr("页面"), qsTr("后台"), qsTr("窗口")]; Accessible.name: qsTr("插件类型") }
+                QuietCombo { id: review; onCurrentIndexChanged: Qt.callLater(root.resetScroll); Layout.preferredWidth: 100; model: [qsTr("全部审核"), qsTr("已审核"), qsTr("未审核"), qsTr("随程序提供")]; Accessible.name: qsTr("审核状态") }
             }
             ListView {
                 id: list
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.minimumHeight: 0
+                boundsBehavior: Flickable.StopAtBounds
                 clip: true
                 model: root.rows
                 ScrollBar.vertical: QuietScrollBar { policy: ScrollBar.AlwaysOff }
                 delegate: PluginRow {
+                    required property int index
                     required property var modelData
                     width: list.width
                     record: modelData
-                    discovery: root.tab === 1
+                    discovery: root.discoveryTab
+                    sectionTitle: !root.installedTab ? ""
+                        : index === 0 && root.builtinCount > 0 ? qsTr("内置插件 · %1").arg(root.builtinCount)
+                        : index === root.builtinCount ? qsTr("扩展插件 · %1").arg(root.rows.length - root.builtinCount) : ""
                     busy: root.busy
                     onAction: (operation, pluginId, value) => {
                         if (operation === "details") root.detail = value
@@ -83,7 +98,7 @@ Item {
                     anchors.centerIn: parent
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    visible: list.count === 0 && root.tab !== 1
+                    visible: list.count === 0 && (!root.discoveryTab || (!root.refreshing && root.page.state.discover.length > 0))
                     text: qsTr("没有符合条件的插件。")
                     color: Theme.muted
                 }

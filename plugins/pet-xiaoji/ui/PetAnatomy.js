@@ -3,9 +3,9 @@
 var scene = { width: 540, height: 488, top: -18, statusY: 445 }
 var normalScene = { width: 460, height: 470, top: -24, statusY: 432, groundY: 408, centerX: 248 }
 var keyboardModel = { left: 52, top: 92, width: 452, height: 354, statusY: 445 }
-var normalModel = { left: 108, top: 96, width: 280, height: 318, statusY: 432, groundY: 408, centerX: 248 }
-var keyboardCanvas = { left: 0, top: -36, width: 556, height: 524 }
-var normalCanvas = { left: -64, top: -84, width: 624, height: 556 }
+var normalModel = { left: 22, top: keyboardModel.top, width: keyboardModel.width, height: keyboardModel.height, statusY: 432, groundY: 408, centerX: 248 }
+var keyboardCanvas = { left: -34, top: -84, width: 624, height: 572 }
+var normalCanvas = { left: -64, top: keyboardCanvas.top, width: keyboardCanvas.width, height: keyboardCanvas.height }
 var origin = [95.75716157205238, 23.982744373530352]
 var scale = 1.0472120741778927
 var body = [60, 92, 243, 254]

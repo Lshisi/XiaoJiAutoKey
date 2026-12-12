@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QCursor>
 #include <QList>
 #include <QQuickWindow>
 #include <QRectF>
@@ -9,6 +10,8 @@ namespace Plugins {
 class PluginWindowSurface final : public QQuickWindow {
 public:
     PluginWindowSurface();
+    void setDragHandColor(const QColor& color);
+    bool beginMove();
     void configureSurface(bool blur, int radius);
     void setGlobalClickThrough(bool enabled);
     void setAltUnlockClickThrough(bool enabled);
@@ -27,6 +30,12 @@ private:
     void applyNativeClickThrough(bool passThrough);
     void setAltUnlockedState(bool unlocked);
     bool containsLogicalPoint(const QPointF& point) const;
+    void refreshHand();
+    QColor handColor_;
+    QCursor openHand_;
+    QCursor closedHand_;
+    QPoint dragOffset_;
+    bool moving_ = false;
     QTimer hitTimer_;
     QList<QRectF> hitRegions_;
     bool blur_ = false;

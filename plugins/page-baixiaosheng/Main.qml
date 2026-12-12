@@ -26,7 +26,7 @@ QuietCard {
             Layout.fillWidth: true
             Layout.minimumHeight: Theme.buttonHeight
             Layout.maximumHeight: Theme.buttonHeight
-            QuietHeading { Layout.fillWidth: true; pageTitle: true; text: qsTr("百晓生") }
+            QuietHeading { Layout.fillWidth: true; Layout.alignment: Qt.AlignTop; pageTitle: true; text: qsTr("百晓生") }
             QuietCombo {
                 visible: !tabs.visible
                 Layout.preferredWidth: 122

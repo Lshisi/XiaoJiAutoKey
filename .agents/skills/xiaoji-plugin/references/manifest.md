@@ -45,6 +45,7 @@
 | `device.identify` | 用 `drivers[].deviceTokens` 声明设备身份，供设备发现和自发输入过滤 |
 | `device.serial` | 声明串口通信用途，串口细节由插件自己处理 |
 | `ui.page` | 注册 `pages`；`showMessage`、`requestConfirmation` |
+| `ui.tray` | 运行中的后台注册托盘子菜单，需支持该权限的宿主 |
 | `ui.notify` | 运行中的插件后台可以请求 Windows 通知，点击可打开本插件页面 |
 | `ui.panel` | 注册 `panels`；`showMessage`、`requestConfirmation` |
 | `engine.read` | `pluginApi.state` 有数据 |
@@ -55,7 +56,7 @@
 | `storage.own` | `readData`、`writeData`，宿主 1.1.9 起 |
 | `log.write` | `pluginApi.log` |
 | `runtime.background` | `background`；`setBackgroundRunning` |
-| `ui.window` | `windows`；`showWindow`、`hideWindow`、`closeWindow`、`configureWindow`、`startWindowMove` |
+| `ui.window` | `windows`；`showWindow`、`showContextMenu`、`hideWindow`、`closeWindow`、`configureWindow`、`startWindowMove` |
 | `messaging.own` | `commands`；`request`、`reply`、`publish` 及对应的接收信号 |
 | `system.driver.manage` | `management` |
 
@@ -68,6 +69,7 @@
 | `pages`（非空） | `ui.page` |
 | `panels`（非空） | `ui.panel` |
 | `background` | `runtime.background` |
+| `ui.tray` 权限 | `background` 和 `runtime.background` |
 | `background.native` 为 `true` | `native` |
 | `windows`（非空） | `ui.window` |
 | `commands`（非空） | `messaging.own` |

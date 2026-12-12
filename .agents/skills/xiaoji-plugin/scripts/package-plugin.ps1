@@ -59,6 +59,7 @@ if ($pages.Count -gt 0) { Require-Permission 'ui.page' 'pages' }
 if ($panels.Count -gt 0) { Require-Permission 'ui.panel' 'panels' }
 if ($windows.Count -gt 0) { Require-Permission 'ui.window' 'windows' }
 if ($commands.Count -gt 0) { Require-Permission 'messaging.own' 'commands' }
+if ((Has-Permission 'ui.tray') -and -not $hasBackground) { throw 'ui.tray requires a background declaration.' }
 if ($hasBackground) { Require-Permission 'runtime.background' 'background' }
 if ($hasManagement) { Require-Permission 'system.driver.manage' 'management' }
 foreach ($command in $commands) {

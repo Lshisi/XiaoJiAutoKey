@@ -21,6 +21,7 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QDirIterator>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -40,6 +41,7 @@
 #include <algorithm>
 #include <exception>
 #include <utility>
+#include <vector>
 #include <Windows.h>
 
 namespace Plugins {
@@ -133,6 +135,11 @@ PluginService::PluginService(AppConfig& config, QString hostDirectory, PluginCen
     model_.setPageVerifier([this](const QString& id, QObject* receiver, PluginCenterModel::VerificationResult finished) {
         verifyPageContents(id, receiver, std::move(finished));
     });
+    model_.setTrayContextProvider([this](const QString& id) -> PluginPageContext* {
+        const auto found = contexts_.find(id);
+        if (shuttingDown_ || suspendedRuntimes_.contains(id) || found == contexts_.end() || !runtimes_.contains(id)) return nullptr;
+        return found->second;
+    });
     model_.setPageContextProvider([this](const QString& id) { return contextForPage(id); });
     model_.setPanelContextProvider([this](const QString& id) { return contextForPlugin(model_.panel(id).value("pluginId").toString()); });
     refreshTimer_.setInterval(6 * 60 * 60 * 1000);
@@ -142,6 +149,7 @@ PluginService::PluginService(AppConfig& config, QString hostDirectory, PluginCen
 
 PluginService::~PluginService() {
     shutdownRuntimes();
+    model_.setTrayContextProvider({});
     model_.setPageContextProvider({});
     model_.setPanelContextProvider({});
     if (reply_) { reply_->disconnect(this); reply_->abort(); }
@@ -158,28 +166,45 @@ PluginService::~PluginService() {
 void PluginService::beginShutdown() {
     if (shuttingDown_) return;
     shuttingDown_ = true;
+    // 正在解压的包收尾后停止读取其余文件，退出时不再弹出安装确认。
+    if (worker_) worker_->requestInterruption();
     refreshTimer_.stop();
     catalogRefreshPending_ = false;
     model_.setPageVerifier({});
+    model_.setTrayContextProvider({});
     model_.setPageContextProvider({});
     model_.setPanelContextProvider({});
-    for (const auto& [id, record] : records_) model_.withdrawPluginUi(id);
-    for (auto& [id, context] : contexts_) context->deactivate();
     for (auto& [id, runtime] : runtimes_) runtime->beginShutdown();
     if (reply_) { reply_->disconnect(this); reply_->abort(); }
     if (catalogReply_) { catalogReply_->disconnect(this); catalogReply_->abort(); }
+    model_.withdrawAllPluginUi();
+    for (auto& [id, context] : contexts_) context->deactivate();
 }
 
 void PluginService::shutdownRuntimes(const QString& reason) {
+    if (std::exchange(runtimeShutdownStarted_, true)) return;
     beginShutdown();
     QStringList canceled;
+    QElapsedTimer timer;
     for (auto& [id, runtime] : runtimes_) {
         canceled.append(id);
         disconnect(runtime.get(), &PluginRuntime::changed, this, &PluginService::updateModel);
+        timer.start();
         runtime->shutdown(reason);
+        if (timer.elapsed() >= 75)
+            DiagLog::Write(QStringLiteral("exit plugin[%1] stop=%2ms").arg(id).arg(timer.elapsed()).toStdString());
     }
-    runtimes_.clear();
+    // All native stops are now queued. Keep QML destruction on the owning thread.
+    while (!runtimes_.empty()) {
+        auto instance = runtimes_.extract(runtimes_.begin());
+        timer.start();
+        instance.mapped().reset();
+        if (timer.elapsed() >= 75)
+            DiagLog::Write(QStringLiteral("exit plugin[%1] destroy=%2ms").arg(instance.key()).arg(timer.elapsed()).toStdString());
+    }
+    if (std::exchange(shutdownWindowStateDirty_, false)) emit saveRequested();
     for (const auto& id : canceled) cancelActivations(id, true);
+    pageVerificationPool_.waitForDone();
 }
 
 void PluginService::initialize() {
@@ -800,6 +825,7 @@ void PluginService::refreshDialogState() {
 }
 
 void PluginService::updateModel() {
+    if (shuttingDown_) return;
     refreshDialogState();
     QVariantList installed, discover, pages, panels, builtin;
     for (const auto& [id, record] : records_) {
@@ -985,8 +1011,12 @@ void PluginService::verifyPageContents(const QString& id, QObject* receiver, std
         verifyManifestContents(manifest, &failure, [&promise] { return promise.isCanceled(); });
         promise.addResult(failure);
     });
-    // Release file handles before uninstall or same-version repair moves the version directory.
-    connect(receiver, &QObject::destroyed, watcher, [work]() mutable { work.cancel(); work.waitForFinished(); });
+    // Uninstall and repair must release file handles immediately. At exit, cancel
+    // all page checks first and join the private pool once after runtime cleanup.
+    connect(receiver, &QObject::destroyed, watcher, [work, owner = QPointer<PluginService>(this)]() mutable {
+        work.cancel();
+        if (owner && !owner->shuttingDown_) work.waitForFinished();
+    });
     watcher->setFuture(work);
 }
 
@@ -1105,7 +1135,10 @@ void PluginService::syncRuntimes() {
         connect(runtime, &PluginRuntime::windowStateSaved, this, [this, id](const QVariantMap& state) {
             auto& preference = config_.plugins[id.toStdString()];
             const auto json = QJsonDocument::fromVariant(state).toJson(QJsonDocument::Compact).toStdString();
-            if (json != preference.windowStateJson) { preference.windowStateJson = json; emit saveRequested(); }
+            if (json == preference.windowStateJson) return;
+            preference.windowStateJson = json;
+            if (shuttingDown_) shutdownWindowStateDirty_ = true;
+            else emit saveRequested();
         });
         connect(runtime, &PluginRuntime::backgroundRequested, this, [this, id](bool running) { setBackgroundRunning(id, running); });
         connect(runtime, &PluginRuntime::backgroundFailed, runtime, [this, id, runtime](const QString& error) {
@@ -1316,88 +1349,206 @@ void PluginService::downloadPackage(QStringList sources, const QString& id, cons
         if (actual.compare(hash, Qt::CaseInsensitive) != 0) {
             downloadPackage(sources, id, hash, repair, tr("来源内容与签名目录中的包哈希不一致。")); return;
         }
-        stage(bytes, source, id, hash, repair);
+        stage({source}, bytes, id, hash, repair);
     }, [this, sources, id, hash, repair](const QString& error) {
         downloadPackage(sources, id, hash, repair, error);
     });
 }
 
-void PluginService::stage(const QByteArray& zip, const QString& source, const QString& expectedId, const QString& expectedHash, bool repair) {
+// 每个请求只持有自己的暂存目录。取消、校验失败或宿主退出时一并清理，已移入安装目录的文件不受影响。
+struct PluginService::PackageRequest {
+    QString source;
+    StagedPackage package;
+    QString error;
+    QString details;
+    bool sourceChanged = false;
+
+    // 包还在暂存区时才需要清理；移动成功的目录由安装记录管理。
+    ~PackageRequest() {
+        if (!package.directory.isEmpty()) QDir(package.directory).removeRecursively();
+    }
+};
+
+// 两个入口都传入文件路径，先去掉重复选择，保持用户提供的顺序。
+void PluginService::importPackages(QStringList paths) {
+    if (shuttingDown_ || paths.isEmpty()) return;
+    if (busy()) {
+        const DialogGuard guard(*this);
+        AppMessageDialog::warning(window_, tr("导入插件"), tr("已有插件操作正在进行，请稍后重试。"));
+        return;
+    }
+    for (auto& path : paths) path = QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath());
+    paths.removeDuplicates();
+    stage(paths);
+}
+
+// 后台逐包读取、解压，内存中只保留当前 ZIP。下载包沿用下载时绑定的来源和身份。
+void PluginService::stage(const QStringList& sources, const QByteArray& download, const QString& expectedId, const QString& expectedHash, bool repair) {
     if (worker_ || reply_) { fail(tr("已有插件操作正在进行。")); return; }
-    struct Result { StagedPackage package; QString error; bool ok = false; };
-    const auto result = std::make_shared<Result>();
+    const auto requests = std::make_shared<std::vector<PackageRequest>>(sources.size());
     const auto cache = cacheDirectory_;
-    auto* thread = QThread::create([zip, cache, result] {
-        try { result->ok = stagePackage(zip, cache, &result->package, &result->error); }
-        catch (const std::exception& exception) { result->error = QString::fromUtf8(exception.what()); }
-        catch (...) { result->error = QStringLiteral("插件包处理失败。"); }
+    const bool local = expectedId.isEmpty();
+    auto* thread = QThread::create([sources, download, local, cache, requests] {
+        for (qsizetype i = 0; i < sources.size(); ++i) {
+            if (QThread::currentThread()->isInterruptionRequested()) return;
+            auto& request = (*requests)[i];
+            request.source = sources[i];
+            try {
+                QByteArray zip = download;
+                if (local) {
+                    constexpr qint64 limit = 64 * 1024 * 1024;
+                    QFile file(request.source);
+                    if (!QFileInfo(file).isFile() || !file.open(QIODevice::ReadOnly) || file.size() > limit) {
+                        request.error = tr("无法读取插件包或文件超过 64 MB。");
+                        continue;
+                    }
+                    zip = file.read(limit + 1);
+                    if (file.error() != QFileDevice::NoError) {
+                        request.error = tr("读取插件包失败。");
+                        continue;
+                    }
+                }
+                if (!stagePackage(zip, cache, &request.package, &request.error) && request.error.isEmpty())
+                    request.error = tr("插件包处理失败。");
+            } catch (const std::exception& exception) {
+                request.error = QString::fromUtf8(exception.what());
+                if (request.error.isEmpty()) request.error = tr("插件包处理失败。");
+            } catch (...) { request.error = tr("插件包处理失败。"); }
+        }
     });
+    // 退出事件循环后 deleteLater 可能不再执行，由宿主兜底释放线程和暂存包。
+    thread->setParent(this);
     worker_ = thread;
     model_.setStatus(tr("正在校验插件包…"), true);
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
-    connect(thread, &QThread::finished, this, [this, result, source, expectedId, expectedHash, repair] {
+    // 回到主线程核对发布信息。整批只确认一次，每个包仍独立检查和安装。
+    connect(thread, &QThread::finished, this, [this, requests, local, expectedId, expectedHash, repair] {
         worker_ = nullptr;
-        if (!result->ok) { fail(result->error); return; }
-        const auto& package = result->package;
-        if ((!expectedId.isEmpty() && expectedId != package.manifest.id)
-            || (!expectedHash.isEmpty() && expectedHash.compare(package.sha256, Qt::CaseInsensitive) != 0)) {
-            QDir(package.directory).removeRecursively(); fail(tr("插件包的身份或内容与目录不一致。")); return;
-        }
-        const auto metadata = catalogVersion(catalog_, package.manifest.id, package.manifest.version);
-        const bool matchesCatalog = metadata.value(QStringLiteral("sha256")).toString().compare(package.sha256, Qt::CaseInsensitive) == 0;
-        const bool verified = matchesCatalog && validSha256(metadata.value(QStringLiteral("contentsSha256")).toString())
-            && metadata.value(QStringLiteral("contentsSha256")).toString().compare(package.contentsSha256, Qt::CaseInsensitive) == 0;
-        if ((matchesCatalog || !expectedId.isEmpty()) && !verified) {
-            QDir(package.directory).removeRecursively();
-            fail(tr("插件目录缺少有效的内容校验信息或与包内容不一致，请刷新目录后重试。")); return;
-        }
-        const auto listed = catalogPlugin(catalog_, package.manifest.id);
-        const auto reason = blockedReason(catalog_, package.manifest.id, package.manifest.version, package.sha256);
-        if (!reason.isEmpty() || (!listed.isEmpty() && !listed.value(QStringLiteral("listed")).toBool())
-            || (package.manifest.id.startsWith(QStringLiteral("xiaoji.")) && (!verified || !listed.value(QStringLiteral("official")).toBool()))) {
-            QDir(package.directory).removeRecursively();
-            fail(reason.isEmpty() ? tr("此插件已下架或不能验证为官方发布。") : reason); return;
-        }
-        model_.setStatus({}, false);
-        const bool reviewed = verified && metadata.value(QStringLiteral("reviewed")).toBool();
-        const auto publisher = verified ? listed.value(QStringLiteral("publisher")).toString() : tr("发布者未验证");
-        QString details = tr("%1\n版本：%2\n发布者：%3\n作者自述：%4\n安装来源：%5\n审核：%6")
-            .arg(package.manifest.name, package.manifest.version, publisher, package.manifest.author, source,
-                reviewed ? tr("该版本审核通过") : tr("未审核"));
-        if (verified && !listed.value(QStringLiteral("repository")).toString().isEmpty())
-            details += tr("\n发布仓库：%1").arg(listed.value(QStringLiteral("repository")).toString());
-        const auto previous = records_.find(package.manifest.id);
+        if (shuttingDown_) return;
+        const bool batch = requests->size() > 1;
+        QStringList details, skipped;
+        QSet<QString> ids;
         bool sourceChanged = false;
-        if (previous != records_.end()) {
-            const auto& old = previous->second;
-            const auto oldMetadata = catalogPlugin(catalog_, old.manifest.id);
-            const auto oldInfo = readObject(QDir(old.manifest.directory).filePath(QStringLiteral(".installation.json")));
-            const auto oldPublisher = old.contentVerified ? oldMetadata.value(QStringLiteral("publisher")).toString()
-                : oldInfo.value(QStringLiteral("publisher")).toString();
-            const auto oldRepository = old.contentVerified ? oldMetadata.value(QStringLiteral("repository")).toString()
-                : oldInfo.value(QStringLiteral("repository")).toString();
-            sourceChanged = old.origin == QStringLiteral("bundled") ? !verified
-                : oldPublisher != (verified ? listed.value(QStringLiteral("publisher")).toString() : QString())
-                    || oldRepository.compare(verified ? listed.value(QStringLiteral("repository")).toString() : QString(), Qt::CaseInsensitive) != 0;
-            if (!verified && oldPublisher.isEmpty()) sourceChanged = old.source != source;
-            if (sourceChanged) details += tr("\n\n将更换此插件的发布来源。\n原发布者：%1\n新发布者：%2\n原来源：%3\n新来源：%4\n相同插件 ID 不代表相同发布者，原有插件设置将保留。")
-                .arg(oldPublisher.isEmpty() ? old.origin == QStringLiteral("bundled") ? tr("随程序提供") : tr("发布者未验证") : oldPublisher,
-                    publisher, oldRepository.isEmpty() ? old.source : oldRepository,
-                    verified ? listed.value(QStringLiteral("repository")).toString() : source);
+        for (auto& request : *requests) {
+            if (request.error.isEmpty()) request.error = reviewPackage(request, expectedId, expectedHash);
+            const auto& id = request.package.manifest.id;
+            if (request.error.isEmpty() && ids.contains(id))
+                request.error = tr("同一插件已在本次安装列表中，仅安装第一个通过校验的包。");
+            if (!request.error.isEmpty()) {
+                if (!local) { fail(request.error); return; }
+                skipped.append(tr("%1：%2").arg(QFileInfo(request.source).fileName(), request.error));
+                continue;
+            }
+            ids.insert(id);
+            sourceChanged |= request.sourceChanged;
+            details.append(batch ? tr("【%1】%2").arg(details.size() + 1).arg(request.details) : request.details);
         }
-        details += tr("\n\n作者自述不作为身份认证。插件将在你的电脑上运行，请确认你信任上述发布来源。");
-        if (confirm(sourceChanged ? tr("更换插件发布来源") : repair ? tr("重新安装插件") : tr("安装插件"), details,
-                sourceChanged ? tr("更换来源并安装") : repair ? tr("重新安装") : tr("安装")))
-            installStaged(package.directory, package.sha256, package.manifest, source, !expectedId.isEmpty(), repair);
-        else QDir(package.directory).removeRecursively();
+        model_.setStatus({}, hostBusy_);
+        if (details.isEmpty()) {
+            const DialogGuard guard(*this);
+            fail(tr("没有可安装的插件包。"));
+            AppMessageDialog::warning(window_, tr("导入插件失败"), skipped.join(QLatin1Char('\n')));
+            return;
+        }
+        QString message;
+        if (batch) {
+            message = tr("将安装 %1 个插件，跳过 %2 个文件。\n").arg(details.size()).arg(skipped.size());
+            if (sourceChanged) message += tr("其中有插件将更换发布来源，请核对下方信息。\n");
+            if (!skipped.isEmpty()) message += tr("\n已跳过\n%1\n").arg(skipped.join(QLatin1Char('\n')));
+            message += QLatin1Char('\n');
+        }
+        message += details.join(QStringLiteral("\n\n"));
+        message += tr("\n\n作者自述不作为身份认证。插件将在你的电脑上运行，请确认你信任上述发布来源。");
+        const auto title = sourceChanged ? tr("更换插件发布来源") : repair ? tr("重新安装插件")
+            : batch ? tr("批量安装插件") : tr("安装插件");
+        const auto accept = sourceChanged ? tr("更换来源并安装") : repair ? tr("重新安装")
+            : batch ? tr("安装 %1 个插件").arg(details.size()) : tr("安装");
+        if (!confirm(title, message, accept) || shuttingDown_) return;
+
+        QStringList failures;
+        int installed = 0;
+        bool needsRestart = false;
+        for (auto& request : *requests) {
+            if (!request.error.isEmpty()) continue;
+            const auto error = installStaged(request, !local, repair, needsRestart);
+            if (error.isEmpty()) ++installed;
+            else failures.append(local ? tr("%1：%2").arg(QFileInfo(request.source).fileName(), error) : error);
+        }
+        if (installed) reload();
+        if (!local && !failures.isEmpty()) { fail(failures.first()); return; }
+        QString result = batch ? tr("已安装 %1 个插件，跳过 %2 个，失败 %3 个。").arg(installed).arg(skipped.size()).arg(failures.size())
+            : installed ? tr("插件已安装。") : tr("插件安装失败。");
+        if (needsRestart) result += installed > 1 ? tr("部分插件需重启小叽后生效。") : tr("重启小叽后生效。");
+        else if (installed) result += tr("后台功能需主动启动。");
+        model_.setStatus(result, hostBusy_);
+        if (!failures.isEmpty()) {
+            const DialogGuard guard(*this);
+            AppMessageDialog::warning(window_, tr("插件安装结果"), result + QStringLiteral("\n\n") + failures.join(QLatin1Char('\n')));
+        } else if (local) emit model_.localImportFinished(result);
     });
     thread->start();
 }
 
-void PluginService::installStaged(const QString& directory, const QString& hash, const Manifest& manifest, const QString& source, bool fromCatalog, bool repair) {
+// 在同一份目录和已安装记录上核对每个包，保留原有的身份、审核和来源变化提示。
+QString PluginService::reviewPackage(PackageRequest& request, const QString& expectedId, const QString& expectedHash) const {
+    const auto& package = request.package;
+    const auto& source = request.source;
+    if ((!expectedId.isEmpty() && expectedId != package.manifest.id)
+        || (!expectedHash.isEmpty() && expectedHash.compare(package.sha256, Qt::CaseInsensitive) != 0)) {
+        return tr("插件包的身份或内容与目录不一致。");
+    }
+    const auto metadata = catalogVersion(catalog_, package.manifest.id, package.manifest.version);
+    const bool matchesCatalog = metadata.value(QStringLiteral("sha256")).toString().compare(package.sha256, Qt::CaseInsensitive) == 0;
+    const bool verified = matchesCatalog && validSha256(metadata.value(QStringLiteral("contentsSha256")).toString())
+        && metadata.value(QStringLiteral("contentsSha256")).toString().compare(package.contentsSha256, Qt::CaseInsensitive) == 0;
+    if ((matchesCatalog || !expectedId.isEmpty()) && !verified) {
+        return tr("插件目录缺少有效的内容校验信息或与包内容不一致，请刷新目录后重试。");
+    }
+    const auto listed = catalogPlugin(catalog_, package.manifest.id);
+    const auto reason = blockedReason(catalog_, package.manifest.id, package.manifest.version, package.sha256);
+    if (!reason.isEmpty() || (!listed.isEmpty() && !listed.value(QStringLiteral("listed")).toBool())
+        || (package.manifest.id.startsWith(QStringLiteral("xiaoji.")) && (!verified || !listed.value(QStringLiteral("official")).toBool()))) {
+        return reason.isEmpty() ? tr("此插件已下架或不能验证为官方发布。") : reason;
+    }
+    const bool reviewed = verified && metadata.value(QStringLiteral("reviewed")).toBool();
+    const auto publisher = verified ? listed.value(QStringLiteral("publisher")).toString() : tr("发布者未验证");
+    auto& details = request.details;
+    details = tr("%1\n版本：%2\n发布者：%3\n作者自述：%4\n安装来源：%5\n审核：%6")
+        .arg(package.manifest.name, package.manifest.version, publisher, package.manifest.author, source,
+            reviewed ? tr("该版本审核通过") : tr("未审核"));
+    if (verified && !listed.value(QStringLiteral("repository")).toString().isEmpty())
+        details += tr("\n发布仓库：%1").arg(listed.value(QStringLiteral("repository")).toString());
+    const auto previous = records_.find(package.manifest.id);
+    auto& sourceChanged = request.sourceChanged;
+    if (previous != records_.end()) {
+        const auto& old = previous->second;
+        const auto oldMetadata = catalogPlugin(catalog_, old.manifest.id);
+        const auto oldInfo = readObject(QDir(old.manifest.directory).filePath(QStringLiteral(".installation.json")));
+        const auto oldPublisher = old.contentVerified ? oldMetadata.value(QStringLiteral("publisher")).toString()
+            : oldInfo.value(QStringLiteral("publisher")).toString();
+        const auto oldRepository = old.contentVerified ? oldMetadata.value(QStringLiteral("repository")).toString()
+            : oldInfo.value(QStringLiteral("repository")).toString();
+        sourceChanged = old.origin == QStringLiteral("bundled") ? !verified
+            : oldPublisher != (verified ? listed.value(QStringLiteral("publisher")).toString() : QString())
+                || oldRepository.compare(verified ? listed.value(QStringLiteral("repository")).toString() : QString(), Qt::CaseInsensitive) != 0;
+        if (!verified && oldPublisher.isEmpty()) sourceChanged = old.source != source;
+        if (sourceChanged) details += tr("\n\n将更换此插件的发布来源。\n原发布者：%1\n新发布者：%2\n原来源：%3\n新来源：%4\n相同插件 ID 不代表相同发布者，原有插件设置将保留。")
+            .arg(oldPublisher.isEmpty() ? old.origin == QStringLiteral("bundled") ? tr("随程序提供") : tr("发布者未验证") : oldPublisher,
+                publisher, oldRepository.isEmpty() ? old.source : oldRepository,
+                verified ? listed.value(QStringLiteral("repository")).toString() : source);
+    }
+    return {};
+}
+
+// 成功返回空字符串，失败只影响当前插件。保留原有的安装前复核、替换回退与逐包保存。
+QString PluginService::installStaged(PackageRequest& request, bool fromCatalog, bool repair, bool& needsRestart) {
+    const auto& directory = request.package.directory;
+    const auto& hash = request.package.sha256;
+    const auto& manifest = request.package.manifest;
+    const auto& source = request.source;
     const auto preferenceFound = config_.plugins.find(manifest.id.toStdString());
     if (preferenceFound != config_.plugins.end() && preferenceFound->second.removalPendingRestart) {
-        QDir(directory).removeRecursively(); fail(tr("此插件的系统驱动卸载尚未完成，请先重启电脑并继续卸载。")); return;
+        return tr("此插件的系统驱动卸载尚未完成，请先重启电脑并继续卸载。");
     }
     const auto metadata = catalogVersion(catalog_, manifest.id, manifest.version);
     const bool catalogPackage = metadata.value(QStringLiteral("sha256")).toString().compare(hash, Qt::CaseInsensitive) == 0
@@ -1405,67 +1556,66 @@ void PluginService::installStaged(const QString& directory, const QString& hash,
     const auto plugin = catalogPlugin(catalog_, manifest.id);
     if ((fromCatalog && !catalogPackage) || (manifest.id.startsWith(QStringLiteral("xiaoji."))
             && (!catalogPackage || !plugin.value(QStringLiteral("official")).toBool()))) {
-        QDir(directory).removeRecursively(); fail(tr("插件发布身份已变化，请刷新目录并重新安装。")); return;
+        return tr("插件发布身份已变化，请刷新目录并重新安装。");
     }
     QString integrityError;
     if (!verifyManifestContents(manifest, &integrityError)) {
-        QDir(directory).removeRecursively(); fail(integrityError); return;
+        return integrityError.isEmpty() ? tr("插件文件校验失败。") : integrityError;
     }
     if (preferenceFound != config_.plugins.end() && preferenceFound->second.removed) {
         QString cleanupError;
         if (!cleanupRemovedFiles(manifest.id, &cleanupError)) {
-            QDir(directory).removeRecursively();
-            fail(cleanupError.isEmpty() ? tr("此插件的原生文件需要重启小叽后清理，请重启后再安装。") : cleanupError);
-            return;
+            return cleanupError.isEmpty() ? tr("此插件的原生文件需要重启小叽后清理，请重启后再安装。") : cleanupError;
         }
     }
     const auto parent = containedFile(hostDirectory_, QStringLiteral("plugins/installed/") + manifest.id, false);
     if (parent.isEmpty() || QFileInfo(parent).isSymLink() || QFileInfo(parent).isJunction()) {
-        QDir(directory).removeRecursively(); fail(tr("插件安装目录无效或包含链接。")); return;
+        return tr("插件安装目录无效或包含链接。");
     }
     const auto target = QDir(parent).filePath(manifest.version);
-    if (!QDir().mkpath(parent)) { QDir(directory).removeRecursively(); fail(tr("无法创建插件安装目录。")); return; }
+    if (!QDir().mkpath(parent)) { return tr("无法创建插件安装目录。"); }
     const QJsonObject info{{QStringLiteral("sha256"), hash}, {QStringLiteral("contentsSha256"), manifest.contentsSha256},
         {QStringLiteral("origin"), fromCatalog ? QStringLiteral("catalog") : QStringLiteral("local")}, {QStringLiteral("source"), source},
         {QStringLiteral("publisher"), catalogPackage ? plugin.value(QStringLiteral("publisher")).toString() : QString()},
         {QStringLiteral("repository"), catalogPackage ? plugin.value(QStringLiteral("repository")).toString() : QString()}};
     if (!writeBytes(QDir(directory).filePath(QStringLiteral(".installation.json")), QJsonDocument(info).toJson())) {
-        QDir(directory).removeRecursively(); fail(tr("无法保存插件安装记录。")); return;
+        return tr("无法保存插件安装记录。");
     }
     if (QFileInfo::exists(target)) {
         const QFileInfo targetInfo(target);
         if (targetInfo.isSymLink() || targetInfo.isJunction()) {
-            QDir(directory).removeRecursively(); fail(tr("现有插件版本目录包含链接，不能替换。")); return;
+            return tr("现有插件版本目录包含链接，不能替换。");
         }
         const auto current = readObject(QDir(target).filePath(QStringLiteral(".installation.json")));
         if (current.value(QStringLiteral("sha256")).toString().compare(hash, Qt::CaseInsensitive) != 0 && !(repair && catalogPackage)) {
-            QDir(directory).removeRecursively(); fail(tr("同一插件版本已经存在不同内容，不能覆盖。")); return;
+            return tr("同一插件版本已经存在不同内容，不能覆盖。");
         }
         auto installedManifest = manifest;
         installedManifest.directory = target;
         if (verifyManifestContents(installedManifest, nullptr)) {
-            QDir(directory).removeRecursively();
             if (!writeBytes(QDir(target).filePath(QStringLiteral(".installation.json")), QJsonDocument(info).toJson())) {
-                fail(tr("无法更新插件安装记录。")); return;
+                return tr("无法更新插件安装记录。");
             }
         } else {
             if (NativeModule::isLoadedDirectory(target)) {
-                QDir(directory).removeRecursively(); fail(tr("此版本的原生模块仍在使用，请重启小叽后再重新安装。")); return;
+                return tr("此版本的原生模块仍在使用，请重启小叽后再重新安装。");
             }
             stopPlugin(manifest.id, QStringLiteral("repair"));
             const auto backup = QDir(parent).filePath(QStringLiteral(".replaced-") + QUuid::createUuid().toString(QUuid::WithoutBraces));
             if (!QDir().rename(target, backup)) {
-                QDir(directory).removeRecursively(); reload(); fail(tr("无法保留现有插件文件，未执行替换。")); return;
+                reload(); return tr("无法保留现有插件文件，未执行替换。");
             }
             if (!QDir().rename(directory, target)) {
                 const bool restored = QDir().rename(backup, target);
-                QDir(directory).removeRecursively(); reload();
-                fail(restored ? tr("无法替换插件，已恢复原有文件。") : tr("无法替换插件，原有文件保留在插件备份目录中。")); return;
+                reload();
+                return restored ? tr("无法替换插件，已恢复原有文件。") : tr("无法替换插件，原有文件保留在插件备份目录中。");
             }
+            request.package.directory.clear();
             if (!QDir(backup).removeRecursively()) DiagLog::Write("plugin repair: old files kept at " + backup.toStdString());
         }
     } else {
-        if (!QDir().rename(directory, target)) { QDir(directory).removeRecursively(); fail(tr("无法原子安装插件文件。")); return; }
+        if (!QDir().rename(directory, target)) return tr("无法原子安装插件文件。");
+        request.package.directory.clear();
     }
     const auto previous = records_.find(manifest.id);
     const bool requiresRestart = !manifest.native.isEmpty()
@@ -1478,9 +1628,9 @@ void PluginService::installStaged(const QString& directory, const QString& hash,
         preference.activeVersion = manifest.version.toStdString(); preference.pendingVersion.clear();
         preference.trialVersion.clear(); preference.verifiedActivations.clear(); preference.activationInProgress = false;
     }
+    needsRestart |= requiresRestart;
     emit saveRequested();
-    reload();
-    model_.setStatus(requiresRestart ? tr("插件已安装，重启小叽后生效。") : tr("插件已安装；后台功能需主动启动。"));
+    return {};
 }
 
 QString PluginService::disableBlockedReason(const QString& id) const {
@@ -1611,6 +1761,7 @@ void PluginService::completeRemoval(const QString& id) {
         : tr("插件已卸载，但文件清理未完成：%1").arg(cleanupError));
 }
 
+// 统一处理插件中心操作，本地文件只从宿主选择器或主窗口拖入，不接受页面提供的路径。
 void PluginService::dispatch(const QString& action, const QString& id, const QVariant& value) {
     if (shuttingDown_) return;
     if (action == QStringLiteral("dialog")) { pageDialogOpen_ = value.toBool(); refreshDialogState(); return; }
@@ -1666,12 +1817,14 @@ void PluginService::dispatch(const QString& action, const QString& id, const QVa
     }
     if (action == QStringLiteral("restart")) { emit restartRequested(); return; }
     if (action == QStringLiteral("import")) {
-        const DialogGuard guard(*this);
-        const auto path = QFileDialog::getOpenFileName(window_, tr("导入插件"), {}, tr("插件包 (*.zip)"));
-        if (path.isEmpty()) return;
-        QFile file(path);
-        if (!file.open(QIODevice::ReadOnly) || file.size() > 64 * 1024 * 1024) { fail(tr("无法读取插件包或文件超过大小限制。")); return; }
-        stage(file.readAll(), QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath())); return;
+        // 文件选择器关闭后再开始导入，避免把选择器本身当成尚未结束的操作。
+        QStringList paths;
+        {
+            const DialogGuard guard(*this);
+            paths = QFileDialog::getOpenFileNames(window_, tr("导入插件（可多选）"), {}, tr("插件包 (*.zip)"));
+        }
+        importPackages(paths);
+        return;
     }
     if (action == QStringLiteral("install") || action == QStringLiteral("update") || action == QStringLiteral("repair-plugin")) {
         const bool repair = action == QStringLiteral("repair-plugin");

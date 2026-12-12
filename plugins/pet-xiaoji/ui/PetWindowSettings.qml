@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import XiaoJi.UI
@@ -12,7 +13,6 @@ ColumnLayout {
             if (windows[i].id === "pet") return windows[i]
         return { open: false, visible: false, topmost: true, clickThrough: false }
     }
-    readonly property string displayMode: root.pluginApi.settings.displayMode === "normal" ? "normal" : "keyboard"
     readonly property int previewWidth: Math.round(sizeSlider.value)
     function saveSize() {
         if (root.previewWidth !== Size.widthFor(root.pluginApi.settings.size))
@@ -33,21 +33,51 @@ ColumnLayout {
             onMoved: {
                 if (!pressed) root.saveSize()
                 else if (root.petWindow.visible) {
-                    const next = Size.surfaceMetrics(root.previewWidth, root.displayMode)
-                    const opts = { width: next.surfaceWidth, height: next.surfaceHeight, contentInsets: next.insets }
-                    if (root.petWindow.width > 0 && root.petWindow.height > 0) {
-                        opts.x = root.petWindow.x + Math.round((root.petWindow.width - next.surfaceWidth) / 2)
-                        opts.y = root.petWindow.y + (root.petWindow.height - next.surfaceHeight)
-                    }
-                    root.pluginApi.configureWindow("pet", opts)
+                    root.pluginApi.configureWindow("pet", Size.windowOptions(Size.surfaceMetrics(root.previewWidth)))
                 }
             }
             onPressedChanged: if (!pressed) root.saveSize()
         }
         QuietLabel {
-            text: qsTr("%1 × %2").arg(Size.modelWidthFor(root.previewWidth, root.displayMode)).arg(Size.heightFor(root.previewWidth, root.displayMode))
+            Layout.preferredWidth: 42
+            horizontalAlignment: Text.AlignRight
+            color: Theme.accent
+            text: qsTr("%1%").arg(Size.percent(root.previewWidth))
+        }
+        QuietLabel {
+            Layout.preferredWidth: 78
+            horizontalAlignment: Text.AlignRight
+            text: qsTr("%1 × %2").arg(root.previewWidth).arg(Size.heightFor(root.previewWidth))
             Accessible.name: qsTr("桌宠窗口尺寸，单位为逻辑像素")
         }
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 5
+        Item { Layout.fillWidth: true }
+        Repeater {
+            model: Size.presets
+            delegate: ActionButton {
+                id: preset
+                required property int modelData
+                compact: true
+                accented: root.previewWidth === Math.round(Size.defaultWidth * preset.modelData / 100)
+                text: qsTr("%1%").arg(preset.modelData)
+                onClicked: Size.applyPercent(root.pluginApi, preset.modelData)
+            }
+        }
+        ActionButton {
+            compact: true
+            text: qsTr("恢复默认")
+            leadingIcon: "refresh"
+            enabled: root.previewWidth !== Size.defaultWidth
+            onClicked: Size.applyPercent(root.pluginApi, 100)
+        }
+    }
+    PetDockSettings {
+        Layout.fillWidth: true
+        pluginApi: root.pluginApi
+        petVisible: root.petWindow.visible === true
     }
     RowLayout {
         Layout.fillWidth: true
@@ -66,13 +96,13 @@ ColumnLayout {
             enabled: root.petWindow.open
             checked: root.petWindow.clickThrough === true
             Accessible.name: qsTr("鼠标穿透")
-            onToggled: root.pluginApi.configureWindow("pet", { clickThrough: checked })
+            onToggled: root.pluginApi.configureWindow("pet", { clickThrough: checked, altUnlockClickThrough: true })
         }
     }
     QuietLabel {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
         color: Theme.muted
-        text: qsTr("开启鼠标穿透后不遮挡底层点击；按住 Alt 悬停桌宠可临时拖动或右键打开菜单解锁，也可在此关闭开关。开启桌宠后，下次随小叽恢复；关闭桌宠会取消自动恢复。")
+        text: qsTr("开启鼠标穿透后不遮挡底层点击；按住 Alt 悬停桌宠可临时拖动或右键打开菜单解锁，也可从托盘的桌宠菜单解锁。开启桌宠后，下次随主程序启动；关闭桌宠会取消自动恢复。")
     }
 }

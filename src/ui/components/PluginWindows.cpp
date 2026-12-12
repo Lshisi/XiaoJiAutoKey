@@ -4,6 +4,7 @@
 #include "PluginWindowSurface.h"
 #include <QEvent>
 #include <QGuiApplication>
+#include <QKeyEvent>
 #include <QMargins>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -19,12 +20,9 @@
 namespace {
 QMargins contentInsetsFor(const QQuickWindow* window) {
     if (!window) return {};
-    return {
-        std::max(0, window->property("pluginInsetLeft").toInt()),
-        std::max(0, window->property("pluginInsetTop").toInt()),
-        std::max(0, window->property("pluginInsetRight").toInt()),
-        std::max(0, window->property("pluginInsetBottom").toInt())
-    };
+    const auto insets = window->property("pluginContentInsets").toMap();
+    return {std::clamp(insets.value("left").toInt(), 0, 1024), std::clamp(insets.value("top").toInt(), 0, 1024),
+        std::clamp(insets.value("right").toInt(), 0, 1024), std::clamp(insets.value("bottom").toInt(), 0, 1024)};
 }
 }
 
@@ -41,38 +39,85 @@ PluginWindows::PluginWindows(Manifest manifest, PluginPageContext* api, QQmlEngi
         emit stateSaved(saved_); emit changed();
     });
     for (auto* screen : QGuiApplication::screens()) watchScreen(screen);
-    connect(qGuiApp, &QGuiApplication::screenAdded, this, &PluginWindows::watchScreen);
-    connect(qGuiApp, &QGuiApplication::screenRemoved, this, [this] {
-        QTimer::singleShot(0, this, [this] { for (const auto& [id, window] : windows_) { constrain(window); remember(id); } });
+    connect(qGuiApp, &QGuiApplication::screenAdded, this, [this](QScreen* screen) {
+        watchScreen(screen);
+        refreshScreens();
     });
+    connect(qGuiApp, &QGuiApplication::screenRemoved, this, &PluginWindows::refreshScreens, Qt::QueuedConnection);
+    connect(qGuiApp, &QGuiApplication::primaryScreenChanged, this, &PluginWindows::refreshScreens, Qt::QueuedConnection);
 }
 
 PluginWindows::~PluginWindows() { closeAll(); }
 
 void PluginWindows::watchScreen(QScreen* screen) {
-    const auto refresh = [this] { for (const auto& [id, window] : windows_) { constrain(window); remember(id); } };
-    connect(screen, &QScreen::availableGeometryChanged, this, refresh);
-    connect(screen, &QScreen::logicalDotsPerInchChanged, this, refresh);
+    connect(screen, &QScreen::availableGeometryChanged, this, &PluginWindows::refreshScreens, Qt::QueuedConnection);
+    connect(screen, &QScreen::logicalDotsPerInchChanged, this, &PluginWindows::refreshScreens, Qt::QueuedConnection);
 }
 
-void PluginWindows::constrain(QQuickWindow* window) {
+void PluginWindows::refreshScreens() {
+    if (closing_) return;
+    for (const auto& [id, window] : windows_) {
+        window->setProperty("pluginResizeAnchor", QVariant());
+        constrain(window);
+        remember(id);
+    }
+    updateAnchors();
+    if (!manifest_.windows.isEmpty()) emit changed();
+}
+
+QVariantList PluginWindows::screens() const {
+    QVariantList rows;
+    if (manifest_.windows.isEmpty()) return rows;
+    for (auto* screen : QGuiApplication::screens()) {
+        const auto area = screen->availableGeometry();
+        rows.append(QVariantMap{{"name", screen->name()}, {"primary", screen == QGuiApplication::primaryScreen()},
+            {"x", area.x()}, {"y", area.y()}, {"width", area.width()}, {"height", area.height()}});
+    }
+    return rows;
+}
+
+void PluginWindows::constrain(QQuickWindow* window, QRect geometry, QScreen* screen) {
+    if (constraining_ || closing_) return;
+    const QScopedValueRollback<bool> guard(constraining_, true);
+    if (!geometry.isValid()) geometry = window->geometry();
+    const auto owner = windows_.find(window->property("pluginMenuOwner").toString());
+    if (owner != windows_.end()) {
+        const auto body = owner->second->geometry().marginsRemoved(contentInsetsFor(owner->second));
+        screen = QGuiApplication::screenAt(body.center());
+        if (!screen) screen = owner->second->screen();
+        if (screen) {
+            const auto area = screen->availableGeometry();
+            constexpr int gap = 10;
+            geometry.moveBottom(body.bottom());
+            if (body.left() - area.left() >= geometry.width() + gap)
+                geometry.moveRight(body.left() - gap - 1);
+            else if (area.right() - body.right() >= geometry.width() + gap)
+                geometry.moveLeft(body.right() + gap + 1);
+            else {
+                geometry.moveLeft(body.center().x() - geometry.width() / 2);
+                if (body.top() - area.top() >= geometry.height() + gap)
+                    geometry.moveBottom(body.top() - gap - 1);
+                else geometry.moveTop(body.bottom() + gap + 1);
+            }
+        }
+    }
     const QMargins rawInsets = contentInsetsFor(window);
-    const int initLeft = std::min(rawInsets.left(), std::max(0, window->width() - 32));
-    const int initRight = std::min(rawInsets.right(), std::max(0, window->width() - 32 - initLeft));
-    const int initTop = std::min(rawInsets.top(), std::max(0, window->height() - 32));
-    const int initBottom = std::min(rawInsets.bottom(), std::max(0, window->height() - 32 - initTop));
+    const int initLeft = std::min(rawInsets.left(), std::max(0, geometry.width() - 32));
+    const int initRight = std::min(rawInsets.right(), std::max(0, geometry.width() - 32 - initLeft));
+    const int initTop = std::min(rawInsets.top(), std::max(0, geometry.height() - 32));
+    const int initBottom = std::min(rawInsets.bottom(), std::max(0, geometry.height() - 32 - initTop));
     const QPoint modelCenter(
-        window->x() + initLeft + (window->width() - initLeft - initRight) / 2,
-        window->y() + initTop + (window->height() - initTop - initBottom) / 2);
-    auto* screen = QGuiApplication::screenAt(modelCenter);
+        geometry.x() + initLeft + (geometry.width() - initLeft - initRight) / 2,
+        geometry.y() + initTop + (geometry.height() - initTop - initBottom) / 2);
+    if (!screen) screen = QGuiApplication::screenAt(modelCenter);
     if (!screen) screen = window->screen();
     if (!screen || !QGuiApplication::screens().contains(screen)) screen = QGuiApplication::primaryScreen();
     if (!screen) return;
     const auto area = screen->availableGeometry();
     const auto margins = window->frameMargins();
     const QRect contentArea = area.marginsRemoved(margins);
-    const QSize size(std::clamp(window->width(), 32, std::max(32, contentArea.width())),
-        std::clamp(window->height(), 32, std::max(32, contentArea.height())));
+    const QSize size(std::clamp(geometry.width(), 32, std::max(32, contentArea.width())),
+        std::clamp(geometry.height(), 32, std::max(32, contentArea.height())));
     const int effLeft = std::min(rawInsets.left(), std::max(0, size.width() - 32));
     const int effRight = std::min(rawInsets.right(), std::max(0, size.width() - 32 - effLeft));
     const int effTop = std::min(rawInsets.top(), std::max(0, size.height() - 32));
@@ -81,18 +126,24 @@ void PluginWindows::constrain(QQuickWindow* window) {
     const int maxX = std::max(minX, contentArea.right() - (size.width() - effRight) + 1);
     const int minY = contentArea.top() - effTop;
     const int maxY = std::max(minY, contentArea.bottom() - (size.height() - effBottom) + 1);
-    const QPoint position(std::clamp(window->x(), minX, maxX), std::clamp(window->y(), minY, maxY));
-    window->setScreen(screen);
-    window->setGeometry(QRect(position, size));
+    const QPoint position(std::clamp(geometry.x(), minX, maxX), std::clamp(geometry.y(), minY, maxY));
+    // On a virtual desktop setGeometry also selects the screen. Switching screens
+    // first would emit screenChanged with the old position still in effect.
+    if (window->screen() != screen && !screen->virtualSiblings().contains(window->screen()))
+        window->setScreen(screen);
+    const QRect target(position, size);
+    if (window->geometry() != target) window->setGeometry(target);
 }
 
 void PluginWindows::remember(const QString& id) {
     const auto found = windows_.find(id);
     if (found == windows_.end()) return;
     auto* window = found->second;
-    const QVariantMap state{{"x", window->x()}, {"y", window->y()}, {"width", window->width()}, {"height", window->height()},
+    QVariantMap state{{"x", window->x()}, {"y", window->y()}, {"width", window->width()}, {"height", window->height()},
         {"screen", window->screen() ? window->screen()->name() : QString()},
-        {"topmost", window->flags().testFlag(Qt::WindowStaysOnTopHint)}, {"clickThrough", window->flags().testFlag(Qt::WindowTransparentForInput)}};
+        {"topmost", window->flags().testFlag(Qt::WindowStaysOnTopHint)}, {"clickThrough", static_cast<PluginWindowSurface*>(window)->globalClickThrough()}};
+    if (window->property("pluginContentInsets").isValid())
+        state.insert("contentInsets", window->property("pluginContentInsets"));
     if (saved_.value(id).toMap() == state) return;
     saved_.insert(id, state);
     if (!closing_) saveTimer_.start();
@@ -104,7 +155,18 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
     const auto declaration = std::find_if(manifest_.windows.cbegin(), manifest_.windows.cend(), [&](const auto& item) { return item.id == id; });
     if (declaration == manifest_.windows.cend()) { error_ = tr("插件未声明此窗口。"); return false; }
     auto found = windows_.find(id);
-    if (operation == QStringLiteral("show") && found == windows_.end()) {
+    const bool menu = operation == QStringLiteral("menu");
+    const auto ownerId = options.value("owner").toString();
+    if (menu) {
+        const auto owner = windows_.find(ownerId);
+        if (ownerId == id || owner == windows_.end() || !owner->second->isVisible()
+            || owner->second->property("pluginMenuOwner").isValid()
+            || !declaration->focusable || declaration->modal || !declaration->frameless) {
+            error_ = tr("右键菜单需要可见的来源窗口和可聚焦的非模态无边框菜单窗口。");
+            return false;
+        }
+    }
+    if ((menu || operation == QStringLiteral("show")) && found == windows_.end()) {
         QString error;
         auto* object = createQml(engine_, qmlSource(manifest_, declaration->file),
             {{"pluginApi", QVariant::fromValue(api_)}, {"windowId", id}}, &error);
@@ -122,6 +184,12 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         QQmlEngine::setObjectOwnership(item, QQmlEngine::CppOwnership);
         window->setTitle(tr("%1 · %2").arg(manifest_.name, declaration->title));
         const auto restored = saved_.value(id).toMap();
+        if (declaration->transparent && declaration->frameless && restored.contains("contentInsets"))
+            window->setProperty("pluginContentInsets", restored.value("contentInsets").toMap());
+        connect(api_, &PluginPageContext::themeChanged, window, [this, window] {
+            if (window->property("pluginThemedDragHand").toBool())
+                window->setDragHandColor(api_->theme().value("primaryFill").value<QColor>());
+        });
         const bool topmost = restored.value("topmost", declaration->topmost).toBool();
         const bool clickThrough = !declaration->modal && restored.value("clickThrough", false).toBool();
         Qt::WindowFlags flags = Qt::Tool;
@@ -156,8 +224,16 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         connect(window, &QWindow::yChanged, this, moved);
         connect(window, &QWindow::widthChanged, this, moved);
         connect(window, &QWindow::heightChanged, this, moved);
-        connect(window, &QWindow::visibleChanged, this, [this] { emit changed(); });
-        connect(window, &QWindow::screenChanged, this, [this, window, id] { constrain(window); remember(id); });
+        connect(window, &QWindow::visibleChanged, this, [this, id](bool visible) {
+            if (!visible) hideMenusFor(id);
+            emit changed();
+        });
+        connect(window, &QWindow::screenChanged, window, [this, window, id] {
+            window->setProperty("pluginResizeAnchor", QVariant());
+            constrain(window);
+            remember(id);
+            updateAnchors();
+        }, Qt::QueuedConnection);
         window->installEventFilter(this);
         windows_.emplace(id, window);
         constrain(window);
@@ -166,15 +242,29 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
     if (operation == QStringLiteral("close")) { close(id); return true; }
     if (found == windows_.end()) { error_ = tr("请先打开插件窗口。"); return false; }
     auto* window = found->second;
-    if (operation == QStringLiteral("show")) {
+    auto* surface = static_cast<PluginWindowSurface*>(window);
+    if (menu || operation == QStringLiteral("show")) {
+        window->setProperty("pluginMenuOwner", menu ? QVariant(ownerId) : QVariant());
+        if (menu) {
+            auto flags = window->flags();
+            flags.setFlag(Qt::WindowTransparentForInput, false);
+            flags.setFlag(Qt::WindowDoesNotAcceptFocus, false);
+            flags.setFlag(Qt::WindowStaysOnTopHint, true);
+            if (flags != window->flags()) window->setFlags(flags);
+            surface->setGlobalClickThrough(false);
+            constrain(window);
+        }
         window->show();
         constrain(window);
         window->raise();
-        if (declaration->focusable && !window->flags().testFlag(Qt::WindowTransparentForInput))
+        if (declaration->focusable && !surface->globalClickThrough())
             window->requestActivate();
     }
     else if (operation == QStringLiteral("hide")) window->hide();
-    else if (operation == QStringLiteral("move")) return window->startSystemMove();
+    else if (operation == QStringLiteral("move")) {
+        window->setProperty("pluginResizeAnchor", QVariant());
+        return surface->beginMove();
+    }
     else if (operation == QStringLiteral("configure")) {
         bool hasHitRegions = false;
         QList<QRectF> parsedHitRegions;
@@ -191,8 +281,16 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
                     visited.insert(target);
                     target = anchor->second->property("pluginAnchorWindow").toString();
                 }
-            } else if (it.key() == QStringLiteral("topmost") || it.key() == QStringLiteral("clickThrough") || it.key() == QStringLiteral("altUnlockClickThrough") || it.key() == QStringLiteral("resetPosition") || it.key() == QStringLiteral("nativeBlur")) {
+            } else if (it.key() == QStringLiteral("topmost") || it.key() == QStringLiteral("clickThrough") || it.key() == QStringLiteral("altUnlockClickThrough") || it.key() == QStringLiteral("resetPosition")
+                || it.key() == QStringLiteral("nativeBlur") || it.key() == QStringLiteral("keepContentTopRight") || it.key() == QStringLiteral("themedDragHand")) {
                 if (it.value().metaType().id() != QMetaType::Bool) { error_ = tr("窗口开关必须是布尔值。"); return false; }
+            } else if (it.key() == QStringLiteral("screenName") || it.key() == QStringLiteral("dockCorner")) {
+                static const QStringList corners{"topLeft", "topRight", "bottomLeft", "bottomRight"};
+                if (!options.value("resetPosition").toBool() || it.value().metaType().id() != QMetaType::QString
+                    || (it.key() == QStringLiteral("dockCorner") && !corners.contains(it.value().toString()))) {
+                    error_ = tr("归位显示器或停靠位置无效。");
+                    return false;
+                }
             } else if (it.key() == QStringLiteral("contentInsets")) {
                 if (it.value().metaType().id() != QMetaType::QVariantMap) { error_ = tr("窗口边距无效。"); return false; }
                 const auto map = it.value().toMap();
@@ -250,42 +348,68 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         if (declaration->modal && options.value("clickThrough").toBool()) { error_ = tr("模态窗口不能开启鼠标穿透。"); return false; }
         if (declaration->modal && options.value("altUnlockClickThrough").toBool()) { error_ = tr("模态窗口不支持穿透临时解锁。"); return false; }
         if (declaration->modal && hasHitRegions) { error_ = tr("模态窗口不支持局部鼠标穿透。"); return false; }
-        auto* surface = static_cast<PluginWindowSurface*>(window);
         if (hasHitRegions && options.size() == 1) {
             surface->setHitRegions(parsedHitRegions);
             return true;
         }
         const bool visible = window->isVisible();
+        const bool clickThrough = options.value("clickThrough", surface->globalClickThrough()).toBool();
+        const bool allowAlt = options.value("altUnlockClickThrough", surface->altUnlockClickThrough()).toBool();
         auto flags = window->flags();
         if (options.contains("topmost")) flags.setFlag(Qt::WindowStaysOnTopHint, options.value("topmost").toBool());
-        if (options.contains("clickThrough")) {
-            flags.setFlag(Qt::WindowTransparentForInput, options.value("clickThrough").toBool());
-            flags.setFlag(Qt::WindowDoesNotAcceptFocus, options.value("clickThrough").toBool() || !declaration->focusable);
-        }
+#ifdef _WIN32
+        // Qt must still deliver pointer events while Alt suspends native transparency.
+        flags.setFlag(Qt::WindowTransparentForInput, clickThrough && !allowAlt);
+#else
+        flags.setFlag(Qt::WindowTransparentForInput, clickThrough);
+#endif
+        flags.setFlag(Qt::WindowDoesNotAcceptFocus, clickThrough || !declaration->focusable);
         if (flags != window->flags()) window->setFlags(flags);
-        if (hasInsets) {
-            window->setProperty("pluginInsetLeft", parsedInsets.left());
-            window->setProperty("pluginInsetTop", parsedInsets.top());
-            window->setProperty("pluginInsetRight", parsedInsets.right());
-            window->setProperty("pluginInsetBottom", parsedInsets.bottom());
+        surface->setAltUnlockClickThrough(allowAlt);
+        surface->setGlobalClickThrough(clickThrough);
+        if (options.contains("themedDragHand")) {
+            const bool enabled = options.value("themedDragHand").toBool();
+            window->setProperty("pluginThemedDragHand", enabled);
+            surface->setDragHandColor(enabled ? api_->theme().value("primaryFill").value<QColor>() : QColor());
         }
-        window->setGeometry(options.value("x", window->x()).toInt(), options.value("y", window->y()).toInt(),
+
+        const auto oldInsets = contentInsetsFor(window);
+        const bool hadInsets = window->property("pluginContentInsets").isValid();
+        if (hasInsets) window->setProperty("pluginContentInsets", options.value("contentInsets"));
+        const auto insets = hasInsets ? parsedInsets : oldInsets;
+        QRect target(options.value("x", window->x()).toInt(), options.value("y", window->y()).toInt(),
             options.value("width", window->width()).toInt(), options.value("height", window->height()).toInt());
+        QScreen* screen = nullptr;
         if (options.value("resetPosition").toBool()) {
-            if (auto* screen = QGuiApplication::primaryScreen()) {
-                window->setScreen(screen);
-                const auto area = screen->availableGeometry();
-                const auto insets = contentInsetsFor(window);
-                window->setPosition(area.right() - (window->width() - insets.right()) - 23,
-                    area.bottom() - (window->height() - insets.bottom()) - 23);
+            window->setProperty("pluginResizeAnchor", QVariant());
+            screen = QGuiApplication::primaryScreen();
+            const auto name = options.value("screenName").toString();
+            if (!name.isEmpty()) {
+                for (auto* candidate : QGuiApplication::screens())
+                    if (candidate->name() == name) { screen = candidate; break; }
             }
+            if (screen) {
+                const auto corner = options.value("dockCorner", "bottomRight").toString();
+                const auto area = screen->availableGeometry().adjusted(24, 24, -24, -24);
+                if (corner.endsWith("Left")) target.moveLeft(area.left() - insets.left());
+                else target.moveRight(area.right() + insets.right());
+                if (corner.startsWith("top")) target.moveTop(area.top() - insets.top());
+                else target.moveBottom(area.bottom() + insets.bottom());
+            }
+        } else if (options.contains("x") || options.contains("y")
+            || (!options.value("keepContentTopRight").toBool() && (hasInsets || options.contains("width") || options.contains("height")))) {
+            window->setProperty("pluginResizeAnchor", QVariant());
+        } else if (options.value("keepContentTopRight").toBool() && (hadInsets || !hasInsets)) {
+            const auto savedAnchor = window->property("pluginResizeAnchor");
+            const auto anchor = savedAnchor.isValid() ? savedAnchor.toPoint()
+                : window->geometry().topRight() + QPoint(-oldInsets.right(), oldInsets.top());
+            window->setProperty("pluginResizeAnchor", anchor);
+            target.moveTopRight(anchor + QPoint(insets.right(), -insets.top()));
+            screen = QGuiApplication::screenAt(anchor);
         }
-        constrain(window);
-        if (visible) {
-            window->show();
-            if (declaration->focusable && !window->flags().testFlag(Qt::WindowTransparentForInput))
-                window->requestActivate();
-        }
+        constrain(window, target, screen);
+        if (visible && !window->isVisible()) window->show();
+        if (visible && declaration->focusable && !clickThrough) window->requestActivate();
         if (options.contains("anchorWindow")) {
             const auto anchor = options.value("anchorWindow").toString();
             window->setProperty("pluginAnchorWindow", anchor);
@@ -293,9 +417,6 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         }
         for (const auto& key : {QStringLiteral("anchorX"), QStringLiteral("anchorY")})
             if (options.contains(key)) window->setProperty((QStringLiteral("plugin") + key.left(1).toUpper() + key.mid(1)).toUtf8().constData(), options.value(key));
-        surface->setGlobalClickThrough(window->flags().testFlag(Qt::WindowTransparentForInput));
-        if (options.contains("altUnlockClickThrough"))
-            surface->setAltUnlockClickThrough(options.value("altUnlockClickThrough").toBool());
         if (hasHitRegions) surface->setHitRegions(parsedHitRegions);
         if (options.contains("nativeBlur") || options.contains("cornerRadius"))
             surface->configureSurface(options.value("nativeBlur", surface->nativeBlur()).toBool(), options.value("cornerRadius", surface->cornerRadius()).toInt());
@@ -307,7 +428,20 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
 }
 
 bool PluginWindows::eventFilter(QObject* watched, QEvent* event) {
-    if (event->type() == QEvent::DynamicPropertyChange) emit changed();
+    if (event->type() == QEvent::WindowDeactivate || event->type() == QEvent::KeyPress) {
+        const bool escape = event->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape;
+        if ((escape || event->type() == QEvent::WindowDeactivate) && watched->property("pluginMenuOwner").isValid()) {
+            auto* menu = static_cast<QQuickWindow*>(watched);
+            QTimer::singleShot(0, menu, [menu, escape] {
+                if (menu->property("pluginMenuOwner").isValid() && (escape || !menu->isActive())) menu->hide();
+            });
+            if (escape) return true;
+        }
+    }
+    if (event->type() == QEvent::DynamicPropertyChange) {
+        const auto name = static_cast<QDynamicPropertyChangeEvent*>(event)->propertyName();
+        if (name == "pluginAltUnlocked" || name == "pluginSurfaceBlurActive") emit changed();
+    }
     if (event->type() == QEvent::Close) {
         for (const auto& [id, window] : windows_) if (window == watched) {
             QTimer::singleShot(0, this, [this, id] { close(id); });
@@ -319,20 +453,31 @@ bool PluginWindows::eventFilter(QObject* watched, QEvent* event) {
 }
 
 void PluginWindows::updateAnchors() {
-    if (movingAnchors_ || closing_) return;
+    if (movingAnchors_ || constraining_ || closing_) return;
     const QScopedValueRollback<bool> guard(movingAnchors_, true);
     for (const auto& [id, window] : windows_) {
         const auto anchor = windows_.find(window->property("pluginAnchorWindow").toString());
+        if (!window->isVisible()) continue;
+        if (window->property("pluginMenuOwner").isValid()) {
+            constrain(window);
+            continue;
+        }
         if (anchor == windows_.end()) continue;
-        window->setScreen(anchor->second->screen());
-        window->setPosition(anchor->second->position() + QPoint(window->property("pluginAnchorX").toInt(), window->property("pluginAnchorY").toInt()));
-        constrain(window);
+        const QPoint offset(window->property("pluginAnchorX").toInt(), window->property("pluginAnchorY").toInt());
+        constrain(window, QRect(anchor->second->position() + offset, window->size()), anchor->second->screen());
     }
+}
+
+void PluginWindows::hideMenusFor(const QString& ownerId) {
+    if (closing_) return;
+    for (const auto& [id, window] : windows_)
+        if (window->isVisible() && window->property("pluginMenuOwner").toString() == ownerId) window->hide();
 }
 
 void PluginWindows::close(const QString& id) {
     const auto found = windows_.find(id);
     if (found == windows_.end()) return;
+    hideMenusFor(id);
     remember(id);
     auto* window = found->second;
     windows_.erase(found);
@@ -343,6 +488,7 @@ void PluginWindows::close(const QString& id) {
 }
 
 void PluginWindows::closeAll() {
+    if (closing_ || (windows_.empty() && !saveTimer_.isActive())) return;
     closing_ = true;
     while (!windows_.empty()) close(windows_.begin()->first);
     saveTimer_.stop();
@@ -357,7 +503,8 @@ QVariantList PluginWindows::presentation() const {
         const auto found = windows_.find(declaration.id);
         const auto* window = found == windows_.end() ? nullptr : found->second;
         rows.append(QVariantMap{{"id", declaration.id}, {"title", declaration.title}, {"open", window != nullptr},
-            {"visible", window && window->isVisible()}, {"clickThrough", window && window->flags().testFlag(Qt::WindowTransparentForInput)},
+            {"visible", window && window->isVisible()}, {"clickThrough", window && static_cast<const PluginWindowSurface*>(window)->globalClickThrough()},
+            {"screen", window && window->screen() ? window->screen()->name() : QString()},
             {"altUnlocked", window && window->property("pluginAltUnlocked").toBool()},
             {"topmost", window ? window->flags().testFlag(Qt::WindowStaysOnTopHint) : declaration.topmost},
             {"focusable", declaration.focusable}, {"modal", declaration.modal},

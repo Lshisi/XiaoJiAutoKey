@@ -242,6 +242,7 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     src/app/main_window/MainWindowUi.cpp
     src/app/main_window/MainWindowPlugins.cpp
     src/app/view/MainWindowView.cpp
+    src/app/view/TrayMenu.cpp
     src/app/controllers/ProfileController.cpp
     src/app/services/AppPaths.cpp
     src/app/services/AutoStartLocation.cpp

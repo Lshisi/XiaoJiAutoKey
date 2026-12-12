@@ -8,8 +8,10 @@ Item {
     required property QtObject pluginApi
     required property string windowId
     readonly property var appearance: model.appearance
-    OverlayModel { id: model; pluginApi: overlay.pluginApi; width: overlay.width }
+    OverlayModel { id: model; pluginApi: overlay.pluginApi }
+    // 跟随明细行数调整高度，宽度与锁按钮的位置仍由插件窗口管理。
     function resizeWindow() {
+        if (!pluginApi.active) return
         pluginApi.configureWindow(windowId, {height: Math.max(32, Math.min(2048, Math.ceil(implicitHeight)))})
     }
     Component.onCompleted: Qt.callLater(resizeWindow)
@@ -24,12 +26,13 @@ Item {
         onDoubleTapped: overlay.pluginApi.navigate(overlay.appearance.showRepeat ? "keys" : "macro")
     }
     implicitWidth: 178
-    implicitHeight: Math.max(32, body.implicitHeight)
-        + 2 * appearance.contentPadding
+    implicitHeight: body.implicitHeight + body.anchors.topMargin + body.anchors.margins
+    // 背景只绘制一次，不透明度不影响文字、状态点和锁按钮。
     Rectangle {
         anchors.fill: parent
         radius: 10
         color: Qt.alpha(overlay.appearance.panelColor, overlay.appearance.opacity / 100)
+        border.color: Qt.alpha(overlay.appearance.text, 0.12 * overlay.appearance.opacity / 100)
         Accessible.ignored: true
     }
     Column {
@@ -37,21 +40,27 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        anchors.leftMargin: overlay.appearance.contentPadding
-        anchors.rightMargin: overlay.appearance.contentPadding
-        anchors.topMargin: 8
-        spacing: 6
+        anchors.margins: overlay.appearance.contentPadding + 4
+        anchors.topMargin: 12
+        spacing: 8
         Loader {
             width: body.width
             active: overlay.appearance.showRepeat
             visible: active
             sourceComponent: OverlayStatusBlock {
                 appearance: overlay.appearance
-                heading: overlay.appearance.repeatTitle
+                heading: qsTr("按键连发")
+                status: overlay.appearance.repeatState
                 lines: overlay.appearance.repeatLines
-                active: overlay.appearance.repeatActive
-                reserveLock: true
+                statusColor: overlay.appearance.repeatColor
             }
+        }
+        Rectangle {
+            width: body.width
+            height: 1
+            visible: overlay.appearance.showRepeat && overlay.appearance.showMacro
+            color: Qt.alpha(overlay.appearance.text, 0.16)
+            Accessible.ignored: true
         }
         Loader {
             width: body.width
@@ -59,10 +68,10 @@ Item {
             visible: active
             sourceComponent: OverlayStatusBlock {
                 appearance: overlay.appearance
-                heading: overlay.appearance.macroTitle
+                heading: qsTr("循环连发")
+                status: overlay.appearance.macroState
                 lines: overlay.appearance.macroLines
-                active: overlay.appearance.macroActive
-                reserveLock: !overlay.appearance.showRepeat
+                statusColor: overlay.appearance.macroColor
             }
         }
         Loader {

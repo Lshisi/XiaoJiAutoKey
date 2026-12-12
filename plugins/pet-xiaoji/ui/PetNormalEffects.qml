@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
-import "PetAnatomy.js" as Anatomy
 import "PetNormal.js" as Normal
 
 Item {
@@ -9,7 +8,6 @@ Item {
     required property var pose
     readonly property var normal: root.pose ? root.pose.normal : null
     readonly property var particles: root.normal ? root.normal.particles : []
-    readonly property var bubble: root.normal ? root.normal.bubble : null
     visible: !!root.normal
     Accessible.ignored: true
 
@@ -55,30 +53,6 @@ Item {
                     PathSvg { path: Normal.shapes.heartShine }
                 }
             }
-        }
-    }
-
-    Rectangle {
-        id: speech
-        visible: !!(root.bubble && root.bubble.text.length > 0 && root.bubble.opacity > 0.02)
-        x: root.bubble ? Math.max(Anatomy.normalCanvas.left + 12, Math.min(Anatomy.normalCanvas.left + Anatomy.normalCanvas.width - 12 - width, root.bubble.x - width / 2)) : 0
-        y: root.bubble ? root.bubble.y - height / 2 : 0
-        width: Math.min(340, label.implicitWidth + 24)
-        height: 28
-        radius: 14
-        color: Qt.rgba(0.97, 0.99, 1.0, root.bubble ? root.bubble.opacity * 0.94 : 0)
-        border.width: 1.5
-        border.color: Qt.rgba(0.45, 0.72, 0.82, root.bubble ? root.bubble.opacity * 0.85 : 0)
-        Text {
-            id: label
-            anchors.centerIn: parent
-            width: Math.min(316, implicitWidth)
-            text: root.bubble ? root.bubble.text : ""
-            color: Qt.rgba(0.14, 0.30, 0.37, root.bubble ? root.bubble.opacity : 0)
-            font.pixelSize: 14
-            font.weight: Font.Medium
-            elide: Text.ElideRight
-            Accessible.ignored: true
         }
     }
 }

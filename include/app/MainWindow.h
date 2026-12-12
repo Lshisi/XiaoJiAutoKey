@@ -114,6 +114,9 @@ private:
     void onGameForegroundChanged(bool gameForeground);
     void onForegroundWindowChanged(HWND foregroundWindow);
 
+    // 主窗口统一接收资源管理器和 Qt 传入的本地插件包。
+    void importDroppedPackages(const QStringList& paths);
+
     // 配置分享
     void openExportProfileDialog();
     void openExportMacroDialog();

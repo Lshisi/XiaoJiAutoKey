@@ -62,6 +62,9 @@ PreviewController::PreviewController(QObject* parent)
     connect(&pluginCenter_, &PageModel::stateChanged, this, [this] {
         sidebar_.setPluginPages(pluginCenter_.state().value("pages").toList());
     });
+    pluginCenter_.setTrayContextProvider([this](const QString& id) {
+        return id == petContext_.pluginId() && petContext_.active() ? &petContext_ : nullptr;
+    });
     pluginCenter_.setPageContextProvider([this](const QString& id) -> QObject* {
         const auto descriptor = pluginCenter_.page(id);
         if (descriptor.isEmpty()) return nullptr;

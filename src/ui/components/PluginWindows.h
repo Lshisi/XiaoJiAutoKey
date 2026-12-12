@@ -3,6 +3,7 @@
 #include "core/plugins/PluginManifest.h"
 #include <QObject>
 #include <QPointer>
+#include <QRect>
 #include <QTimer>
 #include <map>
 
@@ -20,6 +21,7 @@ public:
     bool dispatch(const QString& operation, const QString& id, const QVariantMap& options = {});
     void closeAll();
     QVariantList presentation() const;
+    QVariantList screens() const;
     QString error() const { return error_; }
 
 signals:
@@ -32,9 +34,11 @@ protected:
 private:
     void close(const QString& id);
     void remember(const QString& id);
-    void constrain(QQuickWindow* window);
+    void constrain(QQuickWindow* window, QRect geometry = {}, QScreen* screen = nullptr);
+    void refreshScreens();
     void watchScreen(QScreen* screen);
     void updateAnchors();
+    void hideMenusFor(const QString& ownerId);
     Manifest manifest_;
     PluginPageContext* api_;
     QQmlEngine* engine_;
@@ -43,6 +47,7 @@ private:
     QTimer saveTimer_;
     QString error_;
     bool closing_ = false;
+    bool constraining_ = false;
     bool movingAnchors_ = false;
 };
 }

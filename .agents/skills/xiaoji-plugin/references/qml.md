@@ -28,7 +28,7 @@
 | `keys.hotkey` | 按键页“启动触发”卡片，提示音行之后 | `{slot, running}` |
 | `macro.hotkey` | 循环页“启动触发”卡片，提示音行之后 | `{slot, running}` |
 
-`panelContext` 由宿主传入并更新，是只读的状态快照，用它区分插槽和在运行时禁用会改变引擎状态的控件。宿主决定宽度，控件用 `implicitHeight` 报告高度，`RowLayout`、`ColumnLayout` 这类布局会自动给出。同一插槽允许多个插件追加，按 `order` 再按完整 ID 升序排列；单个控件加载失败只在原位置显示错误。本版不提供任意布局替换或菜单扩展。
+`panelContext` 由宿主传入并更新，是只读的状态快照，用它区分插槽和在运行时禁用会改变引擎状态的控件。宿主决定宽度，控件用 `implicitHeight` 报告高度，`RowLayout`、`ColumnLayout` 这类布局会自动给出。同一插槽允许多个插件追加，按 `order` 再按完整 ID 升序排列；单个控件加载失败只在原位置显示错误。托盘和窗口菜单使用独立接口。
 
 ## pluginApi 速查
 
@@ -100,6 +100,7 @@
 | `repeatActive`、`macroActive` | 未被完全暂停或前台限制挂起的逻辑活动状态，不代表每一刻都有按键输出 |
 | `repeatPaused` | 连发已暂停或被前台限制挂起；可与 `repeatActive` 同时为真，表示部分暂停 |
 | `macroPaused` | 运行中的循环全部暂停 |
+| `gameForeground` | 前台是否匹配剑网3 或自定义游戏进程，与前台门控开关及引擎运行状态无关 |
 | `gameGatePaused` | 有已开启任务受游戏前台限制 |
 
 只拿这些字段做展示，不要据此推断具体键位、输出次数或宏步骤，也不要自己改引擎状态。
@@ -120,7 +121,8 @@
 | `backgroundRunning` | 是否已进入 `running` |
 | `backgroundMode` | `manual` 或 `enabled` |
 | `error` | 后台或窗口操作的最近错误 |
-| `windows` | 清单里每个窗口一行：`id`、`title`、`open`、`visible`、`clickThrough`、`topmost`、`focusable`、`modal`、`x`、`y`、`width`、`height`、`blurActive`；未打开时为清单默认值 |
+| `screens` | 声明窗口后提供显示器 `name`、`primary` 和工作区逻辑坐标 `x`、`y`、`width`、`height` |
+| `windows` | 清单里每个窗口一行：`screen`、`id`、`title`、`open`、`visible`、`clickThrough`、`topmost`、`focusable`、`modal`、`x`、`y`、`width`、`height`、`blurActive`；未打开时为清单默认值 |
 | `commands` | 清单命令的 `id`、`title`、`target` |
 
 ## 设置
@@ -202,12 +204,17 @@ property Connections bridge: Connections {
 
 请求异步分派，调用方先拿到 ID 再收结果；晚到或重复的回复被忽略；后台停止会取消对应请求。不要为每帧动画或每次按键发消息。
 
+## 托盘右键菜单
+
+在支持 `ui.tray` 的宿主中，声明后台及 `runtime.background`、`ui.tray`。后台收到 `started` 后调用 `pluginApi.setTrayMenu(entries)`，每次替换整组，空数组撤下。最多 16 项，每项有唯一消息名 `id`、1～48 字符单行 `text`，可选布尔 `enabled`、`checked`。点击本插件子菜单中的操作触发 `trayActionTriggered(id)`。后台停止后清空，重新启动时重新注册。
+
 ## 独立窗口
 
 窗口由插件页面打开，或由后台在 `started` 里显示；宿主不会因为上次打开过就自动弹出，详情页也不列出窗口按钮。窗口在页面关闭后继续存在，切页和最小化主窗口不影响它。
 
 | 操作 | 行为 |
 | --- | --- |
+| `showContextMenu(menuId, ownerId)` | 将可聚焦非模态无边框菜单显示在同插件可见窗口旁，失焦、Esc 或来源隐藏时收起 |
 | `showWindow(id)` | 创建或显示窗口 |
 | `hideWindow(id)` | 隐藏并保留内容；动画要按可见状态暂停 |
 | `closeWindow(id)` | 销毁内容，下次 `showWindow` 重新创建 |
@@ -220,9 +227,13 @@ property Connections bridge: Connections {
 | --- | --- |
 | `x`、`y`、`width`、`height` | 整数；宽高 32–2048；实际位置和尺寸受屏幕工作区约束 |
 | `topmost`、`clickThrough` | 布尔开关 |
+| `altUnlockClickThrough` | Windows 非模态窗口按住 Alt 临时解除穿透，松开鼠标后可恢复 |
+| `themedDragHand` | 启用门派配色手形光标，左键调用 `startWindowMove` 时握紧 |
+| `keepContentTopRight` | 调整尺寸时按内容右上角定位，显式坐标与归位优先 |
+| `contentInsets`、`hitRegions` | 透明无边框窗口的内容边距与非模态窗口的鼠标命中矩形列表 |
 | `nativeBlur`、`cornerRadius`（0–64） | 仅透明且无边框的窗口；系统模糊不可用时回退到主题背景 |
 | `anchorWindow`、`anchorX`、`anchorY` | 跟随同插件一个已打开窗口的左上角，空字符串解除；不能跨插件，不能成环 |
-| `resetPosition: true` | 找回到主屏工作区右下方 |
+| `resetPosition: true` | 可传 `screenName` 和 `dockCorner`（`topLeft`、`topRight`、`bottomLeft`、`bottomRight`）。默认主屏右下角，目标屏断开时回退主屏 |
 
 窗口被鼠标穿透后无法点击，设置页要留恢复入口：`configureWindow(id, {clickThrough: false})`。窗口找不到了先 `showWindow` 再 `configureWindow(id, {resetPosition: true, clickThrough: false})`。
 

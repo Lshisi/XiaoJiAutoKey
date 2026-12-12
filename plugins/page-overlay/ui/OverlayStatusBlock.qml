@@ -1,5 +1,5 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
 import QtQuick.Layouts
 import XiaoJi.UI
 
@@ -7,63 +7,75 @@ ColumnLayout {
     id: block
     required property var appearance
     required property string heading
+    required property string status
     required property var lines
-    required property bool active
-    property bool reserveLock: false
-    spacing: 1
+    required property color statusColor
+    spacing: 4
+
+    component OverlayText: QuietLabel {
+        color: block.appearance.text
+        font.pixelSize: block.appearance.fontPixelSize
+        wrapMode: Text.NoWrap
+        elide: Text.ElideRight
+    }
+
+    // 两组标题共用同一列宽，首行中心与独立锁按钮的中心对齐。
     RowLayout {
         Layout.fillWidth: true
-        Layout.minimumHeight: implicitHeight
-        spacing: 8
+        Layout.minimumHeight: 24
+        Layout.rightMargin: 30
+        spacing: 6
         Rectangle {
-            Layout.preferredWidth: 14
-            Layout.preferredHeight: 14
-            Layout.minimumWidth: 14
-            Layout.maximumWidth: 14
-            Layout.minimumHeight: 14
-            Layout.maximumHeight: 14
-            radius: 7
-            color: block.active ? block.appearance.accent : block.appearance.accentBorder
+            implicitWidth: 7
+            implicitHeight: 7
+            radius: width / 2
+            color: block.statusColor
             Accessible.ignored: true
         }
-        Label {
+        OverlayText {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             text: block.heading
-            textFormat: Text.PlainText
-            font.family: block.appearance.fontFamily
-            font.pixelSize: block.appearance.fontPixelSize
-            font.weight: Typography.headingWeight
-            font.hintingPreference: Typography.fontHintingPreference
-            color: block.appearance.text
-            elide: Text.ElideRight
-            renderType: Typography.textRenderType
-            renderTypeQuality: Typography.textRenderQuality
+            font.weight: Theme.headingWeight
         }
-        Item { visible: block.reserveLock; Layout.preferredWidth: 24 }
+        OverlayText {
+            text: block.status
+            color: block.statusColor
+            font.pixelSize: Theme.captionFontSize
+        }
     }
-    ColumnLayout {
+    Rectangle {
         visible: block.lines.length > 0
         Layout.fillWidth: true
-        Layout.minimumHeight: implicitHeight
-        Layout.leftMargin: 22
-        spacing: 1
-        Repeater {
-            model: block.lines
-            delegate: Label {
-                required property string modelData
+        Layout.preferredHeight: 1
+        Layout.bottomMargin: 2
+        color: Qt.alpha(block.appearance.text, 0.10)
+        Accessible.ignored: true
+    }
+    Repeater {
+        model: block.lines
+        delegate: RowLayout {
+            id: line
+            required property var modelData
+            Layout.fillWidth: true
+            spacing: 6
+            OverlayText {
+                text: line.modelData.label
+                color: block.appearance.muted
+            }
+            OverlayText {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                text: modelData
-                textFormat: Text.PlainText
-                font.family: block.appearance.fontFamily
-                font.pixelSize: block.appearance.fontPixelSize
-                font.weight: Font.Normal
-                font.hintingPreference: Typography.fontHintingPreference
+                text: line.modelData.value
+                horizontalAlignment: Text.AlignRight
+                font.weight: Theme.headingWeight
+                elide: Text.ElideMiddle
+            }
+            OverlayText {
+                text: line.modelData.suffix || ""
+                visible: text.length > 0
                 color: block.appearance.muted
-                elide: Text.ElideRight
-                renderType: Typography.textRenderType
-                renderTypeQuality: Typography.textRenderQuality
+                font.pixelSize: Theme.captionFontSize
             }
         }
     }

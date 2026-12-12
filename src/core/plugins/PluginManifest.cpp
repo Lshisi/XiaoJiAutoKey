@@ -132,7 +132,7 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     static const QSet<QString> supported{QStringLiteral("driver.provide"), QStringLiteral("device.identify"),
         QStringLiteral("device.serial"), QStringLiteral("ui.page"), QStringLiteral("ui.panel"), QStringLiteral("engine.read"),
         QStringLiteral("engine.control"), QStringLiteral("settings.own"), QStringLiteral("log.write"), QStringLiteral("system.driver.manage"),
-        QStringLiteral("runtime.background"), QStringLiteral("ui.window"), QStringLiteral("messaging.own"), QStringLiteral("storage.own"), QStringLiteral("engine.inspect"), QStringLiteral("input.observe"), QStringLiteral("ui.notify")};
+        QStringLiteral("runtime.background"), QStringLiteral("ui.window"), QStringLiteral("messaging.own"), QStringLiteral("storage.own"), QStringLiteral("engine.inspect"), QStringLiteral("input.observe"), QStringLiteral("ui.notify"), QStringLiteral("ui.tray")};
     for (const auto& permission : manifest.permissions)
         if (!supported.contains(permission)) return fail(error, QStringLiteral("框架不支持插件申请的能力：%1").arg(permission));
     if (!strings(object.value(QStringLiteral("resources")), &manifest.resources, 32))
@@ -247,6 +247,8 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
             return fail(error, QStringLiteral("插件后台缺少有效入口或 runtime.background 声明。"));
     }
     ids.clear();
+    if (manifest.permissions.contains(QStringLiteral("ui.tray")) && !manifest.hasBackground())
+        return fail(error, QStringLiteral("托盘菜单需要声明插件后台。"));
     const auto windows = object.value(QStringLiteral("windows"));
     if (!windows.isUndefined() && (!windows.isArray() || windows.toArray().size() > 8))
         return fail(error, QStringLiteral("插件窗口清单无效。"));

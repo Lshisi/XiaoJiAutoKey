@@ -1,6 +1,10 @@
 #include "PluginWindowSurface.h"
 
 #include <QEvent>
+#include <QGuiApplication>
+#include <QMouseEvent>
+#include <QPainter>
+#include <QPainterPath>
 #include <QPointF>
 #include <QTimer>
 #include <QVariant>
@@ -11,10 +15,67 @@
 #include <dwmapi.h>
 #endif
 
+namespace {
+QCursor dragHand(const QColor& color, qreal dpr, bool closed) {
+    QPixmap image(qRound(28 * dpr), qRound(28 * dpr));
+    image.setDevicePixelRatio(dpr);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(Qt::white, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    painter.setBrush(closed ? color.darker(118) : color);
+    QPainterPath hand;
+    hand.moveTo(8, 15);
+    const int tips[] = {5, 3, 5, 8};
+    for (int finger = 0; finger < 4; ++finger) {
+        const int x = 8 + finger * 4;
+        const int y = closed ? (finger == 1 ? 8 : 9) : tips[finger];
+        hand.lineTo(x, y + 2);
+        hand.cubicTo(x, y - 1, x + 4, y - 1, x + 4, y + 2);
+        hand.lineTo(x + 4, 13);
+    }
+    hand.cubicTo(24, 21, 21, 25, 15, 25);
+    hand.cubicTo(10, 25, 8, 23, 3, 16);
+    hand.cubicTo(1, 13, 4, 11, 6, 13);
+    hand.closeSubpath();
+    painter.drawPath(hand);
+    painter.end();
+    return QCursor(image, 14, 14);
+}
+}
+
 namespace Plugins {
 PluginWindowSurface::PluginWindowSurface() {
     hitTimer_.setInterval(25);
     connect(&hitTimer_, &QTimer::timeout, this, [this] { updateHitPassThrough(); });
+}
+
+void PluginWindowSurface::setDragHandColor(const QColor& color) {
+    if (handColor_ == color) return;
+    handColor_ = color;
+    refreshHand();
+}
+
+void PluginWindowSurface::refreshHand() {
+    if (!handColor_.isValid()) {
+        moving_ = false;
+        unsetCursor();
+        return;
+    }
+    openHand_ = dragHand(handColor_, devicePixelRatio(), false);
+    closedHand_ = dragHand(handColor_, devicePixelRatio(), true);
+    setCursor(moving_ ? closedHand_ : openHand_);
+}
+
+bool PluginWindowSurface::beginMove() {
+    if (!handColor_.isValid()) return startSystemMove();
+    // Keep the Quick pointer grab and the themed cursor for the entire gesture.
+    if (!isVisible() || !QGuiApplication::mouseButtons().testFlag(Qt::LeftButton)
+        || (globalClickThrough_ && !altUnlocked_)) return false;
+    dragOffset_ = QCursor::pos() - position();
+    moving_ = true;
+    setCursor(closedHand_);
+    return true;
 }
 
 void PluginWindowSurface::configureSurface(bool blur, int radius) {
@@ -185,7 +246,24 @@ void PluginWindowSurface::applySurface() {
 
 bool PluginWindowSurface::event(QEvent* event) {
     const auto type = event->type();
+    if (moving_ && type == QEvent::MouseMove) {
+        const auto* mouse = static_cast<QMouseEvent*>(event);
+        if (mouse->buttons().testFlag(Qt::LeftButton))
+            setPosition(mouse->globalPosition().toPoint() - dragOffset_);
+        else moving_ = false;
+    }
+    if (type == QEvent::Hide || type == QEvent::UngrabMouse
+        || (type == QEvent::MouseButtonRelease && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton))
+        moving_ = false;
     const bool result = QQuickWindow::event(event);
+    if (handColor_.isValid()) {
+        if (type == QEvent::DevicePixelRatioChange) refreshHand();
+        else if (type == QEvent::Enter || type == QEvent::MouseMove || type == QEvent::MouseButtonRelease
+                 || type == QEvent::UngrabMouse || type == QEvent::Show) {
+            const auto& hand = moving_ ? closedHand_ : openHand_;
+            if (cursor() != hand) setCursor(hand);
+        }
+    }
     if (type == QEvent::Show || type == QEvent::Hide || type == QEvent::Resize || type == QEvent::DevicePixelRatioChange)
         QTimer::singleShot(0, this, [this] { applySurface(); });
     return result;

@@ -59,7 +59,7 @@ QVariantMap PluginRuntime::presentation() const {
         commands.append(QVariantMap{{"id", command.id}, {"title", command.title}, {"target", command.target}});
     return {{"status", status_}, {"backgroundRunning", status_ == QStringLiteral("running")},
         {"backgroundMode", manifest_.backgroundFollowsEnabled ? QStringLiteral("enabled") : QStringLiteral("manual")},
-        {"error", error_}, {"windows", windows_->presentation()}, {"commands", commands}};
+        {"error", error_}, {"windows", windows_->presentation()}, {"screens", windows_->screens()}, {"commands", commands}};
 }
 
 void PluginRuntime::update() {
@@ -154,7 +154,12 @@ void PluginRuntime::shutdown(const QString& reason) {
 void PluginRuntime::windowAction(const QString& operation, const QString& id, const QVariantMap& options) {
     if (!active_ || status_ == QStringLiteral("stopping")) return;
     if (!windows_->dispatch(operation, id, options)) error_ = windows_->error();
-    else if (status_ != QStringLiteral("error")) error_.clear();
+    else {
+        // The window manager already published geometry/visibility. Region-only
+        // changes and the beginning of a move need no plugin inventory refresh.
+        if (error_.isEmpty() || status_ == QStringLiteral("error")) return;
+        error_.clear();
+    }
     update();
 }
 

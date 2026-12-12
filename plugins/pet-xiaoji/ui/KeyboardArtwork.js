@@ -5,7 +5,7 @@ var rimPath = Board.defaultBoard.rimPath
 var shellPath = Board.defaultBoard.shellPath
 var platePath = Board.defaultBoard.platePath
 
-// KuroCat keyboard geometry; the palette is rebuilt only when the host theme changes.
+// 键盘几何共用，颜色由当前桌宠门派提供，主题色仅作兼容兜底。
 function mix(a, b, amount) {
     var result = "#"
     for (var i = 1; i < 7; i += 2) {
@@ -17,14 +17,16 @@ function mix(a, b, amount) {
     return result
 }
 
-function palette(accent, pressed, foreground) {
+// 根据门派主色、深色和浅色计算键盘层次，兼容旧调用方的三个参数。
+function palette(accent, pressed, foreground, light) {
     accent = String(accent)
+    light = light ? String(light) : mix(accent, "#ffffff", 0.60)
     return {
-        top: mix("#f8f8f5", accent, 0.04), side: mix("#d0d2cc", accent, 0.08),
-        modifierTop: mix("#efefeb", accent, 0.10), modifierSide: mix("#c7c9c3", accent, 0.14),
+        top: mix("#f8f8f5", light, 0.08), side: mix("#a6abae", accent, 0.16),
+        modifierTop: mix("#efefeb", light, 0.24), modifierSide: mix("#979aa2", accent, 0.20),
         accentTop: accent, accentSide: String(pressed), accentInk: String(foreground),
-        pressedTop: mix(accent, "#ffffff", 0.60), pressedSide: accent, pressedInk: "#17282d",
-        plate: mix("#d4d6d1", accent, 0.12), shell: mix("#24262c", accent, 0.28),
+        pressedTop: light, pressedSide: accent, pressedInk: "#17282d",
+        plate: mix("#747986", accent, 0.22), shell: mix("#24262c", accent, 0.28),
         rim: mix("#191a1e", accent, 0.18), outline: mix("#363840", accent, 0.24), ink: "#2c2f36"
     }
 }

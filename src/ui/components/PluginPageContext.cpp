@@ -6,6 +6,7 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QScopedValueRollback>
+#include <QSet>
 #include <QUuid>
 
 namespace {
@@ -71,6 +72,7 @@ void PluginPageContext::setRuntime(const QVariantMap& runtime) {
     if (runtime_ == runtime) return;
     runtime_ = runtime;
     if (!runtime_.value("backgroundRunning").toBool()) {
+        trayMenu_.clear();
         observePhysical_ = false;
         observeOutput_ = false;
     }
@@ -132,6 +134,7 @@ bool PluginPageContext::setInputActivitySources(bool physical, bool output) {
 void PluginPageContext::deactivate() {
     if (!active_) return;
     active_ = false;
+    trayMenu_.clear();
     emit activeChanged();
     state_.clear();
     engineDetails_.clear();
@@ -304,9 +307,55 @@ bool PluginPageContext::allowMessage() {
     return ++messageCount_ <= 128;
 }
 
+bool PluginPageContext::setTrayMenu(const QVariantList& entries) {
+    if (!active_ || !permissions_.contains(QStringLiteral("ui.tray")) || !runtime_.value("backgroundRunning").toBool()
+        || entries.size() > 16) return false;
+    QVariantList menu;
+    QSet<QString> ids;
+    for (const auto& value : entries) {
+        const auto row = normalizeSettingValue(value).toMap();
+        const auto id = row.value("id").toString();
+        const auto text = row.value("text").toString().trimmed();
+        if (row.value("id").metaType().id() != QMetaType::QString || !validMessageName(id) || ids.contains(id)
+            || row.value("text").metaType().id() != QMetaType::QString || text.isEmpty() || text.size() > 48
+            || text.contains(QRegularExpression(QStringLiteral("[\\p{C}\\p{Zl}\\p{Zp}]")))) return false;
+        ids.insert(id);
+        QVariantMap item{{"id", id}, {"text", text}};
+        for (const auto* key : {"enabled", "checked"}) {
+            if (!row.contains(key)) continue;
+            if (row.value(key).metaType().id() != QMetaType::Bool) return false;
+            item.insert(key, row.value(key));
+        }
+        menu.append(item);
+    }
+    if (trayMenu_ != menu) {
+        trayMenu_ = menu;
+        ++trayRevision_;
+    }
+    return true;
+}
+
+void PluginPageContext::triggerTrayAction(const QString& id, quint64 revision) {
+    if (!active_ || revision != trayRevision_ || !runtime_.value("backgroundRunning").toBool()) return;
+    for (const auto& value : std::as_const(trayMenu_)) {
+        const auto item = value.toMap();
+        if (item.value("id").toString() == id && item.value("enabled", true).toBool()) {
+            emit trayActionTriggered(id);
+            return;
+        }
+    }
+}
+
 bool PluginPageContext::setBackgroundRunning(bool running) {
     if (!active_ || !permissions_.contains(QStringLiteral("runtime.background")) || runtime_.value("backgroundMode").toString() == QStringLiteral("enabled")) return false;
     emit backgroundRequested(running);
+    return true;
+}
+
+bool PluginPageContext::showContextMenu(const QString& menuId, const QString& ownerId) {
+    if (!active_ || !permissions_.contains(QStringLiteral("ui.window")) || menuId == ownerId
+        || !validMessageName(menuId) || !validMessageName(ownerId)) return false;
+    emit windowRequested(QStringLiteral("menu"), menuId, {{"owner", ownerId}});
     return true;
 }
 

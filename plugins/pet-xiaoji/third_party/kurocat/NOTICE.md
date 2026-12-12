@@ -27,7 +27,14 @@ KeyBubbles.js adapts its six keyboard bubbles and two mouse badges.
 PetRig.js adapts the posture offsets and single painted body transform in the style
 of BigFish. Menu.qml and Toast.qml adapt KuroCat's context-menu state separation
 between interactive and click-through modes, Alt-hold temporary unlock workflow,
-and floating anti-trap status prompts. All 21 pixel-art sects, their weapon
+and floating anti-trap status prompts.
+
+The host's themed open/closed hand cursor, side-menu positioning and plugin
+tray actions take interaction cues from the local KuroCat 5.1.2 reference
+(src/style.css, src/main.ts, src-tauri/src/lib.rs and src-tauri/src/tray.rs).
+The Qt hand paths and menu API are local implementations.
+
+All 21 pixel-art sects, their weapon
 sprites, normal-mode choreography, pixelEyes, chubbyArm pixel rigs, Qt Quick
 components, frameless transparent surface hit-testing and the host input bridge
 are local work.

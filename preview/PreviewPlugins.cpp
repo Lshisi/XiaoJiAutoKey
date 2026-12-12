@@ -3,6 +3,7 @@
 #include "ui/components/PluginQml.h"
 #include <QUrl>
 #include <QTimer>
+#include <algorithm>
 
 namespace {
 QVariantMap baixiaoshengExample(const QString& pluginId) {
@@ -47,6 +48,7 @@ QString previewPluginIcon(const QString& pluginId, bool hasDriver, bool invalid)
 }
 
 PreviewController::~PreviewController() {
+    pluginCenter_.setTrayContextProvider({});
     pluginCenter_.setPageContextProvider({});
     pluginCenter_.setPanelContextProvider({});
     petContext_.deactivate();
@@ -99,10 +101,10 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
         {"author", tr("SDK 示例")}, {"version", "1.0.0"}, {"latestVersion", "1.0.1"}, {"description", tr("读取运行状态，保存插件自己的显示标题。")},
         {"source", tr("本地")}, {"enabled", true}, {"hasPage", true}, {"hasDriver", false}, {"reviewed", false},
         {"permissions", QStringList{"ui.page", "engine.read", "settings.own"}}});
-    if (enabled) previewPlugins_.append(QVariantMap{{"id", "xiaoji.pet.xiaoji"}, {"name", tr("小叽 · 江湖桌宠")},
-        {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("纯阳与七秀小叽随键鼠活动互动，可在桌宠设置中切换角色。")},
+    if (enabled) previewPlugins_.append(QVariantMap{{"id", "xiaoji.pet.xiaoji"}, {"name", tr("江湖啾伴")},
+        {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("剑网3 二十一门派像素桌宠。键盘模式跟随键鼠输入，支持三种配列和两种朝向。正常模式可摸头、漫步、触发门派招牌动作，还会跟随连发和循环演练。")},
         {"source", tr("官方")}, {"official", true}, {"enabled", true}, {"hasPage", true}, {"hasDriver", false}, {"hasBackground", true}, {"hasWindow", true},
-        {"backgroundEnabled", false}, {"permissions", QStringList{"ui.page", "ui.window", "runtime.background", "messaging.own", "settings.own", "engine.read", "input.observe"}}});
+        {"backgroundEnabled", false}, {"permissions", QStringList{"ui.page", "ui.window", "ui.tray", "runtime.background", "messaging.own", "settings.own", "engine.read", "input.observe"}}});
     if (enabled) previewPlugins_.append(QVariantMap{{"id", "example.broken-page"}, {"name", tr("异常插件（示例）")},
         {"author", tr("SDK 示例")}, {"version", "1.0.0"}, {"description", tr("清单或文件异常时仍保留管理条目。")},
         {"source", tr("插件中心")}, {"enabled", false}, {"invalid", true}, {"blocked", true},
@@ -205,7 +207,8 @@ void PreviewController::refreshPluginRuntimeState() {
         {"driver", QStringList{tr("小叽"), QStringLiteral("DD"), QStringLiteral("USB")}[static_cast<int>(driverMode_)]},
         {"repeatRunning", repeatRunning}, {"macroRunning", macroRunning},
         {"repeatActive", repeatRunning && !repeatPaused}, {"macroActive", macroRunning && !macroPaused},
-        {"repeatPaused", repeatPaused}, {"macroPaused", macroPaused}, {"gameGatePaused", false}};
+        {"repeatPaused", repeatPaused}, {"macroPaused", macroPaused}, {"gameGatePaused", false},
+        {"gameForeground", repeatRunning || macroRunning}};
     pluginContext_.setRuntimeState(state);
     petContext_.setRuntimeState(state);
     usageContext_.setRuntimeState(state);
@@ -365,7 +368,7 @@ void PreviewController::refreshPreviewPlugins() {
         }
         if (row.value("hasPage").toBool()) {
             pages.append(QVariantMap{{"id", QStringLiteral("plugin:") + row.value("id").toString() + (pet ? QStringLiteral("/settings") : QStringLiteral("/main"))},
-                {"pluginId", row.value("id")}, {"version", row.value("version")}, {"title", usage ? tr("使用统计") : baixiaosheng ? tr("百晓生") : pet ? tr("江湖桌宠") : tr("运行面板")},
+                {"pluginId", row.value("id")}, {"version", row.value("version")}, {"title", usage ? tr("使用统计") : baixiaosheng ? tr("百晓生") : pet ? tr("江湖啾伴") : tr("运行面板")},
                 {"icon", previewPluginIcon(row.value("id").toString(), false, false)},
                 {"source", QUrl(usage ? QStringLiteral("qrc:/plugin-examples/usage/Main.qml") : baixiaosheng ? QStringLiteral("qrc:/plugin-examples/BaixiaoshengPreview.qml")
                     : pet ? QStringLiteral("qrc:/plugin-examples/xiaoji-pet/Main.qml") : QStringLiteral("qrc:/plugin-examples/status/Main.qml"))}});
@@ -435,6 +438,7 @@ void PreviewController::refreshPreviewPlugins() {
     if (currentPage_.startsWith(QStringLiteral("plugin:")) && pluginCenter_.page(currentPage_).isEmpty()) navigate(QStringLiteral("plugins"));
 }
 
+// 插件操作只修改预览数据，导入和更换来源均等待用户确认。
 void PreviewController::handlePluginAction(const QString& action, const QString& id, const QVariant& value) {
     if (action == QStringLiteral("dialog")) return;
     if (action == QStringLiteral("repository")) {
@@ -553,29 +557,62 @@ void PreviewController::handlePluginAction(const QString& action, const QString&
     } else if (action == QStringLiteral("restart")) {
         for (auto& item : previewPlugins_) { auto row = item.toMap(); if (row.value("pending").toBool()) { row.insert("pending", false); row.insert("newInstall", false); row.insert("version", row.value("pendingVersion")); } item = row; }
         pluginCenter_.setStatus(tr("示例更新已应用，没有启动或重启真实程序。"));
-    } else if (action == QStringLiteral("import") || action == QStringLiteral("install")) {
-        if (action == QStringLiteral("import")) for (const auto& item : previewPlugins_) {
-            const auto existing = item.toMap();
-            if (!existing.value("publisherVerified").toBool() || existing.value("official").toBool()) continue;
-            const auto pluginId = existing.value("id").toString();
-            dialog_.present("DialogMessage.qml", tr("更换插件发布来源"),
-                {{"message", tr("将把 %1 从 %2 更换为发布者未验证的本地包。相同插件 ID 不代表相同发布者，原有设置将保留。此处仅演示确认界面。")
-                    .arg(existing.value("name").toString(), existing.value("publisher").toString())}},
-                [this, pluginId](const QVariantMap&) {
-                    for (auto& item : previewPlugins_) {
-                        auto row = item.toMap();
-                        if (row.value("id").toString() != pluginId) continue;
-                        row.insert("publisherVerified", false); row.insert("publisher", QString()); row.insert("repository", QString());
-                        row.insert("reviewed", false); row.insert("source", tr("本地导入")); item = row;
-                    }
-                    refreshPreviewPlugins(); pluginCenter_.setStatus(tr("示例插件已更换为未验证的本地来源，仅修改内存。"));
-                }, 430, true);
-            return;
+    } else if (action == QStringLiteral("import")) {
+        // 点击导入时模拟多选，拖入时只取文件数量；预览始终使用内存中的示例插件。
+        const int count = value.isValid() ? value.toInt() : 2;
+        if (count <= 0) return;
+        QVariantList packages;
+        QStringList details;
+        for (const auto& item : previewPlugins_) {
+            auto row = item.toMap();
+            if (!row.value("publisherVerified").toBool() || row.value("official").toBool()
+                || !row.value("installed", true).toBool()) continue;
+            details.append(tr("%1 v%2\n原发布者：%3\n新发布者：发布者未验证\n原来源：%4\n新来源：本地示例插件.zip\n相同插件 ID 不代表相同发布者，原有设置将保留。")
+                .arg(row.value("name").toString(), row.value("version").toString(), row.value("publisher").toString(), row.value("repository").toString()));
+            row.insert("publisherVerified", false);
+            row.insert("publisher", QString());
+            row.insert("repository", QString());
+            row.insert("reviewed", false);
+            row.insert("source", tr("本地导入"));
+            row.insert("installationSource", tr("本地示例插件.zip"));
+            packages.append(row);
+            break;
         }
-        const auto pluginId = action == QStringLiteral("import") ? QStringLiteral("example.status-page") : id;
+        const bool sourceChanged = !packages.isEmpty();
+        for (int i = sourceChanged ? 1 : 0; i < count; ++i) {
+            const auto name = i == 0 ? tr("运行状态面板") : tr("本地示例工具 %1").arg(i);
+            packages.append(QVariantMap{{"id", i == 0 ? QStringLiteral("example.status-page") : QStringLiteral("example.local-%1").arg(i)},
+                {"name", name}, {"author", tr("SDK 示例")}, {"version", "1.0.0"}, {"description", tr("本地导入示例")},
+                {"source", tr("本地导入")}, {"installationSource", name + QStringLiteral(".zip")},
+                {"enabled", true}, {"hasPage", i == 0}, {"reviewed", false}});
+            details.append(tr("%1 v1.0.0\n发布者未验证 · 未审核\n作者自述：SDK 示例\n安装来源：%1.zip").arg(name));
+        }
+        const auto title = sourceChanged ? tr("更换插件发布来源") : count > 1 ? tr("批量安装插件") : tr("安装插件");
+        const auto accept = sourceChanged ? tr("更换来源并安装") : count > 1 ? tr("安装 %1 个插件").arg(count) : tr("安装");
+        dialog_.present("DialogMessage.qml", title,
+            {{"message", tr("将安装 %1 个插件。预览只修改示例数据，不读取文件。\n\n%2").arg(count).arg(details.join(QStringLiteral("\n\n")))},
+             {"actions", QVariantList{QVariantMap{{"id", "accept"}, {"text", accept}, {"danger", true}, {"primary", true}, {"enabled", true}},
+                 QVariantMap{{"id", "cancel"}, {"text", tr("取消")}, {"enabled", true}}}}},
+            [this, packages](const QVariantMap&) {
+                // 确认后才更新示例列表，重复导入同一个示例不新增条目。
+                for (const auto& package : packages) {
+                    const auto id = package.toMap().value("id");
+                    auto existing = std::find_if(previewPlugins_.begin(), previewPlugins_.end(),
+                        [&id](const QVariant& item) { return item.toMap().value("id") == id; });
+                    if (existing == previewPlugins_.end()) previewPlugins_.append(package);
+                    else if (id.toString() != QStringLiteral("example.status-page")) *existing = package;
+                }
+                refreshPreviewPlugins();
+                const auto result = tr("已导入 %1 个示例插件。").arg(packages.size());
+                pluginCenter_.setStatus(result);
+                emit pluginCenter_.localImportFinished(result);
+            }, 430, true);
+        return;
+    } else if (action == QStringLiteral("install")) {
+        const auto pluginId = id;
         bool present = false;
         for (const auto& item : previewPlugins_) if (item.toMap().value("id").toString() == pluginId && item.toMap().value("installed", true).toBool()) present = true;
-        if (!present && action == QStringLiteral("install")) {
+        if (!present) {
             for (qsizetype index = previewPlugins_.size(); index > 0; --index)
                 if (previewPlugins_[index - 1].toMap().value("id").toString() == pluginId) previewPlugins_.removeAt(index - 1);
             for (const auto& item : pluginCenter_.state().value("discover").toList()) {
@@ -589,10 +626,8 @@ void PreviewController::handlePluginAction(const QString& action, const QString&
                 row.insert("installationSource", tr("插件中心下载（示例）"));
                 previewPlugins_.append(row); break;
             }
-        } else if (!present) previewPlugins_.append(QVariantMap{{"id", "example.status-page"}, {"name", tr("运行状态面板")}, {"author", tr("SDK 示例")},
-            {"version", "1.0.0"}, {"description", tr("读取运行状态，保存插件自己的显示标题。")}, {"source", tr("本地")},
-            {"installationSource", tr("本地示例插件.zip")}, {"enabled", true}, {"hasPage", true}, {"reviewed", false}});
-        pluginCenter_.setStatus(tr("仅导入或安装内存中的示例插件，不读取文件或联网。"));
+        }
+        pluginCenter_.setStatus(tr("仅安装内存中的示例插件，不读取文件或联网。"));
     } else pluginCenter_.setStatus(tr("此处仅展示插件中心的示例状态，不执行联网或驱动操作。"));
     syncPreviewPet();
     syncPreviewUsage();

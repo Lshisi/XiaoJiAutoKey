@@ -9,7 +9,7 @@ QuietCard {
     ColumnLayout {
         anchors.fill: parent
         spacing: Theme.cardGap
-        QuietHeading { text: qsTr("江湖桌宠"); pageTitle: true; Layout.fillWidth: true }
+        QuietHeading { text: qsTr("江湖啾伴"); pageTitle: true; Layout.fillWidth: true }
         QuietScrollView {
             id: scroll
             Layout.fillWidth: true
@@ -22,11 +22,11 @@ QuietCard {
                 id: content
                 width: scroll.availableWidth
                 spacing: Theme.cardGap
-                Pet.PetOverview { pluginApi: root.pluginApi; sceneWidth: windowSettings.previewWidth; Layout.fillWidth: true }
+                Pet.PetOverview { pluginApi: root.pluginApi; Layout.fillWidth: true }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }
                 Pet.PetSettings { pluginApi: root.pluginApi; Layout.fillWidth: true }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }
-                Pet.PetWindowSettings { id: windowSettings; pluginApi: root.pluginApi; Layout.fillWidth: true }
+                Pet.PetWindowSettings { pluginApi: root.pluginApi; Layout.fillWidth: true }
                 QuietLabel {
                     Layout.fillWidth: true
                     visible: text.length > 0

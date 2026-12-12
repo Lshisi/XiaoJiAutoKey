@@ -20,7 +20,8 @@ InputActivityMonitor::InputActivityMonitor(InputActivity& activity, Plugins::Plu
 
 InputActivityMonitor::~InputActivityMonitor() { stop(); }
 
-void InputActivityMonitor::stop() {
+void InputActivityMonitor::requestStop() {
+    if (stopping_.load()) return;
     timer_.stop();
     heldKeys_.clear();
     {
@@ -29,6 +30,10 @@ void InputActivityMonitor::stop() {
         stopping_.store(true);
     }
     changed_.notify_all();
+}
+
+void InputActivityMonitor::stop() {
+    requestStop();
     if (privacyThread_.joinable()) privacyThread_.join();
 }
 
@@ -126,7 +131,9 @@ void InputActivityMonitor::watchPrivacy() {
             // Request the property with this focus sample, so the usual path needs one UIA call.
             if (passwordRequest && FAILED(automation->GetFocusedElementBuildCache(passwordRequest.Get(), &focused)))
                 passwordRequest.Reset();
+            if (stopping_.load()) break;
             if (ready && !passwordRequest) automation->GetFocusedElement(&focused);
+            if (stopping_.load()) break;
             const bool available = focused && ((passwordRequest && SUCCEEDED(focused->get_CachedIsPassword(&password)))
                 || SUCCEEDED(focused->get_CurrentIsPassword(&password)));
             GUITHREADINFO info{sizeof(GUITHREADINFO)};

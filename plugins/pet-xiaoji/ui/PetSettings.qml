@@ -38,7 +38,7 @@ ColumnLayout {
     QuietLabel {
         Layout.fillWidth: true
         text: root.normalMode
-            ? qsTr("隐藏键鼠露出全身小叽，支持点击／连摸互动、双击或点佩剑触发招牌动作，以及拎起晃动彩蛋（已接入纯阳「仙灵」御剑、七秀「钗蝶语双」剑舞）。")
+            ? qsTr("隐藏键鼠，显示完整角色。点脑袋摸头，连续摸三次有彩蛋。双击身体或点击背后道具可触发门派招牌动作。")
             : qsTr("桌宠配桌面键盘与鼠标，随真实输入亮灯敲键。")
         color: Theme.muted
         wrapMode: Text.WordWrap
@@ -78,7 +78,7 @@ ColumnLayout {
                     required property var modelData
                     compact: true
                     accented: root.keyboardFacing === facingOption.modelData.id
-                    text: facingOption.modelData.id === "viewer" ? qsTr("面向观众") : qsTr("面向小叽")
+                    text: facingOption.modelData.id === "viewer" ? qsTr("面向观众") : qsTr("面向桌宠")
                     Accessible.name: qsTr("键盘朝向：%1").arg(text)
                     onClicked: root.pluginApi.saveSetting("keyboardFacing", facingOption.modelData.id)
                 }
@@ -88,7 +88,24 @@ ColumnLayout {
     QuietLabel {
         Layout.fillWidth: true
         visible: !root.normalMode
-        text: qsTr("支持 65% 紧凑、98 紧凑与 108 全尺寸配列；面向小叽按桌宠视角摆放，面向观众以正向键位显示，适合录屏与演示。")
+        text: qsTr("支持 65% 紧凑、98 紧凑与 108 全尺寸配列；选择「面向观众」时键位正向显示，适合录屏与演示。")
+        color: Theme.muted
+        wrapMode: Text.WordWrap
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        visible: !root.normalMode
+        QuietLabel { text: qsTr("显示按键气泡"); Layout.fillWidth: true }
+        QuietSwitch {
+            checked: root.pluginApi.settings.showKeyBubbles !== false
+            Accessible.name: qsTr("显示按键气泡")
+            onToggled: root.pluginApi.saveSetting("showKeyBubbles", checked)
+        }
+    }
+    QuietLabel {
+        Layout.fillWidth: true
+        visible: !root.normalMode
+        text: qsTr("关闭后隐藏键盘和鼠标气泡，保留键帽亮起与双手敲击。")
         color: Theme.muted
         wrapMode: Text.WordWrap
     }
@@ -97,7 +114,8 @@ ColumnLayout {
         visible: root.normalMode
         QuietLabel { text: qsTr("桌面漫步"); Layout.fillWidth: true }
         QuietSwitch {
-            checked: root.pluginApi.settings.wanderEnabled !== false
+            enabled: root.pluginApi.settings.dockEnabled !== true
+            checked: enabled && root.pluginApi.settings.wanderEnabled !== false
             Accessible.name: qsTr("桌面漫步")
             onToggled: root.pluginApi.saveSetting("wanderEnabled", checked)
         }
@@ -105,7 +123,8 @@ ColumnLayout {
     QuietLabel {
         Layout.fillWidth: true
         visible: root.normalMode
-        text: qsTr("空闲时偶发在屏幕内小跳漫步，碰边自动折返；拖动、引擎运行、打盹或鼠标穿透时自动停步。")
+        text: root.pluginApi.settings.dockEnabled === true ? qsTr("保持停靠时暂停漫步。关闭保持停靠或拖动桌宠即可恢复原设置。")
+            : qsTr("空闲时偶发在屏幕内小跳漫步，碰边自动折返；拖动、引擎运行、打盹或鼠标穿透时自动停步。")
         color: Theme.muted
         wrapMode: Text.WordWrap
     }
@@ -142,6 +161,15 @@ ColumnLayout {
             : qsTr("实际输出的键位会亮起，双手跟随敲击；暂停或等待游戏时停止输出反馈。键盘配色跟随主程序当前门派。")
         color: Theme.muted
         wrapMode: Text.WordWrap
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        QuietLabel { text: qsTr("游戏前台自动降帧（60 → 30 帧/秒）"); Layout.fillWidth: true }
+        QuietSwitch {
+            checked: root.pluginApi.settings.gamePowerSaving !== false
+            Accessible.name: qsTr("游戏时自动降帧")
+            onToggled: root.pluginApi.saveSetting("gamePowerSaving", checked)
+        }
     }
     QuietLabel {
         Layout.fillWidth: true

@@ -8,11 +8,12 @@ ColumnLayout {
     required property var events
     required property string selectedEvent
     signal eventSelected(string eventId)
-    spacing: 2
+    spacing: 4
 
     QuietLabel {
         Layout.fillWidth: true
-        Layout.bottomMargin: 6
+        Layout.minimumHeight: Theme.compactButtonHeight
+        verticalAlignment: Text.AlignVCenter
         text: qsTr("提示事件")
         color: Theme.muted
     }
@@ -37,16 +38,28 @@ ColumnLayout {
             ActionButton {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                text: entry.modelData.enabled ? entry.modelData.title
-                    : qsTr("%1 · 关闭").arg(entry.modelData.title)
+                text: entry.modelData.title
+                compact: true
+                rightPadding: entry.modelData.enabled ? 8 : 36
                 textAlignment: Text.AlignLeft
                 quiet: true
                 accented: entry.selected
                 font.weight: entry.selected ? Theme.headingWeight : Theme.bodyWeight
                 hint: entry.modelData.description
+                Accessible.name: entry.modelData.enabled ? text : qsTr("%1，已静音").arg(text)
                 Accessible.description: entry.selected
                     ? qsTr("当前选中。%1").arg(entry.modelData.description) : entry.modelData.description
                 onClicked: list.eventSelected(entry.modelData.id)
+                QuietLabel {
+                    visible: !entry.modelData.enabled
+                    anchors.right: parent.right
+                    anchors.rightMargin: 8
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("静音")
+                    color: Theme.muted
+                    font.pixelSize: Theme.captionFontSize
+                    Accessible.ignored: true
+                }
             }
         }
     }

@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import XiaoJi.UI
 import "ui/PetCharacters.js" as Characters
 import "ui/KeyboardLayout.js" as Board
+import "ui/PetDock.js" as Dock
 
 Item {
     id: root
@@ -24,14 +25,9 @@ Item {
     readonly property string keyboardFacing: Board.normalizeFacing(root.pluginApi.settings.keyboardFacing)
     readonly property bool wanderEnabled: root.pluginApi.settings.wanderEnabled !== false
     readonly property bool windowVisible: root.Window.window !== null && root.Window.window.visible
-    readonly property bool windowActive: root.Window.window !== null && root.Window.window.active
     readonly property int desiredHeight: Math.max(64, Math.min(520, Math.ceil(cardLayout.implicitHeight + 22)))
-    property bool wasActive: false
-    focus: true
-    Keys.onEscapePressed: root.closeMenu()
 
     function closeMenu() {
-        root.wasActive = false
         root.pluginApi.hideWindow(root.windowId)
     }
 
@@ -41,15 +37,7 @@ Item {
     }
 
     onDesiredHeightChanged: Qt.callLater(root.syncHeight)
-    onWindowVisibleChanged: {
-        if (root.windowVisible) Qt.callLater(root.syncHeight)
-        else root.wasActive = false
-    }
-    onWindowActiveChanged: {
-        if (root.windowActive) root.wasActive = true
-        else if (root.wasActive && root.windowVisible) root.closeMenu()
-    }
-    Component.onCompleted: Qt.callLater(root.syncHeight)
+    onWindowVisibleChanged: if (root.windowVisible) Qt.callLater(root.syncHeight)
 
     Rectangle {
         anchors.fill: parent
@@ -86,7 +74,7 @@ Item {
                         textFormat: Text.PlainText
                         color: Theme.muted
                         font.family: Theme.fontFamily
-                        font.pixelSize: 10
+                        font.pixelSize: Theme.bodyFontSize
                         Accessible.ignored: true
                     }
                 }
@@ -152,9 +140,8 @@ Item {
             QuietLabel {
                 Layout.fillWidth: true
                 visible: !root.clickThrough
-                text: qsTr("开启后按住 Alt 可临时拖动或右键解锁")
+                text: qsTr("锁定后按住 Alt 拖动或右键解锁")
                 color: Theme.muted
-                font.pixelSize: 10
                 wrapMode: Text.WordWrap
             }
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.divider }
@@ -196,11 +183,20 @@ Item {
                         Layout.fillWidth: true
                         compact: true
                         accented: root.keyboardFacing === facingChoice.modelData.id
-                        text: facingChoice.modelData.id === "viewer" ? qsTr("面向观众") : qsTr("面向小叽")
+                        text: facingChoice.modelData.id === "viewer" ? qsTr("面向观众") : qsTr("面向桌宠")
                         Accessible.name: qsTr("键盘朝向：%1").arg(facingChoice.modelData.label)
                         onClicked: root.pluginApi.saveSetting("keyboardFacing", facingChoice.modelData.id)
                     }
                 }
+            }
+            ActionButton {
+                Layout.fillWidth: true
+                compact: true
+                visible: !root.normalMode
+                accented: root.pluginApi.settings.showKeyBubbles !== false
+                leadingIcon: accented ? "check" : ""
+                text: qsTr("显示按键气泡")
+                onClicked: root.pluginApi.saveSetting("showKeyBubbles", !accented)
             }
             ActionButton {
                 Layout.fillWidth: true
@@ -217,9 +213,10 @@ Item {
                 Layout.fillWidth: true
                 compact: true
                 visible: root.normalMode
-                accented: root.wanderEnabled
-                leadingIcon: root.wanderEnabled ? "check" : ""
-                text: qsTr("桌面漫步")
+                enabled: root.pluginApi.settings.dockEnabled !== true
+                accented: enabled && root.wanderEnabled
+                leadingIcon: accented ? "check" : ""
+                text: enabled ? qsTr("桌面漫步") : qsTr("停靠中，漫步已暂停")
                 onClicked: root.pluginApi.saveSetting("wanderEnabled", !root.wanderEnabled)
             }
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.divider }
@@ -245,10 +242,10 @@ Item {
                 Layout.fillWidth: true
                 compact: true
                 leadingIcon: "refresh"
-                text: qsTr("归位到右下角")
+                text: qsTr("归位到停靠位置")
                 onClicked: {
-                    root.pluginApi.configureWindow("pet", { resetPosition: true })
                     root.closeMenu()
+                    Dock.place(root.pluginApi)
                 }
             }
             ActionButton {

@@ -17,6 +17,7 @@ class InputActivityMonitor final : public QObject {
 public:
     InputActivityMonitor(InputActivity& activity, Plugins::PluginService& plugins, QObject* parent = nullptr);
     ~InputActivityMonitor() override;
+    void requestStop();
     void stop();
 
 private:

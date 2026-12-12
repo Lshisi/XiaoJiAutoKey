@@ -56,7 +56,7 @@ xiao-ji-auto-key/
 
 运行时继续通过稳定 ID 定位：`plugins/builtin/<id>/<version>/`、`plugins/installed/<id>/<version>/`、`plugin-data/<id>/`。这些目录由插件管理器维护，不能用源码目录名替换其中的 ID。
 
-随应用部署的 `plugins/builtin/` 包含小叽驱动、DD 驱动和[状态悬浮窗](status-overlay.md)，均默认预装，也都保留独立发版和从“发现”安装／更新的入口。USB、[百晓生](../plugins/page-baixiaosheng/README.md)、[使用统计](../plugins/page-usage/README.md)和江湖桌宠按需安装到 `plugins/installed/`。随包副本与独立版本使用相同插件 ID 和数据，不提供随包恢复或专用重新安装流程。
+随应用部署的 `plugins/builtin/` 包含小叽驱动、DD 驱动和[状态悬浮窗](status-overlay.md)，均默认预装，也都保留独立发版和从“发现”安装／更新的入口。USB、[百晓生](../plugins/page-baixiaosheng/README.md)、[使用统计](../plugins/page-usage/README.md)和江湖啾伴按需安装到 `plugins/installed/`。随包副本与独立版本使用相同插件 ID 和数据，不提供随包恢复或专用重新安装流程。
 
 小叽驱动依赖维护在 `plugins/driver-xiaoji/third_party/xiaoji/`，安装组件构建脚本维护在该插件的 `scripts/`；DD 运行库与 INF 维护在 `plugins/driver-dd/driver/`。根目录 `third_party/` 当前仅保留 `miniz/`，供宿主的更新解压、插件安装和分享数据使用。
 

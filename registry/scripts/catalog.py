@@ -22,7 +22,7 @@ MAX_PACKAGE_BYTES = 64 * 1024 * 1024
 MAX_UNPACKED_BYTES = 256 * 1024 * 1024
 MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
 PERMISSIONS = {"driver.provide", "device.identify", "device.serial", "ui.page", "ui.panel", "engine.read",
-    "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "messaging.own", "storage.own", "engine.inspect", "input.observe", "ui.notify"}
+    "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "messaging.own", "storage.own", "engine.inspect", "input.observe", "ui.notify", "ui.tray"}
 SHARED_ICON_NAMES = {"puzzle", "keyboard", "repeat", "monitor", "settings", "info", "bar-chart", "music"}
 MAX_CATALOG_ICON_BYTES = 32 * 1024
 
@@ -196,6 +196,8 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str, dict]:
             contributions += 1
         else:
             background_file = ""
+        if "ui.tray" in permissions and background is None:
+            raise ValueError("托盘菜单需要声明插件后台")
         windows = manifest.get("windows", [])
         if not isinstance(windows, list) or len(windows) > 8 or windows and "ui.window" not in permissions:
             raise ValueError("窗口声明格式或 ui.window 能力无效")

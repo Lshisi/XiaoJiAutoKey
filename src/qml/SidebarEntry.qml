@@ -48,6 +48,5 @@ ActionButton {
             color: Theme.accent
         }
     }
-    hint: qsTr("%1；拖动排序，或按 Alt+↑/↓ 调整位置").arg(text)
-    toolTipHovered: hovered && !dragging
+    Accessible.description: qsTr("拖动排序，或按 Alt+↑/↓ 调整位置")
 }

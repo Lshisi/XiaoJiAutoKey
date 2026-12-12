@@ -40,6 +40,7 @@ function yawnPath(amount) {
     return 'M-5 0C-7 '+(12*amount)+' 7 '+(12*amount)+' 5 0Q0 '+(-4*amount)+' -5 0Z'
 }
 
+// 高光会跟随视线偏移，底下补齐墨色，避免露出脸部底色。
 function traceEyeSingle(eye, frameKey, ch, unit, cx, cy) {
     var rows = eye.frames[frameKey] || eye.frames.closed
     if (!rows || !rows.length) return ''
@@ -48,7 +49,7 @@ function traceEyeSingle(eye, frameKey, ch, unit, cx, cy) {
     for (var y = 0; y < h; ++y) {
         var row = rows[y]
         for (var x = 0; x < w; ++x) {
-            if (row[x] === ch) {
+            if (row[x] === ch || (ch === '#' && row[x] === 'W')) {
                 mask[y * w + x] = 1
                 any = true
             }
@@ -73,6 +74,7 @@ function eyeContentCenter(eye) {
     return [eye.x + (minX + maxX + 1) * .5, eye.y + (minY + maxY + 1) * .5]
 }
 
+// 缓存各表情的像素轮廓，单眼指定的瞳色优先，保留明教异色瞳。
 function bakePixelEyes(spec) {
     if (spec._baked) return spec._baked
     var states = ['open', 'blink', 'closed', 'happy']
@@ -89,7 +91,7 @@ function bakePixelEyes(spec) {
                 cx: spec.origin[0] + c[0] * spec.unit,
                 cy: spec.origin[1] + c[1] * spec.unit,
                 gaze: !!eye.gaze,
-                irisColor: eye.irisColor || '',
+                irisColor: eye.irisColor || (spec.style && spec.style.irisColor) || '',
                 ink: traceEyeSingle(eye, frameKey, '#', spec.unit, c[0], c[1]),
                 iris: traceEyeSingle(eye, frameKey, 'C', spec.unit, c[0], c[1]),
                 white: traceEyeSingle(eye, frameKey, 'W', spec.unit, c[0], c[1])
@@ -101,8 +103,10 @@ function bakePixelEyes(spec) {
     return baked
 }
 
+// 半睁沿常态眼型连续收拢，接近闭合才换眨眼帧，保留笑眼和单眨的轮廓。
 function pixelEyePose(art, eyeOpen, blink, pet, sleep, resting, yawn, gaze, gazeVertical, motion, privacy, extra) {
     var spec = art.pixelEyes
+    var style = spec.style || {}
     var baked = bakePixelEyes(spec)
     var pop = extra && extra.pop ? extra.pop : 0
     var state = 'open'
@@ -123,7 +127,6 @@ function pixelEyePose(art, eyeOpen, blink, pet, sleep, resting, yawn, gaze, gaze
     } else {
         state = 'open'
         var sq = 1 - eyeOpen
-        // Smooth KuroCat-style vertical eyelid squash + gentle rebound/curious widen.
         sx = 1 + sq * .22 - pop * .04
         sy = Rig.clamp(.28 + .72 * eyeOpen + pop, .28, 1.14)
         dy = step * .45 * sq - step * .25 * Math.max(0, pop)
@@ -131,21 +134,19 @@ function pixelEyePose(art, eyeOpen, blink, pet, sleep, resting, yawn, gaze, gaze
     var frames = baked[state] || baked.open
     var eyes = new Array(frames.length)
     var activeGaze = motion && !privacy && sleep < .5 && !resting
+    var offsetX = activeGaze ? gaze * step * 2 * (style.gazeX ?? 1) : 0
+    var offsetY = activeGaze ? gazeVertical * step * 1.1 * (style.gazeY ?? 1) : 0
+    var follow = activeGaze && state === 'open' ? step * (style.highlightFollow ?? 1) : 0
     for (var i = 0; i < frames.length; ++i) {
         var f = frames[i]
         var gScale = f.gaze ? 1 : .72
-        var ox = activeGaze ? gaze * step * 2.0 * gScale : 0
-        var oy = activeGaze ? gazeVertical * step * 1.1 * gScale : 0
-        // Keep highlight anchored in the upper iris: glide horizontally and lightly follow vertical gaze so it never flips to the bottom.
-        var wx = activeGaze && f.gaze && state === 'open' ? gaze * step * .92 : 0
-        var wy = activeGaze && f.gaze && state === 'open' ? Rig.clamp(gazeVertical * .22, -.24, .22) * step : 0
         eyes[i] = {
-            cx: f.cx + ox,
-            cy: f.cy + oy + dy,
+            cx: f.cx + offsetX * gScale,
+            cy: f.cy + offsetY * gScale + dy,
             sx: sx,
             sy: sy,
-            wx: wx,
-            wy: wy,
+            wx: f.gaze ? gaze * .92 * follow : 0,
+            wy: f.gaze ? Rig.clamp(gazeVertical * .22, -.24, .22) * follow : 0,
             ink: f.ink,
             iris: f.iris,
             irisColor: f.irisColor,

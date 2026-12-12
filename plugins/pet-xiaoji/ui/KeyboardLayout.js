@@ -16,7 +16,7 @@ var layouts = [
 ]
 
 var facings = [
-    { id: 'pet', label: '面向小叽' },
+    { id: 'pet', label: '面向桌宠' },
     { id: 'viewer', label: '面向观众' }
 ]
 
@@ -347,10 +347,12 @@ var rawKeysCompact98 = [
     { id: 'np_dot', label: '.', bubble: 'Num.', row: 5, rowY: 5.25, uStart: 17.5, uWidth: 1, vkCodes: [0x6e] }
 ]
 
+// 绘制和按键落点共用素材比例，外层桌宠缩放由场景统一处理。
+var mouse = { width: 45, height: 55, scale: 1.5, rotation: -0.06 }
 var layoutSpecs = {
     compact65: {
         deck: {
-            centerX: 274, centerY: 384, width: 320, height: 86,
+            centerX: 282, centerY: 384, width: 320, height: 86,
             innerWidth: 306, innerHeight: 74, tilt: 2.4,
             cacheWidth: 452, cacheHeight: 136, topHalf: 152.8, bottomHalf: 165.6,
             totalU: 16, totalRows: 5
@@ -359,18 +361,18 @@ var layoutSpecs = {
     },
     compact98: {
         deck: {
-            centerX: 282, centerY: 385, width: 366, height: 96,
-            innerWidth: 352, innerHeight: 84, tilt: 2.4,
-            cacheWidth: 452, cacheHeight: 136, topHalf: 174.765, bottomHalf: 189.405,
+            centerX: 303, centerY: 385, width: 354, height: 96,
+            innerWidth: 340, innerHeight: 84, tilt: 2.4,
+            cacheWidth: 452, cacheHeight: 136, topHalf: 169.035, bottomHalf: 183.195,
             totalU: 19.5, totalRows: 6.25
         },
         keys: rawKeysCompact98
     },
     full108: {
         deck: {
-            centerX: 290, centerY: 385, width: 398, height: 96,
-            innerWidth: 384, innerHeight: 84, tilt: 2.4,
-            cacheWidth: 452, cacheHeight: 136, topHalf: 190.045, bottomHalf: 205.965,
+            centerX: 312, centerY: 385, width: 366, height: 96,
+            innerWidth: 352, innerHeight: 84, tilt: 2.4,
+            cacheWidth: 452, cacheHeight: 136, topHalf: 174.765, bottomHalf: 189.405,
             totalU: 22.7, totalRows: 6.25
         },
         keys: rawKeysFull108
@@ -397,17 +399,18 @@ function projectPoint(u, row, deck, isViewer) {
     }
 }
 
+// 按键盘透视计算键帽尺寸，给缩小后的键缝和单字符留出辨识空间，不改变按键中心。
 function computeKeyGeometry(key, deck, isViewer) {
     var rowSpan = key.rowSpan || 1
     var rowTop = isViewer ? key.rowY : deck.totalRows - (key.rowY + rowSpan)
     var screenStart = isViewer ? key.uStart : deck.totalU - (key.uStart + key.uWidth)
     var depth = 0.94 + (rowTop + rowSpan * 0.5) / deck.totalRows * 0.09
-    var gap = 0.85
+    var gap = 1.35
     var rowHeight = deck.innerHeight / deck.totalRows
     var unitWidth = deck.innerWidth / deck.totalU
     var fontScale = deck.totalU <= 17 ? 1.08 : deck.totalU <= 20 ? 1.04 : 1.0
     var legend = key.id === "space" ? "" : key.id === "esc" ? "Esc" : key.label
-    var baseSize = legend.length >= 3 ? 5 : legend.length === 2 ? 5.8 : 7.2
+    var baseSize = legend.length >= 3 ? 5 : legend.length === 2 ? 5.8 : 8
     return {
         x: (-deck.innerWidth / 2 + screenStart * unitWidth + gap * 0.5) * depth,
         y: -deck.innerHeight / 2 + rowTop * rowHeight + gap * 0.5,
@@ -421,6 +424,7 @@ function computeKeyGeometry(key, deck, isViewer) {
 var releasedKey = { depth: 0, glow: 0 }
 var boardCache = {}
 
+// 鼠标放在键盘中线的左侧延长线上，切换键帽朝向时不换边。
 function buildBoard(layoutId, facingId) {
     var spec = layoutSpecs[layoutId]
     var deck = spec.deck
@@ -439,13 +443,22 @@ function buildBoard(layoutId, facingId) {
         for (var j = 0; j < copy.vkCodes.length; ++j) byCode[copy.vkCodes[j]] = copy
     }
     var halfH = deck.height / 2
+    var deskSlope = Math.tan(deck.tilt * Math.PI / 180)
+    var mouseWidth = mouse.width * mouse.scale
+    var mouseDistance = deck.width * .49 + mouseWidth / 2 + 4
     return {
         id: layoutId,
         facing: facingId,
         cacheKey: layoutId + ':' + facingId,
         legendRotation: isViewer ? 0 : 180,
         deck: deck,
-        deskSlope: Math.tan(deck.tilt * Math.PI / 180),
+        deskSlope: deskSlope,
+        mouse: {
+            centerX: deck.centerX - mouseDistance,
+            centerY: deck.centerY - mouseDistance * deskSlope,
+            width: mouseWidth,
+            height: mouse.height * mouse.scale
+        },
         keys: keys,
         byCode: byCode,
         rimPath: trapezoid(deck.topHalf, deck.bottomHalf, -halfH + 3.5, halfH + 5.5, 6.5),
@@ -504,10 +517,9 @@ function contact(point, board) {
     return { x: d.centerX + x * c - y * s, y: d.centerY + x * s + y * c }
 }
 
-// The mouse sits beside the rear left corner, within reach from the keyboard.
-var mouse = { centerX: 78, centerY: 338, rotation: -0.06 }
+// 左右键落点随素材缩放后再旋转，手掌按下的位移保持不变。
 function mouseButton(x, y, left, right) {
-    var dx = left ? 6.5 : right ? -6.5 : 0, dy = 10.5
+    var dx = (left ? 6.5 : right ? -6.5 : 0) * mouse.scale, dy = 10.5 * mouse.scale
     var c = Math.cos(mouse.rotation), s = Math.sin(mouse.rotation)
     return { x: x + dx * c - dy * s, y: y + dx * s + dy * c + (left || right ? 2.5 : 0) }
 }

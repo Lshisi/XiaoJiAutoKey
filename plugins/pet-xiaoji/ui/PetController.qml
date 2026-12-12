@@ -11,7 +11,7 @@ QtObject {
     property bool initialized: false
     property bool finishPending: false
     property double idleSince: Date.now()
-    readonly property var ambient: new Ambient.Sequence(Date.now(), root.displayMode)
+    readonly property var ambient: new Ambient.Sequence(Date.now())
     property string lastMode: "idle"
     property bool yawned: false
     property double lastPetAt: 0
@@ -210,6 +210,7 @@ QtObject {
     function resetIdle(inputOnly = false) {
         root.idleSince = Date.now()
         if (!inputOnly || !root.normalMode) root.ambient.reset(root.idleSince, root.displayMode)
+        if (!inputOnly && root.normalMode) root.ambient.deferSignature(root.idleSince)
         root.yawned = false
     }
     function play(name, interaction = true) {
@@ -218,12 +219,18 @@ QtObject {
         root.interactionId += 1
         root.gesture = name
     }
+    // 只接收当前动作的结束通知，收工优先，正常模式自然醒来后先伸懒腰。
     function finish(name, interactionId) {
         if (name !== root.gesture || interactionId !== root.interactionId) return
         if (root.finishPending) {
             root.finishPending = false
             root.play("finish")
-        } else root.gesture = ""
+            return
+        }
+        root.gesture = ""
+        if (!root.normalMode || !root.resting || root.pluginApi.inputActivity.privacy) return
+        if (name === "wake") root.play("stretch", false)
+        if (name === "wake" || name === "finish") root.ambient.offerSignature(Date.now(), true)
     }
     // 隐私遮眼优先于自动动作，只有已开启的输入来源能推迟入睡。
     function noteInput() {
@@ -238,6 +245,8 @@ QtObject {
             || (output && (key.outputDown || key.outputHits > 0)))
         if (!busy && !((physical || output) && frame.wheel) && !(physical && frame.physicalActivity) && !(output && frame.outputActivity)) return
         root.activity()
+        if (root.normalMode && root.resting && root.windowVisible && !frame.privacy)
+            root.ambient.noteInput(Date.now())
     }
     // 键盘模式让位给敲键反馈，正常模式仅在打哈欠或睡着时响应唤醒。
     function activity() {
@@ -299,19 +308,26 @@ QtObject {
         } else if (!root.yawned) {
             if (root.normalMode && root.pluginApi.inputActivity.privacy) return
             const walkDue = root.wanderEnabled && !root.clickThrough && now >= root.nextWanderAt
-            const action = root.ambient.take(now, root.characterId, root.displayMode, walkDue)
+            const action = root.ambient.take(now, root.characterId, root.displayMode, walkDue, root.idleSince)
             if (action === "walk") root.walk(0, false)
             else if (action) root.play(action, false)
         }
     }
     onActionChanged: Qt.callLater(root.changed)
-    onCharacterIdChanged: { root.gesture = ""; root.petCombo = 0; root.ambient.reset(Date.now(), root.displayMode) }
+    // 初次加载使用开场等待时间，只有实际切换门派才安排新角色展示。
+    onCharacterIdChanged: {
+        if (!root.initialized) return
+        root.gesture = ""
+        root.petCombo = 0
+        root.ambient.changeCharacter(Date.now(), root.displayMode)
+    }
     onDisplayModeChanged: {
         if (!root.initialized) return
         root.gesture = ""
         root.petCombo = 0
         root.nextWanderAt = Date.now() + 12000 + Math.random() * 8000
         root.ambient.reset(Date.now(), root.displayMode)
+        if (root.normalMode) root.ambient.deferSignature(Date.now())
         Qt.callLater(root.changed)
     }
     onWanderEnabledChanged: {

@@ -7,6 +7,7 @@
 #include "services/CodeIntegrityInspector.h"
 #include "services/DdRuntimeService.h"
 
+#include <QJsonObject>
 #include <QPointer>
 #include <QString>
 
@@ -15,7 +16,7 @@
 #include <optional>
 
 // 驱动自检：纯诊断 + 指引，不执行任何修复/切换动作。
-// 优先检查当前模式的运行文件，再报告安装、设备及加载状态；
+// 按当前插件的声明匹配状态，未提供规则时使用通用提示。
 // 安全配置和历史拦截记录仅作辅助信息，不据此认定本次故障原因。
 class DriverSelfCheckCoordinator : public QObject {
     Q_OBJECT
@@ -34,6 +35,8 @@ public:
         std::function<void(bool)> setDialogOpen;
         std::function<QString()> driverName;
         std::function<QString()> driverDetails;
+        std::function<QJsonObject()> diagnosis;
+        std::function<bool()> uninstalledByUser;
     };
 
     explicit DriverSelfCheckCoordinator(QObject* parent = nullptr);
@@ -51,11 +54,14 @@ signals:
 
 private:
     struct Snapshot {
-        DriverMode mode = DriverMode::Xiaoji;
         QString providerId;
         QString providerName;
         QString pluginDetails;
-        bool knownProvider = true;
+        QJsonObject diagnosis;
+        QJsonObject conclusion;
+        QStringList reportLines;
+        QStringList problems;
+        QStringList securityFiles;
         bool driverReady = false;
         bool uninstalledByUser = false;
         bool guardsInspected = false;

@@ -14,7 +14,7 @@ ActionButton {
         }
         if (settingsPageModel.state.crispyThemeUnlocked)
             width = Math.max(width, popupMetrics.advanceWidth(qsTr("脆皮山庄")) + 62)
-        return width
+        return Math.min(width, 280)
     }
     implicitHeight: sidebar ? 58 : Theme.buttonHeight
     quiet: sidebar
@@ -90,9 +90,15 @@ ActionButton {
                 required property var modelData
                 width: factionList.width
                 factionName: modelData.name
-                factionIcon: modelData.icon
-                selected: modelData.id === Theme.colors.factionId && !Theme.colors.crispyThemeEnabled
-                onClicked: { appView.selectFaction(modelData.id); factionPopup.close() }
+                factionIcon: modelData.icon || ""
+                swatch: modelData.accent || "transparent"
+                selected: modelData.id === Theme.colors.activeChoice
+                // 先收起菜单，避免切换主题刷新列表后再访问旧菜单项。
+                onClicked: {
+                    const choice = modelData.id
+                    factionPopup.close()
+                    appView.selectFaction(choice)
+                }
             }
             footer: Column {
                 width: factionList.width

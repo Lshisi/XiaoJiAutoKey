@@ -2,48 +2,21 @@
 
 var rig = {
     id: 'cangyun',
-    anatomy: [5, 14, 70, 83],
-    deskOffset: [8, 23],
-    profile: [36.9, 15, 97],
-    headBounds: { left: 7, top: 1, width: 60, bottom: 59 },
-    crownBounds: [25, 1, 24, 18],
-    axes: {
-        collar: [36.9, 59.0],
-        leftHand: [10.0, 55.0, -1.0, 66.5],
-        rightHand: [64.0, 59.9, 74.5, 71.4]
+    armColors: {
+        ink: '#150f0c',
+        armLight: '#cbc3c9',
+        armBase: '#cac2c8',
+        armShade: '#b7b0b6',
+        palmLight: '#cbc3c9',
+        palmBase: '#cac2c8',
+        palmShade: '#b7b0b6'
     },
-    privacyShoulders: [[8.0, 59.5], [70.5, 68.4]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 1.6,
-        colors: {
-            ink: '#150f0c',
-            armLight: '#cbc3c9',
-            armBase: '#cac2c8',
-            armShade: '#b7b0b6',
-            palmLight: '#cbc3c9',
-            palmBase: '#cac2c8',
-            palmShade: '#b7b0b6'
-        }
-    },
-    eyeCenters: [[25.0, 38.0], [51.0, 38.0]],
     eyeSize: [8, 10],
-    mouth: [36.9, 45.1],
-    cheeks: [[18.9, 46.1], [54.9, 46.1]],
     pixelEyes: {
         ink: '#150f0c',
         white: '#ffffff',
         eyes: [
             {
-                x: 21,
-                y: 32,
                 gaze: true,
                 frames: {
                     open: [
@@ -119,8 +92,6 @@ var rig = {
                 }
             },
             {
-                x: 47,
-                y: 32,
                 gaze: true,
                 frames: {
                     open: [
@@ -203,7 +174,7 @@ var rig = {
         id: 'cangyun-dundao',
         propParts: ['dun', 'modao'],
         propCount: 2,
-        backMounts: [[9, 50, -14, 1, 0.90], [58, 39, 128, -1, 0.92]],
+        backMounts: [[19, 50, -14, 1, 0.90], [68, 39, 128, -1, 0.92]],
         accent: '#d9534f',
         accentLight: '#ffd6c2',
         accentDeep: '#7a201d',
@@ -215,10 +186,8 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 84, 98],
-        collar: [0, 0, 84, 98],
         dun: [0, 0, 28, 32],
         modao: [0, 0, 48, 14]
     },
-    sourceSizes: { body: [84, 98], collar: [84, 98], dun: [28, 32], modao: [48, 14] }
+    sourceSizes: { dun: [28, 32], modao: [48, 14] }
 }

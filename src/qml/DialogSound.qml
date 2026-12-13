@@ -83,7 +83,11 @@ GridLayout {
                             font.weight: Theme.headingWeight
                         }
                         QuietLabel {
-                            text: sound.custom ? qsTr("自定义音频") : qsTr("内置音频")
+                            text: sound.custom ? qsTr("自定义音频") : sound.cue.packed
+                                ? sound.cue.packNames[sound.cue.packIndex] : qsTr("内置音频")
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            wrapMode: Text.NoWrap
                             font.pixelSize: Theme.captionFontSize
                             color: Theme.muted
                         }
@@ -96,6 +100,30 @@ GridLayout {
                         compact: true
                         onClicked: dialogModel.dispatch("chooseSound")
                         Accessible.name: qsTr("更换%1音频文件").arg(sound.cue.title)
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    visible: !sound.custom && (sound.cue.packNames.length > 1 || sound.cue.packIndex < 0)
+                    QuietLabel { text: qsTr("来源") }
+                    QuietCombo {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        Layout.preferredWidth: 120
+                        model: sound.cue.packNames
+                        currentIndex: sound.cue.packIndex
+                        displayText: currentIndex < 0 ? qsTr("包不可用，已回退内置") : currentText
+                        Accessible.name: qsTr("%1的提示音来源").arg(sound.cue.title)
+                        onActivated: index => dialogModel.edit("cuePack", index)
+                    }
+                    ActionButton {
+                        text: qsTr("应用到本页")
+                        compact: true
+                        quiet: true
+                        enabled: sound.cue.packIndex >= 0
+                        hint: qsTr("仅替换本页有对应音效的事件，保留自定义文件、音量和开关")
+                        onClicked: dialogModel.edit("pagePack", sound.cue.packIndex)
                     }
                 }
                 RowLayout {

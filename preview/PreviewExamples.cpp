@@ -7,8 +7,9 @@
 #include <QTimer>
 #include <QWindow>
 
+// 共用正式的单项设置界面，只显示清单中的文件名，不播放音频。
 void PreviewController::showSoundSettings(bool macro) {
-    auto state = SoundSettingsData::build(soundSettings_, macro ? SoundGroup::Macro : SoundGroup::Repeat);
+    auto state = SoundSettingsData::build(soundSettings_, macro ? SoundGroup::Macro : SoundGroup::Repeat, previewSounds_);
     state.insert("repeatGroupEnabled", keys_.model()->state().value("beepEnabled"));
     state.insert("macroGroupEnabled", macros_.model()->state().value("beepEnabled"));
     state.insert("defaultSoundsAvailable", demoData_);

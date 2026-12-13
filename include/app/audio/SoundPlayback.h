@@ -14,4 +14,5 @@ struct SoundPlaybackRequest {
     SoundChannel channel = SoundChannel::Repeat;
     SoundRequestMode mode = SoundRequestMode::Play;
     SoundEvent event = SoundEvent::RepeatOn;
+    std::string packId; // 试听和预热随请求取用当时选择的包。
 };

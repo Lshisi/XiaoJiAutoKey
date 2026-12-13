@@ -12,6 +12,34 @@
   "native": "xiaoji-plugin-dd.dll",
   "resources": ["driver"],
   "permissions": ["driver.provide", "device.identify", "log.write"],
-  "drivers": [{ "id": "default", "name": "DD", "deviceTokens": ["dd.key", "dd.mou", "ddxoft"], "diagnostics": true, "selfCheck": true }],
+  "drivers": [{ "id": "default", "name": "DD", "deviceTokens": ["dd.key", "dd.mou", "ddxoft"], "diagnostics": true, "selfCheck": true,
+      "diagnosis": {
+        "fields": {
+          "driverRoot": "驱动目录存在",
+          "runtime": "当前架构运行库可用",
+          "runtime32": "找到 DD32.dll",
+          "runtime64": "找到 DD64.dll",
+          "keyboardService": "DD 键盘服务已安装",
+          "mouseService": "DD 鼠标服务已安装",
+          "keyboardSys": "找到 dd.key.96688.sys",
+          "mouseSys": "找到 dd.mou.96688.sys",
+          "installer": "DD 安装包可用",
+          "keyboardBound": "DD 键盘已启动并绑定服务",
+          "mouseBound": "DD 鼠标已启动并绑定服务"
+        },
+        "rules": [
+          {"when": {"runtime": false, "ready": true}, "severity": "warning", "title": "DD 运行文件缺失", "message": "已加载的驱动仍可用，下次启动会受影响。请恢复完整的 DD 驱动插件包，保留 driver 运行资源后重新启动程序。重装系统驱动无法补回运行文件，无需修改 Windows 安全设置。", "details": ["runtimePath"]},
+    {"when": {"runtime": false, "removed": true}, "severity": "danger", "title": "DD 运行文件缺失，驱动已停用", "message": "请恢复完整的 DD 驱动插件包，保留 driver 运行资源后重新启动程序。重装系统驱动无法补回运行文件，无需修改 Windows 安全设置。恢复文件后仍需主动安装。", "details": ["runtimePath"]},
+    {"when": {"runtime": false, "driverRoot": false}, "severity": "danger", "title": "驱动目录缺失", "message": "请恢复完整的 DD 驱动插件包，保留 driver 运行资源后重新启动程序。重装系统驱动无法补回运行文件，无需修改 Windows 安全设置。", "details": ["runtimePath"]},
+    {"when": {"runtime": false}, "severity": "danger", "title": "DD 运行文件缺失", "message": "请恢复完整的 DD 驱动插件包，保留 driver 运行资源后重新启动程序。重装系统驱动无法补回运行文件，无需修改 Windows 安全设置。", "details": ["runtimePath"]},
+    {"when": {"ready": true}, "severity": "ok", "title": "驱动已就绪", "message": "DD 运行文件已找到，驱动已加载并处于就绪状态。"},
+    {"when": {"removed": true}, "severity": "warning", "title": "当前 DD 已停用", "message": "你已主动卸载 DD 驱动，自动安装已停用。需要使用时请在驱动管理页主动安装，或选择其他驱动。"},
+    {"when": {"servicesReady": false, "installer": false}, "severity": "danger", "title": "DD 驱动安装不完整", "message": "缺少系统组件及安装资源，请重新下载完整驱动插件后再安装。", "securityFiles": ["dd.key.96688.sys", "dd.mou.96688.sys"], "details": ["keyboardService", "mouseService", "keyboardSys", "mouseSys"]},
+    {"when": {"servicesReady": false}, "severity": "danger", "title": "DD 驱动安装不完整", "message": "请核对诊断信息中的服务和 SYS 文件，在驱动管理页主动点击安装／修复 DD。", "securityFiles": ["dd.key.96688.sys", "dd.mou.96688.sys"], "details": ["keyboardService", "mouseService", "keyboardSys", "mouseSys"]},
+    {"when": {"keyboardBound": true, "mouseBound": true}, "severity": "danger", "title": "DD 驱动加载失败", "message": "运行文件、系统组件和设备状态均正常。请重新启动程序后再次自检，若仍不可用，请保留 logs 中的驱动日志反馈。", "securityFiles": ["dd.key.96688.sys", "dd.mou.96688.sys"]},
+    {"when": {}, "severity": "danger", "title": "DD 驱动设备未就绪", "message": "设备未启动或未绑定驱动服务。请先重启程序，若刚安装或卸载过驱动，可重启电脑后重新自检。", "securityFiles": ["dd.key.96688.sys", "dd.mou.96688.sys"], "details": ["keyboardBound", "mouseBound"]}
+        ]
+      }
+  }],
   "pages": []
 }

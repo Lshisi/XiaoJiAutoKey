@@ -5,10 +5,11 @@
 #include "ui/models/SoundSettingsData.h"
 #include <QFileDialog>
 
+// 沿用事件编辑和保存流程，取消弹窗时不切换任何已生效音效。
 SoundSettingsDialog::SoundSettingsDialog(SoundService& service, const AppConfig& config, SoundGroup group, QWidget* parent)
     : QmlDialog(parent), soundService_(service), initialSettings_(config.sounds) {
     setWindowTitle(group == SoundGroup::Repeat ? tr("按键连发提示音设置") : tr("循环连发提示音设置"));
-    auto state = SoundSettingsData::build(config.sounds, group);
+    auto state = SoundSettingsData::build(config.sounds, group, service.soundPacks());
     state.insert("repeatGroupEnabled", config.beepEnabled);
     state.insert("macroGroupEnabled", config.macroBeepEnabled);
     state.insert("actions", QVariantList{button("accept", tr("保存")), button("cancel", tr("取消"), false)});
@@ -18,6 +19,7 @@ SoundSettingsDialog::SoundSettingsDialog(SoundService& service, const AppConfig&
 
 SoundSettings SoundSettingsDialog::settings() const { return SoundSettingsData::settings(dialogState(), initialSettings_); }
 
+// 按事件的临时选择检查实际可用性，文件和音量设置相互独立。
 void SoundSettingsDialog::refreshAvailability(QVariantMap& state) const {
     const auto options = SoundSettingsData::settings(state, initialSettings_);
     auto events = state.value("events").toList();

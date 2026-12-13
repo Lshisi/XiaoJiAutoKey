@@ -9,6 +9,7 @@
 #include <map>
 #include <mutex>
 #include <QString>
+#include "core/plugins/PluginManifest.h"
 #include <string>
 #include <thread>
 #include <utility>
@@ -18,6 +19,10 @@ public:
     explicit SoundService(std::filesystem::path exeDir);
     ~SoundService();
 
+    // 已启用的包可供各事件独立选择，插件停用前释放对应的文件句柄。
+    void setSoundPacks(const Plugins::SoundPacks& packs);
+    void removeSoundPack(const QString& id);
+    Plugins::SoundPacks soundPacks() const;
     void playEvent(SoundEvent event, const SoundEventSettings& settings, bool preview = false) const;
     void closeAlias(const wchar_t* alias) const;
     void closeAllAliases() const;
@@ -34,6 +39,10 @@ private:
     bool ensureAliasOpen(const SoundPlaybackRequest& request) const;
     static void closeAliasSync(const std::wstring& alias);
 
+    // 调用方持有 playbackMutex_，预热、试听和正常播放共用同一来源。
+    std::filesystem::path packPath(SoundEvent event, const std::string& packId) const;
+    void releasePack(const QString& id, const QString& directory);
+    Plugins::SoundPacks packs_;
     std::filesystem::path exeDir_;
     mutable std::map<std::wstring, std::filesystem::path> openAliases_;
     mutable std::array<std::wstring, static_cast<std::size_t>(SoundChannel::Count)> playingAliases_;

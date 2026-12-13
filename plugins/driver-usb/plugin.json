@@ -11,6 +11,16 @@
   "platforms": ["windows-x64"],
   "native": "xiaoji-plugin-usb.dll",
   "permissions": ["driver.provide", "device.identify", "device.serial", "log.write"],
-  "drivers": [{ "id": "default", "name": "USB", "deviceTokens": ["vid_1209&pid_584a"], "heartbeatMs": 750, "diagnostics": true, "selfCheck": true }],
+  "drivers": [{ "id": "default", "name": "USB", "deviceTokens": ["vid_1209&pid_584a"], "heartbeatMs": 750, "diagnostics": true, "selfCheck": true,
+      "diagnosis": {
+        "fields": {
+          "ready": "USB 通信已连接"
+        },
+        "rules": [
+          {"when": {"ready": true}, "severity": "ok", "title": "USB 设备已就绪", "message": "当前 USB 设备已连接，通信已就绪。"},
+    {"when": {}, "severity": "danger", "title": "USB 设备连接或通信未就绪", "message": "请确认 CH552 设备已连接，并检查 USB 线缆、端口及设备固件后重新自检。"}
+        ]
+      }
+  }],
   "pages": []
 }

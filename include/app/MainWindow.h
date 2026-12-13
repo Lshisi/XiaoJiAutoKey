@@ -70,6 +70,8 @@ private:
     bool loadConfiguredDriver();
     void initializePlugins();
     void syncPluginInventory();
+    // 重建可选包及当前资源，不修改用户保存的选择。
+    void syncResourcePacks();
     void showToastActivation(const QString& pageId);
     bool loadPluginDriver();
     bool connectPluginDriver(Plugins::NativePluginDriver* driver, const QString& providerId, std::wstring* error);

@@ -4,6 +4,7 @@
 #include <Windows.h>
 
 #include <QDateTime>
+#include <QJsonArray>
 #include <QRegularExpression>
 #include <QSysInfo>
 
@@ -14,9 +15,37 @@ QString boolText(bool value) {
     return value ? QString::fromWCharArray(L"是") : QString::fromWCharArray(L"否");
 }
 
-QString modeText(DriverMode mode) {
-    if (mode == DriverMode::Usb) return QStringLiteral("USB");
-    return mode == DriverMode::Xiaoji ? QObject::tr("小叽") : QStringLiteral("DD");
+// 只把本次扫描得到的布尔状态交给声明式规则，未知字段不能匹配为 false。
+QJsonObject diagnosticFacts(const DdRuntimeService::RuntimeStatus& status, bool ready, bool removed) {
+    return {{"ready", ready}, {"removed", removed},
+        {"driverRoot", status.driverRootExists}, {"runtime", status.legacyRuntimeExists},
+        {"runtime32", status.legacy32Exists}, {"runtime64", status.legacy64Exists},
+        {"installer", status.embeddedInfVariant0Exists || status.embeddedInfVariant1Exists},
+        {"keyboardService", status.infKeyboardServiceInstalled}, {"mouseService", status.infMouseServiceInstalled},
+        {"keyboardSys", status.infKeyboardSysInstalled}, {"mouseSys", status.infMouseSysInstalled},
+        {"servicesReady", status.infKeyboardServiceInstalled && status.infMouseServiceInstalled
+            && status.infKeyboardSysInstalled && status.infMouseSysInstalled},
+        {"keyboardBound", status.infKeyboardDeviceStarted && status.infKeyboardDeviceBound},
+        {"mouseBound", status.infMouseDeviceStarted && status.infMouseDeviceBound},
+        {"keyboardReady", status.xiaojiKeyboardReady}, {"mouseReady", status.xiaojiMouseReady},
+        {"manager", status.xiaojiManagerExists}, {"setup", status.xiaojiInstallerExists},
+        {"profile", status.xiaojiProfileReady}, {"configuration", status.xiaojiConfigurationPresent},
+        {"boundPackage", status.xiaojiBoundPackagePresent},
+        {"remnants", status.xiaojiKeyboardPresent || status.xiaojiMousePresent
+            || status.xiaojiConfigurationPresent || status.xiaojiBoundPackagePresent}};
+}
+
+// 只匹配第一条全部条件成立的规则，优先级由插件决定。
+QJsonObject matchRule(const QJsonObject& diagnosis, const QJsonObject& facts) {
+    for (const auto item : diagnosis.value("rules").toArray()) {
+        const auto rule = item.toObject();
+        const auto when = rule.value("when").toObject();
+        bool matches = true;
+        for (auto it = when.begin(); it != when.end(); ++it)
+            if (facts.value(it.key()) != it.value()) { matches = false; break; }
+        if (matches) return rule;
+    }
+    return {};
 }
 
 QString nativeArchitecture() {
@@ -39,27 +68,30 @@ QString redactPaths(QString text) {
     return text;
 }
 
-void appendRuntimeLine(QStringList* lines, const QString& name, bool value) {
-    lines->push_back(name + QStringLiteral(": ")
-        + (value ? QString::fromWCharArray(L"已找到／正常")
-            : QString::fromWCharArray(L"未找到／异常")));
 }
 
-QString noteText(const std::wstring& note) {
-    if (note.find(L"Selected input driver is not ready.") != std::wstring::npos) {
-        return QString::fromWCharArray(L"当前选中驱动未就绪，输入模拟会失败。");
+// 只输出本插件选中的检查项，缺失的规则由调用者使用通用状态兜底。
+DriverDiagnosis EvaluateDriverDiagnosis(const QJsonObject& diagnosis,
+    const DdRuntimeService::RuntimeStatus& status, bool ready, bool removed) {
+    DriverDiagnosis result;
+    const auto facts = diagnosticFacts(status, ready, removed);
+    result.rule = matchRule(diagnosis, facts);
+    const auto fields = diagnosis.value("fields").toObject();
+    for (auto it = fields.begin(); it != fields.end(); ++it) {
+        if (facts.contains(it.key()))
+            result.lines << it.value().toString() + QStringLiteral("：") + boolText(facts.value(it.key()).toBool());
     }
-    if (note.find(L"No DD runtime") != std::wstring::npos) {
-        return QString::fromWCharArray(L"未找到匹配当前进程架构的 DD 运行库。");
+    // 弹窗展示哪些失败项由命中规则决定，路径和原始错误只用于本机自检。
+    for (const auto item : result.rule.value("details").toArray()) {
+        const auto key = item.toString();
+        if (key == "runtimePath" && !status.legacyRuntimePath.empty())
+            result.problems << QString::fromStdWString(status.legacyRuntimePath);
+        else if (key == "profileError" && !status.xiaojiError.empty())
+            result.problems << QString::fromStdWString(status.xiaojiError);
+        else if (fields.contains(key) && facts.contains(key) && !facts.value(key).toBool())
+            result.problems << fields.value(key).toString() + QStringLiteral("：") + boolText(false);
     }
-    if (note.find(L"No embedded driver package") != std::wstring::npos) {
-        return QString::fromWCharArray(L"未找到内置驱动安装包。");
-    }
-    if (note.find(L"DD INF device instances") != std::wstring::npos) {
-        return QString::fromWCharArray(L"DD 键盘/鼠标设备未完全启动或绑定服务。");
-    }
-    return redactPaths(QString::fromStdWString(note));
-}
+    return result;
 }
 
 DriverDiagnosticReport BuildDriverDiagnosticReport(const DriverDiagnosticInput& input) {
@@ -78,6 +110,7 @@ DriverDiagnosticReport BuildDriverDiagnosticReport(const DriverDiagnosticInput& 
     return report;
 }
 
+// 专属检查行由插件选择，统一脱敏后再与宿主采集的系统和历史信息合并。
 QString FormatDriverDiagnosticReport(const DriverDiagnosticReport& report) {
     const auto& input = report.input;
     const auto& runtime = input.runtime;
@@ -92,30 +125,12 @@ QString FormatDriverDiagnosticReport(const DriverDiagnosticReport& report) {
         << QString::fromWCharArray(L"进程架构: ") + report.processArchitecture
         << QString()
         << QString::fromWCharArray(L"［驱动状态］")
-        << QString::fromWCharArray(L"当前模式: ") + (input.providerName.isEmpty() ? (input.providerId.isEmpty() ? modeText(input.mode) : input.providerId) : input.providerName)
+        << QString::fromWCharArray(L"当前模式: ") + (input.providerName.isEmpty() ? (input.providerId.isEmpty() ? QObject::tr("未选择") : input.providerId) : input.providerName)
         << QString::fromWCharArray(L"驱动就绪: ") + boolText(input.driverReady)
         << QString::fromWCharArray(L"主动卸载后停用自动安装: ") + boolText(input.uninstalledByUser);
     if (!input.providerId.isEmpty()) lines << QObject::tr("插件提供方: ") + input.providerId;
 
     QStringList runtimeLines;
-    const bool xiaoji = input.providerId == QStringLiteral("xiaoji.driver.xiaoji/default")
-        || (input.providerId.isEmpty() && input.mode == DriverMode::Xiaoji);
-    const bool dd = input.providerId == QStringLiteral("xiaoji.driver.dd/default")
-        || (input.providerId.isEmpty() && input.mode == DriverMode::Legacy);
-    if (xiaoji) {
-        appendRuntimeLine(&runtimeLines, QObject::tr("小叽键盘设备"), runtime.xiaojiKeyboardReady);
-        appendRuntimeLine(&runtimeLines, QObject::tr("小叽鼠标设备"), runtime.xiaojiMouseReady);
-        appendRuntimeLine(&runtimeLines, QObject::tr("小叽管理工具"), runtime.xiaojiManagerExists);
-        appendRuntimeLine(&runtimeLines, QObject::tr("小叽本机签名组件"), runtime.xiaojiInstallerExists);
-        appendRuntimeLine(&runtimeLines, QObject::tr("小叽扩展输入配置"), runtime.xiaojiProfileReady);
-        appendRuntimeLine(&runtimeLines, QObject::tr("小叽设备配置记录"), runtime.xiaojiConfigurationPresent);
-        appendRuntimeLine(&runtimeLines, QObject::tr("小叽绑定包或待清理包记录"), runtime.xiaojiBoundPackagePresent);
-    }
-    if (dd) {
-        appendRuntimeLine(&runtimeLines, QString::fromWCharArray(L"驱动目录"), runtime.driverRootExists);
-        appendRuntimeLine(&runtimeLines, QStringLiteral("DD32.dll"), runtime.legacy32Exists);
-        appendRuntimeLine(&runtimeLines, QStringLiteral("DD64.dll"), runtime.legacy64Exists);
-    }
     const bool retiredHidPresent = runtime.hidDevicesPresent || runtime.hidServiceInstalled
         || runtime.hidServicePendingDelete || runtime.hidSysInstalled || runtime.hidDriverStorePresent;
     if (retiredHidPresent) {
@@ -126,28 +141,10 @@ QString FormatDriverDiagnosticReport(const DriverDiagnosticReport& report) {
             << QObject::tr("旧 HID SYS 存在: ") + boolText(runtime.hidSysInstalled)
             << QObject::tr("旧 HID 驱动包存在: ") + boolText(runtime.hidDriverStorePresent);
     }
-    if (dd) {
-        appendRuntimeLine(&runtimeLines, QString::fromWCharArray(L"DD 键盘服务"), runtime.infKeyboardServiceInstalled);
-        appendRuntimeLine(&runtimeLines, QString::fromWCharArray(L"DD 鼠标服务"), runtime.infMouseServiceInstalled);
-        appendRuntimeLine(&runtimeLines, QStringLiteral("dd.key.96688.sys"), runtime.infKeyboardSysInstalled);
-        appendRuntimeLine(&runtimeLines, QStringLiteral("dd.mou.96688.sys"), runtime.infMouseSysInstalled);
-        appendRuntimeLine(&runtimeLines, QString::fromWCharArray(L"DD 插件安装包"), runtime.embeddedInfVariant0Exists
-            || runtime.embeddedInfVariant1Exists);
-        appendRuntimeLine(&runtimeLines, QString::fromWCharArray(L"DD 键盘设备"), runtime.infKeyboardDeviceStarted
-            && runtime.infKeyboardDeviceBound);
-        appendRuntimeLine(&runtimeLines, QString::fromWCharArray(L"DD 鼠标设备"), runtime.infMouseDeviceStarted
-            && runtime.infMouseDeviceBound);
-    }
     lines << QObject::tr("［系统运行库与设备］");
+    for (const auto& line : input.reportLines) lines << redactPaths(line);
     lines << runtimeLines;
     if (!input.pluginDetails.isEmpty()) lines << redactPaths(input.pluginDetails);
-    if (dd && !runtime.notes.empty()) {
-        lines << QString::fromWCharArray(L"检查提示:");
-        for (const auto& note : runtime.notes) {
-            lines << QStringLiteral("- ") + noteText(note);
-        }
-    }
-
     lines << QString() << QString::fromWCharArray(L"［最近错误］");
     if (runtime.lastError.empty()) {
         lines << QString::fromWCharArray(L"无");

@@ -77,6 +77,10 @@ function Copy-XiaojiPluginFiles([string]$SourceDirectory, [string]$DestinationDi
     if ($pluginManifest.background.file) { Copy-PluginEntry $pluginManifest.background.file }
     foreach ($panel in $pluginManifest.panels) { Copy-PluginEntry $panel.file }
     foreach ($window in $pluginManifest.windows) { Copy-PluginEntry $window.file }
+    # 同一段音频可以供多个事件共用，沿用包内路径与链接检查。
+    if ($pluginManifest.soundPack) {
+        foreach ($file in ($pluginManifest.soundPack.PSObject.Properties.Value | Select-Object -Unique)) { Copy-PluginEntry $file }
+    }
     foreach ($resource in $pluginManifest.resources) { Copy-PluginEntry $resource }
     if ($pluginManifest.management) {
         foreach ($operation in $pluginManifest.management.PSObject.Properties) { Copy-PluginEntry $operation.Value.file }

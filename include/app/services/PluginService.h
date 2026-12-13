@@ -2,6 +2,7 @@
 
 #include "AppTypes.h"
 #include "core/plugins/NativePluginDriver.h"
+#include "core/plugins/PluginManifest.h"
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QObject>
@@ -43,6 +44,8 @@ public:
     QString pluginDirectory(const QString& id) const;
     QString driverName(const QString& providerId) const;
     QVariantList drivers() const;
+    // 资源进入原生选择器前沿用现有内容校验。
+    QVector<Manifest> resourcePacks();
     QStringList deviceTokens() const;
     QStringList deviceTokensFor(const QString& pluginId) const;
     void setRuntimeState(const QVariantMap& state);
@@ -106,7 +109,8 @@ private:
     void verifyPageContents(const QString& id, QObject* receiver, std::function<void(const QString&)> finished);
     PluginPageContext* contextForPage(const QString& id);
     PluginPageContext* contextForPlugin(const QString& id);
-    void syncRuntimes();
+    // 空 ID 同步全部插件，指定 ID 时只同步该插件的运行时。
+    void syncRuntimes(const QString& onlyId = {});
     void setBackgroundRunning(const QString& id, bool running);
     bool prepareActivation(const QString& id, const QString& operation, QString* error);
     void confirmActivation(const QString& id, const QString& operation);

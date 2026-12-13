@@ -2,48 +2,21 @@
 
 var rig = {
     id: 'gaibang',
-    anatomy: [4, 14, 70, 83],
-    deskOffset: [8, 23],
-    profile: [35.9, 15, 97],
-    headBounds: { left: 6, top: 1, width: 60, bottom: 58 },
-    crownBounds: [24, 1, 24, 18],
-    axes: {
-        collar: [35.9, 58.0],
-        leftHand: [9.0, 54.4, -2.0, 65.9],
-        rightHand: [63.0, 62.2, 73.5, 73.7]
+    armColors: {
+        ink: '#2f1b04',
+        armLight: '#f6c395',
+        armBase: '#f4c193',
+        armShade: '#deaf85',
+        palmLight: '#f6c395',
+        palmBase: '#f4c193',
+        palmShade: '#deaf85'
     },
-    privacyShoulders: [[7.0, 58.9], [69.5, 70.7]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 1.6,
-        colors: {
-            ink: '#2f1b04',
-            armLight: '#f6c395',
-            armBase: '#f4c193',
-            armShade: '#deaf85',
-            palmLight: '#f6c395',
-            palmBase: '#f4c193',
-            palmShade: '#deaf85'
-        }
-    },
-    eyeCenters: [[23.0, 36.0], [50.0, 36.5]],
     eyeSize: [12, 6],
-    mouth: [35.9, 42.9],
-    cheeks: [[17.9, 43.9], [53.9, 43.9]],
     pixelEyes: {
         ink: '#2f1b04',
         white: '#ffffff',
         eyes: [
             {
-                x: 17,
-                y: 32,
                 gaze: false,
                 frames: {
                     open: [
@@ -99,8 +72,6 @@ var rig = {
                 }
             },
             {
-                x: 44,
-                y: 32,
                 gaze: false,
                 frames: {
                     open: [
@@ -162,7 +133,7 @@ var rig = {
     normalKit: {
         id: 'gaibang-dagoubang',
         propPart: 'dagoubang',
-        backMounts: [[14, 34, -120, 1, 0.92]],
+        backMounts: [[25, 34, -120, 1, 0.92]],
         accent: '#6fa83b',
         accentLight: '#e9ffaa',
         accentDeep: '#33591a',
@@ -174,9 +145,7 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 78, 98],
-        collar: [0, 0, 78, 98],
         dagoubang: [0, 0, 58, 11]
     },
-    sourceSizes: { body: [78, 98], collar: [78, 98], dagoubang: [58, 11] }
+    sourceSizes: { dagoubang: [58, 11] }
 }

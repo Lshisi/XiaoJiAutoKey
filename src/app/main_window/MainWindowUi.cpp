@@ -16,6 +16,7 @@
 #include <QCloseEvent>
 #include <QTimer>
 
+// 绑定界面与各协调器，自检在用户打开时才读取当前插件的规则。
 bool MainWindow::setupUi() {
     if (!view_.setup(this, &onboardingCoordinator_)) return false;
     const auto showOverview = [this](bool macroMode) {
@@ -293,7 +294,13 @@ bool MainWindow::setupUi() {
         [this]() {
             auto* driver = pluginService_ ? pluginService_->activeDriver() : nullptr;
             return driver ? driver->text(XJ_TEXT_DIAGNOSTIC) : QString();
-        }
+        },
+        // 即使设备连接失败，也能从已启用的插件清单取得自检说明。
+        [this]() {
+            return pluginService_ ? pluginService_->driverUi(QString::fromStdString(config_.activeDriverId))
+                .value("diagnosis").toJsonObject() : QJsonObject{};
+        },
+        [this]() { return activeDriverUninstalledByUser(); }
     });
     captureCoordinator_.bind(CaptureCoordinator::Context{
         this,

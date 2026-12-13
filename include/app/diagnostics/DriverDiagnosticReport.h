@@ -1,5 +1,8 @@
 #pragma once
 
+#include <QStringList>
+#include <QJsonObject>
+
 #include "AppTypes.h"
 #include "services/CodeIntegrityInspector.h"
 #include "services/DdRuntimeService.h"
@@ -15,8 +18,18 @@ struct DriverRuntimeDiagnosticState {
     bool gameGatePaused = false;
 };
 
+struct DriverDiagnosis {
+    QJsonObject rule;
+    QStringList lines;
+    QStringList problems; // 自检只展示与当前故障相关的项目。
+};
+
+// 管理页、自检和报告共用一次状态映射，匹配过程不加载插件或执行设备操作。
+[[nodiscard]] DriverDiagnosis EvaluateDriverDiagnosis(const QJsonObject& diagnosis,
+    const DdRuntimeService::RuntimeStatus& status, bool ready, bool removed);
+
 struct DriverDiagnosticInput {
-    DriverMode mode = DriverMode::Xiaoji;
+    QStringList reportLines;
     QString providerId;
     QString providerName;
     QString pluginDetails;

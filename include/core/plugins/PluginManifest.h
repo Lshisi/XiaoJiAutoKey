@@ -15,6 +15,7 @@ struct DriverContribution {
     int heartbeatMs = 0;
     bool diagnostics = false;
     bool selfCheck = false;
+    QJsonObject diagnosis; // 只读检查项与按顺序匹配的提示，不含执行入口。
 };
 
 struct PageContribution {
@@ -62,6 +63,14 @@ struct CommandContribution {
     QString target = QStringLiteral("background");
 };
 
+// 可用提示音包只保留显示名、版本目录和事件映射，不持有插件实例。
+struct SoundPack {
+    QString name;
+    QString directory;
+    QMap<QString, QString> files;
+};
+using SoundPacks = QMap<QString, SoundPack>;
+
 struct Manifest {
     QString id;
     QString name;
@@ -78,6 +87,8 @@ struct Manifest {
     QStringList platforms;
     QStringList permissions;
     QStringList resources;
+    QJsonObject themePack;
+    QMap<QString, QString> soundPack; // 事件 ID 对应包内相对路径。
     QVector<DriverContribution> drivers;
     QVector<PageContribution> pages;
     QVector<PanelContribution> panels;

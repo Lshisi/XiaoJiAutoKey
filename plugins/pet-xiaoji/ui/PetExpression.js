@@ -55,9 +55,10 @@ function traceEyeSingle(eye, frameKey, ch, unit, cx, cy) {
             }
         }
     }
-    return any ? Desk.tracePixelMask(mask, w, h, cx - eye.x, cy - eye.y, unit) : ''
+    return any ? Desk.tracePixelMask(mask, w, h, cx, cy, unit) : ''
 }
 
+// 只在眼睛自身的像素格内找睁眼中心，其他表情沿用它，避免眨眼时上下跳。
 function eyeContentCenter(eye) {
     var rows = eye.frames.open || eye.frames.closed
     var h = rows.length, w = rows[0].length
@@ -70,11 +71,11 @@ function eyeContentCenter(eye) {
             }
         }
     }
-    if (maxX < minX) return [eye.x + w * .5, eye.y + h * .5]
-    return [eye.x + (minX + maxX + 1) * .5, eye.y + (minY + maxY + 1) * .5]
+    if (maxX < minX) return [w * .5, h * .5]
+    return [(minX + maxX + 1) * .5, (minY + maxY + 1) * .5]
 }
 
-// 缓存各表情的像素轮廓，单眼指定的瞳色优先，保留明教异色瞳。
+// 眼型在共用眼位上居中，缓存各表情的局部轮廓；单眼瞳色优先，保留明教异色瞳。
 function bakePixelEyes(spec) {
     if (spec._baked) return spec._baked
     var states = ['open', 'blink', 'closed', 'happy']
@@ -88,8 +89,8 @@ function bakePixelEyes(spec) {
             var eye = spec.eyes[j], c = centers[j]
             var frameKey = eye.frames[name] ? name : (name === 'blink' ? 'closed' : 'open')
             list.push({
-                cx: spec.origin[0] + c[0] * spec.unit,
-                cy: spec.origin[1] + c[1] * spec.unit,
+                cx: spec.centers[j][0],
+                cy: spec.centers[j][1],
                 gaze: !!eye.gaze,
                 irisColor: eye.irisColor || (spec.style && spec.style.irisColor) || '',
                 ink: traceEyeSingle(eye, frameKey, '#', spec.unit, c[0], c[1]),

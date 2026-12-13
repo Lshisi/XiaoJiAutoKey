@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "FactionTheme.h"
 #include "dialogs/AppMessageDialog.h"
 #include "dialogs/ConfigConfirmDialog.h"
 #include "ui/models/DriverPageModel.h"
@@ -52,6 +53,7 @@ void MainWindow::showToastActivation(const QString& pageId) {
     if (!pageId.isEmpty()) view_.selectPage(pageId);
 }
 
+// 先连接宿主生命周期和设置入口，再让首次清单刷新恢复资源选择。
 void MainWindow::initializePlugins() {
     pluginService_ = std::make_unique<Plugins::PluginService>(config_, QString::fromStdWString(appPaths_.exeDir()), *view_.pluginCenter(), this);
     inputDriver_.SetActivityObserver(&inputActivity_);
@@ -98,6 +100,8 @@ void MainWindow::initializePlugins() {
     connect(pluginService_.get(), &Plugins::PluginService::driverSelectionRequested, this, [this](const QString& id) { (void)switchPluginDriver(id); });
     connect(pluginService_.get(), &Plugins::PluginService::dialogStateChanged, this, [this](bool open) { inputHook_.setDialogOpen(open); });
     connect(pluginService_.get(), &Plugins::PluginService::beforePluginDisabled, this, [this](const QString& id) {
+        // 在替换或删除包目录前关闭音频句柄，下一次同步再解析活动版本。
+        soundService_.removeSoundPack(id);
         if (view_.currentPage().startsWith(QStringLiteral("plugin:") + id + QLatin1Char('/'))) view_.navigateTo(QStringLiteral("plugins"));
         if (!QString::fromStdString(config_.activeDriverId).startsWith(id + QLatin1Char('/'))) return;
         ++selfCheckPromptGeneration_;
@@ -188,8 +192,28 @@ void MainWindow::initializePlugins() {
     pluginService_->initialize();
 }
 
+// 插件停用或移除时仅撤下运行中的资源，重新启用后按原 ID 自动恢复。
+void MainWindow::syncResourcePacks() {
+    const auto themeId = QString::fromStdString(config_.themePackId);
+    QVariantList themes;
+    Plugins::SoundPacks sounds;
+    for (const auto& pack : pluginService_->resourcePacks()) {
+        if (!pack.themePack.isEmpty()) {
+            themes.append(QVariantMap{{"id", pack.id}, {"name", pack.name},
+                {"accent", pack.themePack.value("accent").toString()},
+                {"darkAccent", pack.themePack.value("darkAccent").toString()}});
+        }
+        if (!pack.soundPack.isEmpty())
+            sounds.insert(pack.id, Plugins::SoundPack{pack.name, pack.directory, pack.soundPack});
+    }
+    soundService_.setSoundPacks(sounds);
+    if (FactionTheme::instance().setPacks(themes, themeId)) view_.updateFactionVisuals(this);
+}
+
+// 同步当前插件清单与管理页，不触发驱动连接或安装。
 void MainWindow::syncPluginInventory() {
     if (!pluginService_) return;
+    syncResourcePacks();
     const auto ddDirectory = pluginService_->pluginDirectory(QStringLiteral("xiaoji.driver.dd"));
     const auto xiaojiDirectory = pluginService_->pluginDirectory(QStringLiteral("xiaoji.driver.xiaoji"));
     ddRuntimeService_ = DdRuntimeService(ddDirectory.isEmpty() ? std::filesystem::path(appPaths_.exeDir()) : std::filesystem::path(ddDirectory.toStdWString()), appPaths_.logsDir());

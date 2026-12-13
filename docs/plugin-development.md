@@ -1,6 +1,6 @@
 # 插件开发
 
-框架保留连发与循环引擎、输入路由、热键、配置和主题。插件可组合原生驱动、QML 页面、常驻后台和独立窗口。后台生命周期、窗口及页面与后台通信见 [插件运行时](plugin-runtime.md)，按需补读。SDK、官方插件和目录服务共用本仓库；第三方可自行选择单仓库或多插件仓库。
+框架保留连发与循环引擎、输入路由、热键、配置和主题。插件可组合原生驱动、QML 页面、常驻后台、独立窗口、主题包和提示音包。后台生命周期、窗口及页面与后台通信见 [插件运行时](plugin-runtime.md)，按需补读。SDK、官方插件和目录服务共用本仓库；第三方可自行选择单仓库或多插件仓库。
 
 下方示例命令供开发者自行执行。构建、打包和运行遵循 [项目入口](../AGENTS.md) 的授权约定，线上目录配置见 [插件发布](plugin-release.md#线上配置与首次初始化)。
 
@@ -41,6 +41,8 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | 权限 | API 或作用 |
 | --- | --- |
 | `driver.provide` | 注册 `drivers` 与原生驱动接口 |
+| `theme.provide` | 提供一套主题配色 `themePack` |
+| `sound.provide` | 提供按事件选择的提示音 `soundPack` |
 | `device.identify` | 声明 `deviceTokens`，供设备发现与自身输出过滤；条件至少 5 字符，不能填写泛化的所有键盘/鼠标身份 |
 | `device.serial` | 声明串口通信用途，通信细节由插件处理 |
 | `ui.page` | 注册 QML 页面 |
@@ -60,6 +62,14 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `system.driver.manage` | 在用户确认后运行包内管理工具；声明此权限不会自动信任证书或安装驱动 |
 
 这些声明用来公开用途和约束框架 API。原生 DLL 与 QML 都在本机进程中执行，首版没有安全沙箱；应只安装用户信任的插件。
+
+## 主题包与提示音包
+
+两个字段可以单独使用或放在同一个插件中，均以插件 ID 标识。纯资源包无需 DLL、QML 或后台。启用后，主题出现在侧栏和全局设置共用的门派选择器中，提示音出现在按键页、循环页各自的提示音设置中。插件中心可按类型筛选。停用、卸载或版本不可用时，宿主回退至内置资源并保留原选择。重新启用同 ID 的包会恢复选择，用户也可以显式切回内置项。
+
+- [青竹](../sdk/examples/theme-pack/plugin.json) 使用 `theme.provide`。`themePack.accent` 必填，`darkAccent` 可省略，颜色为 `#RRGGBB`。配色沿用宿主明暗适配，门派、徽记与分享码不变。选择主题包时显示包名，保留当前门派身份。选择内置门派或脆皮山庄时解除配色覆盖。
+- [清铃](../sdk/examples/sound-pack/plugin.json) 使用 `sound.provide`。`soundPack` 为非空对象，键取自[提示事件表](sound-cues.md#默认音频文件)，值为包内 WAV、MP3、WMA、MID 或 MIDI 文件相对路径。同一文件可供多个事件使用，打包脚本自动收集。单项自定义文件优先，未覆盖的事件使用内置音频。每个事件可独立选择来源，也可用“应用到本页”批量套用，保留自定义文件、开关及音量。
+- 示例使用当前源码版本号。早期同版本构建不认识新增权限，导入需要包含此能力的宿主。预览从 SDK 资源中读取两个示例，只修改内存且不播放声音。
 
 ## 原生驱动
 
@@ -92,6 +102,16 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 ```
 
 `<目标名>Package` 刷新 DLL 以外的清单、资源和许可证，即使 DLL 无需重新链接也会收集最新文件。安装后的 SDK 可通过 `find_package(XiaoJiPluginSDK CONFIG REQUIRED)` 获取 `XiaoJi::PluginSDK` 与相同 CMake 函数，不依赖主程序 Qt。
+
+### 驱动专属自检
+
+打开 `diagnostics` 或 `selfCheck` 后可在对应提供方声明 `diagnosis`。宿主在驱动尚未连接时也能读取清单。`fields` 将只读状态名映射为显示名称。`rules` 按顺序匹配，`when` 中所有布尔条件都满足时采用第一条，空对象可作最后的默认项。未知条件不匹配。每项提供 `severity`（`ok`、`warning`、`danger`）、`title` 和纯文本 `message`。可选的 `details` 数组列出弹窗需要展示的失败项，取自 `fields` 中值为假的状态，或本机专用的 `runtimePath`、`profileError`。旧插件与未命中的规则沿用通用状态和原生诊断文本。
+
+- `ready`、`removed` 代表当前驱动就绪和用户主动卸载。参见 [USB](../plugins/driver-usb/plugin.json)。
+- [小叽](../plugins/driver-xiaoji/plugin.json) 使用 `keyboardReady`、`mouseReady`、`profile`、`manager`、`setup`、`configuration`、`boundPackage`、`remnants`。
+- [DD](../plugins/driver-dd/plugin.json) 使用 `driverRoot`、`runtime`、`runtime32`、`runtime64`、`installer`、`keyboardService`、`mouseService`、`keyboardSys`、`mouseSys`、`servicesReady`、`keyboardBound`、`mouseBound`。
+
+`securityFiles` 只筛选宿主已支持的系统拦截记录文件名。历史记录仅供核对。插件不能通过自检执行安装、修复或定义系统操作。宿主保留系统信息采集、旧 HID 状态、路径脱敏、通用报告和用户确认。
 
 ## QML 页面
 

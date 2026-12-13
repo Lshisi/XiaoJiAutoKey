@@ -8,6 +8,7 @@
 #include "FactionTheme.h"
 #include "services/AgentService.h"
 #include "view/PluginEngineDetails.h"
+#include "diagnostics/DriverDiagnosticReport.h"
 #include "services/CodeIntegrityInspector.h"
 #include "ui/models/ShareImportBannerModel.h"
 #include "ui/models/DriverPageModel.h"
@@ -669,6 +670,7 @@ void MainWindow::refreshDriverStatusUi() {
     thread->start();
 }
 
+// 只刷新所选提供方的说明与管理入口，设备检查由后台快照提供。
 void MainWindow::applyDriverStatusUi(const DdRuntimeService::RuntimeStatus& status,
     const CodeIntegrityInspector::GuardStatus& guards, const std::wstring& detectedUsbPort) {
     auto* page = view_.driverPage();
@@ -695,42 +697,33 @@ void MainWindow::applyDriverStatusUi(const DdRuntimeService::RuntimeStatus& stat
     const auto* pluginDriver = pluginService_ ? pluginService_->activeDriver() : nullptr;
     const auto pluginDetails = pluginDriver ? pluginDriver->text(XJ_TEXT_DIAGNOSTIC) : QString();
     const QString name = pluginService_ ? pluginService_->driverName(QString::fromStdString(config_.activeDriverId)) : QString();
-    if (!xiaoji && !dd && config_.activeDriverId != "xiaoji.driver.usb/default") {
+    // 安装按钮由宿主控制，详细状态和专属建议与自检共用插件的声明。
+    const auto diagnosis = EvaluateDriverDiagnosis(ui.value("diagnosis").toJsonObject(), status, ready, uninstalled);
+    const bool external = !xiaoji && !dd && config_.activeDriverId != "xiaoji.driver.usb/default";
+    if (external) {
         page->setStatusSummary(ready ? tr("%1 · 已就绪").arg(name) : tr("未就绪"));
         page->setInstallAction(!config_.activeDriverId.empty() && !ready, tr("重新连接"));
-        page->setDetailText(tr("驱动提供方：%1\n状态：%2\n%3")
-            .arg(name.isEmpty() ? tr("尚未选择驱动") : name, ready ? tr("已就绪") : tr("未连接"),
-                QString::fromStdWString(activeInputDriverError()) + QLatin1Char('\n') + pluginDetails));
-        return;
+    } else {
+        page->setStatusSummary(driverUninstallFailed_ ? tr("卸载未完成 · 可重试")
+            : uninstalled ? (xiaoji ? (xiaojiInstalled ? tr("已停用 · 仍有安装残留") : tr("已卸载"))
+                : tr("已停用 · 主动卸载")) : ready ? tr("可用")
+            : dd && !status.legacyRuntimeExists ? tr("不可用 · 运行文件缺失") : tr("未就绪 · 请连接或查看诊断"));
+        page->setInstallAction(!ready && ((xiaoji && (status.xiaojiManagerExists
+                || (status.xiaojiKeyboardReady && status.xiaojiMouseReady && status.xiaojiProfileReady))) || (dd && status.legacyRuntimeExists)),
+            xiaoji && status.xiaojiKeyboardReady && status.xiaojiMouseReady && status.xiaojiProfileReady ? tr("重新连接小叽")
+                : uninstalled ? tr("安装 %1").arg(name) : tr("安装/修复 %1").arg(name));
     }
-    page->setStatusSummary(driverUninstallFailed_ ? tr("卸载未完成 · 可重试")
-        : uninstalled ? (xiaoji ? (xiaojiInstalled ? tr("已停用 · 仍有安装残留") : tr("已卸载"))
-            : tr("已停用 · 主动卸载")) : ready ? tr("可用")
-        : dd && !status.legacyRuntimeExists ? tr("不可用 · 运行文件缺失") : tr("未就绪 · 请连接或查看诊断"));
-    page->setInstallAction(!ready && ((xiaoji && (status.xiaojiManagerExists
-            || (status.xiaojiKeyboardReady && status.xiaojiMouseReady && status.xiaojiProfileReady))) || (dd && status.legacyRuntimeExists)),
-        xiaoji && status.xiaojiKeyboardReady && status.xiaojiMouseReady && status.xiaojiProfileReady ? tr("重新连接小叽")
-            : uninstalled ? tr("安装 %1").arg(name) : tr("安装/修复 %1").arg(name));
     QStringList lines;
     lines << tr("配置驱动: %1").arg(name);
     if (!activeInputDriverError().empty()) lines << tr("当前错误: %1").arg(QString::fromStdWString(activeInputDriverError()));
-    if (xiaoji && providerAvailable) {
-        lines << QString() << name
-            << tr("键盘: %1").arg(status.xiaojiKeyboardReady ? tr("已就绪") : status.xiaojiKeyboardPresent ? tr("未启动或身份异常") : tr("未安装"))
-            << tr("鼠标: %1").arg(status.xiaojiMouseReady ? tr("已就绪") : status.xiaojiMousePresent ? tr("未启动或身份异常") : tr("未安装"))
-            << tr("管理工具: %1").arg(status.xiaojiManagerExists ? tr("已找到") : tr("未找到"))
-            << tr("本机签名安装: %1").arg(status.xiaojiInstallerExists ? tr("可用") : tr("组件缺失"))
-            << tr("输入支持: %1").arg(status.xiaojiProfileReady ? tr("已启用") : tr("需安装或升级配置"));
-        if (!status.xiaojiError.empty()) lines << QString::fromStdWString(status.xiaojiError);
+    if (!diagnosis.rule.isEmpty()) {
+        lines << diagnosis.rule.value("title").toString();
+        if (!ready) lines << diagnosis.rule.value("message").toString();
+    } else {
+        lines << tr("状态: %1").arg(ready ? tr("已就绪") : tr("未连接"));
     }
-    if (dd && providerAvailable) {
-        lines << QString() << name
-            << tr("运行文件: %1").arg(status.legacyRuntimeExists ? tr("已找到") : tr("未找到"))
-            << tr("键盘服务/设备: %1 / %2").arg(status.infKeyboardServiceInstalled ? tr("已安装") : tr("未安装"),
-                status.infKeyboardDeviceStarted && status.infKeyboardDeviceBound ? tr("已就绪") : tr("未就绪"))
-            << tr("鼠标服务/设备: %1 / %2").arg(status.infMouseServiceInstalled ? tr("已安装") : tr("未安装"),
-                status.infMouseDeviceStarted && status.infMouseDeviceBound ? tr("已就绪") : tr("未就绪"));
-    }
+    lines << diagnosis.lines;
+    if (xiaoji && !status.xiaojiError.empty()) lines << QString::fromStdWString(status.xiaojiError);
     if (config_.activeDriverId == "xiaoji.driver.usb/default" && providerAvailable) {
         const bool usbReady = activeInputDriverReady();
         const auto usbPort = usbReady && pluginDriver ? pluginDriver->text(XJ_TEXT_PORT).toStdWString() : detectedUsbPort;
@@ -1560,6 +1553,9 @@ void MainWindow::applyImportedSharePayload(const SharePayload& payload) {
     if (!payload.profiles.empty() && !payload.faction.empty()) {
         const QString factionId = QString::fromStdString(payload.faction);
         if (factionId != QString::fromStdString(config_.faction)) {
+            // 导入明确切换门派时，与在主题菜单主动切换保持一致。
+            config_.themePackId.clear();
+            FactionTheme::instance().selectPack({});
             config_.faction = payload.faction;
             config_.crispyThemeEnabled = false;
             FactionTheme::instance().setCurrent(factionId);

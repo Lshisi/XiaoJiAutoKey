@@ -2,48 +2,22 @@
 
 var rig = {
     id: 'penglai',
-    anatomy: [1, 14, 70, 83],
-    deskOffset: [8, 23],
-    profile: [32.2, 15, 97],
-    headBounds: { left: 3, top: 1, width: 58, bottom: 57 },
-    crownBounds: [20, 1, 24, 18],
-    axes: {
-        collar: [32.2, 57.0],
-        leftHand: [5.0, 50.7, -6.0, 62.2],
-        rightHand: [59.0, 59.5, 69.5, 71.0]
+    restPalmOffsets: { right: [0, 5] },
+    armColors: {
+        ink: '#060e1d',
+        armLight: '#d0e3f4',
+        armBase: '#cee2f4',
+        armShade: '#bbcdde',
+        palmLight: '#d0e3f4',
+        palmBase: '#cee2f4',
+        palmShade: '#bbcdde'
     },
-    privacyShoulders: [[3.0, 55.2], [65.5, 68.0]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 1.6,
-        colors: {
-            ink: '#060e1d',
-            armLight: '#d0e3f4',
-            armBase: '#cee2f4',
-            armShade: '#bbcdde',
-            palmLight: '#d0e3f4',
-            palmBase: '#cee2f4',
-            palmShade: '#bbcdde'
-        }
-    },
-    eyeCenters: [[19.5, 36.5], [46.0, 36.5]],
     eyeSize: [11, 5],
-    mouth: [32.2, 42.8],
-    cheeks: [[14.2, 43.8], [50.2, 43.8]],
     pixelEyes: {
         ink: '#060e1d',
         white: '#ffffff',
         eyes: [
             {
-                x: 14,
-                y: 33,
                 gaze: false,
                 frames: {
                     open: [
@@ -94,8 +68,6 @@ var rig = {
                 }
             },
             {
-                x: 41,
-                y: 33,
                 gaze: false,
                 frames: {
                     open: [
@@ -152,7 +124,7 @@ var rig = {
     normalKit: {
         id: 'penglai-yusan',
         propPart: 'yusan',
-        backMounts: [[8, 34, -38, 1, 0.94]],
+        backMounts: [[22, 34, -38, 1, 0.94]],
         accent: '#4ea8de',
         accentLight: '#e0f6ff',
         accentDeep: '#1d5680',
@@ -164,9 +136,7 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 83, 98],
-        collar: [0, 0, 83, 98],
         yusan: [0, 0, 44, 38]
     },
-    sourceSizes: { body: [83, 98], collar: [83, 98], yusan: [44, 38] }
+    sourceSizes: { yusan: [44, 38] }
 }

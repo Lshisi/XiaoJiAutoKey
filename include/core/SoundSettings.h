@@ -30,6 +30,7 @@ struct SoundEventSettings {
     bool enabled = true;
     std::wstring customPath;
     int volume = 80;
+    std::string packId; // 当前事件的默认来源，空值使用内置音频。
 };
 
 constexpr std::size_t kSoundEventCount = static_cast<std::size_t>(SoundEvent::Count);

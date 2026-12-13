@@ -172,13 +172,9 @@ QVariantMap PreviewController::theme() const { return Fluent::qmlTheme(); }
 QString PreviewController::version() const { return QStringLiteral(APP_VERSION); }
 QString PreviewController::title() const { return tr("小叽按键 · 界面预览"); }
 
+// 正式界面与预览共用动态主题列表。
 QVariantList PreviewController::factions() const {
-    QVariantList result;
-    for (const auto& faction : FactionTheme::instance().factions()) {
-        result.append(QVariantMap{{"id", faction.id}, {"name", faction.name},
-            {"icon", QString(faction.iconPath).replace(":/", "qrc:/")}});
-    }
-    return result;
+    return FactionTheme::instance().choices();
 }
 
 QString PreviewController::activityIcon() const {
@@ -196,6 +192,7 @@ void PreviewController::setDarkMode(bool dark) {
 void PreviewController::setDemoData(bool enabled) {
     if (demoData_ == enabled) return;
     demoData_ = enabled;
+    previewThemeId_.clear();
     initializePreviewPlugins(enabled);
     keys_.reset(enabled);
     macros_.reset(enabled);
@@ -245,11 +242,16 @@ void PreviewController::selectFaction(const QString& faction) {
     applyTheme(faction, false);
 }
 
+// 与正式界面一样，配色和门派互斥选择，但配色不替换门派身份。
 void PreviewController::applyTheme(const QString& faction, bool crispyTheme) {
-    if (!FactionTheme::instance().find(faction)) return;
-    FactionTheme::instance().setCurrent(faction);
-    FactionTheme::instance().setCrispyThemeEnabled(crispyTheme);
-    settingsPage_.setFaction(faction);
+    auto& theme = FactionTheme::instance();
+    const auto packId = theme.packForChoice(faction);
+    if (packId.isEmpty() && !theme.find(faction)) return;
+    previewThemeId_ = packId;
+    theme.setCurrent(packId.isEmpty() ? faction : theme.current().id);
+    theme.selectPack(previewThemeId_);
+    theme.setCrispyThemeEnabled(crispyTheme);
+    settingsPage_.setFaction(theme.current().id);
     settingsPage_.setCrispyThemeState(settingsPage_.state().value("crispyThemeUnlocked").toBool(), crispyTheme);
     emit themeChanged();
 }

@@ -118,24 +118,82 @@ void FactionTheme::setCrispyThemeEnabled(bool enabled) {
 
 bool FactionTheme::crispyThemeEnabled() const { return crispyThemeEnabled_; }
 
+// 已启用的配色在门派列表顶部，使用独立的标识空间避免同名冲突。
+QVariantList FactionTheme::choices() const {
+    QVariantList result;
+    for (const auto& item : packs_) {
+        auto choice = item.toMap();
+        choice.insert("id", QStringLiteral("pack:") + choice.value("id").toString());
+        result.append(choice);
+    }
+    for (const auto& faction : factions_) {
+        result.append(QVariantMap{{"id", faction.id}, {"name", faction.name},
+            {"icon", QString(faction.iconPath).replace(":/", "qrc:/")}});
+    }
+    return result;
+}
+
+// 插件停用仅回退显示，配置中的 ID 保留到用户主动改选。
+bool FactionTheme::setPacks(const QVariantList& packs, const QString& selected) {
+    const bool changed = packs_ != packs;
+    const auto previous = packId_;
+    packs_ = packs;
+    selectPack(selected);
+    return changed || previous != packId_;
+}
+
+// 仅接受已登记的配色，防止将任意界面值写入门派配置。
+QString FactionTheme::packForChoice(const QString& choice) const {
+    if (!choice.startsWith(QStringLiteral("pack:"))) return {};
+    const auto id = choice.mid(5);
+    for (const auto& item : packs_) if (item.toMap().value("id").toString() == id) return id;
+    return {};
+}
+
+// 空标识或已失效的标识恢复原门派，原门派徽记保持不变。
+void FactionTheme::selectPack(const QString& id) {
+    QVariantMap pack;
+    for (const auto& item : packs_) {
+        if (item.toMap().value("id").toString() == id) { pack = item.toMap(); break; }
+    }
+    packId_ = pack.value("id").toString();
+    packName_ = pack.value("name").toString();
+    packAccent_ = QColor(pack.value("accent").toString());
+    packDarkAccent_ = QColor(pack.value("darkAccent").toString());
+}
+
+// 菜单区分同名的门派与插件，配置仍保存原始插件 ID。彩蛋单独选中。
+QString FactionTheme::activeChoice() const {
+    if (crispyThemeEnabled_) return {};
+    return packId_.isEmpty() ? current().id : QStringLiteral("pack:") + packId_;
+}
+
+// 侧栏和设置页均显示当前实际生效的主题名。
 QString FactionTheme::themeName() const {
-    return crispyThemeEnabled_ ? QCoreApplication::translate("FactionTheme", "脆皮山庄") : current().name;
+    if (crispyThemeEnabled_) return QCoreApplication::translate("FactionTheme", "脆皮山庄");
+    return packId_.isEmpty() ? current().name : packName_;
 }
 
 QColor FactionTheme::crispyAccent(bool darkMode) {
     return darkMode ? QColor("#ff8793") : QColor("#c41230");
 }
 
-QColor FactionTheme::primaryColor() const { return crispyThemeEnabled_ ? crispyAccent(false) : current().primaryColor; }
+// 隐藏主题有独立的整套装饰，不混入资源包颜色。
+QColor FactionTheme::primaryColor() const {
+    return crispyThemeEnabled_ ? crispyAccent(false) : packAccent_.isValid() ? packAccent_ : current().primaryColor;
+}
+// 普通门派沿用现有辅助色，扩展主题根据主色派生。
 QColor FactionTheme::secondaryColor() const {
-    if (!crispyThemeEnabled_) return current().secondaryColor;
+    if (!crispyThemeEnabled_ && !packAccent_.isValid()) return current().secondaryColor;
     auto color = primaryColor();
     color.setAlpha(30);
     return color;
 }
 FactionPalette FactionTheme::palette() const {
     const bool darkMode = Fluent::Theme::isDarkMode();
-    const QColor accent = crispyThemeEnabled_ ? crispyAccent(darkMode) : usableAccent(current().primaryColor, darkMode);
+    // 主题包复用门派的对比度修正和交互色生成逻辑。
+    const QColor base = darkMode && packDarkAccent_.isValid() ? packDarkAccent_ : primaryColor();
+    const QColor accent = crispyThemeEnabled_ ? crispyAccent(darkMode) : usableAccent(base, darkMode);
     const QColor white(0xFF, 0xFF, 0xFF);
     const QColor black(0x00, 0x00, 0x00);
     const QColor surfaceBase = darkMode ? QColor(0x20, 0x20, 0x20) : QColor(0xF7, 0xF8, 0xFA);

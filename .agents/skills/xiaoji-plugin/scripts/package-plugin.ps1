@@ -45,8 +45,11 @@ $management = $manifest.management
 $hasBackground = $null -ne $background
 $hasManagement = $null -ne $management -and @($management.PSObject.Properties).Count -gt 0
 
-if ($drivers.Count + $pages.Count + $panels.Count + $windows.Count -eq 0 -and -not $hasBackground) {
-    throw 'plugin.json declares no driver, page, panel, background or window.'
+# 纯资源包无须提供 QML 或 DLL，但仍需声明对应能力。
+if ($manifest.themePack) { Require-Permission 'theme.provide' 'themePack' }
+if ($manifest.soundPack) { Require-Permission 'sound.provide' 'soundPack' }
+if ($drivers.Count + $pages.Count + $panels.Count + $windows.Count -eq 0 -and -not $hasBackground -and -not $manifest.themePack -and -not $manifest.soundPack) {
+    throw 'plugin.json declares no driver, page, panel, background, window or resource pack.'
 }
 if ($drivers.Count -gt 0) {
     Require-Permission 'driver.provide' 'drivers'
@@ -134,6 +137,9 @@ foreach ($page in $pages) {
 if ($background -and $background.file) { Copy-Entry $background.file }
 foreach ($panel in $panels) { Copy-Entry $panel.file }
 foreach ($window in $windows) { Copy-Entry $window.file }
+if ($manifest.soundPack) {
+    foreach ($file in ($manifest.soundPack.PSObject.Properties.Value | Select-Object -Unique)) { Copy-Entry $file }
+}
 foreach ($resource in $resources) { Copy-Entry $resource }
 if ($hasManagement) {
     foreach ($operation in $management.PSObject.Properties) {

@@ -2,6 +2,7 @@
 
 #include "dialogs/AppMessageDialog.h"
 
+#include <QJsonArray>
 #include <QThread>
 #include <QTimer>
 
@@ -20,11 +21,6 @@ using Conclusion = DriverSelfCheckDialog::Conclusion;
 QVector<QPair<Action, QString>> closeActions() {
     return {{Action::OpenDiagnostics, QString::fromWCharArray(L"\u8bca\u65ad\u4fe1\u606f")},
         {Action::None, QString::fromWCharArray(L"\u5173\u95ed")}};
-}
-
-QString modeText(DriverMode mode) {
-    if (mode == DriverMode::Usb) return QStringLiteral("USB");
-    return mode == DriverMode::Xiaoji ? QObject::tr("小叽") : QStringLiteral("DD");
 }
 
 QString guardItemsHtml(const CodeIntegrityInspector::GuardStatus& guards) {
@@ -109,14 +105,13 @@ void DriverSelfCheckCoordinator::openDiagnostic() {
 }
 
 std::shared_ptr<DriverSelfCheckCoordinator::Snapshot> DriverSelfCheckCoordinator::collectSnapshot() const {
-    // Only capture live application state here; device and filesystem scans run in the worker.
+    // 主线程复制当前插件声明与实时状态，工作线程不再访问插件和窗口。
     auto snapshot = std::make_shared<Snapshot>();
-    snapshot->mode = context_.config->driverMode;
     snapshot->providerId = QString::fromStdString(context_.config->activeDriverId);
-    snapshot->providerName = context_.driverName ? context_.driverName() : modeText(snapshot->mode);
+    snapshot->providerName = context_.driverName ? context_.driverName() : QString();
     snapshot->pluginDetails = context_.driverDetails ? context_.driverDetails() : QString();
-    snapshot->knownProvider = QStringList{QStringLiteral("xiaoji.driver.xiaoji/default"), QStringLiteral("xiaoji.driver.dd/default"), QStringLiteral("xiaoji.driver.usb/default")}.contains(snapshot->providerId);
-    snapshot->uninstalledByUser = snapshot->knownProvider && context_.config->IsDriverUninstalledByUser(snapshot->mode);
+    if (context_.diagnosis) snapshot->diagnosis = context_.diagnosis();
+    snapshot->uninstalledByUser = context_.uninstalledByUser && context_.uninstalledByUser();
     snapshot->driverReady = context_.driverReady ? context_.driverReady() : false;
     snapshot->status.lastError = context_.driverLastError ? context_.driverLastError() : std::wstring{};
     if (context_.runtimeService) snapshot->runtimeService = context_.runtimeService();
@@ -125,14 +120,22 @@ std::shared_ptr<DriverSelfCheckCoordinator::Snapshot> DriverSelfCheckCoordinator
     return snapshot;
 }
 
+// 在后台采集系统状态并匹配清单，完整报告始终保留系统安全信息。
 void DriverSelfCheckCoordinator::inspectSnapshot(std::shared_ptr<Snapshot> snapshot, bool fullReport,
     std::function<void(const Snapshot&)> completed) {
     auto* thread = QThread::create([snapshot, fullReport]() {
         try {
             if (snapshot->runtimeService)
                 snapshot->status = snapshot->runtimeService->Inspect(snapshot->driverReady, snapshot->status.lastError);
-            if (fullReport || (snapshot->knownProvider && snapshot->mode == DriverMode::Legacy && snapshot->status.legacyRuntimeExists
-                && !snapshot->driverReady && !snapshot->uninstalledByUser)) {
+            // 仅将插件明确选择的状态写进报告。系统安全日志仍由宿主按需读取。
+            const auto result = EvaluateDriverDiagnosis(snapshot->diagnosis, snapshot->status,
+                snapshot->driverReady, snapshot->uninstalledByUser);
+            snapshot->conclusion = result.rule;
+            snapshot->reportLines = result.lines;
+            snapshot->problems = result.problems;
+            for (const auto file : snapshot->conclusion.value("securityFiles").toArray())
+                snapshot->securityFiles << file.toString();
+            if (fullReport || !snapshot->securityFiles.isEmpty()) {
                 snapshot->guards = CodeIntegrityInspector::Inspect(true);
                 snapshot->guardsInspected = true;
             }
@@ -166,6 +169,7 @@ void DriverSelfCheckCoordinator::runDiagnosis(DriverSelfCheckDialog* dialog) {
     });
 }
 
+// 报告沿用发起时的插件快照，窗口关闭后忽略迟到的结果。
 void DriverSelfCheckCoordinator::runDiagnosticReport(DriverDiagnosticDialog* dialog) {
     dialog->beginReport();
     const QPointer<DriverDiagnosticDialog> dialogPtr(dialog);
@@ -176,7 +180,11 @@ void DriverSelfCheckCoordinator::runDiagnosticReport(DriverDiagnosticDialog* dia
             return;
         }
         DriverDiagnosticInput input;
-        input.mode = snapshot.mode;
+        input.reportLines = snapshot.reportLines;
+        if (!snapshot.conclusion.isEmpty()) {
+            input.reportLines << snapshot.conclusion.value("title").toString()
+                << snapshot.conclusion.value("message").toString();
+        }
         input.providerId = snapshot.providerId;
         input.providerName = snapshot.providerName;
         input.pluginDetails = snapshot.pluginDetails;
@@ -190,174 +198,46 @@ void DriverSelfCheckCoordinator::runDiagnosticReport(DriverDiagnosticDialog* dia
     });
 }
 
+// 插件只提供文本和状态匹配，所有富文本转义、系统入口和故障兜底均由宿主掌握。
 Conclusion DriverSelfCheckCoordinator::buildConclusion(const Snapshot& snapshot) const {
+    using Severity = DriverSelfCheckDialog::Severity;
     Conclusion conclusion;
     conclusion.actions = closeActions();
+    const auto& rule = snapshot.conclusion;
     const auto& status = snapshot.status;
-    const QString name = modeText(snapshot.mode);
-
-    if (!snapshot.knownProvider) {
-        conclusion.severity = snapshot.driverReady ? DriverSelfCheckDialog::Severity::Ok : DriverSelfCheckDialog::Severity::Warning;
-        conclusion.heading = snapshot.driverReady ? tr("插件驱动已就绪") : tr("插件驱动尚未就绪");
-        conclusion.bodyHtml = tr("当前提供方：%1<br><br>%2")
-            .arg((snapshot.providerName.isEmpty() ? snapshot.providerId : snapshot.providerName).toHtmlEscaped(),
-                snapshot.driverReady ? tr("插件已连接，可以使用框架的输入引擎。")
-                    : tr("请在插件中心查看启用和更新状态，并按插件说明连接设备或安装系统驱动。"));
-        if (!status.lastError.empty()) conclusion.bodyHtml += QStringLiteral("<br><br>") + QString::fromStdWString(status.lastError).toHtmlEscaped();
-        return conclusion;
-    }
-
-    if (snapshot.mode == DriverMode::Usb) {
-        conclusion.severity = snapshot.driverReady
-            ? DriverSelfCheckDialog::Severity::Ok : DriverSelfCheckDialog::Severity::Danger;
-        conclusion.heading = snapshot.driverReady ? tr("USB 设备已就绪") : tr("USB 设备连接或通信未就绪");
-        QStringList body;
-        body << (snapshot.driverReady ? tr("当前 USB 设备已连接，通信已就绪。")
-            : tr("请确认 CH552 设备已连接，并检查 USB 线缆、端口及设备固件后重新自检。"));
-        if (!snapshot.driverReady && !status.lastError.empty()) {
-            body << tr("USB 错误信息：") + QString::fromStdWString(status.lastError).toHtmlEscaped();
-        }
-        conclusion.bodyHtml = body.join(QStringLiteral("<br><br>"));
-        return conclusion;
-    }
-
-    if (snapshot.mode == DriverMode::Xiaoji) {
-        conclusion.severity = snapshot.driverReady ? DriverSelfCheckDialog::Severity::Ok
-            : DriverSelfCheckDialog::Severity::Warning;
-        conclusion.heading = snapshot.driverReady ? tr("小叽驱动已就绪") : tr("小叽驱动尚未就绪");
-        QStringList body;
-        body << tr("键盘：%1；鼠标：%2。")
-            .arg(status.xiaojiKeyboardReady ? tr("已启动") : tr("未就绪"),
-                 status.xiaojiMouseReady ? tr("已启动") : tr("未就绪"));
-        if (!snapshot.driverReady && snapshot.uninstalledByUser) {
-            const bool remnants = status.xiaojiKeyboardPresent || status.xiaojiMousePresent
-                || status.xiaojiConfigurationPresent || status.xiaojiBoundPackagePresent;
-            conclusion.heading = remnants ? tr("小叽驱动已停用，仍有安装残留") : tr("小叽驱动已卸载");
-            body << (remnants ? tr("你已主动停用小叽驱动，系统中仍有设备或卸载记录。"
-                "可在驱动管理页继续卸载；需要恢复使用时请主动重新连接或安装/修复。")
-                : tr("小叽驱动设备和卸载记录已移除，需要再次使用时请在驱动管理页主动安装。"));
-            conclusion.bodyHtml = body.join(QStringLiteral("<br><br>"));
-            return conclusion;
-        }
-        if (!snapshot.driverReady) {
-            if (!status.xiaojiKeyboardReady || !status.xiaojiMouseReady) {
-                body << tr("请在驱动管理页点击安装/修复。程序会使用内置驱动包，首次需要你单独确认本机签名证书信任；"
-                    "已有可信安装包时会优先复用。日常启动不会自动安装或添加证书。");
-                if (!status.xiaojiManagerExists) body << tr("缺少 driver/xiaoji/xiaoji.exe，请恢复完整发布包中的管理工具。");
-                if (!status.xiaojiInstallerExists) body << tr("缺少 driver/xiaoji/xiaoji-setup.exe，请恢复完整发布包中的本机签名组件。");
-            } else if (!status.xiaojiProfileReady) {
-                body << tr("当前设备仍使用旧的输入配置。请点击安装/修复，升级为 NKRO 键盘、媒体键和五键鼠标配置。");
-            } else body << tr("系统设备已启动，但输入通道未连接。请在驱动管理页点击重新连接；"
-                "同时关闭其他使用小叽驱动的发送程序。");
-            if (!status.lastError.empty()) body << QString::fromStdWString(status.lastError).toHtmlEscaped();
-            if (!status.xiaojiError.empty()) body << QString::fromStdWString(status.xiaojiError).toHtmlEscaped();
-        }
-        body << tr("新版配置支持 NKRO 键盘、F1–F24、媒体/浏览器键、鼠标五键、移动与滚轮。"
-            "此自检只读取状态，不安装驱动、不发送输入。");
-        conclusion.bodyHtml = body.join(QStringLiteral("<br><br>"));
-        return conclusion;
-    }
-    const bool runtimeExists = status.legacyRuntimeExists;
-    const QString runtimePath = QString::fromStdWString(status.legacyRuntimePath);
-    // Missing files take precedence over security settings and historical events.
-    if (!runtimeExists) {
-        conclusion.severity = snapshot.driverReady
-            ? DriverSelfCheckDialog::Severity::Warning : DriverSelfCheckDialog::Severity::Danger;
-        conclusion.heading = status.driverRootExists ? tr("%1 运行文件缺失").arg(name) : tr("驱动目录缺失");
-        QStringList body;
-        if (!status.driverRootExists) {
-            body << tr("未找到 DD 插件的 driver 目录：<br>%1")
-                .arg(QString::fromStdWString(status.driverRootPath).toHtmlEscaped());
-        }
-        body << tr("当前 %1 模式所需的运行文件未找到：<br>%2")
-            .arg(name, runtimePath.toHtmlEscaped());
-        body << tr("请恢复完整的 DD 驱动插件包，保留插件目录内的 driver 运行资源，再重新启动程序。");
-        body << tr("重启电脑或重新安装系统驱动无法补回这些运行文件，无需为此修改 Windows 安全设置。");
-        if (snapshot.driverReady) {
-            body << tr("当前已加载的驱动仍处于就绪状态，但运行文件缺失会影响下次启动。");
-        }
-        if (snapshot.uninstalledByUser) {
-            body << tr("当前模式的自动安装已因主动卸载而停用。恢复文件后，"
-                       "还需在驱动管理页点击“安装 %1”才能再次使用。").arg(name);
-        }
-        conclusion.bodyHtml = body.join(QStringLiteral("<br><br>"));
-        return conclusion;
-    }
-
-    if (snapshot.driverReady) {
-        conclusion.severity = DriverSelfCheckDialog::Severity::Ok;
-        conclusion.heading = tr("驱动已就绪");
-        conclusion.bodyHtml = tr("当前模式：%1，运行文件已找到，驱动已加载并处于就绪状态。").arg(name);
-        return conclusion;
-    }
-
-    if (snapshot.uninstalledByUser) {
-        conclusion.severity = DriverSelfCheckDialog::Severity::Warning;
-        conclusion.heading = tr("当前 %1 已停用").arg(name);
-        conclusion.bodyHtml = tr("你已主动发起 %1 驱动卸载，程序保留了当前模式，并停用了自动安装。"
-                                 "<br><br>需要再次使用时，请在驱动管理页点击“安装 %1”；"
-                                 "也可以自行选择其他驱动模式。").arg(name);
-        return conclusion;
-    }
-
-    conclusion.severity = DriverSelfCheckDialog::Severity::Danger;
-    QStringList missingComponents;
-    if (!status.infKeyboardServiceInstalled) missingComponents << tr("DD 键盘驱动服务");
-    if (!status.infMouseServiceInstalled) missingComponents << tr("DD 鼠标驱动服务");
-    if (!status.infKeyboardSysInstalled) missingComponents << QStringLiteral("dd.key.96688.sys");
-    if (!status.infMouseSysInstalled) missingComponents << QStringLiteral("dd.mou.96688.sys");
-    const bool devicesReady = status.infKeyboardDeviceStarted && status.infMouseDeviceStarted
-        && status.infKeyboardDeviceBound && status.infMouseDeviceBound;
     QStringList body;
-    if (!missingComponents.isEmpty()) {
-        conclusion.heading = tr("%1 驱动安装不完整").arg(name);
-        body << tr("运行文件已找到，但以下系统安装组件未找到：<br>%1")
-            .arg(missingComponents.join(QStringLiteral("<br>")));
-        const bool embeddedDriverExists = status.embeddedInfVariant0Exists || status.embeddedInfVariant1Exists;
-        if (!embeddedDriverExists) {
-            body << tr("当前程序的内置驱动安装资源也不可用，请重新下载完整发布包后再安装。");
-        } else {
-            body << tr("请到驱动管理页点击“安装/修复 %1”，由你主动发起安装。").arg(name);
-        }
-    } else if (!devicesReady) {
-        conclusion.heading = tr("%1 驱动设备未就绪").arg(name);
-        body << tr("运行文件、驱动服务和 SYS 文件已找到，但以下设备未就绪：");
-        if (!status.infKeyboardDeviceStarted || !status.infKeyboardDeviceBound)
-            body << tr("DD 键盘设备：未启动或未绑定驱动服务");
-        if (!status.infMouseDeviceStarted || !status.infMouseDeviceBound)
-            body << tr("DD 鼠标设备：未启动或未绑定驱动服务");
-        body << tr("请先重新启动程序；若刚安装或卸载过驱动，可重启电脑后重新自检。");
+    if (rule.isEmpty()) {
+        conclusion.severity = snapshot.driverReady ? Severity::Ok : Severity::Warning;
+        conclusion.heading = snapshot.driverReady ? tr("插件驱动已就绪") : tr("插件驱动尚未就绪");
+        body << tr("当前提供方：%1").arg((snapshot.providerName.isEmpty() ? snapshot.providerId : snapshot.providerName).toHtmlEscaped())
+            << (snapshot.driverReady ? tr("插件已连接，可以使用框架的输入引擎。")
+                : tr("请在插件中心查看启用和更新状态，并按插件说明连接设备或安装系统驱动。"));
+        if (!snapshot.pluginDetails.isEmpty()) body << snapshot.pluginDetails.toHtmlEscaped();
     } else {
-        conclusion.heading = tr("%1 驱动加载失败").arg(name);
-        body << tr("运行文件、系统安装组件和设备状态均已检查到，但当前驱动仍未就绪，"
-                   "暂时无法确定本次加载失败的原因。请重新启动程序后再次自检。");
+        const auto level = rule.value("severity").toString();
+        conclusion.severity = level == "danger" ? Severity::Danger : level == "ok" ? Severity::Ok : Severity::Warning;
+        conclusion.heading = rule.value("title").toString();
+        body << rule.value("message").toString().toHtmlEscaped().replace('\n', "<br>");
+        if (conclusion.severity != Severity::Ok && !snapshot.problems.isEmpty())
+            body << snapshot.problems.join("\n").toHtmlEscaped().replace('\n', "<br>");
     }
-    if (!status.lastError.empty()) {
-        body << tr("当前 %1 模式的错误信息：<br>").arg(name)
-            + QString::fromStdWString(status.lastError).toHtmlEscaped();
-    }
-
+    if (!snapshot.driverReady && !status.lastError.empty())
+        body << QString::fromStdWString(status.lastError).toHtmlEscaped();
     QStringList records;
     for (const auto& block : snapshot.guards.recentBlocks) {
-        const QString fileName = QString::fromStdWString(block.fileName);
-        const bool matchesMode = (fileName.compare(QStringLiteral("dd.key.96688.sys"), Qt::CaseInsensitive) == 0
-                || fileName.compare(QStringLiteral("dd.mou.96688.sys"), Qt::CaseInsensitive) == 0);
-        if (!matchesMode) continue;
-        records << QStringLiteral("- %1 · %2 (%3)")
-            .arg(QString::fromStdWString(block.timeText).toHtmlEscaped(), fileName.toHtmlEscaped())
-            .arg(block.eventId);
+        const auto fileName = QString::fromStdWString(block.fileName);
+        if (!snapshot.securityFiles.contains(fileName, Qt::CaseInsensitive)) continue;
+        records << QStringLiteral("- %1 · %2 (%3)").arg(QString::fromStdWString(block.timeText).toHtmlEscaped(),
+            fileName.toHtmlEscaped()).arg(block.eventId);
     }
     if (!records.isEmpty()) {
-        body << tr("近 7 天与当前 %1 模式相关的 Windows 拦截记录：<br>%2")
-            .arg(name, records.join(QStringLiteral("<br>")));
-        body << tr("这些是历史记录，不能据此确认本次故障由安全策略引起。"
-                   "可打开 Windows 安全中心，核对被阻止的驱动及发生时间，再按系统提示处理。");
-        const QString items = guardItemsHtml(snapshot.guards);
+        body << tr("近 7 天相关的 Windows 拦截记录：<br>%1").arg(records.join("<br>"))
+            << tr("这些是历史记录，不能据此确认本次故障由安全策略引起。请在 Windows 安全中心核对驱动与时间。");
+        const auto items = guardItemsHtml(snapshot.guards);
         if (!items.isEmpty()) body << tr("当前系统安全配置（仅供核对）：") + items;
         conclusion.actions.prepend({Action::OpenSecurityCenter, tr("打开 Windows 安全中心")});
     }
-    body << tr("若仍不可用，请保留 logs 目录中的驱动日志并到开源仓库反馈。");
-    conclusion.bodyHtml = body.join(QStringLiteral("<br><br>"));
+    conclusion.bodyHtml = body.join("<br><br>");
     return conclusion;
 }
 

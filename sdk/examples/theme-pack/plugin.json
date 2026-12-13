@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "version": "1.0.1",
+  "apiVersion": 1,
+  "minHostVersion": "1.1.9",
+  "author": "SDK 示例",
+  "platforms": [
+    "windows-x64"
+  ],
+  "id": "example.theme.jade",
+  "name": "青竹",
+  "description": "竹青色主题，浅色与深色分开配色。在侧栏或全局设置的门派主题菜单中选择。",
+  "icon": "monitor",
+  "permissions": [
+    "theme.provide"
+  ],
+  "themePack": {
+    "accent": "#168474",
+    "darkAccent": "#62D8B4"
+  }
+}

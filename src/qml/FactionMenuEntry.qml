@@ -8,6 +8,7 @@ ItemDelegate {
     CrispyControlFeedback { targetControl: option }
     required property string factionName
     required property url factionIcon
+    property color swatch: "transparent"
     property bool selected: false
     property bool preserveColors: false
     implicitHeight: Math.max(24, caption.implicitHeight + topPadding + bottomPadding)
@@ -29,7 +30,16 @@ ItemDelegate {
             pixelSize: Theme.smallIconGlyphSize
             color: Theme.accent
         }
+        Rectangle {
+            visible: option.swatch.a > 0
+            Layout.preferredWidth: 16
+            Layout.preferredHeight: 16
+            radius: 8
+            color: option.swatch
+            border.color: Theme.border
+        }
         FactionSymbol {
+            visible: option.swatch.a === 0
             Layout.preferredWidth: 16
             Layout.preferredHeight: 16
             Layout.minimumWidth: 16

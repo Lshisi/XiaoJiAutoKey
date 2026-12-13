@@ -2,49 +2,23 @@
 
 var rig = {
     id: 'tangmen',
-    anatomy: [1, 14, 70, 83],
-    deskOffset: [8, 23],
-    profile: [32.9, 15, 97],
-    headBounds: { left: 3, top: 1, width: 60, bottom: 57 },
-    crownBounds: [21, 1, 24, 18],
-    axes: {
-        collar: [32.9, 57.0],
-        leftHand: [7.0, 52.2, -4.0, 63.7],
-        rightHand: [60.0, 58.5, 70.5, 70.0]
+    restPalmOffsets: { right: [0, 4] },
+    armColors: {
+        ink: '#132310',
+        armLight: '#cce1d8',
+        armBase: '#c6ddd4',
+        armShade: '#b4c9c0',
+        palmLight: '#cce1d8',
+        palmBase: '#c6ddd4',
+        palmShade: '#b4c9c0'
     },
-    privacyShoulders: [[5.0, 56.7], [66.5, 67.0]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 1.6,
-        colors: {
-            ink: '#132310',
-            armLight: '#cce1d8',
-            armBase: '#c6ddd4',
-            armShade: '#b4c9c0',
-            palmLight: '#cce1d8',
-            palmBase: '#c6ddd4',
-            palmShade: '#b4c9c0'
-        }
-    },
-    eyeCenters: [[21.5, 38.0], [46.5, 38.0]],
     eyeSize: [9, 10],
-    mouth: [32.9, 44.9],
-    cheeks: [[14.9, 45.9], [50.9, 45.9]],
     pixelEyes: {
         style: { irisColor: '#38746c', gazeHz: 12, gazeX: .92, gazeY: .54, blinkDuration: .31 },
         ink: '#132310',
         white: '#ffffff',
         eyes: [
             {
-                x: 17,
-                y: 32,
                 gaze: true,
                 frames: {
                     open: [
@@ -120,8 +94,6 @@ var rig = {
                 }
             },
             {
-                x: 42,
-                y: 32,
                 gaze: true,
                 frames: {
                     open: [
@@ -203,7 +175,7 @@ var rig = {
     normalKit: {
         id: 'tangmen-qianjinu',
         propPart: 'qianjinu',
-        backMounts: [[8, 33, -130, 1, 0.88]],
+        backMounts: [[22, 33, -130, 1, 0.88]],
         accent: '#3d998c',
         accentLight: '#c8fff5',
         accentDeep: '#1d4d47',
@@ -215,9 +187,7 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 78, 98],
-        collar: [0, 0, 78, 98],
         qianjinu: [0, 0, 38, 26]
     },
-    sourceSizes: { body: [78, 98], collar: [78, 98], qianjinu: [38, 26] }
+    sourceSizes: { qianjinu: [38, 26] }
 }

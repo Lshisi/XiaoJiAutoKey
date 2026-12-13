@@ -12,6 +12,28 @@
   "native": "xiaoji-plugin-xiaoji.dll",
   "resources": ["driver"],
   "permissions": ["driver.provide", "device.identify", "log.write"],
-  "drivers": [{ "id": "default", "name": "小叽（默认）", "deviceTokens": ["root\\xiaoji\\kbd0001", "root\\xiaoji\\mou0001"], "diagnostics": true, "selfCheck": true }],
+  "drivers": [{ "id": "default", "name": "小叽（默认）", "deviceTokens": ["root\\xiaoji\\kbd0001", "root\\xiaoji\\mou0001"], "diagnostics": true, "selfCheck": true,
+      "diagnosis": {
+        "fields": {
+          "keyboardReady": "小叽键盘已就绪",
+          "mouseReady": "小叽鼠标已就绪",
+          "manager": "小叽管理工具可用",
+          "setup": "小叽本机签名组件可用",
+          "profile": "小叽扩展输入配置已生效",
+          "configuration": "存在小叽设备配置记录",
+          "boundPackage": "存在小叽绑定包或待清理包"
+        },
+        "rules": [
+          {"when": {"ready": true}, "severity": "ok", "title": "小叽驱动已就绪", "message": "键盘、鼠标已启动。新版配置支持 NKRO 键盘、F1–F24、媒体键、浏览器键、鼠标五键、移动与滚轮。"},
+    {"when": {"removed": true, "remnants": true}, "severity": "warning", "title": "小叽驱动已停用，仍有安装残留", "message": "可在驱动管理页继续卸载。如需恢复，请主动重新连接或安装／修复。"},
+    {"when": {"removed": true}, "severity": "warning", "title": "小叽驱动已卸载", "message": "设备和卸载记录已移除。需要使用时，请在驱动管理页主动安装。"},
+    {"when": {"keyboardReady": true, "mouseReady": true, "profile": false}, "severity": "warning", "title": "小叽输入配置需要升级", "message": "请点击安装／修复，升级为 NKRO 键盘、媒体键和五键鼠标配置。", "details": ["keyboardReady", "mouseReady", "profileError"]},
+    {"when": {"keyboardReady": true, "mouseReady": true}, "severity": "warning", "title": "小叽输入通道未连接", "message": "请关闭其他使用小叽驱动的发送程序，然后在驱动管理页重新连接。", "details": ["keyboardReady", "mouseReady", "profileError"]},
+    {"when": {"manager": false}, "severity": "warning", "title": "缺少小叽管理工具", "message": "请恢复完整插件包中的 driver/xiaoji/xiaoji.exe，再到驱动管理页安装／修复。", "details": ["keyboardReady", "mouseReady", "profileError"]},
+    {"when": {"setup": false}, "severity": "warning", "title": "缺少小叽本机签名组件", "message": "请恢复完整插件包中的 driver/xiaoji/xiaoji-setup.exe，再到驱动管理页安装／修复。", "details": ["keyboardReady", "mouseReady", "profileError"]},
+    {"when": {}, "severity": "warning", "title": "小叽驱动尚未就绪", "message": "请在驱动管理页点击安装／修复。首次安装需要单独确认证书信任，已有可信安装包时优先复用。日常启动不会自动安装或添加证书。", "details": ["keyboardReady", "mouseReady", "profileError"]}
+        ]
+      }
+  }],
   "pages": []
 }

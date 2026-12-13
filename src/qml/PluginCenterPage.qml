@@ -18,13 +18,32 @@ Item {
         const input = discoveryTab ? page.state.discover : page.state.installed
         const query = search.text.trim().toLowerCase()
         return input.filter(row => (!query.length || (row.name + " " + row.author + " " + (row.publisher || "") + " " + row.id).toLowerCase().indexOf(query) >= 0)
-            && (kind.currentIndex === 0 || (kind.currentIndex === 1 ? row.hasDriver : kind.currentIndex === 2 ? row.hasPage : kind.currentIndex === 3 ? row.hasBackground : row.hasWindow))
+            && (kind.currentIndex === 0 || (kind.currentIndex === 1 ? row.hasDriver : kind.currentIndex === 2 ? row.hasPage : kind.currentIndex === 3 ? row.hasBackground
+                : kind.currentIndex === 4 ? row.hasWindow : kind.currentIndex === 5 ? row.hasTheme : row.hasSound))
             && (publisher.currentIndex === 0 || (publisher.currentIndex === 1 ? row.official : publisher.currentIndex === 2 ? row.publisherVerified && !row.official : !row.publisherVerified && !row.bundled))
             && (review.currentIndex === 0 || (review.currentIndex === 1 ? row.reviewed : review.currentIndex === 2 ? !row.reviewed && !row.bundled : row.bundled)))
     }
     readonly property int builtinCount: installedTab ? rows.filter(row => row.builtin).length : 0
-    function resetScroll() { list.positionViewAtBeginning() }
-    onTabChanged: Qt.callLater(root.resetScroll)
+    property real savedListPosition: 0
+    function resetScroll() {
+        // 搜索和筛选变化后回到列表开头，并同步保存的位置。
+        savedListPosition = 0
+        list.positionViewAtBeginning()
+    }
+    // 切换标签或筛选条件时先清除旧位置，等列表更新后再回到开头。
+    function scheduleScrollReset() {
+        savedListPosition = 0
+        Qt.callLater(root.resetScroll)
+    }
+    onTabChanged: root.scheduleScrollReset()
+    onRowsChanged: {
+        const position = root.savedListPosition
+        list.restorePending = true
+        Qt.callLater(() => {
+            list.contentY = Math.min(position, Math.max(0, list.contentHeight - list.height))
+            list.restorePending = false
+        })
+    }
     Component.onCompleted: root.page.dispatch("refresh")
     QuietCard {
         anchors.fill: parent
@@ -65,10 +84,10 @@ Item {
                 Layout.fillWidth: true
                 visible: !root.builtinTab
                 spacing: 8
-                QuietTextField { id: search; onTextChanged: Qt.callLater(root.resetScroll); Layout.fillWidth: true; Layout.minimumWidth: 80; placeholderText: qsTr("搜索名称、发布者或作者"); Accessible.name: qsTr("搜索插件") }
-                QuietCombo { id: publisher; onCurrentIndexChanged: Qt.callLater(root.resetScroll); Layout.preferredWidth: 100; model: [qsTr("全部发布者"), qsTr("官方"), qsTr("社区"), qsTr("未验证")]; Accessible.name: qsTr("插件发布者") }
-                QuietCombo { id: kind; onCurrentIndexChanged: Qt.callLater(root.resetScroll); Layout.preferredWidth: 88; model: [qsTr("全部类型"), qsTr("驱动"), qsTr("页面"), qsTr("后台"), qsTr("窗口")]; Accessible.name: qsTr("插件类型") }
-                QuietCombo { id: review; onCurrentIndexChanged: Qt.callLater(root.resetScroll); Layout.preferredWidth: 100; model: [qsTr("全部审核"), qsTr("已审核"), qsTr("未审核"), qsTr("随程序提供")]; Accessible.name: qsTr("审核状态") }
+                QuietTextField { id: search; onTextChanged: root.scheduleScrollReset(); Layout.fillWidth: true; Layout.minimumWidth: 80; placeholderText: qsTr("搜索名称、发布者或作者"); Accessible.name: qsTr("搜索插件") }
+                QuietCombo { id: publisher; onCurrentIndexChanged: root.scheduleScrollReset(); Layout.preferredWidth: 100; model: [qsTr("全部发布者"), qsTr("官方"), qsTr("社区"), qsTr("未验证")]; Accessible.name: qsTr("插件发布者") }
+                QuietCombo { id: kind; onCurrentIndexChanged: root.scheduleScrollReset(); Layout.preferredWidth: 88; model: [qsTr("全部类型"), qsTr("驱动"), qsTr("页面"), qsTr("后台"), qsTr("窗口"), qsTr("主题包"), qsTr("提示音包")]; Accessible.name: qsTr("插件类型") }
+                QuietCombo { id: review; onCurrentIndexChanged: root.scheduleScrollReset(); Layout.preferredWidth: 100; model: [qsTr("全部审核"), qsTr("已审核"), qsTr("未审核"), qsTr("随程序提供")]; Accessible.name: qsTr("审核状态") }
             }
             ListView {
                 id: list
@@ -78,6 +97,8 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
                 model: root.rows
+                property bool restorePending: false
+                onContentYChanged: if (!restorePending) root.savedListPosition = contentY
                 ScrollBar.vertical: QuietScrollBar { policy: ScrollBar.AlwaysOff }
                 delegate: PluginRow {
                     required property int index
@@ -102,14 +123,6 @@ Item {
                     text: qsTr("没有符合条件的插件。")
                     color: Theme.muted
                 }
-            }
-            QuietLabel {
-                visible: text.length > 0
-                Layout.fillWidth: true
-                text: root.page.state.status || (root.refreshing ? qsTr("正在获取插件列表…") : "")
-                color: Theme.muted
-                maximumLineCount: 3
-                elide: Text.ElideRight
             }
         }
     }

@@ -2,49 +2,23 @@
 
 var rig = {
     id: 'yaozong',
-    anatomy: [2, 14, 70, 83],
-    deskOffset: [8, 23],
-    profile: [34.5, 15, 97],
-    headBounds: { left: 4, top: 1, width: 60, bottom: 62 },
-    crownBounds: [22, 1, 24, 18],
-    axes: {
-        collar: [34.5, 62.5],
-        leftHand: [7.0, 50.0, -4.0, 61.5],
-        rightHand: [61.0, 59.6, 71.5, 71.1]
+    restPalmOffsets: { right: [0, 3] },
+    armColors: {
+        ink: '#07220e',
+        armLight: '#d4f0e0',
+        armBase: '#d3f0df',
+        armShade: '#c0daca',
+        palmLight: '#d4f0e0',
+        palmBase: '#d3f0df',
+        palmShade: '#c0daca'
     },
-    privacyShoulders: [[5.0, 54.5], [67.5, 68.1]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 1.6,
-        colors: {
-            ink: '#07220e',
-            armLight: '#d4f0e0',
-            armBase: '#d3f0df',
-            armShade: '#c0daca',
-            palmLight: '#d4f0e0',
-            palmBase: '#d3f0df',
-            palmShade: '#c0daca'
-        }
-    },
-    eyeCenters: [[21.5, 37.5], [48.5, 37.5]],
     eyeSize: [9, 9],
-    mouth: [34.5, 43.5],
-    cheeks: [[16.5, 44.5], [52.5, 44.5]],
     pixelEyes: {
         style: { irisColor: '#468466', gazeHz: 7.5, gazeX: .72, gazeY: .7 },
         ink: '#07220e',
         white: '#ffffff',
         eyes: [
             {
-                x: 17,
-                y: 32,
                 gaze: true,
                 frames: {
                     open: [
@@ -115,8 +89,6 @@ var rig = {
                 }
             },
             {
-                x: 44,
-                y: 32,
                 gaze: true,
                 frames: {
                     open: [
@@ -193,7 +165,7 @@ var rig = {
     normalKit: {
         id: 'yaozong-yaoxia',
         propPart: 'yaoxia',
-        backMounts: [[7, 42, -20, 1, 0.94]],
+        backMounts: [[20, 42, -20, 1, 0.94]],
         accent: '#3cb896',
         accentLight: '#dcfff0',
         accentDeep: '#18634d',
@@ -205,9 +177,7 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 84, 98],
-        collar: [0, 0, 84, 98],
         yaoxia: [0, 0, 32, 30]
     },
-    sourceSizes: { body: [84, 98], collar: [84, 98], yaoxia: [32, 30] }
+    sourceSizes: { yaoxia: [32, 30] }
 }

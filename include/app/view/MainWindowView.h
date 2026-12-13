@@ -22,7 +22,7 @@ class MainWindowView : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString currentPage READ currentPage NOTIFY currentPageChanged)
     Q_PROPERTY(QVariantMap theme READ theme NOTIFY themeChanged)
-    Q_PROPERTY(QVariantList factions READ factions CONSTANT)
+    Q_PROPERTY(QVariantList factions READ factions NOTIFY themeChanged)
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(QString title READ title NOTIFY titleChanged)
     Q_PROPERTY(QString activityIcon READ activityIcon NOTIFY activityIconChanged)

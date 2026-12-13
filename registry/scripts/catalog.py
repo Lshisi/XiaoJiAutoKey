@@ -22,7 +22,7 @@ MAX_PACKAGE_BYTES = 64 * 1024 * 1024
 MAX_UNPACKED_BYTES = 256 * 1024 * 1024
 MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
 PERMISSIONS = {"driver.provide", "device.identify", "device.serial", "ui.page", "ui.panel", "engine.read",
-    "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "messaging.own", "storage.own", "engine.inspect", "input.observe", "ui.notify", "ui.tray"}
+    "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "messaging.own", "storage.own", "engine.inspect", "input.observe", "ui.notify", "ui.tray", "theme.provide", "sound.provide"}
 SHARED_ICON_NAMES = {"puzzle", "keyboard", "repeat", "monitor", "settings", "info", "bar-chart", "music"}
 MAX_CATALOG_ICON_BYTES = 32 * 1024
 
@@ -118,6 +118,26 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str, dict]:
                 if top_icon_path not in files or not top_icon_path.lower().endswith((".svg", ".png")):
                     raise ValueError("插件图标须为内置图标名或包内 SVG、PNG 文件")
         contributions = 0
+        # 资源包可以单独发布，音频必须来自本次提交的包内文件。
+        if "themePack" in manifest:
+            theme = manifest["themePack"]
+            if not isinstance(theme, dict) or "theme.provide" not in permissions or "accent" not in theme:
+                raise ValueError("主题包缺少主色或 theme.provide")
+            for key in ("accent", "darkAccent"):
+                if key in theme and (not isinstance(theme[key], str) or not re.fullmatch(r"#[a-fA-F0-9]{6}", theme[key])):
+                    raise ValueError("主题颜色必须使用 #RRGGBB")
+            contributions += 1
+        if "soundPack" in manifest:
+            sounds = manifest["soundPack"]
+            events = {"repeatOn", "repeatOff", "independentOn", "independentOff", "independentSwitch", "sequenceSwitch",
+                      "repeatPause", "repeatResume", "macroOn", "macroOff", "macroPause", "macroResume", "recordingOn", "recordingOff"}
+            if not isinstance(sounds, dict) or not sounds or "sound.provide" not in permissions:
+                raise ValueError("提示音包缺少事件或 sound.provide")
+            for event, path in sounds.items():
+                if (event not in events or not isinstance(path, str) or len(path) > 256 or relative_path(path) not in files
+                        or not path.lower().endswith((".wav", ".mp3", ".wma", ".mid", ".midi"))):
+                    raise ValueError("提示音事件或包内文件无效")
+            contributions += 1
         for field, maximum in (("drivers", 16), ("pages", 8)):
             rows = manifest.get(field, [])
             if not isinstance(rows, list) or len(rows) > maximum:
@@ -142,6 +162,24 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str, dict]:
                         if icon not in files or not icon.lower().endswith((".svg", ".png")):
                             raise ValueError("页面图标须为内置图标名或包内 SVG、PNG 文件")
                 else:
+                    if any(key in row and not isinstance(row[key], bool) for key in ("diagnostics", "selfCheck")):
+                        raise ValueError("驱动诊断入口必须使用布尔值")
+                    if "diagnosis" in row:
+                        diagnosis = row["diagnosis"]
+                        if not isinstance(diagnosis, dict) or not (row.get("selfCheck") or row.get("diagnostics")):
+                            raise ValueError("驱动未启用诊断入口")
+                        fields, rules = diagnosis.get("fields", {}), diagnosis.get("rules")
+                        if (not isinstance(fields, dict) or not all(isinstance(v, str) and v.strip() for v in fields.values())
+                                or not isinstance(rules, list) or not rules):
+                            raise ValueError("驱动检查项或规则无效")
+                        for rule in rules:
+                            if (not isinstance(rule, dict) or not isinstance(rule.get("when"), dict)
+                                    or not all(isinstance(v, bool) for v in rule["when"].values())
+                                    or rule.get("severity") not in ("ok", "warning", "danger")
+                                    or not all(isinstance(rule.get(k), str) and rule[k].strip() for k in ("title", "message"))
+                                    or not string_list(rule.get("details", []), 16)
+                                    or not string_list(rule.get("securityFiles", []), 16)):
+                                raise ValueError("驱动自检条件或诊断说明无效")
                     tokens = row.get("deviceTokens", [])
                     heartbeat = row.get("heartbeatMs", 0)
                     if not string_list(tokens, 24) or any(len(item.strip()) < 5 for item in tokens) or tokens and "device.identify" not in permissions:
@@ -233,7 +271,7 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str, dict]:
             if target == "background" and not background_file or target == "native" and not native:
                 raise ValueError("命令目标没有对应后台入口")
         if not contributions:
-            raise ValueError("插件未提供驱动、页面、界面扩展、后台或窗口")
+            raise ValueError("插件未提供驱动、页面、界面扩展、后台、窗口或资源包")
         management = manifest.get("management", {})
         if not isinstance(management, dict) or any(operation not in {"install", "repair", "uninstall"} for operation in management):
             raise ValueError("管理操作声明无效")
@@ -565,6 +603,8 @@ def collect(bootstrap: bool = False):
             row.update({key: manifest.get(key) for key in ("id", "name", "author", "description", "permissions")})
             row["hasDriver"] = bool(manifest.get("drivers"))
             row["hasPage"] = bool(manifest.get("pages"))
+            row["hasTheme"] = bool(manifest.get("themePack"))
+            row["hasSound"] = bool(manifest.get("soundPack"))
             row["hasPanel"] = bool(manifest.get("panels"))
             row["hasBackground"] = bool(manifest.get("background"))
             row["hasWindow"] = bool(manifest.get("windows"))

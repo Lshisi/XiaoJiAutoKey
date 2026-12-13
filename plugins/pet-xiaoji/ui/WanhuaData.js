@@ -2,51 +2,23 @@
 
 var rig = {
     id: 'wanhua',
-    anatomy: [0, 14, 70, 83],
-    deskOffset: [8, 23],
-    profile: [34, 15, 97],
-    headBounds: { left: 4, top: 0, width: 61, bottom: 48 },
-    crownBounds: [26, 0, 38, 22],
-    axes: {
-        collar: [34, 52],
-        // Native 80x98 coordinates: [shoulderX, shoulderY, restPalmX, restPalmY].
-        // Left shoulder tucks behind the purple collar strap;
-        // right shoulder tucks inside the scalloped petal cape on collar.png.
-        leftHand: [7.5, 51, -0.5, 62],
-        rightHand: [61, 56, 70, 67]
+    armColors: {
+        ink: '#20071c',
+        armLight: '#ecdbf0',
+        armBase: '#e4cfe9',
+        armShade: '#d5b9dd',
+        palmLight: '#f0e2f4',
+        palmBase: '#e4cfe9',
+        palmShade: '#d4b8dc'
     },
-    privacyShoulders: [[4, 57], [63, 57]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 2.0,
-        colors: {
-            ink: '#20071c',
-            armLight: '#ecdbf0',
-            armBase: '#e4cfe9',
-            armShade: '#d5b9dd',
-            palmLight: '#f0e2f4',
-            palmBase: '#e4cfe9',
-            palmShade: '#d4b8dc'
-        }
-    },
-    eyeCenters: [[20.5, 37], [46, 37]],
     eyeSize: [9, 9],
-    mouth: [33, 40.5],
-    cheeks: [[14, 41.5], [51.5, 41.5]],
     pixelEyes: {
         style: { irisColor: '#765887', gazeHz: 6, gazeX: .70, gazeY: .62, blinkDuration: .41 },
         ink: '#0e0d0d',
         white: '#ffffff',
         eyes: [
             {
-                x: 14, y: 32, gaze: true,
+                gaze: true,
                 frames: {
                     open: [
                         '...........',
@@ -103,7 +75,7 @@ var rig = {
                 }
             },
             {
-                x: 41, y: 32, gaze: true,
+                gaze: true,
                 frames: {
                     open: [
                         '............',
@@ -167,7 +139,7 @@ var rig = {
         id: 'wanhua-hanmo',
         propPart: 'hanmo',
         propSize: [27, 49],
-        backMount: [5, 39, -5],
+        backMount: [20, 39, -5],
         accent: '#b48ae6',
         accentLight: '#f6edff',
         accentDeep: '#5b3a8c',
@@ -179,9 +151,7 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 80, 98],
-        collar: [0, 0, 80, 98],
         hanmo: [0, 0, 27, 49]
     },
-    sourceSizes: { body: [80, 98], collar: [80, 98], hanmo: [27, 49] }
+    sourceSizes: { hanmo: [27, 49] }
 }

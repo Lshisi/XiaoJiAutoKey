@@ -1,4 +1,5 @@
 #include "PreviewController.h"
+#include "FactionTheme.h"
 #include "ui/components/QmlIconProvider.h"
 #include "ui/components/PluginQml.h"
 #include <QUrl>
@@ -105,6 +106,18 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
         {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("剑网3 二十一门派像素桌宠。键盘模式跟随键鼠输入，支持三种配列和两种朝向。正常模式可摸头、漫步、触发门派招牌动作，还会跟随连发和循环演练。")},
         {"source", tr("官方")}, {"official", true}, {"enabled", true}, {"hasPage", true}, {"hasDriver", false}, {"hasBackground", true}, {"hasWindow", true},
         {"backgroundEnabled", false}, {"permissions", QStringList{"ui.page", "ui.window", "ui.tray", "runtime.background", "messaging.own", "settings.own", "engine.read", "input.observe"}}});
+    // 只加载打入预览资源的两个示例，不访问用户安装目录。
+    if (enabled) for (const auto* folder : {"theme-pack", "sound-pack"}) {
+        Plugins::Manifest pack;
+        QString error;
+        if (!Plugins::readManifest(QStringLiteral(":/plugin-examples/%1/plugin.json").arg(QString::fromLatin1(folder)), &pack, &error)) continue;
+        auto row = pack.presentation();
+        row.insert("source", tr("本地"));
+        row.insert("enabled", true);
+        row.insert("colors", pack.themePack.toVariantMap());
+        row.insert("soundFiles", QVariant::fromValue(pack.soundPack));
+        previewPlugins_.append(row);
+    }
     if (enabled) previewPlugins_.append(QVariantMap{{"id", "example.broken-page"}, {"name", tr("异常插件（示例）")},
         {"author", tr("SDK 示例")}, {"version", "1.0.0"}, {"description", tr("清单或文件异常时仍保留管理条目。")},
         {"source", tr("插件中心")}, {"enabled", false}, {"invalid", true}, {"blocked", true},
@@ -275,6 +288,7 @@ void PreviewController::refreshPreviewPetInput() {
         {"physicalWheel", 0}, {"outputWheel", 0}, {"outputActivity", !keys.isEmpty()}, {"physicalActivity", false}, {"error", QString()}});
 }
 
+// 根据示例插件启停状态同步页面、资源包与驱动，不执行系统操作。
 void PreviewController::refreshPreviewPlugins() {
     QVariantList pages, panels, providers, installedPlugins, builtinPlugins;
     const QStringList ids{QStringLiteral("xiaoji.driver.xiaoji"), QStringLiteral("xiaoji.driver.dd"), QStringLiteral("xiaoji.driver.usb")};
@@ -291,6 +305,8 @@ void PreviewController::refreshPreviewPlugins() {
             driverMode_ = static_cast<DriverMode>(index); refreshDriver(); break;
         }
     }
+    QVariantList themes;
+    previewSounds_.clear();
     for (auto& value : previewPlugins_) {
         auto row = value.toMap();
         const bool baixiaosheng = row.value("id").toString() == baixiaoshengContext_.pluginId();
@@ -317,7 +333,7 @@ void PreviewController::refreshPreviewPlugins() {
         else if (row.value("source").toString() == tr("官方") || row.value("source").toString() == tr("社区")
             || row.value("source").toString() == tr("随程序提供")) row.insert("source", tr("插件中心"));
         if (bundled || row.value("integrityError").toBool()) row.insert("reviewed", false);
-        row.insert("minHostVersion", baixiaosheng || pet || usage || overlay ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
+        row.insert("minHostVersion", baixiaosheng || pet || usage || overlay || row.value("hasTheme").toBool() || row.value("hasSound").toBool() ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
         const auto latestVersion = row.value("latestVersion").toString();
         const bool updateAvailable = installed && demoData_ && !row.value("pending").toBool() && !latestVersion.isEmpty()
             && Plugins::compareVersions(latestVersion, row.value("version").toString()) > 0;
@@ -359,6 +375,16 @@ void PreviewController::refreshPreviewPlugins() {
         if (row.value("builtin").toBool()) builtinPlugins.append(row);
         if (installed) installedPlugins.append(row);
         if (!installed || !row.value("enabled").toBool() || row.value("blocked").toBool() || row.value("newInstall").toBool()) continue;
+        const auto packId = row.value("id").toString();
+        if (row.value("hasTheme").toBool()) {
+            auto colors = row.value("colors").toMap();
+            colors.insert("id", packId);
+            colors.insert("name", row.value("name"));
+            themes.append(colors);
+        }
+        if (row.value("hasSound").toBool())
+            previewSounds_.insert(packId, Plugins::SoundPack{row.value("name").toString(), {},
+                row.value("soundFiles").value<QMap<QString, QString>>()});
         if (overlay) {
             Plugins::Manifest manifest;
             QString error;
@@ -429,6 +455,7 @@ void PreviewController::refreshPreviewPlugins() {
             : QStringLiteral("https://github.com/Lshisi/XiaoJiAutoKey") : QStringLiteral("https://github.com/example/xiaoji-usb-tool"));
         item = row;
     }
+    if (FactionTheme::instance().setPacks(themes, previewThemeId_)) emit themeChanged();
     pluginCenter_.setRegistryConfigured(true);
     pluginCenter_.setSnapshot(installedPlugins, demoData_ ? discover : QVariantList{}, pages, builtinPlugins, panels);
     driverPage_.setProviders(providers, ids[static_cast<int>(driverMode_)] + QStringLiteral("/default"));

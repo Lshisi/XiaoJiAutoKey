@@ -2,48 +2,22 @@
 
 var rig = {
     id: 'mingjiao',
-    anatomy: [2, 14, 70, 83],
-    deskOffset: [8, 23],
-    profile: [32.6, 15, 97],
-    headBounds: { left: 4, top: 1, width: 58, bottom: 58 },
-    crownBounds: [21, 1, 24, 18],
-    axes: {
-        collar: [32.6, 58.5],
-        leftHand: [7.0, 53.0, -4.0, 64.5],
-        rightHand: [60.0, 65.5, 70.5, 77.0]
+    restPalmOffsets: { right: [0, 3] },
+    armColors: {
+        ink: '#3e1c04',
+        armLight: '#fde0aa',
+        armBase: '#fde0aa',
+        armShade: '#e6cb9a',
+        palmLight: '#fde0aa',
+        palmBase: '#fde0aa',
+        palmShade: '#e6cb9a'
     },
-    privacyShoulders: [[5.0, 57.5], [66.5, 74.0]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 1.6,
-        colors: {
-            ink: '#3e1c04',
-            armLight: '#fde0aa',
-            armBase: '#fde0aa',
-            armShade: '#e6cb9a',
-            palmLight: '#fde0aa',
-            palmBase: '#fde0aa',
-            palmShade: '#e6cb9a'
-        }
-    },
-    eyeCenters: [[20.5, 37.5], [46.5, 37.5]],
     eyeSize: [9, 9],
-    mouth: [32.6, 42.9],
-    cheeks: [[14.6, 43.9], [50.6, 43.9]],
     pixelEyes: {
         ink: '#3e1c04',
         white: '#ffffff',
         eyes: [
             {
-                x: 16,
-                y: 32,
                 gaze: true,
                 irisColor: '#0e9fb5',
                 frames: {
@@ -115,8 +89,6 @@ var rig = {
                 }
             },
             {
-                x: 42,
-                y: 32,
                 gaze: true,
                 frames: {
                     open: [
@@ -194,7 +166,7 @@ var rig = {
         id: 'mingjiao-wandao',
         propPart: 'wandao',
         propCount: 2,
-        backMounts: [[53, 38, 132, -1, 0.94], [14, 38, 48, 1, 0.94]],
+        backMounts: [[66, 38, 132, -1, 0.94], [27, 38, 48, 1, 0.94]],
         accent: '#f07b32',
         accentLight: '#ffe7a0',
         accentDeep: '#8c2a12',
@@ -206,9 +178,7 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 81, 98],
-        collar: [0, 0, 81, 98],
         wandao: [0, 0, 44, 16]
     },
-    sourceSizes: { body: [81, 98], collar: [81, 98], wandao: [44, 16] }
+    sourceSizes: { wandao: [44, 16] }
 }

@@ -14,6 +14,7 @@
 #include <QPointer>
 #include <QPointF>
 #include <QStringList>
+#include "core/plugins/PluginManifest.h"
 #include <QTimer>
 #include <memory>
 
@@ -24,7 +25,7 @@ class PreviewController final : public QObject {
     Q_PROPERTY(QVariantMap theme READ theme NOTIFY themeChanged)
     Q_PROPERTY(bool demoData READ demoData NOTIFY demoDataChanged)
     Q_PROPERTY(QString currentPage READ currentPage NOTIFY currentPageChanged)
-    Q_PROPERTY(QVariantList factions READ factions CONSTANT)
+    Q_PROPERTY(QVariantList factions READ factions NOTIFY themeChanged)
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(QString title READ title CONSTANT)
     Q_PROPERTY(QString activityIcon READ activityIcon NOTIFY activityIconChanged)
@@ -122,6 +123,8 @@ private:
     QString currentPage_ = QStringLiteral("keys");
     DriverMode driverMode_ = DriverMode::Xiaoji;
     QStringList processes_{QStringLiteral("mumu*")};
+    QString previewThemeId_;
+    Plugins::SoundPacks previewSounds_;
     SoundSettings soundSettings_ = DefaultSoundSettings();
     bool demoData_ = false;
     bool xiaojiInstalled_ = true;

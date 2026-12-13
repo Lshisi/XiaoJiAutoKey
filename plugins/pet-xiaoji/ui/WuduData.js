@@ -2,49 +2,23 @@
 
 var rig = {
     id: 'wudu',
-    anatomy: [8, 14, 70, 83],
-    deskOffset: [8, 23],
-    profile: [39.7, 15, 97],
-    headBounds: { left: 10, top: 1, width: 60, bottom: 58 },
-    crownBounds: [28, 1, 24, 18],
-    axes: {
-        collar: [39.7, 57.5],
-        leftHand: [13.0, 57.2, 2.0, 68.7],
-        rightHand: [67.0, 62.0, 77.5, 73.5]
+    restPalmOffsets: { left: [0, 3], right: [0, 4] },
+    armColors: {
+        ink: '#26153a',
+        armLight: '#d2c2f5',
+        armBase: '#d1c1f4',
+        armShade: '#beafde',
+        palmLight: '#d2c2f5',
+        palmBase: '#d1c1f4',
+        palmShade: '#beafde'
     },
-    privacyShoulders: [[11.0, 61.7], [73.5, 70.5]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 1.6,
-        colors: {
-            ink: '#26153a',
-            armLight: '#d2c2f5',
-            armBase: '#d1c1f4',
-            armShade: '#beafde',
-            palmLight: '#d2c2f5',
-            palmBase: '#d1c1f4',
-            palmShade: '#beafde'
-        }
-    },
-    eyeCenters: [[27.5, 37.5], [53.5, 37.5]],
     eyeSize: [9, 9],
-    mouth: [39.7, 44.3],
-    cheeks: [[21.7, 45.3], [57.7, 45.3]],
     pixelEyes: {
         style: { irisColor: '#9461af', gazeX: .88, highlightFollow: .70 },
         ink: '#26153a',
         white: '#ffffff',
         eyes: [
             {
-                x: 23,
-                y: 32,
                 gaze: true,
                 frames: {
                     open: [
@@ -115,8 +89,6 @@ var rig = {
                 }
             },
             {
-                x: 49,
-                y: 32,
                 gaze: true,
                 frames: {
                     open: [
@@ -193,7 +165,7 @@ var rig = {
     normalKit: {
         id: 'wudu-chongdi',
         propPart: 'chongdi',
-        backMounts: [[16, 40, -114, -1, 0.96]],
+        backMounts: [[23, 40, -114, -1, 0.96]],
         accent: '#8a5de0',
         accentLight: '#b9f5ef',
         accentDeep: '#3a1f6b',
@@ -205,9 +177,7 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 89, 98],
-        collar: [0, 0, 89, 98],
         chongdi: [0, 0, 48, 14]
     },
-    sourceSizes: { body: [89, 98], collar: [89, 98], chongdi: [48, 14] }
+    sourceSizes: { chongdi: [48, 14] }
 }

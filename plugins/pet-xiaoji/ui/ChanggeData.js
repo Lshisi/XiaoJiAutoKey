@@ -2,48 +2,22 @@
 
 var rig = {
     id: 'changge',
-    anatomy: [1, 14, 70, 83],
-    deskOffset: [8, 23],
-    profile: [35.3, 15, 97],
-    headBounds: { left: 3, top: 1, width: 64, bottom: 60 },
-    crownBounds: [23, 1, 24, 18],
-    axes: {
-        collar: [35.3, 60.0],
-        leftHand: [8.0, 52.6, -3.0, 64.1],
-        rightHand: [63.0, 51.7, 73.5, 63.2]
+    restPalmOffsets: { right: [0, 3] },
+    armColors: {
+        ink: '#132b06',
+        armLight: '#c9e9d8',
+        armBase: '#c9e8d7',
+        armShade: '#b6d3c3',
+        palmLight: '#c9e9d8',
+        palmBase: '#c9e8d7',
+        palmShade: '#b6d3c3'
     },
-    privacyShoulders: [[6.0, 57.1], [69.5, 60.2]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 1.6,
-        colors: {
-            ink: '#132b06',
-            armLight: '#c9e9d8',
-            armBase: '#c9e8d7',
-            armShade: '#b6d3c3',
-            palmLight: '#c9e9d8',
-            palmBase: '#c9e8d7',
-            palmShade: '#b6d3c3'
-        }
-    },
-    eyeCenters: [[22.5, 38.5], [50.0, 38.5]],
     eyeSize: [11, 5],
-    mouth: [35.3, 44.6],
-    cheeks: [[17.3, 45.6], [53.3, 45.6]],
     pixelEyes: {
         ink: '#132b06',
         white: '#ffffff',
         eyes: [
             {
-                x: 18,
-                y: 35,
                 gaze: false,
                 frames: {
                     open: [
@@ -94,8 +68,6 @@ var rig = {
                 }
             },
             {
-                x: 45,
-                y: 35,
                 gaze: false,
                 frames: {
                     open: [
@@ -152,7 +124,7 @@ var rig = {
     normalKit: {
         id: 'changge-guqin',
         propPart: 'guqin',
-        backMounts: [[16, 42, -112, -1, 0.94]],
+        backMounts: [[30, 42, -112, -1, 0.94]],
         accent: '#39a38c',
         accentLight: '#d8fff4',
         accentDeep: '#1a5c50',
@@ -164,9 +136,7 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 96, 98],
-        collar: [0, 0, 96, 98],
         guqin: [0, 0, 52, 16]
     },
-    sourceSizes: { body: [96, 98], collar: [96, 98], guqin: [52, 16] }
+    sourceSizes: { guqin: [52, 16] }
 }

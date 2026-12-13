@@ -2,48 +2,22 @@
 
 var rig = {
     id: 'wuxianglou',
-    anatomy: [2, 14, 70, 83],
-    deskOffset: [8, 23],
-    profile: [34.9, 15, 97],
-    headBounds: { left: 4, top: 1, width: 62, bottom: 66 },
-    crownBounds: [23, 1, 24, 18],
-    axes: {
-        collar: [34.9, 66.5],
-        leftHand: [9.0, 51.6, -2.0, 63.1],
-        rightHand: [62.0, 61.0, 72.5, 72.5]
+    restPalmOffsets: { right: [0, 3] },
+    armColors: {
+        ink: '#2a0a1a',
+        armLight: '#f1d6ef',
+        armBase: '#f0d4ef',
+        armShade: '#dac0d9',
+        palmLight: '#f1d6ef',
+        palmBase: '#f0d4ef',
+        palmShade: '#dac0d9'
     },
-    privacyShoulders: [[7.0, 56.1], [68.5, 69.5]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 1.6,
-        colors: {
-            ink: '#2a0a1a',
-            armLight: '#f1d6ef',
-            armBase: '#f0d4ef',
-            armShade: '#dac0d9',
-            palmLight: '#f1d6ef',
-            palmBase: '#f0d4ef',
-            palmShade: '#dac0d9'
-        }
-    },
-    eyeCenters: [[21.0, 38.0], [50.0, 38.5]],
     eyeSize: [10, 10],
-    mouth: [34.9, 44.9],
-    cheeks: [[16.9, 45.9], [52.9, 45.9]],
     pixelEyes: {
         ink: '#2a0a1a',
         white: '#ffffff',
         eyes: [
             {
-                x: 16,
-                y: 32,
                 gaze: true,
                 frames: {
                     open: [
@@ -119,8 +93,6 @@ var rig = {
                 }
             },
             {
-                x: 44,
-                y: 35,
                 gaze: false,
                 frames: {
                     open: [
@@ -177,7 +149,7 @@ var rig = {
     normalKit: {
         id: 'wuxianglou-kuilei',
         propPart: 'kuilei',
-        backMounts: [[7, 41, -20, 1, 0.94]],
+        backMounts: [[20, 41, -20, 1, 0.94]],
         accent: '#c474e8',
         accentLight: '#fce8ff',
         accentDeep: '#6a2f8a',
@@ -189,9 +161,7 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 83, 98],
-        collar: [0, 0, 83, 98],
         kuilei: [0, 0, 26, 44]
     },
-    sourceSizes: { body: [83, 98], collar: [83, 98], kuilei: [26, 44] }
+    sourceSizes: { kuilei: [26, 44] }
 }

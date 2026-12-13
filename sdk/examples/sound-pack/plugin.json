@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "version": "1.0.1",
+  "apiVersion": 1,
+  "minHostVersion": "1.1.9",
+  "author": "SDK 示例",
+  "platforms": [
+    "windows-x64"
+  ],
+  "id": "example.sound.chime",
+  "name": "清铃",
+  "description": "五种短铃音覆盖连发、循环和录制的 14 项提示。在按键页或循环页的提示音设置中选择来源，可应用到本页。",
+  "icon": "music",
+  "permissions": [
+    "sound.provide"
+  ],
+  "soundPack": {
+    "repeatOn": "rise.wav",
+    "macroOn": "rise.wav",
+    "recordingOn": "rise.wav",
+    "repeatOff": "fall.wav",
+    "macroOff": "fall.wav",
+    "recordingOff": "fall.wav",
+    "independentOn": "tap.wav",
+    "repeatResume": "tap.wav",
+    "macroResume": "tap.wav",
+    "independentOff": "rest.wav",
+    "repeatPause": "rest.wav",
+    "macroPause": "rest.wav",
+    "independentSwitch": "switch.wav",
+    "sequenceSwitch": "switch.wav"
+  }
+}

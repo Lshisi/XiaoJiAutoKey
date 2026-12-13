@@ -559,6 +559,11 @@ AppConfig ConfigStore::Load() const {
         config.faction = *faction;
     if (config.faction.empty() || config.faction == "none")
         config.faction = "cangjian";
+    // 只保存稳定的插件 ID，包暂时缺失时保留选择，安装目录由插件中心解析。
+    config.themePackId = GetStringField(*object, "themePackId").value_or("");
+    // 兼容上一版统一选择的提示音包。逐项配置优先，空 ID 表示显式选回内置。
+    if (const auto pack = GetStringField(*object, "soundPackId"))
+        for (auto& option : config.sounds) option.packId = *pack;
     if (const auto unlocked = GetBoolField(*object, "crispyThemeUnlocked"))
         config.crispyThemeUnlocked = *unlocked;
     if (const auto enabled = GetBoolField(*object, "crispyThemeEnabled"))
@@ -576,6 +581,7 @@ AppConfig ConfigStore::Load() const {
                 const auto* option = event->second.AsObject();
                 if (!option) continue;
                 auto& target = config.sounds[SoundEventIndex(definition.event)];
+                if (const auto pack = GetStringField(*option, "packId")) target.packId = *pack;
                 if (const auto enabled = GetBoolField(*option, "enabled")) target.enabled = *enabled;
                 if (const auto path = GetStringField(*option, "path")) target.customPath = ToWide(*path);
                 if (const auto volume = GetIntField(*option, "volume")) target.volume = std::clamp(*volume, 0, 100);
@@ -786,10 +792,12 @@ bool ConfigStore::Save(
     if (!config.latestKnownVersion.empty())
         root.emplace("latestKnownVersion", config.latestKnownVersion);
 
+    root.emplace("themePackId", config.themePackId);
+    // 逐事件保存插件 ID，包升级后由宿主重新解析文件位置。
     jsonlite::Object sounds;
     for (const auto& definition : SoundEventDefinitions()) {
         const auto& option = config.sounds[SoundEventIndex(definition.event)];
-        sounds.emplace(definition.id, jsonlite::Object{{"enabled", option.enabled},
+        sounds.emplace(definition.id, jsonlite::Object{{"enabled", option.enabled}, {"packId", option.packId},
             {"path", ToUtf8(option.customPath)}, {"volume", std::clamp(option.volume, 0, 100)}});
     }
     root.emplace("sounds", std::move(sounds));

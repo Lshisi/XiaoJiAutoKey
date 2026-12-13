@@ -242,6 +242,7 @@ struct AppConfig {
     // Legacy usage snapshot: preserve in config; new statistics live in the usage plugin.
     std::map<std::string, std::int64_t> dailyUsageMs;
 
+    std::string themePackId;
     SoundSettings sounds = DefaultSoundSettings();
 
     std::uint64_t activeProfileId = 0;

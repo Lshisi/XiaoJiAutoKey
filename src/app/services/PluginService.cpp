@@ -509,6 +509,21 @@ QVariantList PluginService::drivers() const {
     return result;
 }
 
+// 仅返回生效版本。资源包不创建页面或后台，也不加载插件原生模块。
+QVector<Manifest> PluginService::resourcePacks() {
+    QVector<Manifest> result;
+    for (const auto& [id, record] : records_) {
+        const auto& pack = record.manifest;
+        if ((pack.themePack.isEmpty() && pack.soundPack.isEmpty()) || !record.enabled || record.invalid
+            || !record.error.isEmpty() || suspendedRuntimes_.contains(id)) continue;
+        const auto& preference = config_.plugins.at(id.toStdString());
+        if (preference.removed || ((record.pending || !pack.native.isEmpty()) && preference.activeVersion.empty())) continue;
+        if (!verifyRecordContents(id, nullptr)) continue;
+        result.append(pack);
+    }
+    return result;
+}
+
 QStringList PluginService::deviceTokens() const {
     QStringList tokens;
     for (const auto& [id, record] : records_)
@@ -687,12 +702,13 @@ bool PluginService::hasManagement(const QString& providerId, const QString& oper
         || (operation == QStringLiteral("repair") && commands.contains(QStringLiteral("install")));
 }
 
+// 只向当前可用的提供方返回其自检规则，不要求原生驱动已成功连接。
 QVariantMap PluginService::driverUi(const QString& providerId) const {
     const auto found = records_.find(preferenceId(providerId));
     if (found == records_.end() || !available(providerId)) return {};
     for (const auto& provider : found->second.manifest.drivers) {
         if (found->second.manifest.providerId(provider.id) != providerId) continue;
-        return {{"diagnostics", provider.diagnostics}, {"selfCheck", provider.selfCheck},
+        return {{"diagnostics", provider.diagnostics}, {"selfCheck", provider.selfCheck}, {"diagnosis", provider.diagnosis},
             {"repair", hasManagement(providerId, QStringLiteral("repair"))},
             {"uninstall", hasManagement(providerId, QStringLiteral("uninstall"))}};
     }
@@ -1118,10 +1134,12 @@ PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {
     return context;
 }
 
-void PluginService::syncRuntimes() {
+// 空 ID 时补齐全部可用运行时，开关操作只处理指定插件。
+void PluginService::syncRuntimes(const QString& onlyId) {
     if (shuttingDown_) return;
     QStringList resume;
     for (const auto& [id, record] : records_) {
+        if (!onlyId.isEmpty() && id != onlyId) continue;
         const auto& preference = config_.plugins.at(id.toStdString());
         if (!record.enabled || !record.error.isEmpty() || suspendedRuntimes_.contains(id) || runtimes_.contains(id)
             || (record.pending && preference.activeVersion.empty())
@@ -1649,9 +1667,11 @@ bool PluginService::hasAvailableBuiltin(const QString& excluded) const {
     return false;
 }
 
+// 只切换目标插件及其运行资源，避免开关操作重新扫描和校验整份插件清单。
 void PluginService::setEnabled(const QString& id, bool enabled, bool ask) {
     const auto found = records_.find(id);
     if (found == records_.end()) return;
+    if (found->second.enabled == enabled) return;
     if (enabled && !found->second.error.isEmpty()) { fail(found->second.error); updateModel(); return; }
     if (enabled && config_.plugins[id.toStdString()].removalPendingRestart) {
         fail(tr("请先重启电脑并继续完成系统驱动卸载，再启用或重新安装此插件。")); updateModel(); return;
@@ -1669,8 +1689,24 @@ void PluginService::setEnabled(const QString& id, bool enabled, bool ask) {
         if (QString::fromStdString(config_.activeDriverId).startsWith(id + QLatin1Char('/'))) config_.activeDriverId.clear();
     }
     config_.plugins[id.toStdString()].enabled = enabled;
+    found->second.enabled = enabled;
+
+    const auto selected = QString::fromStdString(config_.activeDriverId);
+    if (selected.isEmpty() || !available(selected)) {
+        const auto providers = drivers();
+        if (!providers.isEmpty()) {
+            config_.activeDriverId = providers.front().toMap().value("id").toString().toStdString();
+            if (config_.activeDriverId == "xiaoji.driver.xiaoji/default") config_.driverMode = DriverMode::Xiaoji;
+            else if (config_.activeDriverId == "xiaoji.driver.dd/default") config_.driverMode = DriverMode::Legacy;
+            else if (config_.activeDriverId == "xiaoji.driver.usb/default") config_.driverMode = DriverMode::Usb;
+        }
+    }
+
     emit saveRequested();
-    reload();
+    syncRuntimes(id);
+    updateModel();
+    if (!found->second.manifest.drivers.isEmpty() || !found->second.manifest.themePack.isEmpty()
+        || !found->second.manifest.soundPack.isEmpty()) emit inventoryChanged();
 }
 
 void PluginService::remove(const QString& id) {

@@ -21,10 +21,12 @@
 
 ## 能力字段
 
-至少声明 `drivers`、`pages`、`panels`、`background`、`windows` 中的一项；`commands` 和 `management` 不能单独存在。
+至少声明 `drivers`、`pages`、`panels`、`background`、`windows`、`themePack`、`soundPack` 中的一项；`commands` 和 `management` 不能单独存在。
 
 | 字段 | 规则 |
 | --- | --- |
+| `themePack` | `accent` 必填，`darkAccent` 可选，均为 `#RRGGBB`。仅替换门派配色 |
+| `soundPack` | 事件 ID 到包内音频相对路径的非空映射，支持 WAV、MP3、WMA、MID 和 MIDI。可部分覆盖，打包时自动收集 |
 | `native` | DLL 的包内相对路径，以 `.dll` 结尾且文件存在。声明 `drivers` 或 `background.native` 时必填 |
 | `drivers` | 最多 16 项。每项有 `id`（本地 ID）和 `name`（不超过 80 字符）；可选 `deviceTokens`（最多 24 个，每个 5–256 字符，声明即需 `device.identify`，宿主会去首尾空白并转小写）、`heartbeatMs`（`0` 或 250–60000，`0` 表示用框架默认轮询）、`diagnostics` 和 `selfCheck`（布尔，默认 `false`） |
 | `pages` | 最多 8 项。每项有 `id`、`title`（不超过 80 字符）、`file`（存在的 `.qml`），可选 `icon` |
@@ -45,6 +47,8 @@
 | `device.identify` | 用 `drivers[].deviceTokens` 声明设备身份，供设备发现和自发输入过滤 |
 | `device.serial` | 声明串口通信用途，串口细节由插件自己处理 |
 | `ui.page` | 注册 `pages`；`showMessage`、`requestConfirmation` |
+| `theme.provide` | 提供全局可选主题配色 |
+| `sound.provide` | 提供全局可选提示音 |
 | `ui.tray` | 运行中的后台注册托盘子菜单，需支持该权限的宿主 |
 | `ui.notify` | 运行中的插件后台可以请求 Windows 通知，点击可打开本插件页面 |
 | `ui.panel` | 注册 `panels`；`showMessage`、`requestConfirmation` |
@@ -64,6 +68,8 @@
 
 | 清单里出现 | 必须同时声明 |
 | --- | --- |
+| `themePack` | `theme.provide` |
+| `soundPack` | `sound.provide` |
 | `drivers`（非空） | `native` 和 `driver.provide` |
 | `drivers[].deviceTokens`（非空） | `device.identify` |
 | `pages`（非空） | `ui.page` |

@@ -1,5 +1,6 @@
 #include "core/plugins/PluginManifest.h"
 
+#include "SoundSettings.h"
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -25,6 +26,30 @@ bool strings(const QJsonValue& value, QStringList* output, int maximum, bool req
     }
     return !required || !output->isEmpty();
 }
+// 只接受布尔状态匹配和纯文本结论，插件不能声明外部链接或可执行操作。
+bool validDiagnosis(const QJsonValue& value) {
+    if (!value.isObject()) return false;
+    const auto object = value.toObject();
+    const auto fields = object.value("fields");
+    if (!fields.isUndefined() && !fields.isObject()) return false;
+    for (const auto label : fields.toObject())
+        if (label.toString().trimmed().isEmpty()) return false;
+    const auto rules = object.value("rules");
+    if (!rules.isArray() || rules.toArray().isEmpty()) return false;
+    for (const auto item : rules.toArray()) {
+        const auto rule = item.toObject();
+        const auto severity = rule.value("severity").toString();
+        if (!rule.value("when").isObject() || rule.value("title").toString().trimmed().isEmpty()
+            || rule.value("message").toString().trimmed().isEmpty()
+            || (severity != "ok" && severity != "warning" && severity != "danger")) return false;
+        for (const auto flag : rule.value("when").toObject()) if (!flag.isBool()) return false;
+        QStringList files, details;
+        if (!strings(rule.value("securityFiles"), &files, 16)
+            || !strings(rule.value("details"), &details, 16)) return false;
+    }
+    return true;
+}
+
 bool within(const QString& root, const QString& path) {
     const QString prefix = QDir::cleanPath(root) + QLatin1Char('/');
     return QDir::fromNativeSeparators(path).startsWith(prefix, Qt::CaseInsensitive);
@@ -81,6 +106,7 @@ QString containedFile(const QString& directory, const QString& relative, bool mu
     return target;
 }
 
+// 读取包内声明并核对资源与权限，不在解析过程中激活任何插件。
 bool parseManifest(const QJsonObject& object, const QString& directory, Manifest* result, QString* error) {
     if (!result) return fail(error, QStringLiteral("插件清单输出无效。"));
     if (object.value(QStringLiteral("schemaVersion")).toInt(-1) != 1
@@ -132,7 +158,7 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     static const QSet<QString> supported{QStringLiteral("driver.provide"), QStringLiteral("device.identify"),
         QStringLiteral("device.serial"), QStringLiteral("ui.page"), QStringLiteral("ui.panel"), QStringLiteral("engine.read"),
         QStringLiteral("engine.control"), QStringLiteral("settings.own"), QStringLiteral("log.write"), QStringLiteral("system.driver.manage"),
-        QStringLiteral("runtime.background"), QStringLiteral("ui.window"), QStringLiteral("messaging.own"), QStringLiteral("storage.own"), QStringLiteral("engine.inspect"), QStringLiteral("input.observe"), QStringLiteral("ui.notify"), QStringLiteral("ui.tray")};
+        QStringLiteral("runtime.background"), QStringLiteral("ui.window"), QStringLiteral("messaging.own"), QStringLiteral("storage.own"), QStringLiteral("engine.inspect"), QStringLiteral("input.observe"), QStringLiteral("ui.notify"), QStringLiteral("ui.tray"), QStringLiteral("theme.provide"), QStringLiteral("sound.provide")};
     for (const auto& permission : manifest.permissions)
         if (!supported.contains(permission)) return fail(error, QStringLiteral("框架不支持插件申请的能力：%1").arg(permission));
     if (!strings(object.value(QStringLiteral("resources")), &manifest.resources, 32))
@@ -140,6 +166,28 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     for (const auto& resource : manifest.resources)
         if (containedFile(directory, resource, false).isEmpty() || !QFileInfo::exists(QDir(directory).filePath(resource)))
             return fail(error, QStringLiteral("插件声明的资源缺失或路径无效。"));
+    // 配色只允许不透明色。音频沿用包内路径检查，清单里不保存本机绝对路径。
+    if (object.contains("themePack")) {
+        manifest.themePack = object.value("themePack").toObject();
+        static const QRegularExpression color(QStringLiteral("^#[0-9A-Fa-f]{6}\\z"));
+        if (!manifest.permissions.contains("theme.provide")
+            || !color.match(manifest.themePack.value("accent").toString()).hasMatch()
+            || (manifest.themePack.contains("darkAccent") && !color.match(manifest.themePack.value("darkAccent").toString()).hasMatch()))
+            return fail(error, QStringLiteral("主题包需要 theme.provide 和有效的 #RRGGBB 配色。"));
+    }
+    if (object.contains("soundPack")) {
+        const auto sounds = object.value("soundPack").toObject();
+        if (!manifest.permissions.contains("sound.provide") || sounds.isEmpty())
+            return fail(error, QStringLiteral("提示音包需要 sound.provide 和至少一个提示事件。"));
+        for (auto it = sounds.begin(); it != sounds.end(); ++it) {
+            const auto path = it.value().toString();
+            const auto file = containedFile(directory, path);
+            if (!FindSoundDefinition(it.key().toStdString()) || path.size() > 256 || file.isEmpty()
+                || !QStringList{"wav", "mp3", "wma", "mid", "midi"}.contains(QFileInfo(file).suffix().toLower()))
+                return fail(error, QStringLiteral("提示音事件或包内音频无效：%1").arg(it.key()));
+            manifest.soundPack.insert(it.key(), path);
+        }
+    }
     if (!manifest.native.isEmpty() && (!manifest.native.endsWith(QStringLiteral(".dll"), Qt::CaseInsensitive)
         || containedFile(directory, manifest.native).isEmpty()))
         return fail(error, QStringLiteral("插件原生模块缺失或路径无效。"));
@@ -155,6 +203,11 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
                 return fail(error, QStringLiteral("驱动诊断能力声明无效。"));
         driver.diagnostics = row.value(QStringLiteral("diagnostics")).toBool();
         driver.selfCheck = row.value(QStringLiteral("selfCheck")).toBool();
+        if (row.contains("diagnosis")) {
+            if ((!driver.selfCheck && !driver.diagnostics) || !validDiagnosis(row.value("diagnosis")))
+                return fail(error, QStringLiteral("驱动自检条件或诊断说明无效。"));
+            driver.diagnosis = row.value("diagnosis").toObject();
+        }
         driver.id = row.value(QStringLiteral("id")).toString();
         driver.name = row.value(QStringLiteral("name")).toString().trimmed();
         driver.heartbeatMs = row.value(QStringLiteral("heartbeatMs")).toInt(0);
@@ -300,8 +353,9 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     }
     if (!manifest.commands.isEmpty() && !manifest.permissions.contains(QStringLiteral("messaging.own")))
         return fail(error, QStringLiteral("插件命令需要 messaging.own 能力声明。"));
-    if (manifest.drivers.isEmpty() && manifest.pages.isEmpty() && manifest.panels.isEmpty() && !manifest.hasBackground() && manifest.windows.isEmpty())
-        return fail(error, QStringLiteral("插件没有声明驱动、页面、界面扩展、后台或窗口。"));
+    if (manifest.drivers.isEmpty() && manifest.pages.isEmpty() && manifest.panels.isEmpty() && !manifest.hasBackground() && manifest.windows.isEmpty()
+        && manifest.themePack.isEmpty() && manifest.soundPack.isEmpty())
+        return fail(error, QStringLiteral("插件没有声明驱动、页面、界面扩展、后台、窗口或资源包。"));
     const auto managementValue = object.value(QStringLiteral("management"));
     if (!managementValue.isUndefined() && !managementValue.isObject()) return fail(error, QStringLiteral("插件管理工具声明无效。"));
     const auto management = managementValue.toObject();
@@ -344,12 +398,14 @@ ResolvedIcon Manifest::resolvedIcon() const {
     return {drivers.isEmpty() ? QStringLiteral("puzzle") : QStringLiteral("keyboard"), {}};
 }
 
+// 只将能力标记交给插件中心筛选，不暴露包目录和诊断规则。
 QVariantMap Manifest::presentation() const {
     return {{QStringLiteral("id"), id}, {QStringLiteral("name"), name}, {QStringLiteral("version"), version},
         {QStringLiteral("author"), author}, {QStringLiteral("description"), description},
         {QStringLiteral("minHostVersion"), minHostVersion}, {QStringLiteral("maxHostVersion"), maxHostVersion},
         {QStringLiteral("hasDriver"), !drivers.isEmpty()}, {QStringLiteral("hasPage"), !pages.isEmpty()},
         {QStringLiteral("hasPanel"), !panels.isEmpty()},
+        {QStringLiteral("hasTheme"), !themePack.isEmpty()}, {QStringLiteral("hasSound"), !soundPack.isEmpty()},
         {QStringLiteral("hasBackground"), hasBackground()}, {QStringLiteral("backgroundMode"), backgroundFollowsEnabled ? QStringLiteral("enabled") : QStringLiteral("manual")},
         {QStringLiteral("hasWindow"), !windows.isEmpty()},
         {QStringLiteral("builtin"), builtin}, {QStringLiteral("permissions"), permissions}, {QStringLiteral("hasManagement"), !management.isEmpty()}};

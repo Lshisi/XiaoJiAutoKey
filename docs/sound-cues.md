@@ -6,6 +6,10 @@
 
 播放必须同时满足整组开关和单项开关开启，且音量大于 0。录制提示受循环页整组开关控制。试听由用户点击触发，不受整组或单项开关影响。
 
+在按键页或循环页点音乐图标，选择要调整的事件。“来源”只列出内置音频和提供该事件的[提示音包](plugin-development.md#主题包与提示音包)。“应用到本页”只影响弹窗内有对应音效且没有自定义文件的事件，保留各事件的音量和开关。自定义文件优先，点击“恢复默认”后可重新选来源。试听使用当前临时选择，保存才会生效，取消不影响原配置。
+
+每个事件通过 `sounds.<事件>.packId` 保存来源，空值使用内置文件。读取旧 `soundPackId` 时作为尚未单独选择的事件的初始值。包不可用时回退内置音频并保留选择，恢复启用后自动使用原包。预览复用同一份事件列表和来源选择，不实际播放声音。
+
 ## 默认音频文件
 
 源文件放在项目的 `assets/audio/` 下，构建与打包后位于 exe 同级的 `audio/`。内置文件统一使用 WAV，自定义文件支持 mp3、wav、wma、mid、midi。
@@ -54,14 +58,14 @@
   "beepEnabled": true,
   "macroBeepEnabled": true,
   "sounds": {
-    "independentOn": { "enabled": true, "path": "", "volume": 65 },
+    "independentOn": { "enabled": true, "path": "", "volume": 65, "packId": "example.sound.chime" },
     "independentSwitch": { "enabled": true, "path": "", "volume": 60 },
     "sequenceSwitch": { "enabled": false, "path": "", "volume": 60 }
   }
 }
 ```
 
-`sounds` 中每个事件分别保存 `enabled`、`path`、`volume`。新建配置的所有事件默认开启；切换和暂停提示默认音量低于整体启停。
+`sounds` 中每个事件分别保存 `enabled`、`path`、`volume`、`packId`。新建配置的所有事件默认开启；切换和暂停提示默认音量低于整体启停。
 
 首次读取只有旧字段的 1.1.6 配置时，将 `customSoundOn`、`customSoundOff`、`macroSoundOn`、`macroSoundOff` 转为对应四项启停事件的自定义音频；`soundVolume` 和 `macroSoundVolume` 分别用于按键组与循环／录制组，保留音量 0 的静音设置。已有 `sounds` 时直接使用逐事件配置。后续保存只写 `sounds`，不再写旧字段；此转换不修改自定义音频文件，也不主动写入用户配置。
 

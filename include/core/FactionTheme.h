@@ -2,6 +2,7 @@
 
 #include <QColor>
 #include <QString>
+#include <QVariantMap>
 #include <vector>
 
 struct FactionInfo {
@@ -33,6 +34,12 @@ public:
     const FactionInfo& current() const;
     const FactionInfo* find(const QString& id) const;
 
+    // 内置门派和插件配色共用选择器，插件 ID 不写入门派和分享码。
+    QVariantList choices() const;
+    bool setPacks(const QVariantList& packs, const QString& selected);
+    QString packForChoice(const QString& choice) const;
+    void selectPack(const QString& id);
+    QString activeChoice() const;
     void setCurrent(const QString& factionId);
     void setCrispyThemeEnabled(bool enabled);
     bool crispyThemeEnabled() const;
@@ -49,6 +56,11 @@ public:
 private:
     FactionTheme();
     std::vector<FactionInfo> factions_;
+    QVariantList packs_;
+    QString packId_;
+    QString packName_;
+    QColor packAccent_;
+    QColor packDarkAccent_;
     int currentIndex_ = 0;
     bool crispyThemeEnabled_ = false;
 };

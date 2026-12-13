@@ -1,10 +1,9 @@
 import QtQuick
-import "ChunyangData.js" as Art
 
 Image {
     id: root
     required property string part
-    property var art: Art.rig
+    required property var art
     readonly property var bounds: root.art.rects[root.part]
     readonly property var srcSize: root.art.sourceSizes ? root.art.sourceSizes[root.part] : null
     width: root.bounds[2]; height: root.bounds[3]

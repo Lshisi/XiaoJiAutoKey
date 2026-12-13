@@ -112,6 +112,12 @@ qt_add_resources(XiaoJiPreview preview_assets
     PREFIX "/" BASE "${PROJECT_ROOT}"
     FILES "${PROJECT_ROOT}/assets/icon.png" "${PROJECT_ROOT}/assets/icon-active.png" ${FACTION_ICONS} ${CONTROL_ICONS} ${THEME_ASSETS}
 )
+# 预览复用 SDK 资源包，音频只做可用性展示。
+qt_add_resources(XiaoJiPreview preview_resource_packs PREFIX "/plugin-examples" BASE "${PROJECT_ROOT}/sdk/examples"
+    FILES "${PROJECT_ROOT}/sdk/examples/theme-pack/plugin.json" "${PROJECT_ROOT}/sdk/examples/sound-pack/plugin.json"
+          "${PROJECT_ROOT}/sdk/examples/sound-pack/rise.wav" "${PROJECT_ROOT}/sdk/examples/sound-pack/fall.wav"
+          "${PROJECT_ROOT}/sdk/examples/sound-pack/tap.wav" "${PROJECT_ROOT}/sdk/examples/sound-pack/rest.wav"
+          "${PROJECT_ROOT}/sdk/examples/sound-pack/switch.wav")
 foreach(status_file Main.qml icons/status.svg)
     set_source_files_properties("${PROJECT_ROOT}/sdk/examples/status-page/${status_file}" PROPERTIES QT_RESOURCE_ALIAS "status/${status_file}")
 endforeach()

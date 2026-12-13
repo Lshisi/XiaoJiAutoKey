@@ -2,48 +2,21 @@
 
 var rig = {
     id: 'cangjian',
-    anatomy: [1, 14, 70, 83],
-    deskOffset: [8, 23],
-    profile: [33.2, 15, 97],
-    headBounds: { left: 3, top: 1, width: 60, bottom: 60 },
-    crownBounds: [21, 1, 24, 18],
-    axes: {
-        collar: [33.2, 59.5],
-        leftHand: [6.0, 47.4, -5.0, 58.9],
-        rightHand: [60.0, 58.5, 70.5, 70.0]
+    armColors: {
+        ink: '#2f1701',
+        armLight: '#fdd37c',
+        armBase: '#fdce73',
+        armShade: '#e6bb68',
+        palmLight: '#fdd37c',
+        palmBase: '#fdce73',
+        palmShade: '#e6bb68'
     },
-    privacyShoulders: [[4.0, 51.9], [66.5, 67.0]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 1.6,
-        colors: {
-            ink: '#2f1701',
-            armLight: '#fdd37c',
-            armBase: '#fdce73',
-            armShade: '#e6bb68',
-            palmLight: '#fdd37c',
-            palmBase: '#fdce73',
-            palmShade: '#e6bb68'
-        }
-    },
-    eyeCenters: [[21.0, 37.0], [47.0, 36.5]],
     eyeSize: [8, 8],
-    mouth: [33.2, 42.5],
-    cheeks: [[15.2, 43.5], [51.2, 43.5]],
     pixelEyes: {
         ink: '#2f1701',
         white: '#ffffff',
         eyes: [
             {
-                x: 16,
-                y: 32,
                 gaze: true,
                 frames: {
                     open: [
@@ -109,8 +82,6 @@ var rig = {
                 }
             },
             {
-                x: 42,
-                y: 33,
                 gaze: false,
                 frames: {
                     open: [
@@ -168,7 +139,7 @@ var rig = {
         id: 'cangjian-shuangjian',
         propParts: ['qingjian', 'zhongjian'],
         propCount: 2,
-        backMounts: [[22, 48, 52, 1], [48, 48, 128, -1]],
+        backMounts: [[36, 48, 52, 1], [62, 48, 128, -1]],
         accent: '#f5be38',
         accentLight: '#fff5cc',
         accentDeep: '#9e6312',
@@ -180,10 +151,8 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 79, 98],
-        collar: [0, 0, 79, 98],
         qingjian: [0, 0, 64, 13],
         zhongjian: [0, 0, 70, 19]
     },
-    sourceSizes: { body: [79, 98], collar: [79, 98], qingjian: [64, 13], zhongjian: [70, 19] }
+    sourceSizes: { qingjian: [64, 13], zhongjian: [70, 19] }
 }

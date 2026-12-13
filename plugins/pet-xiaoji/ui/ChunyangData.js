@@ -2,50 +2,22 @@
 
 var rig = {
     id: 'chunyang',
-    anatomy: [0, 14, 70, 83],
-    deskOffset: [8, 22],
-    profile: [33, 15, 97],
-    headBounds: { left: 5, top: 0, width: 61, bottom: 48 },
-    crownBounds: [26, 0, 32, 27],
-    axes: {
-        collar: [39.5, 58],
-        // Native 88x98 coordinates: [shoulderX, shoulderY, restPalmX, restPalmY].
-        // Both shoulder roots tuck cleanly behind the teal scarf on collar.png;
-        // the flowing right scarf tail sits on body.png so the right arm moves cleanly in front of it.
-        leftHand: [7.5, 51, -0.5, 62],
-        rightHand: [63, 51, 71.5, 61.5]
+    armColors: {
+        ink: '#011219',
+        armLight: '#daf3fc',
+        armBase: '#c6eaf7',
+        armShade: '#a8d9ea',
+        palmLight: '#e3f7fd',
+        palmBase: '#c6eaf7',
+        palmShade: '#a6d8e9'
     },
-    privacyShoulders: [[4, 57], [63, 57]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 2.0,
-        colors: {
-            ink: '#011219',
-            armLight: '#daf3fc',
-            armBase: '#c6eaf7',
-            armShade: '#a8d9ea',
-            palmLight: '#e3f7fd',
-            palmBase: '#c6eaf7',
-            palmShade: '#a6d8e9'
-        }
-    },
-    eyeCenters: [[18, 36.5], [45.5, 36.5]],
     eyeSize: [10, 5],
-    mouth: [32.5, 40.5],
-    cheeks: [[13, 41.5], [51, 41.5]],
     pixelEyes: {
         ink: '#01080b',
         white: '#ffffff',
         eyes: [
             {
-                x: 13, y: 34, gaze: false,
+                gaze: false,
                 frames: {
                     open: [
                         '.............',
@@ -90,7 +62,7 @@ var rig = {
                 }
             },
             {
-                x: 40, y: 34, gaze: false,
+                gaze: false,
                 frames: {
                     open: [
                         '..............',
@@ -142,7 +114,7 @@ var rig = {
         id: 'chunyang-xianling',
         propPart: 'xianling',
         propSize: [94, 16],
-        backMount: [56, 47, 134],
+        backMount: [71, 47, 134],
         accent: '#76c6e6',
         accentLight: '#eefaff',
         accentDeep: '#1f647d',
@@ -154,9 +126,7 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 88, 98],
-        collar: [0, 0, 88, 98],
         xianling: [0, 0, 94, 16]
     },
-    sourceSizes: { body: [88, 98], collar: [88, 98], xianling: [94, 16] }
+    sourceSizes: { xianling: [94, 16] }
 }

@@ -119,15 +119,18 @@ void SettingsCoordinator::setFaction(const QString& factionId) {
     applyTheme(factionId, false);
 }
 
+// 选择配色保留原门派。主动选择门派或彩蛋时同时解除配色覆盖。
 void SettingsCoordinator::applyTheme(const QString& factionId, bool crispyTheme) {
-    if (!context_.config || factionId.isEmpty()) {
-        return;
-    }
-
-    context_.config->faction = factionId.toStdString();
+    if (!context_.config || factionId.isEmpty()) return;
+    auto& theme = FactionTheme::instance();
+    const auto packId = theme.packForChoice(factionId);
+    if (packId.isEmpty() && !theme.find(factionId)) return;
+    if (packId.isEmpty()) context_.config->faction = factionId.toStdString();
+    context_.config->themePackId = packId.toStdString();
     context_.config->crispyThemeEnabled = crispyTheme;
-    FactionTheme::instance().setCurrent(factionId);
-    FactionTheme::instance().setCrispyThemeEnabled(crispyTheme);
+    theme.setCurrent(QString::fromStdString(context_.config->faction));
+    theme.selectPack(packId);
+    theme.setCrispyThemeEnabled(crispyTheme);
     context_.page->setCrispyThemeState(context_.config->crispyThemeUnlocked, crispyTheme);
     if (context_.saveConfig) context_.saveConfig();
     if (context_.refreshFactionVisuals) context_.refreshFactionVisuals();

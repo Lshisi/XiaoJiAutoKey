@@ -1,4 +1,5 @@
 #include "services/SoundService.h"
+#include "core/plugins/PluginManifest.h"
 
 #include <QFileInfo>
 #include <QStringList>
@@ -37,12 +38,13 @@ SoundService::~SoundService() {
     closeAllAliases();
 }
 
+// 普通播放和试听都携带事件自己的包选择，不借用全局临时配置。
 void SoundService::playEvent(SoundEvent event, const SoundEventSettings& settings, bool preview) const {
     SoundPlaybackRequest request{settings.customPath, settings.volume,
         preview ? L"autokey_preview_sound" : EventAlias(event),
         preview ? SoundChannel::Preview : EventChannel(event),
         (preview || settings.enabled) && settings.volume > 0
-            ? SoundRequestMode::Play : SoundRequestMode::Stop, event};
+            ? SoundRequestMode::Play : SoundRequestMode::Stop, event, settings.packId};
     {
         std::lock_guard lock(queueMutex_);
         if (stopping_ || quiesced_) return;
@@ -91,6 +93,7 @@ void SoundService::resumePlayback() const {
     quiesced_ = false;
 }
 
+// 仅预热启用且有音量的事件，按已保存的来源解析。
 void SoundService::warmUpSounds(const SoundSettings& settings) const {
     std::lock_guard lock(queueMutex_);
     if (stopping_ || quiesced_) return;
@@ -98,18 +101,69 @@ void SoundService::warmUpSounds(const SoundSettings& settings) const {
         const auto& option = settings[SoundEventIndex(definition.event)];
         if (!option.enabled || option.volume == 0) continue;
         queue_.push_back({option.customPath, 0, EventAlias(definition.event),
-            EventChannel(definition.event), SoundRequestMode::SilentPrime, definition.event});
+            EventChannel(definition.event), SoundRequestMode::SilentPrime, definition.event, option.packId});
     }
     queueCv_.notify_one();
 }
 
+// 调用者持有播放锁和队列锁。只撤下对应版本的音频，其他包和用户文件继续使用。
+void SoundService::releasePack(const QString& id, const QString& directory) {
+    const auto key = id.toStdString();
+    std::erase_if(queue_, [&key](const auto& request) { return request.path.empty() && request.packId == key; });
+    for (auto it = openAliases_.begin(); it != openAliases_.end();) {
+        const auto path = QString::fromStdWString(it->second.generic_wstring());
+        if (!path.startsWith(directory + '/', Qt::CaseInsensitive)) { ++it; continue; }
+        closeAliasSync(it->first);
+        for (auto& playing : playingAliases_) if (playing == it->first) playing.clear();
+        it = openAliases_.erase(it);
+    }
+}
+
+// 仅移除消失或切换了版本目录的包，清单刷新不打断正常播放。
+void SoundService::setSoundPacks(const Plugins::SoundPacks& packs) {
+    std::scoped_lock lock(playbackMutex_, queueMutex_);
+    for (auto it = packs_.cbegin(); it != packs_.cend(); ++it) {
+        const auto next = packs.constFind(it.key());
+        if (next == packs.cend() || next->directory != it->directory) releasePack(it.key(), it->directory);
+    }
+    packs_ = packs;
+}
+
+// 先关闭资源再允许插件管理器替换目录，不改事件配置。
+void SoundService::removeSoundPack(const QString& id) {
+    std::scoped_lock lock(playbackMutex_, queueMutex_);
+    auto it = packs_.find(id);
+    if (it == packs_.end()) return;
+    releasePack(id, it->directory);
+    packs_.erase(it);
+}
+
+// 弹窗使用独立的可选项快照，试听仍按当前有效目录检查。
+Plugins::SoundPacks SoundService::soundPacks() const {
+    std::lock_guard lock(playbackMutex_);
+    return packs_;
+}
+
+// 仅解析当前事件和启用包的交集，文件消失或路径越界时回退内置。
+std::filesystem::path SoundService::packPath(SoundEvent event, const std::string& packId) const {
+    if (packId.empty()) return {};
+    const auto pack = packs_.constFind(QString::fromStdString(packId));
+    if (pack == packs_.cend()) return {};
+    const auto path = pack->files.value(QString::fromLatin1(SoundDefinition(event).id));
+    if (path.isEmpty()) return {};
+    return Plugins::containedFile(pack->directory, path).toStdWString();
+}
+
+// 自定义文件缺失仍提示用户处理，只有默认来源可以回退。
 std::filesystem::path SoundService::resolveSoundPath(SoundEvent event, const SoundEventSettings& settings) const {
     if (!settings.customPath.empty()) {
         const std::filesystem::path path(settings.customPath);
         std::error_code error;
         return std::filesystem::is_regular_file(path, error) ? path : std::filesystem::path{};
     }
-    return resolveAudioPath(SoundDefinition(event).fileName);
+    std::lock_guard lock(playbackMutex_);
+    const auto packed = packPath(event, settings.packId);
+    return packed.empty() ? resolveAudioPath(SoundDefinition(event).fileName) : packed;
 }
 
 bool SoundService::isValidAudioFile(const QString& path) const {
@@ -157,6 +211,7 @@ void SoundService::workerLoop() {
     }
 }
 
+// 仅供持有播放锁的工作线程调用，试听和预热也遵循相同的默认音频回退规则。
 void SoundService::playFileSync(SoundPlaybackRequest request) const {
     auto& playing = playingAliases_[static_cast<std::size_t>(request.channel)];
     if (request.mode != SoundRequestMode::SilentPrime && !playing.empty()) {
@@ -166,7 +221,12 @@ void SoundService::playFileSync(SoundPlaybackRequest request) const {
     // 预热不能重置同一设备上正在播放的提示。
     if (request.mode == SoundRequestMode::SilentPrime && playing == request.alias) return;
     if (request.mode == SoundRequestMode::Stop) return;
-    if (request.path.empty()) request.path = resolveAudioPath(SoundDefinition(request.event).fileName);
+    // 仅在播放线程解析默认资源，音频包损坏或无法打开时再尝试内置文件。
+    if (request.path.empty()) {
+        request.path = packPath(request.event, request.packId);
+        if (request.path.empty() || !ensureAliasOpen(request))
+            request.path = resolveAudioPath(SoundDefinition(request.event).fileName);
+    }
     std::error_code error;
     if (!std::filesystem::is_regular_file(request.path, error) || !ensureAliasOpen(request)) return;
     const int volume = std::clamp(request.volume, 0, 100) * 10;

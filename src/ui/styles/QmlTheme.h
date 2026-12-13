@@ -56,7 +56,7 @@ inline QVariantMap qmlTheme() {
         {"scrollHandle", Fluent::Styles::scrollBarHandle()},
         {"scrollHandleHover", Fluent::Styles::scrollBarHandleHover()},
         {"factionId", faction.id}, {"factionName", faction.name},
-        {"themeName", factionTheme.themeName()}, {"crispyThemeEnabled", factionTheme.crispyThemeEnabled()},
+        {"themeName", factionTheme.themeName()}, {"activeChoice", factionTheme.activeChoice()}, {"crispyThemeEnabled", factionTheme.crispyThemeEnabled()},
         {"factionIcon", QString(factionTheme.iconPath()).replace(QStringLiteral(":/"), QStringLiteral("qrc:/"))},
         {"crispyAccent", FactionTheme::crispyAccent(dark)},
         {"crispyAccentForeground", crispyCream},

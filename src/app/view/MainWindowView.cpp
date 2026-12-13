@@ -331,8 +331,9 @@ void MainWindowView::selectPage(const QString& pageId) {
     emit pageSelected(pageId);
 }
 
+// 门派和已注册的主题包沿用同一个选择信号。
 void MainWindowView::selectFaction(const QString& factionId) {
-    if (FactionTheme::instance().find(factionId)) emit factionSelected(factionId);
+    if (FactionTheme::instance().find(factionId) || !FactionTheme::instance().packForChoice(factionId).isEmpty()) emit factionSelected(factionId);
 }
 
 void MainWindowView::startWindowMove() {
@@ -351,13 +352,9 @@ void MainWindowView::showMacroPage() { navigateTo(QStringLiteral("macro")); }
 bool MainWindowView::isRepeatPageActive() const { return currentPage_ == QStringLiteral("keys"); }
 QString MainWindowView::version() const { return QString::fromLatin1(APP_VERSION); }
 
+// 正式界面与预览共用动态主题列表。
 QVariantList MainWindowView::factions() const {
-    QVariantList values;
-    for (const auto& faction : FactionTheme::instance().factions()) {
-        values.push_back(QVariantMap{{"id", faction.id}, {"name", faction.name},
-            {"icon", QString(faction.iconPath).replace(QStringLiteral(":/"), QStringLiteral("qrc:/"))}});
-    }
-    return values;
+    return FactionTheme::instance().choices();
 }
 
 void MainWindowView::updateActivityIcons(QMainWindow* window, bool repeatRunning, bool macroRunning) {

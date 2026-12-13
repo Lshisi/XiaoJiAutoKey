@@ -2,49 +2,23 @@
 
 var rig = {
     id: 'badao',
-    anatomy: [5, 14, 70, 83],
-    deskOffset: [8, 23],
-    profile: [36.2, 15, 97],
-    headBounds: { left: 7, top: 1, width: 58, bottom: 58 },
-    crownBounds: [24, 1, 24, 18],
-    axes: {
-        collar: [36.2, 57.5],
-        leftHand: [9.0, 55.4, -2.0, 66.9],
-        rightHand: [63.0, 62.6, 73.5, 74.1]
+    restPalmOffsets: { right: [0, 4] },
+    armColors: {
+        ink: '#180313',
+        armLight: '#f9ebf6',
+        armBase: '#f9ebf6',
+        armShade: '#e2d5df',
+        palmLight: '#f9ebf6',
+        palmBase: '#f9ebf6',
+        palmShade: '#e2d5df'
     },
-    privacyShoulders: [[7.0, 59.9], [69.5, 71.1]],
-    reach: 26,
-    mouseReach: 32,
-    chubbyArm: {
-        pixelStep: 1,
-        palmScale: 1.04,
-        strokeWidth: 1.75,
-        armShoulderR: 3.4,
-        armMidR: 3.8,
-        armWristR: 3.4,
-        armCurve: 1.6,
-        colors: {
-            ink: '#180313',
-            armLight: '#f9ebf6',
-            armBase: '#f9ebf6',
-            armShade: '#e2d5df',
-            palmLight: '#f9ebf6',
-            palmBase: '#f9ebf6',
-            palmShade: '#e2d5df'
-        }
-    },
-    eyeCenters: [[24.0, 40.0], [50.0, 40.0]],
     eyeSize: [8, 8],
-    mouth: [36.2, 46.0],
-    cheeks: [[18.2, 47.0], [54.2, 47.0]],
     pixelEyes: {
         style: { irisColor: '#774478', gazeHz: 10, gazeY: .72 },
         ink: '#180313',
         white: '#ffffff',
         eyes: [
             {
-                x: 20,
-                y: 35,
                 gaze: true,
                 frames: {
                     open: [
@@ -110,8 +84,6 @@ var rig = {
                 }
             },
             {
-                x: 46,
-                y: 35,
                 gaze: true,
                 frames: {
                     open: [
@@ -184,7 +156,7 @@ var rig = {
         id: 'badao-shuangdao',
         propParts: ['changdao', 'qiaodao'],
         propCount: 2,
-        backMounts: [[56, 39, 124, -1, 0.94], [61, 43, 128, -1, 0.88]],
+        backMounts: [[66, 39, 124, -1, 0.94], [71, 43, 128, -1, 0.88]],
         accent: '#9b6bff',
         accentLight: '#efe6ff',
         accentDeep: '#4a2b82',
@@ -196,10 +168,8 @@ var rig = {
         }
     },
     rects: {
-        body: [0, 0, 87, 98],
-        collar: [0, 0, 87, 98],
         changdao: [0, 0, 48, 14],
         qiaodao: [0, 0, 44, 12]
     },
-    sourceSizes: { body: [87, 98], collar: [87, 98], changdao: [48, 14], qiaodao: [44, 12] }
+    sourceSizes: { changdao: [48, 14], qiaodao: [44, 12] }
 }

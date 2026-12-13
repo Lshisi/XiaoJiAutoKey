@@ -2,6 +2,9 @@
 
 var rig = {
     id: 'qixiu',
+    // 花结在画面左侧。固定头花和领结上沿，垂带与脑后的长绸各按原画接缝分段。
+    armBones: { upper: 16, lower: 16, maxBend: 148 },
+    silk: { pin: [0, 33, 57], collar: [67, 83], ornament: [33, 81] },
     armColors: {
         ink: '#3e0609',
         armLight: '#fdd8db',

@@ -18,7 +18,21 @@ Item {
     transformOrigin: Item.TopLeft
     Accessible.ignored: true
 
-    // Pass 1: Unified silhouette ink (open-root arm side edges + palm outline)
+    // 只给绕到衣领外侧的前臂补圆润的肘缘，普通短翅仍沿用开口的肩根。
+    Shape {
+        visible: !!root.hand.sleeve && root.geom.hasArm
+        width: 1
+        height: 1
+        scale: 1.7
+        transformOrigin: Item.TopLeft
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeWidth: -1
+            fillColor: root.colors.ink
+            PathSvg { path: root.blobSprite.edge }
+        }
+    }
+    // 先绘制手臂和掌心轮廓，再用内部的色块连接手腕。
     Repeater {
         model: root.geom.edges.length
         Shape {
@@ -102,13 +116,40 @@ Item {
             }
         }
     }
-    // Pass 3: Palm interior fill & pixel highlights/shadows
+    // 三派的手持道具在前臂上方、圆掌下方，以握点为轴，先扣除手臂已经转过的角度。
+    readonly property var grasp: root.hand.grasp ?? null
+    Loader {
+        active: !!root.grasp
+        x: root.geom.palmX
+        y: root.geom.palmY
+        transformOrigin: Item.TopLeft
+        rotation: root.grasp ? root.grasp.angle - root.hand.angle : 0
+        scale: root.grasp ? root.grasp.scale : 1
+        sourceComponent: Component {
+            Item {
+                transform: Scale { yScale: root.grasp?.mirror ?? 1 }
+                PetLayer {
+                    art: root.art
+                    asynchronous: false
+                    part: root.grasp ? root.grasp.part : "body"
+                    x: root.grasp ? -root.grasp.grip[0] * root.art.unit : 0
+                    y: root.grasp ? -root.grasp.grip[1] * root.art.unit : 0
+                }
+            }
+        }
+    }
+    // 补回握住道具的掌心轮廓，空手仍沿用底层描边。
     Shape {
         x: root.geom.palmX
         y: root.geom.palmY
         width: 1; height: 1
         transform: Scale { xScale: root.geom.palmSx; yScale: root.geom.palmSy }
         preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeWidth: -1
+            fillColor: root.grasp ? root.colors.ink : "transparent"
+            PathSvg { path: root.grasp ? root.palmSprite.ink : "" }
+        }
         ShapePath {
             strokeWidth: -1
             fillColor: root.colors.palmBase
@@ -123,6 +164,31 @@ Item {
             strokeWidth: -1
             fillColor: root.colors.palmShade
             PathSvg { path: root.palmSprite.shade }
+        }
+    }
+    // 拇指贴着握点随道具转动，松手或御剑时不画。
+    Loader {
+        active: !!root.grasp
+        x: root.geom.palmX
+        y: root.geom.palmY
+        scale: root.art.unit
+        rotation: root.grasp ? root.grasp.shaft - root.hand.angle - 90 : 0
+        transformOrigin: Item.TopLeft
+        sourceComponent: Component {
+            Shape {
+                width: 1; height: 1
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    strokeWidth: -1
+                    fillColor: root.colors.palmShade
+                    PathSvg { path: "M-4 -1H-3V0H1V-2H2V1H1V2H-3V1H-4Z" }
+                }
+                ShapePath {
+                    strokeWidth: -1
+                    fillColor: root.colors.ink
+                    PathSvg { path: "M-3 1H1V0H2V1H1V2H-3Z" }
+                }
+            }
         }
     }
 }

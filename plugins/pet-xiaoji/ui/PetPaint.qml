@@ -1,9 +1,13 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 Item {
     id: root
     required property var pose
     required property string part
+    // 分片衣饰沿用身体矩阵与原图加载状态，接管绘制后隐藏整图。
+    property bool drawLayer: true
+    readonly property var swing: root.pose.silk ? root.pose.silk[root.part] : null
     readonly property var rect: root.pose.art.rects[root.part]
     readonly property var m: root.pose.plate.matrix
     readonly property bool ready: paint.status === Image.Ready
@@ -16,8 +20,23 @@ Item {
 
     PetLayer {
         id: paint
+        visible: root.drawLayer && (ribbon.status !== Loader.Ready || !ribbon.visible)
         art: root.pose.art
         part: root.part
         x: root.rect[0]; y: root.rect[1]
+    }
+    // 原图加载好才挂接垂饰。无摆幅时显示整图，不为静止状态逐段绘制。
+    Loader {
+        id: ribbon
+        active: root.ready && !!root.swing
+        visible: !!root.swing && (Math.abs(root.swing.tip) > .02 || Math.abs(root.swing.bend) > .02
+                                  || root.swing.lift > .02)
+        x: root.rect[0]
+        y: root.rect[1]
+        scale: root.pose.art.unit
+        transformOrigin: Item.TopLeft
+        sourceComponent: Component {
+            PetSilk { art: root.pose.art; part: root.part; swing: root.swing }
+        }
     }
 }

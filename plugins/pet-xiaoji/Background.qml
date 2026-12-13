@@ -72,7 +72,7 @@ QtObject {
             else if (id === "settings") root.pluginApi.navigate("plugin:" + root.pluginApi.pluginId + "/settings")
             else if (id === "stop") root.pluginApi.setBackgroundRunning(false)
         }
-        // 只接收窗口交互和状态同步，门派招牌动作由后台自行安排。
+        // 右键点播不受自动展示冷却限制，动作结束后由控制器恢复当前演练或待机。
         function onCommandReceived(requestId, command, payload) {
             const action = payload.action === undefined ? "pet" : payload.action
             if (command !== "interact") {
@@ -81,6 +81,14 @@ QtObject {
             }
             if (action === "activity") root.controller.activity()
             else if (action === "pet") root.controller.pet()
+            else if (action === "signature") {
+                if (!root.normal || !root.petVisible || root.controller.dragging
+                        || root.pluginApi.inputActivity.privacy || root.pluginApi.theme.motionEnabled === false) {
+                    root.pluginApi.reply(requestId, false, {}, qsTr("暂时无法施展招牌动作。"))
+                    return
+                }
+                root.controller.play("signature")
+            }
             else if (action === "walk") root.controller.walk(typeof payload.dir === "number" ? payload.dir : 0, payload.auto !== true)
             else if (action === "flipWalk") root.controller.flipWalk()
             else if (action === "drag" && typeof payload.active === "boolean") root.controller.drag(payload.active, payload.dizzy === true)

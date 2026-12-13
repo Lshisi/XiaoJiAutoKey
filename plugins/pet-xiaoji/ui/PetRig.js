@@ -41,10 +41,26 @@ function scene(pose, x, y) {
     return { x: pose.originX + p.x * pose.art.scale, y: pose.originY + p.y * pose.art.scale }
 }
 function local(pose, x, y) { return { x: (x - pose.originX) / pose.art.scale, y: (y - pose.originY) / pose.art.scale } }
-function headContains(pose, x, y) {
-    var headBounds = pose.art.headBounds, p = local(pose, x, y), m = pose.plate.matrix, det = m[0]*m[3]-m[1]*m[2]
-    if (Math.abs(det) < 1e-4) return false
-    var dx = p.x-m[4], dy = p.y-m[5]
-    var px = (m[3]*dx-m[2]*dy)/det, py = (m[0]*dy-m[1]*dx)/det
-    return px >= headBounds.left && px <= headBounds.left+headBounds.width && py >= headBounds.top && py <= headBounds.bottom
+
+// 正向运动学。上臂相对身体外侧的水平线转动，前臂继续向内屈肘，返回相对肩膀的场景位移。
+function armForward(art, side, raiseDeg, bendDeg) {
+    var bones = art.armBones
+    var shoulder = raiseDeg * Math.PI / 180
+    var wrist = shoulder + clamp(bendDeg, 0, bones.maxBend) * Math.PI / 180
+    var step = art.unit * art.scale
+    return [side * step * (bones.upper * Math.cos(shoulder) + bones.lower * Math.cos(wrist)),
+            step * (bones.upper * Math.sin(shoulder) + bones.lower * Math.sin(wrist))]
+}
+
+// 反向运动学。在肩膀局部坐标中取两圆的外侧交点，固定左右肘的弯折方向。
+// 掌心靠近肩膀时将前后纵深投影到平面，避免穿过肩点时肘部突然翻边。
+function armElbow(art, side, dx, dy, weight) {
+    var bones = art.armBones
+    var a = bones.upper * art.unit, b = bones.lower * art.unit
+    var distance = Math.hypot(dx, dy)
+    var minimum = Math.sqrt(a * a + b * b + 2 * a * b * Math.cos(bones.maxBend * Math.PI / 180))
+    var span = clamp(distance, minimum, a + b)
+    var along = (a * a - b * b + span * span) / (2 * span)
+    var across = Math.sqrt(Math.max(0, a * a - along * along)) * side * weight
+    return { x: (along * dx + across * dy) / span, y: (along * dy - across * dx) / span }
 }

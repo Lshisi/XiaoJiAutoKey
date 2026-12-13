@@ -2,6 +2,9 @@
 
 var rig = {
     id: 'chunyang',
+    // 骨长与裁片均以原画像素计。太极扣固定，穗子和背后长巾从各自接缝开始摆动。
+    armBones: { upper: 16, lower: 16, maxBend: 148 },
+    silk: { pin: [1, 55, 61], collar: [68, 84], ornament: [58, 93] },
     armColors: {
         ink: '#011219',
         armLight: '#daf3fc',

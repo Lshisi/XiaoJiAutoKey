@@ -148,6 +148,55 @@ Item {
         width: root.sceneBox.width; height: root.sceneBox.height
         scale: root.sceneScale
         transformOrigin: Item.TopLeft
+        // 前后景各占六行。持续演练用 96 帧，招牌和摸头彩蛋用 48 帧，都跟随动作进度。
+        Repeater {
+            id: effects
+            readonly property string clipName: root.normalMode && root.pose.normal && root.pose.normal.effectAction === root.action
+                ? root.pose.normal.effectAction : ""
+            readonly property int columns: clipName === "practice" ? 16 : 8
+            readonly property int rowsPerPlane: 6
+            readonly property int cell: 160
+            readonly property int frame: clipName && root.pose.normal
+                ? Math.round(root.pose.normal.effectPhase * (columns * rowsPerPlane - 1)) : 0
+            readonly property url sheet: clipName
+                ? Qt.resolvedUrl("../skins/" + root.pose.art.id + "/hd/" + clipName + ".png") : ""
+            readonly property var crown: clipName === "pamper" && root.pose.normal ? root.pose.normal.pamperAnchor : null
+            // 两层都加载好才替换旧特效，图集读不到时仍能看见原有动作反馈。
+            readonly property bool painted: count === 2 && itemAt(0)?.loaded === true && itemAt(1)?.loaded === true
+            model: root.active && root.visible && root.motionEnabled && effects.clipName !== "" ? 2 : 0
+            delegate: Item {
+                id: plane
+                required property int index
+                readonly property bool loaded: sheetImage.status === Image.Ready
+                // 每帧 160×160，摸头对齐发顶 (80, 42)，其余动作对齐脚底 (80, 140)。
+                width: 512; height: width
+                x: (effects.crown ? effects.crown.x : Art.normalScene.centerX) - width / 2
+                y: effects.crown ? effects.crown.y - height * 42 / effects.cell
+                                 : Art.normalScene.groundY - height * 140 / effects.cell
+                // 书写时让花叶从纸后掠过，墨迹、笔锋和印章保持可见。
+                z: plane.index === 0 ? -1.5 : root.pose.normal?.scroll ? .35 : 2.5
+                visible: effects.painted
+                clip: true
+                // 墨韵生花的落点随右手移到画面左侧。这里只翻转单帧墨花，角色、卷轴与字迹方向不变。
+                transform: Scale {
+                    origin.x: plane.width / 2
+                    xScale: effects.clipName === "signature" && root.pose.art.id === "wanhua" ? -1 : 1
+                }
+                Accessible.ignored: true
+                Image {
+                    id: sheetImage
+                    x: -(effects.frame % effects.columns) * plane.width
+                    y: -(Math.floor(effects.frame / effects.columns) + plane.index * effects.rowsPerPlane) * plane.height
+                    width: plane.width * effects.columns
+                    height: plane.height * effects.rowsPerPlane * 2
+                    source: effects.sheet
+                    sourceSize: Qt.size(effects.cell * effects.columns, effects.cell * effects.rowsPerPlane * 2)
+                    asynchronous: true
+                    smooth: false
+                    Accessible.ignored: true
+                }
+            }
+        }
         Loader {
             id: normalBackdropLoader
             anchors.fill: parent
@@ -160,7 +209,9 @@ Item {
             anchors.fill: parent
             active: !!(root.pose.art.normalKit && (root.pose.art.normalKit.propPart
                 || (root.pose.art.normalKit.propParts && root.pose.art.normalKit.propParts.length > 0)))
-            z: root.pose.normal && root.pose.normal.props && root.pose.normal.props[0] && root.pose.normal.props[0].front ? 2 : -1
+            // 两个道具槽分别交给对应手掌，离手、回鞘及御剑仍在场景中绘制。
+            visible: !root.normalPropPaint?.prop?.held
+            z: root.normalPropPaint?.prop?.front ? 2 : -1
             sourceComponent: Component { PetNormalProp { pose: root.pose; propIndex: 0 } }
         }
         Loader {
@@ -168,7 +219,8 @@ Item {
             anchors.fill: parent
             active: !!(root.pose.art.normalKit && ((root.pose.art.normalKit.propPart && (root.pose.art.normalKit.propCount || 1) > 1)
                 || (root.pose.art.normalKit.propParts && root.pose.art.normalKit.propParts.length > 1)))
-            z: root.pose.normal && root.pose.normal.props && root.pose.normal.props[1] && root.pose.normal.props[1].front ? 2 : -1
+            visible: !root.normalPropPaint1?.prop?.held
+            z: root.normalPropPaint1?.prop?.front ? 2 : -1
             sourceComponent: Component { PetNormalProp { pose: root.pose; propIndex: 1 } }
         }
         PetBodyBack { id: back; pose: root.pose }
@@ -199,13 +251,16 @@ Item {
             id: normalCanvasLoader
             anchors.fill: parent
             active: root.normalMode
-            z: 1.5
+            // 图集提供门派招式，纸面笔画与真实剑尖轨迹单独随动作更新。
+            visible: !effects.painted || !!root.pose.normal?.linkedForm
+            z: root.pose.normal?.linkedForm ? .6 : 1.5
             sourceComponent: Component { PetNormalCanvas { pose: root.pose } }
         }
         Loader {
             id: normalEffectsLoader
             anchors.fill: parent
             active: root.normalMode
+            visible: !effects.painted || !!root.pose.normal?.linkedForm
             z: 3
             sourceComponent: Component { PetNormalEffects { pose: root.pose } }
         }

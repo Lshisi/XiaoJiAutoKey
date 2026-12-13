@@ -26,6 +26,7 @@
 
 - 全部 21 门派统一存放于 `skins/<门派>/hd/`，包含 `1:1` 原生像素无眼躯干 `body.png`、前景遮挡领饰 `collar.png` 以及各门派专属兵器精灵图；全部门派共用 `chubbyArm` 一体连通像素短臂＋固定圆掌与 `pixelEyes` 分眼静态烘焙像素眼（支持连续挤扁眨眼、高光视差、空闲张望、摸头笑弧、明教异色虹膜及睡眠闭眼）。
 - `PetCharacters.js` 登记全部 21 门派设定与描述，`PetAnatomy.js` 统一注册躯干框、`keyboardModel`/`normalModel` 等尺寸场景框及 `keyboardCanvas`/`normalCanvas` 外扩缓冲，设置页 `PetOverview.qml`、后台控制器 `PetController.qml` 与桌面窗口 `Pet.qml` 共用同一 `PetSprite.qml` 渲染与状态驱动。
+- 万花正常模式使用肩、肘两段骨骼带动手腕。招牌按关节角度展臂，演练以笔锋和卷轴定位。键盘模式沿用原敲键姿态。后续门派、配饰和陪伴场景见[桌宠动作与陪伴计划](桌宠动作与陪伴计划.md)。
 
 ## 动作状态
 

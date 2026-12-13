@@ -28,7 +28,10 @@ Item {
         height: label.implicitHeight + 6
         x: Math.round(Math.max(root.safeLeft, Math.min(root.safeRight - width, center - width / 2)))
         y: {
-            const preferTop = root.speaking ? above >= root.safeTop : below + height > root.safeBottom
+            // 招牌和三连摸把主图案放在头顶，有足够位置时让对白移到脚下。
+            const overhead = root.sprite.pose.normal && root.sprite.pose.normal.effectAction
+            const fitsBelow = below + height <= root.safeBottom
+            const preferTop = root.speaking ? above >= root.safeTop && !(overhead && fitsBelow) : !fitsBelow
             return Math.round(Math.max(root.safeTop, Math.min(root.safeBottom - height, preferTop ? above : below)))
         }
         radius: Math.min(11, height / 2)

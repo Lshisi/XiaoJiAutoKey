@@ -2,6 +2,9 @@
 
 var rig = {
     id: 'wanhua',
+    // 骨长和簪花支点均使用原皮肤像素，屈肘角以度计，保留圆掌与肩膀之间的空间。
+    armBones: { upper: 18, lower: 18, maxBend: 144 },
+    flowerPin: [61, 18],
     armColors: {
         ink: '#20071c',
         armLight: '#ecdbf0',

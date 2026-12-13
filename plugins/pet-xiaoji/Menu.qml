@@ -202,6 +202,18 @@ Item {
                 Layout.fillWidth: true
                 compact: true
                 visible: root.normalMode
+                enabled: root.pluginApi.theme.motionEnabled !== false && !root.pluginApi.inputActivity.privacy
+                text: qsTr("施展招牌动作")
+                // 只向后台请求一次，桌面和设置页通过原有状态广播同步播放。
+                onClicked: {
+                    root.pluginApi.request("interact", { action: "signature" })
+                    root.closeMenu()
+                }
+            }
+            ActionButton {
+                Layout.fillWidth: true
+                compact: true
+                visible: root.normalMode
                 enabled: root.pluginApi.settings.dockEnabled !== true
                 accented: enabled && root.wanderEnabled
                 leadingIcon: accented ? "check" : ""

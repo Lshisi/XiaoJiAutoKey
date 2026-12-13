@@ -7,8 +7,6 @@
 var mouseWindow = .9
 var tapWindow = .36
 var tapContact = .085
-var mouseShift = -76
-var typingShift = 22
 
 // 12x12 native pixel-art round chibi palm template modeled directly on the
 // Shaolin reference artwork: crisp dark pixel outline (#), soft top highlight
@@ -80,7 +78,9 @@ function stroke(age, held, motion, automatic) {
         pressure: Math.max(pressure, held ? .46 * Rig.smooth(tapContact, .14, age) : 0) }
 }
 
+// 每只手独立记录掌心和袖口进度，侧耳等单手动作不会带起另一边。
 function Hand(part, side, axis) {
+    this.cuffLift = 0
     this.part = part
     this.side = side
     this.axis = axis
@@ -108,7 +108,8 @@ Hand.prototype.keyPoint = function(time, motion) {
         : this.held || (motion ? this.lastPoint : null)
 }
 
-Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, dt, motion, front, maxReach) {
+// 招式直接传入投影后的袖口。只在未分层时反求肘点，避免二次弯折，日常手势保留原来的可达范围。
+Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, dt, motion, front, maxReach, cuff) {
     var chubby = pose.art.chubbyArm
     var follow = motion ? 1 - Math.exp(-26 * dt) : 1
     var root = Rig.local(pose, shoulder.x, shoulder.y)
@@ -116,16 +117,36 @@ Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, dt, moti
     this.dy += ((target.y - shoulder.y - lift) / pose.art.scale - this.dy) * follow
     this.pressure += (pressure - this.pressure) * (motion ? 1 - Math.exp(-44 * dt) : 1)
     this.squash = motion ? this.squash * Math.exp(-14 * dt) : (pressure > .2 ? .55 : 0)
-    var maxLen = maxReach || pose.art.reach || (this.restSpan * 1.65)
+    var armWeight = pose.armWeight || 0
+    var bones = pose.art.armBones
+    var maxLen = armWeight ? (bones.upper + bones.lower) * pose.art.unit
+                           : maxReach || pose.art.reach || (this.restSpan * 1.65)
     var localVec = Rig.rotate(this.dx, this.dy, -pose.plate.angle)
     var rawLen = Math.hypot(localVec.x, localVec.y)
     var clampedLen = Math.min(rawLen, maxLen)
     var scaleLen = rawLen > 1e-4 ? clampedLen / rawLen : 1
     var dx = n(localVec.x * scaleLen)
     var dy = n(localVec.y * scaleLen)
+    var sleeve = null, shift = null
+    if (cuff) {
+        var joint = Rig.local(pose, cuff.x, cuff.y)
+        shift = Rig.rotate(joint.x - root.x, joint.y - root.y, -pose.plate.angle)
+    }
+    if (shift) {
+        // 只拆开绘制，肩腕缓存仍对应整条手臂。袖口已经是肘部，不再给前臂算第二个肘。
+        var offset = Rig.rotate(shift.x, shift.y, pose.plate.angle)
+        sleeve = root
+        root = { x: root.x + offset.x, y: root.y + offset.y }
+        dx = n(dx - shift.x)
+        dy = n(dy - shift.y)
+        armWeight = 0
+    }
     var sq = Math.round(Rig.clamp(Math.max(this.squash, this.pressure * .55, pose.privacy ? .26 : 0), 0, 1) * 40) / 40
-    if (!this.drawing || this.drawing.dx !== dx || this.drawing.dy !== dy || this.drawing.sq !== sq) {
-        this.drawing = pixelRigArm(dx, dy, this.side, sq, chubby)
+    if (!this.drawing || this.drawing.dx !== dx || this.drawing.dy !== dy || this.drawing.sq !== sq
+            || this.drawing.armWeight !== armWeight) {
+        var elbow = armWeight ? Rig.armElbow(pose.art, this.side, dx, dy, armWeight) : null
+        this.drawing = pixelRigArm(dx, dy, this.side, sq, chubby, elbow)
+        this.drawing.armWeight = armWeight
     }
     pose.hands[this.part] = {
         part: this.part,
@@ -133,8 +154,8 @@ Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, dt, moti
         y: root.y,
         angle: pose.plate.angle * 180 / Math.PI,
         side: this.side,
-        // Behind collar/beads/cape during normal use; lifts over them during privacy eye-cover.
-        front: !!front,
+        sleeve: sleeve,
+        front: !!front || !!sleeve,
         art: this.drawing
     }
 }
@@ -253,13 +274,8 @@ function bakePixelParts(style) {
     return style._parts
 }
 
-// Rigid-part pixel-art rig with open shoulder root & seamless wrist fusion:
-// - Pass 1 renders side-edge ink stamps for joints i=1..N-1 (root i=0 stays open
-//   without a dark end-cap) plus palm.ink; Pass 2 renders arm base/shading; Pass 3
-//   renders palm base/shading, fusing wrist and palm seamlessly with zero cutoff line.
-// - No approximate runtime occlusion polygons or angle thresholds: collar.png itself
-//   provides pixel-exact occlusion behind collars/beads/capes, guaranteeing 0% flicker.
-function pixelRigArm(dx, dy, side, squash, style) {
+// 从肩点或抬起的袖口到掌心画一条圆弧。肘点只改变弧度，手掌和握点保持在求解后的位置。
+function pixelRigArm(dx, dy, side, squash, style, elbow) {
     var parts = bakePixelParts(style)
     var palm = parts.palm, blob = parts.blob
     var rawLen = Math.hypot(dx, dy)
@@ -276,18 +292,25 @@ function pixelRigArm(dx, dy, side, squash, style) {
     var lox = n(nx * lightSide * blob.pipOffset)
     var loy = n(ny * lightSide * blob.pipOffset)
 
-    var joints = new Array(armJointCount)
-    var edges = new Array((armJointCount - 1) * 2)
+    if (elbow) {
+        // 只取肘点垂直于肩腕连线的偏移。靠近肩膀时同步收弧，避免短翅鼓出尖角。
+        var limit = Math.min(style.pixelStep * 2.5, wristDist * .18)
+        var bow = Rig.clamp((elbow.x * nx + elbow.y * ny) * .16, -limit, limit)
+        midX += nx * bow
+        midY += ny * bow
+    }
+    var count = elbow ? 17 : armJointCount
+    var joints = new Array(count)
+    var edges = new Array((count - 1) * 2)
     var eo = blob.edgeOffset
-    for (var i = 0; i < armJointCount; ++i) {
-        var t = i / (armJointCount - 1)
-        var u = 1 - t
+    for (var i = 0; i < count; ++i) {
+        var t = i / (count - 1), u = 1 - t
         var jx = n(2 * u * t * midX + t * t * wx)
         var jy = n(2 * u * t * midY + t * t * wy)
-        joints[i] = [jx, jy]
-        if (i === 0) continue
         var dtx = 2 * u * midX + 2 * t * (wx - midX)
         var dty = 2 * u * midY + 2 * t * (wy - midY)
+        joints[i] = [jx, jy]
+        if (i === 0) continue
         var tlen = Math.hypot(dtx, dty)
         var lnx = tlen > 1e-4 ? -dty / tlen : nx
         var lny = tlen > 1e-4 ? dtx / tlen : ny

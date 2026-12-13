@@ -37,9 +37,61 @@ Item {
         }
     }
     PetEyes { id: eyes; pose: root.pose }
+    // 贴脸和出招时肩根都藏在衣领后，PetHand 从同一袖口接上前臂和掌心。
+    Repeater {
+        model: root.pose.art.armBones ? 2 : 0
+        Shape {
+            id: sleeve
+            required property int index
+            readonly property var hand: sleeve.index === 0 ? root.pose.hands.leftHand : root.pose.hands.rightHand
+            readonly property var base: sleeve.hand.sleeve
+            visible: !!sleeve.base
+            width: 1
+            height: 1
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: 8.6 * root.pose.art.unit
+                strokeColor: root.pose.art.chubbyArm.colors.ink
+                capStyle: ShapePath.RoundCap
+                fillColor: "transparent"
+                startX: sleeve.base?.x ?? sleeve.hand.x
+                startY: sleeve.base?.y ?? sleeve.hand.y
+                PathLine { x: sleeve.hand.x; y: sleeve.hand.y }
+            }
+            ShapePath {
+                strokeWidth: 5 * root.pose.art.unit
+                strokeColor: root.pose.art.chubbyArm.colors.armBase
+                capStyle: ShapePath.RoundCap
+                fillColor: "transparent"
+                startX: sleeve.base?.x ?? sleeve.hand.x
+                startY: sleeve.base?.y ?? sleeve.hand.y
+                PathLine { x: sleeve.hand.x; y: sleeve.hand.y }
+            }
+        }
+    }
     PetHand { id: leftWing; hand: root.pose.hands.leftHand; art: root.pose.art }
     PetHand { id: rightWing; hand: root.pose.hands.rightHand; art: root.pose.art }
-    PetPaint { id: collar; pose: root.pose; part: "collar" }
+    // 万花披肩按托起的位置翻折，纯阳和七秀的垂饰由 PetPaint 按接缝摆动。
+    PetPaint {
+        id: collar
+        pose: root.pose
+        part: "collar"
+        drawLayer: fabric.status !== Loader.Ready || !fabric.visible
+        Loader {
+            id: fabric
+            active: collar.ready && !!root.pose.cape
+            // 键盘待机和静止状态直接用整图，保留已加载的裁片，避免重复创建。
+            visible: !!root.pose.cape && (root.pose.cape.contact > .02
+                     || Math.abs(root.pose.cape.knot) > .02 || Math.abs(root.pose.cape.tail) > .02)
+            x: collar.rect[0]
+            y: collar.rect[1]
+            scale: root.pose.art.unit
+            transformOrigin: Item.TopLeft
+            sourceComponent: Component {
+                WanhuaCape { art: root.pose.art; cape: root.pose.cape }
+            }
+        }
+    }
     Shape {
         x: root.mouthPoint.x; y: root.mouthPoint.y
         width: 16; height: 16

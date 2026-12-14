@@ -83,7 +83,9 @@ Item {
             active: collar.ready && !!root.pose.cape
             // 键盘待机和静止状态直接用整图，保留已加载的裁片，避免重复创建。
             visible: !!root.pose.cape && (root.pose.cape.contact > .02
-                     || Math.abs(root.pose.cape.knot) > .02 || Math.abs(root.pose.cape.tail) > .02)
+                     || Math.abs(root.pose.cape.knot) > .02 || Math.abs(root.pose.cape.tail) > .02
+                     || (!!root.pose.cape.left && (root.pose.cape.left.contact > .02
+                         || Math.abs(root.pose.cape.left.knot) > .02 || Math.abs(root.pose.cape.left.tail) > .02)))
             x: collar.rect[0]
             y: collar.rect[1]
             scale: root.pose.art.unit

@@ -2,17 +2,17 @@
 
 var rig = {
     id: 'mingjiao',
-    // 骨长与日月纹红披风裁片按 112×98 原画像素测量；左侧素帛固定，右侧日月披风随抬臂翻折。
+    // 骨长与双侧素帛/日月红披风裁片按 112×98 原画像素测量；中央结口(x=46..53)固定，左侧素帛与右侧日月披风均随抬臂翻折。
     armBones: { upper: 17, lower: 17, maxBend: 146 },
     reach: 29,
-    armRest: { left: [-8.5, 16], right: [7.5, 21] },
+    armRest: { left: [-8.5, 18.5], right: [7.5, 21] },
     restPalmOffsets: { left: [0, 3], right: [0, 4] },
     cape: {
         splitCol: 54,
         topEdge: [46, 54, 53, 53, 52, 51, 50, 49, 48, 47, 47, 46, 46, 46, 46, 48, 56, 56, 61, 63, 65, 68],
-        hem: [72, 74, 75, 76, 77, 78, 79, 79, 81, 81, 81, 82, 82, 81, 74, 74, 74, 74, 72, 73, 73, 71],
+        hem: [72, 74, 75, 76, 77, 78, 79, 79, 81, 81, 81, 82, 81, 79, 76, 74, 74, 74, 72, 73, 73, 71],
         center: 78,
-        maxLift: 12.0,
+        maxLift: 24.0,
         cuffStart: [7.5, 20],
         knotEnd: 65,
         gripStart: 63,
@@ -20,7 +20,7 @@ var rig = {
         spreadEnd: 94,
         riseStart: 82,
         riseEnd: 94,
-        riseScale: 0.64,
+        riseScale: 0.96,
         spreadScale: 0.54,
         foldStart: 67,
         foldPeak: 78,
@@ -29,7 +29,32 @@ var rig = {
         ink: '#3a1a06',
         liningInner: '#6b291d',
         liningOuter: '#9c3e2b',
-        trim: '#e8b95c'
+        trim: '#e8b95c',
+        left: {
+            startCol: 16,
+            endCol: 46,
+            topEdge: [46, 46, 46, 46, 48, 49, 51, 52, 53, 53, 53, 54, 54, 55, 55],
+            hem: [66, 63, 63, 65, 67, 68, 69, 69, 71, 71, 71, 71, 71, 69, 69],
+            center: 23,
+            maxLift: 14.5,
+            cuffStart: [-8.5, 17.5],
+            knotEnd: 38,
+            gripStart: 40,
+            spreadStart: 24,
+            spreadEnd: 16,
+            riseStart: 22,
+            riseEnd: 16,
+            riseScale: 0.94,
+            spreadScale: 0.48,
+            foldStart: 35,
+            foldPeak: 24,
+            foldFadeStart: 20,
+            foldFadeEnd: 16,
+            ink: '#3e1c04',
+            liningInner: '#b98967',
+            liningOuter: '#d8af8d',
+            trim: '#fcebd4'
+        }
     },
     armColors: {
         ink: '#3e1c04',

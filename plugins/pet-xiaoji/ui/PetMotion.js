@@ -110,6 +110,9 @@ function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
     this.capeFollow = (this.art.id === 'wanhua' || !!this.art.cape) ? {
         contact: new Spring(0, 5.2, .84), knot: new Spring(0, 3.5, .74), tail: new Spring(0, 3.05, .58)
     } : null
+    this.capeLeftFollow = (this.art.cape && this.art.cape.left) ? {
+        contact: new Spring(0, 5.2, .84), knot: new Spring(0, 3.5, .74), tail: new Spring(0, 3.05, .58)
+    } : null
     this.scarfFollow = this.art.scarf ? {
         left: { contact: new Spring(0, 5.2, .84), tail: new Spring(0, 3.05, .58) },
         right: { contact: new Spring(0, 5.2, .84), tail: new Spring(0, 3.05, .58) }
@@ -429,34 +432,42 @@ function drape(spring, target, dt, motion, support) {
     return spring.x
 }
 
-// 用披肩/袈裟侧袖口相对肩点的实际升高量托起布边。领结靠近领口幅度小，外角自由垂落、晚一拍翻回。
-function followCape(sim, pose, dt, motion) {
-    var cloth = sim.capeFollow, hand = pose.hands.rightHand, unit = pose.art.unit
-    var spec = pose.art.cape
-    var baseCenter = spec ? spec.center : 83
+// 求解单侧披肩受力：以消除缩放后的原画列查该处下摆高度，使翻折折口稳贴肘下而不穿模。
+function solveCapeSide(cloth, simHand, poseHand, spec, left, pose, sim, dt, motion) {
+    var unit = pose.art.unit
+    var shoulderCol = left ? 23 : 77
+    var baseCenter = spec ? spec.center : (left ? 21 : 83)
     var maxLift = spec && spec.maxLift ? spec.maxLift : 12
     var lift = 0, contactX = baseCenter
-    if (hand.sleeve) {
+    if (poseHand.sleeve) {
         var m = pose.plate.matrix
         var scaleX = Math.max(.2, Math.hypot(m[0], m[1]))
         var scaleY = Math.max(.2, Math.hypot(m[2], m[3]))
-        var joint = Rig.rotate(hand.x - hand.sleeve.x, hand.y - hand.sleeve.y, -pose.plate.angle)
-        var elbowCol = 77 + joint.x / (unit * scaleX)
+        var joint = Rig.rotate(poseHand.x - poseHand.sleeve.x, poseHand.y - poseHand.sleeve.y, -pose.plate.angle)
+        var elbowCol = shoulderCol + joint.x / (unit * scaleX)
         var elbowY = 52 + joint.y / (unit * scaleY)
-        contactX = clamp(elbowCol, baseCenter - 4, baseCenter + 6)
-        var touch = Rig.smooth(.06, .3, sim.right.cuffLift)
+        contactX = left ? clamp(elbowCol, baseCenter - 6, baseCenter + 4)
+                        : clamp(elbowCol, baseCenter - 4, baseCenter + 6)
+        var touch = Rig.smooth(.06, .3, simHand.cuffLift)
         if (spec) {
-            // 袈裟随手翻起：用消除缩放后的原画列查下摆，跳起或压扁时折口仍稳贴肘下，不让手臂迁就衣料。
-            var hemCol = clamp(elbowCol, spec.splitCol, spec.splitCol + 2 * spec.hem.length - 3)
-            var hemPos = (hemCol - (spec.splitCol - 2)) / 2, hemIdx = Math.floor(hemPos)
-            var hemNext = Math.min(spec.hem.length - 1, hemIdx + 1)
-            var hemY = spec.hem[hemIdx] + (spec.hem[hemNext] - spec.hem[hemIdx]) * (hemPos - hemIdx)
-            lift = touch * clamp(hemY - elbowY + 1.0, 0, maxLift)
+            var hemY
+            if (left) {
+                var lCol = clamp(elbowCol, spec.startCol, spec.endCol - 1)
+                var lPos = clamp((lCol - spec.startCol) / 2, 0, spec.hem.length - 1)
+                var lIdx = Math.floor(lPos), lNext = Math.min(spec.hem.length - 1, lIdx + 1)
+                hemY = spec.hem[lIdx] + (spec.hem[lNext] - spec.hem[lIdx]) * (lPos - lIdx)
+            } else {
+                var hemCol = clamp(elbowCol, spec.splitCol, spec.splitCol + 2 * spec.hem.length - 3)
+                var hemPos = clamp((hemCol - (spec.splitCol - 2)) / 2, 1, spec.hem.length - 1)
+                var hemIdx = Math.floor(hemPos), hemNext = Math.min(spec.hem.length - 1, hemIdx + 1)
+                hemY = spec.hem[hemIdx] + (spec.hem[hemNext] - spec.hem[hemIdx]) * (hemPos - hemIdx)
+            }
+            lift = touch * clamp(hemY - elbowY + (spec.contactPad ?? 1.0), 0, maxLift)
         } else {
             lift = touch * clamp(17 - joint.y / unit, 0, maxLift)
         }
     }
-    var wrist = Rig.rotate(sim.right.dx, sim.right.dy, -pose.plate.angle)
+    var wrist = Rig.rotate(simHand.dx, simHand.dy, -pose.plate.angle)
     var free = motion && pose.displayMode === 'normal'
     var swing = free ? (spec ? 1.8 : 2.6) * (1 - Rig.smooth(-8, 17, wrist.y / unit)) : 0
     var breath = free ? .5 * Math.sin(sim.breathPhase) * (1 - .5 * sim.sleep) - pose.body[1] * 4 : 0
@@ -464,8 +475,22 @@ function followCape(sim, pose, dt, motion) {
     var knotMax = spec ? maxLift * .38 : 5.2
     var knot = drape(cloth.knot, contact * .32 + breath, dt, motion, -1)
     var tail = drape(cloth.tail, contact * 1.14 + breath, dt, motion, -1.5)
-    pose.cape = { contact: clamp(contact, 0, maxLift), center: contactX,
-                  knot: clamp(knot, -1, knotMax), tail: clamp(tail, -1.5, maxLift + 4) }
+    return {
+        contact: clamp(contact, 0, maxLift),
+        center: contactX,
+        knot: clamp(knot, -1, knotMax),
+        tail: clamp(tail, -1.5, maxLift + 4)
+    }
+}
+
+// 用披肩/袈裟侧袖口相对肩点的实际升高量托起布边；双侧披风门派同步求解左翼。
+function followCape(sim, pose, dt, motion) {
+    var spec = pose.art.cape || null
+    var right = solveCapeSide(sim.capeFollow, sim.right, pose.hands.rightHand, spec, false, pose, sim, dt, motion)
+    if (sim.capeLeftFollow && spec && spec.left) {
+        right.left = solveCapeSide(sim.capeLeftFollow, sim.left, pose.hands.leftHand, spec.left, true, pose, sim, dt, motion)
+    }
+    pose.cape = right
 }
 
 // 纯阳细围巾与七秀领带按左右抬手轻柔受力。细带只作小幅拱起，七秀左侧花结下摆随之轻托。
@@ -530,7 +555,8 @@ function followSilk(sim, pose, kin, dt, motion) {
 // 从身侧托起布边，再把圆掌向脸收拢。捂眼、托腮和反向放手都走同一条弧线。
 function liftPalm(pose, hand, start, end, t) {
     var axis = hand.axis, side = hand.side, unit = pose.art.unit
-    var capeSide = side > 0 && (pose.art.id === 'wanhua' || !!pose.art.cape)
+    var capeSide = (side > 0 && (pose.art.id === 'wanhua' || !!pose.art.cape))
+                   || (side < 0 && !!(pose.art.cape && pose.art.cape.left))
     var out = Rig.scene(pose, axis[0] + side * (capeSide ? 22 : 17) * unit,
                         axis[1] + (capeSide ? 20 : 13) * unit)
     var turn = Rig.scene(pose, axis[0] + side * (capeSide ? 11 : 8) * unit,
@@ -555,6 +581,12 @@ function raisedCuff(pose, hand, amount, dt, motion, tidy) {
         var sx = cs ? cs[0] : 8, sy = cs ? cs[1] : 17
         x = sx + (3.5 - sx) * lift + 4.2 * arc
         y = sy + (5 - sy) * lift
+    } else if (left && pose.art.cape && pose.art.cape.left) {
+        // 双侧披风门派的左翼：镜像右侧翻折逻辑，确保左手抬起持兵或遮眼时左披风同步翻起不穿模。
+        var lcs = pose.art.cape.left.cuffStart
+        var lsx = lcs ? lcs[0] : -8.5, lsy = lcs ? lcs[1] : 16
+        x = lsx + (-3.5 - lsx) * lift - 4.2 * arc
+        y = lsy + (5 - lsy) * lift
     } else if (pose.art.silk) {
         x = hand.side * (8.5 - 4.5 * lift + 3 * arc - 6 * tidy)
         y = 14 - 11 * lift
@@ -929,10 +961,11 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
                 pressure *= 1 - cover
             }
             var tidy = tidyPin && i === tidyPin[0] ? this.gestures.ruffle : 0
-            var petLift = !left && art.cape ? .92 * pet : 0
+            var leftCape = left && !!(art.cape && art.cape.left)
+            var petLift = (!left && art.cape) || leftCape ? .92 * pet : 0
             var liftAmount = form ? 0 : Math.max(cover, .78 * cheekLift, .38 * tidy, petLift)
-            // 万花披肩与少林袈裟侧的空掌按遮眼同款折口逻辑从翻折下缘探出，绝不从披风背面穿出或压穿莲纹。
-            if ((wanhuaSkin || art.cape) && !left && form && form.bodyRelative) {
+            // 万花披肩、右侧披风与双侧披风左翼的空掌按遮眼同款折口逻辑从翻折下缘探出，绝不从披风背面穿出或压穿纹样。
+            if (((wanhuaSkin || art.cape) && !left || leftCape) && form && form.bodyRelative) {
                 var handVec = form.ikHands ? form.ikHands[i] : form.hands[i]
                 var drop = handVec[1] / (art.unit * art.scale)
                 liftAmount = art.cape

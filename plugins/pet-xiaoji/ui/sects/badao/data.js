@@ -2,17 +2,17 @@
 
 var rig = {
     id: 'badao',
-    // 骨长与绛紫貂绒披风裁片按 112×98 原画像素测量；左侧貂领与金扣固定，右侧紫披风随抬臂翻折。
+    // 骨长与双侧绛紫貂绒披风裁片按 112×98 原画像素测量；中央金扣(x=46..54)固定，左右貂绒披风均随抬臂翻折。
     armBones: { upper: 17, lower: 17, maxBend: 146 },
     reach: 29,
-    armRest: { left: [-8.5, 16], right: [7.5, 23] },
+    armRest: { left: [-8.5, 16.5], right: [7.5, 23] },
     restPalmOffsets: { left: [0, 3], right: [0, 4] },
     cape: {
         splitCol: 55,
         topEdge: [47, 54, 54, 53, 53, 52, 52, 51, 50, 50, 49, 48, 48, 48, 48, 48, 48, 50, 52, 55, 58, 61],
         hem: [66, 69, 70, 72, 73, 75, 76, 77, 78, 78, 78, 78, 78, 78, 78, 78, 76, 74, 73, 72, 72, 70],
         center: 79,
-        maxLift: 12.0,
+        maxLift: 22.5,
         cuffStart: [7.5, 22],
         knotEnd: 66,
         gripStart: 64,
@@ -20,7 +20,7 @@ var rig = {
         spreadEnd: 96,
         riseStart: 83,
         riseEnd: 96,
-        riseScale: 0.64,
+        riseScale: 0.94,
         spreadScale: 0.54,
         foldStart: 68,
         foldPeak: 79,
@@ -29,7 +29,32 @@ var rig = {
         ink: '#150211',
         liningInner: '#562170',
         liningOuter: '#7c349e',
-        trim: '#f5e8ea'
+        trim: '#f5e8ea',
+        left: {
+            startCol: 12,
+            endCol: 46,
+            topEdge: [58, 56, 48, 47, 47, 47, 47, 48, 49, 50, 51, 52, 53, 53, 53, 54, 55],
+            hem: [64, 64, 64, 64, 64, 64, 64, 64, 64, 63, 64, 64, 64, 64, 64, 64, 63],
+            center: 22,
+            maxLift: 10.5,
+            cuffStart: [-8.5, 15.5],
+            knotEnd: 38,
+            gripStart: 40,
+            spreadStart: 22,
+            spreadEnd: 12,
+            riseStart: 20,
+            riseEnd: 12,
+            riseScale: 0.94,
+            spreadScale: 0.48,
+            foldStart: 35,
+            foldPeak: 22,
+            foldFadeStart: 18,
+            foldFadeEnd: 12,
+            ink: '#150211',
+            liningInner: '#562170',
+            liningOuter: '#7c349e',
+            trim: '#f5e8ea'
+        }
     },
     armColors: {
         ink: '#180313',

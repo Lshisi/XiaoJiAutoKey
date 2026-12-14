@@ -2,17 +2,17 @@
 
 var rig = {
     id: 'lingxuege',
-    // 骨长与赤黑狼头披风裁片按 112×98 原画像素测量；左侧暗带与银狼扣(x<=62)固定，右侧玄红披风随抬臂翻折。
+    // 骨长与双侧玄红狼头披风裁片按 112×98 原画像素测量；中央银狼扣(x=46..62)固定，左右披风均随抬臂翻折。
     armBones: { upper: 17, lower: 17, maxBend: 146 },
     reach: 29,
-    armRest: { left: [-8.5, 16], right: [10.0, 24] },
+    armRest: { left: [-8.5, 16.5], right: [10.0, 24] },
     restPalmOffsets: { left: [0, 3], right: [0, 4] },
     cape: {
         splitCol: 63,
         topEdge: [43, 49, 49, 48, 47, 46, 45, 44, 43, 42, 43, 45, 52, 54, 56, 58, 60, 63, 67],
         hem: [66, 67, 68, 69, 71, 72, 74, 75, 86, 86, 85, 84, 83, 80, 77, 73, 74, 75, 75],
         center: 81,
-        maxLift: 12.0,
+        maxLift: 30.0,
         cuffStart: [9.5, 22],
         knotEnd: 71,
         gripStart: 69,
@@ -20,7 +20,7 @@ var rig = {
         spreadEnd: 97,
         riseStart: 85,
         riseEnd: 97,
-        riseScale: 0.64,
+        riseScale: 0.96,
         spreadScale: 0.52,
         foldStart: 72,
         foldPeak: 81,
@@ -29,7 +29,32 @@ var rig = {
         ink: '#180701',
         liningInner: '#6e191e',
         liningOuter: '#a6282e',
-        trim: '#e6b8b8'
+        trim: '#e6b8b8',
+        left: {
+            startCol: 14,
+            endCol: 46,
+            topEdge: [51, 44, 43, 44, 46, 47, 48, 49, 50, 51, 51, 52, 52, 53, 53, 54],
+            hem: [58, 59, 62, 62, 62, 63, 64, 64, 65, 65, 66, 66, 66, 66, 66, 65],
+            center: 23,
+            maxLift: 10.5,
+            cuffStart: [-8.5, 15.5],
+            knotEnd: 38,
+            gripStart: 40,
+            spreadStart: 24,
+            spreadEnd: 14,
+            riseStart: 22,
+            riseEnd: 14,
+            riseScale: 0.94,
+            spreadScale: 0.48,
+            foldStart: 35,
+            foldPeak: 23,
+            foldFadeStart: 19,
+            foldFadeEnd: 14,
+            ink: '#180701',
+            liningInner: '#3f2e30',
+            liningOuter: '#5c4447',
+            trim: '#b84247'
+        }
     },
     armColors: {
         ink: '#1d0a01',

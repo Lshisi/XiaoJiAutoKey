@@ -3,8 +3,8 @@
 var rig = {
     id: 'changge',
     scarf: {
-        leftMaxLift: 3.8,
-        rightMaxLift: 4.4,
+        leftMaxLift: 5.2,
+        rightMaxLift: 7.2,
         leftBowFold: true,
         hasTassel: false,
         leftStartCol: 12,
@@ -15,7 +15,8 @@ var rig = {
         rightStartCol: 70,
         rightTopEdge: [47, 46, 46, 45, 44, 43, 43, 43, 44, 47, 54, 54, 54, 54, 54, 54, 54, 56, 58, 61],
         rightHem: [61, 59, 58, 59, 61, 63, 65, 67, 72, 71, 73, 75, 76, 77, 77, 77, 76, 70, 71, 71],
-        rightBandMaxLift: 3.4,
+        leftBandMaxLift: 4.2,
+        rightBandMaxLift: 6.0,
         ink: '#0d2624',
         liningInner: '#1f645e',
         liningOuter: '#358c84',

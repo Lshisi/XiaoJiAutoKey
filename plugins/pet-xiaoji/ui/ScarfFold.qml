@@ -42,6 +42,7 @@ Item {
         ? [61, 61, 60, 59, 59, 58, 58, 57, 57, 57, 56, 55, 54, 54]
         : [60, 60, 60, 60, 60, 60, 59, 58, 58, 58, 57, 56, 56])
     readonly property int rightEndCol: cloth.rightStartCol + 2 * cloth.rightHem.length
+    readonly property real leftBandMaxLift: cloth.spec?.leftBandMaxLift ?? 2.2
     readonly property real rightBandMaxLift: cloth.spec?.rightBandMaxLift ?? 2.2
 
     // 左翼：纯阳细围巾轻柔上拱（<=2.2px），七秀左结下摆轻幅翻折（<=4.4px）。
@@ -58,7 +59,7 @@ Item {
             readonly property real bandHeight: Math.max(6, lBand.hemY - lBand.pin)
             readonly property real weight: Rig.smooth(cloth.centerCol - 2, cloth.leftStartCol + 2, lBand.mid)
             readonly property real lift: Rig.clamp((lBand.bowTail ? cloth.leftSupport : cloth.leftTail * .55) * lBand.weight,
-                                                   -.4, lBand.bowTail ? 4.4 : 2.2)
+                                                   -.4, lBand.bowTail ? Math.max(4.4, cloth.leftBandMaxLift) : cloth.leftBandMaxLift)
             readonly property real rise: lBand.bowTail ? 0 : lBand.lift * .78
             readonly property real fold: lBand.bowTail
                 ? cloth.leftCurl * Rig.smooth(44, 28, lBand.mid) * (2.2 - 1.0 * Rig.smooth(26, 20, lBand.mid))

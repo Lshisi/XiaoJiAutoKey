@@ -2,6 +2,35 @@
 
 var rig = {
     id: 'cangyun',
+    // 骨长与黑红玄甲披风裁片按 112×98 原画像素测量；左侧领带与金扣固定，右侧玄甲披风随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [7.5, 20] },
+    restPalmOffsets: { left: [0, 3], right: [0, 4] },
+    cape: {
+        splitCol: 56,
+        topEdge: [47, 54, 54, 53, 52, 51, 50, 50, 49, 48, 48, 47, 47, 46, 48, 49, 50, 51, 57, 60, 63],
+        hem: [72, 74, 75, 77, 78, 78, 78, 77, 74, 71, 72, 72, 72, 71, 70, 69, 68, 72, 72, 71, 70],
+        center: 78,
+        maxLift: 11.5,
+        cuffStart: [7.5, 19],
+        knotEnd: 66,
+        gripStart: 64,
+        spreadStart: 80,
+        spreadEnd: 94,
+        riseStart: 82,
+        riseEnd: 94,
+        riseScale: 0.64,
+        spreadScale: 0.52,
+        foldStart: 68,
+        foldPeak: 78,
+        foldFadeStart: 84,
+        foldFadeEnd: 93,
+        ink: '#150f0d',
+        liningInner: '#6b1c1e',
+        liningOuter: '#9c2d30',
+        trim: '#d9534f'
+    },
     armColors: {
         ink: '#150f0c',
         armLight: '#cbc3c9',
@@ -198,7 +227,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '盾飞斩绝',
     detail: '玄甲红绫束领，双臂自黑红披风两侧探出，兼顾敲键与鼠标。',
-    normalDetail: '苍云左背铁狮盾牌、右背环首陌刀。平时会自行施展「盾飞斩绝」，连发或循环时演练「擎盾斩刀」。',
+    normalDetail: '苍云左背铁狮盾牌、右背环首陌刀。平时会轮换施展「盾飞斩绝」「盾立玄甲」「血怒斩刀」三式绝学，连发或循环时演练「擎盾斩刀」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '玄甲结绳别扯乱了叽！',

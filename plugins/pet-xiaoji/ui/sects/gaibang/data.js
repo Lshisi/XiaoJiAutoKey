@@ -2,6 +2,30 @@
 
 var rig = {
     id: 'gaibang',
+    // 骨长与草绿布巾裁片按 112×98 原画像素测量；左结垂带轻折，右襟轻拱，双臂探出自然。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [8.5, 16] },
+    restPalmOffsets: { left: [0, 3], right: [0, 3] },
+    scarf: {
+        leftMaxLift: 3.8,
+        rightMaxLift: 3.4,
+        leftBowFold: true,
+        hasTassel: false,
+        leftStartCol: 12,
+        leftTopEdge: [55, 53, 46, 46, 47, 48, 50, 51, 51, 53, 53, 54, 54, 54, 55, 55, 56],
+        leftHem: [62, 62, 63, 64, 64, 64, 63, 63, 74, 74, 78, 80, 80, 81, 81, 80, 76],
+        centerCol: 46,
+        centerSpan: 14,
+        rightStartCol: 60,
+        rightTopEdge: [51, 51, 50, 49, 48, 48, 47, 46, 45, 45, 45, 45, 46, 53, 55],
+        rightHem: [66, 65, 64, 64, 65, 65, 67, 67, 67, 66, 64, 64, 64, 63, 63],
+        rightBandMaxLift: 2.6,
+        ink: '#241c03',
+        liningInner: '#5d531c',
+        liningOuter: '#80742b',
+        trim: '#e4c472'
+    },
     armColors: {
         ink: '#2f1b04',
         armLight: '#f6c395',
@@ -156,7 +180,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '亢龙有悔',
     detail: '笑眼弯弯，酒葫芦悬于襟前，双臂自草绿布巾两侧探出敲键。',
-    normalDetail: '丐帮左肩后斜负翠竹打狗棒。平时会自行施展「亢龙有悔」游龙金波，连发或循环时演练「天下无狗」。',
+    normalDetail: '丐帮左肩后斜负翠竹打狗棒。平时会轮换施展「亢龙有悔」「棒打狗头」「笑醉狂」三式绝学，连发或循环时演练「天下无狗」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '别碰我头顶的竹叶发带叽！',

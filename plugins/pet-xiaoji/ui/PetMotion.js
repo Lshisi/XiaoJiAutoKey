@@ -107,7 +107,7 @@ function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
         travel: new Spring(0, 3.6, .75), knot: new Spring(0, 4.7, .7),
         tassel: new Spring(0, 3.4, .63), bend: new Spring(0, 3.5, .74), tip: new Spring(0, 2.4, .61)
     } : null
-    this.capeFollow = this.art.id === 'wanhua' ? {
+    this.capeFollow = (this.art.id === 'wanhua' || !!this.art.cape) ? {
         contact: new Spring(0, 5.2, .84), knot: new Spring(0, 3.5, .74), tail: new Spring(0, 3.05, .58)
     } : null
     this.scarfFollow = (this.art.id === 'chunyang' || this.art.id === 'qixiu') ? {
@@ -429,25 +429,43 @@ function drape(spring, target, dt, motion, support) {
     return spring.x
 }
 
-// 用披肩侧袖口相对肩点的实际升高量托起布边。花结靠近领口，幅度小，外角自由垂落、晚一拍翻回。
+// 用披肩/袈裟侧袖口相对肩点的实际升高量托起布边。领结靠近领口幅度小，外角自由垂落、晚一拍翻回。
 function followCape(sim, pose, dt, motion) {
     var cloth = sim.capeFollow, hand = pose.hands.rightHand, unit = pose.art.unit
-    var lift = 0, contactX = 83
+    var spec = pose.art.cape
+    var baseCenter = spec ? spec.center : 83
+    var maxLift = spec && spec.maxLift ? spec.maxLift : 12
+    var lift = 0, contactX = baseCenter
     if (hand.sleeve) {
+        var m = pose.plate.matrix
+        var scaleX = Math.max(.2, Math.hypot(m[0], m[1]))
+        var scaleY = Math.max(.2, Math.hypot(m[2], m[3]))
         var joint = Rig.rotate(hand.x - hand.sleeve.x, hand.y - hand.sleeve.y, -pose.plate.angle)
-        contactX = clamp(77 + joint.x / unit, 80, 89)
+        var elbowCol = 77 + joint.x / (unit * scaleX)
+        var elbowY = 52 + joint.y / (unit * scaleY)
+        contactX = clamp(elbowCol, baseCenter - 4, baseCenter + 6)
         var touch = Rig.smooth(.06, .3, sim.right.cuffLift)
-        lift = touch * clamp(17 - joint.y / unit, 0, 12)
+        if (spec) {
+            // 袈裟随手翻起：用消除缩放后的原画列查下摆，跳起或压扁时折口仍稳贴肘下，不让手臂迁就衣料。
+            var hemCol = clamp(elbowCol, spec.splitCol, spec.splitCol + 2 * spec.hem.length - 3)
+            var hemPos = (hemCol - (spec.splitCol - 2)) / 2, hemIdx = Math.floor(hemPos)
+            var hemNext = Math.min(spec.hem.length - 1, hemIdx + 1)
+            var hemY = spec.hem[hemIdx] + (spec.hem[hemNext] - spec.hem[hemIdx]) * (hemPos - hemIdx)
+            lift = touch * clamp(hemY - elbowY + 1.0, 0, maxLift)
+        } else {
+            lift = touch * clamp(17 - joint.y / unit, 0, maxLift)
+        }
     }
     var wrist = Rig.rotate(sim.right.dx, sim.right.dy, -pose.plate.angle)
     var free = motion && pose.displayMode === 'normal'
-    var swing = free ? 2.6 * (1 - Rig.smooth(-8, 17, wrist.y / unit)) : 0
+    var swing = free ? (spec ? 1.8 : 2.6) * (1 - Rig.smooth(-8, 17, wrist.y / unit)) : 0
     var breath = free ? .5 * Math.sin(sim.breathPhase) * (1 - .5 * sim.sleep) - pose.body[1] * 4 : 0
     var contact = drape(cloth.contact, Math.max(lift, swing) + breath, dt, motion, lift)
-    var knot = drape(cloth.knot, contact * .3 + breath, dt, motion, -1)
-    var tail = drape(cloth.tail, contact * 1.16 + breath, dt, motion, -1.5)
-    pose.cape = { contact: clamp(contact, 0, 12), center: contactX,
-                  knot: clamp(knot, -1, 4.5), tail: clamp(tail, -1.5, 16) }
+    var knotMax = spec ? maxLift * .38 : 5.2
+    var knot = drape(cloth.knot, contact * .32 + breath, dt, motion, -1)
+    var tail = drape(cloth.tail, contact * 1.14 + breath, dt, motion, -1.5)
+    pose.cape = { contact: clamp(contact, 0, maxLift), center: contactX,
+                  knot: clamp(knot, -1, knotMax), tail: clamp(tail, -1.5, maxLift + 4) }
 }
 
 // 纯阳细围巾与七秀领带按左右抬手轻柔受力。细带只作小幅拱起，七秀左侧花结下摆随之轻托。
@@ -512,7 +530,7 @@ function followSilk(sim, pose, kin, dt, motion) {
 // 从身侧托起布边，再把圆掌向脸收拢。捂眼、托腮和反向放手都走同一条弧线。
 function liftPalm(pose, hand, start, end, t) {
     var axis = hand.axis, side = hand.side, unit = pose.art.unit
-    var capeSide = side > 0 && pose.art.id === 'wanhua'
+    var capeSide = side > 0 && (pose.art.id === 'wanhua' || !!pose.art.cape)
     var out = Rig.scene(pose, axis[0] + side * (capeSide ? 22 : 17) * unit,
                         axis[1] + (capeSide ? 20 : 13) * unit)
     var turn = Rig.scene(pose, axis[0] + side * (capeSide ? 11 : 8) * unit,
@@ -531,7 +549,11 @@ function raisedCuff(pose, hand, amount, dt, motion, tidy) {
     var arc = Math.sin(Math.PI * lift)
     var x = left ? -7.5 + 4.5 * lift - 3 * arc : 8 - 4.5 * lift + 4.5 * arc
     var y = left ? 12 - 10 * lift : 17 - 12 * lift
-    if (pose.art.silk) {
+    if (!left && pose.art.cape) {
+        // 深下摆袈裟侧：肘点走与万花一致的抬手弧线，抬满时与万花同高；起落起点贴合待机掌心下摆，由袈裟整片翻起跟随手臂。
+        x = 7 - 3.5 * lift + 4 * arc
+        y = 23 - 18 * lift
+    } else if (pose.art.silk) {
         x = hand.side * (8.5 - 4.5 * lift + 3 * arc - 6 * tidy)
         y = 14 - 11 * lift
     }
@@ -714,7 +736,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
         || (art.normalKit.id === 'qixiu-chaidie' && ((this.action === 'practice' && ((formPhase * 3) % 1) >= .42 && ((formPhase * 3) % 1) < .54)
             || (special && formPhase >= .78 && formPhase < .91)))
         || (art.normalKit.id === 'wanhua-hanmo' && formPhase >= .81 && formPhase < .94)
-        || (art.normalKit.id === 'shaolin-chanzhang' && ((this.action === 'signature' && kin.dancePhase >= 0.56 && kin.dancePhase < 0.84) || (this.action === 'practice' && kin.dancePhase >= 0.72 && kin.dancePhase < 0.94)))
+        || (art.normalKit.id === 'shaolin-chanzhang' && ((this.action === 'practice' && formPhase >= .81 && formPhase < .94)
+            || (special && ((special.bell && formPhase >= .20 && formPhase < .78) || (!special.bell && formPhase >= .74 && formPhase < .93)))))
         || (art.normalKit.id === 'cangjian-shuangjian' && ((this.action === 'practice' && kin.dancePhase >= 0.36 && kin.dancePhase < 0.88) || (this.action === 'signature' && kin.dancePhase >= 0.22 && kin.dancePhase < 0.84)))
         || (art.normalKit.id === 'tiance-changqiang' && ((this.action === 'signature' && kin.dancePhase >= 0.62 && kin.dancePhase < 0.84) || (this.action === 'practice' && kin.dancePhase >= 0.76 && kin.dancePhase < 0.94)))
         || (art.normalKit.id === 'changge-guqin' && ((this.action === 'signature' && kin.dancePhase >= 0.18 && kin.dancePhase < 0.84) || (this.action === 'practice' && kin.dancePhase >= 0.36 && kin.dancePhase < 0.88)))
@@ -802,7 +825,10 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
             // 画面右边是小叽自己的左手，披肩的下缘更低，掌心向下多露出四个皮肤像素。
             rest = Rig.scene(pose, axis[0] + (left ? -7.5 : 8) * art.unit, axis[1] + (left ? 12 : 17) * art.unit)
         } else if (jointed && normalMode) {
-            rest = Rig.scene(pose, axis[0] + sign * 8.5 * art.unit, axis[1] + 14 * art.unit)
+            // 深下摆袈裟需要更长的待机臂，掌心落在下摆外缘，收势时不会缩进衣料后突然消失。
+            var armRest = art.armRest && art.armRest[left ? 'left' : 'right']
+            rest = armRest ? Rig.scene(pose, axis[0] + armRest[0] * art.unit, axis[1] + armRest[1] * art.unit)
+                           : Rig.scene(pose, axis[0] + sign * 8.5 * art.unit, axis[1] + 14 * art.unit)
         } else if (normalMode) {
             rest.x -= vSign * 4 * art.scale
             rest.y += 5 * art.scale
@@ -847,22 +873,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
             pressure = form.touching && i === form.form.brushHand ? .28 : 0
             engaged = true
         } else if (motion && normalMode && this.action === 'signature') {
-            if (art.normalKit && art.normalKit.id === 'shaolin-chanzhang') {
-                // Shaolin '金钟佛光': spinning overhead dharma wings -> bold double-hand slam anchor + Zen salute!
-                var sp = kin.dancePhase
-                var sEnv = Rig.smooth(0.08, 0.18, sp) * (1 - Rig.smooth(0.82, 0.94, sp))
-                if (sp < 0.52) {
-                    target.x += (shoulder.x + vSign * 46 - target.x) * sEnv
-                    target.y += (shoulder.y - 12 + Math.sin(this.time * 8 + vSign) * 8 - target.y) * sEnv
-                } else if (vLeft) {
-                    target.x += (shoulder.x - 42 - target.x) * sEnv
-                    target.y += (shoulder.y + 10 - target.y) * sEnv
-                } else {
-                    target.x += (shoulder.x + 34 - target.x) * sEnv
-                    target.y += (shoulder.y - 18 - target.y) * sEnv
-                }
-                engaged = sEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'cangjian-shuangjian') {
+            if (art.normalKit && art.normalKit.id === 'cangjian-shuangjian') {
                 // Cangjian '鹤归孤山': left light-sword guard sweep + right heavy greatsword leap raise -> fiery heavy ground slam!
                 var cp = kin.dancePhase
                 var cEnv = Rig.smooth(0.08, 0.18, cp) * (1 - Rig.smooth(0.84, 0.94, cp))
@@ -1071,31 +1082,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
                 engaged = true
             }
         } else if (motion && normalMode && this.action === 'practice') {
-            if (art.normalKit && art.normalKit.id === 'shaolin-chanzhang') {
-                // Shaolin '罗汉棍阵·金刚伏魔': Act 1 alternating staff strikes -> Act 2 whirlwind spin wings -> Act 3 leap slam & Zen salute!
-                var sCyc = kin.dancePhase || ((this.actionTime % 6.0) / 6.0)
-                if (sCyc < 0.36) {
-                    var sBeat = Math.floor((sCyc / 0.36) * 3)
-                    var sBf = ((sCyc / 0.36) * 3) % 1
-                    var sActR = sBeat !== 1
-                    var sActLeft = !sActR
-                    target.x = shoulder.x + vSign * (vLeft === sActLeft ? 50 : 34)
-                    target.y = shoulder.y + (vLeft === sActLeft ? (-14 + sBf * 26) : 6) - this.keyPulse * 4
-                } else if (sCyc < 0.72) {
-                    var swPhi = ((sCyc - 0.36) / 0.36) * Math.PI * 4
-                    target.x = shoulder.x + vSign * (48 + Math.sin(swPhi + (vLeft ? 0 : Math.PI)) * 10)
-                    target.y = shoulder.y - 8 + Math.cos(swPhi + (vLeft ? 0 : Math.PI)) * 12 - this.keyPulse * 4
-                } else {
-                    if (vLeft) {
-                        target.x = shoulder.x - 42
-                        target.y = shoulder.y + (sCyc < 0.80 ? -18 : 10)
-                    } else {
-                        target.x = shoulder.x + 34
-                        target.y = shoulder.y - 16
-                    }
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'cangjian-shuangjian') {
+            if (art.normalKit && art.normalKit.id === 'cangjian-shuangjian') {
                 // Cangjian '风来吴山 & 啸日鹤归': Act 1 light-sword strikes -> Act 2 spin cyclone conduct -> Act 3 greatsword smash!
                 var cCyc = kin.dancePhase || ((this.actionTime % 6.2) / 6.2)
                 if (cCyc < 0.36) {
@@ -1458,11 +1445,15 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
                 pressure *= 1 - cover
             }
             var tidy = tidyPin && i === tidyPin[0] ? this.gestures.ruffle : 0
-            var liftAmount = form ? 0 : Math.max(cover, .78 * cheekLift, .38 * tidy)
-            // 万花招牌的空掌要在披肩前托住下摆，随展臂抬袖；纯阳和七秀出招保持单段直臂自围巾下缘探出，不在途中切层穿巾。
-            if (wanhuaSkin && !left && form && form.bodyRelative) {
-                var drop = form.hands[i][1] / (art.unit * art.scale)
-                liftAmount = form.weight * (.34 + .56 * (1 - Rig.smooth(2, 19, drop)))
+            var petLift = !left && art.cape ? .92 * pet : 0
+            var liftAmount = form ? 0 : Math.max(cover, .78 * cheekLift, .38 * tidy, petLift)
+            // 万花披肩与少林袈裟侧的空掌按遮眼同款折口逻辑从翻折下缘探出，绝不从披风背面穿出或压穿莲纹。
+            if ((wanhuaSkin || art.cape) && !left && form && form.bodyRelative) {
+                var handVec = form.ikHands ? form.ikHands[i] : form.hands[i]
+                var drop = handVec[1] / (art.unit * art.scale)
+                liftAmount = art.cape
+                    ? form.weight * (.45 + .55 * (1 - Rig.smooth(0, 16, drop)))
+                    : form.weight * (.34 + .56 * (1 - Rig.smooth(2, 19, drop)))
             }
             cuff = raisedCuff(pose, hand, liftAmount, dt, motion && !form, tidy)
             // 关节动作直接给出投影肘点，空掌、持物和收势都走同一处袖口分层。

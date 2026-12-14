@@ -2,7 +2,34 @@
 
 var rig = {
     id: 'shaolin',
+    // 骨长与袈裟裁片均以原画像素计；左侧佛珠链固定，右侧金莲袈裟随抬臂按列翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 148 },
+    reach: 30,
+    armRest: { left: [-8.5, 16], right: [7, 24] },
     restPalmOffsets: { right: [0, 5] },
+    cape: {
+        splitCol: 46,
+        topEdge: [46, 57, 57, 58, 56, 56, 56, 55, 54, 54, 52, 51, 50, 49, 48, 46, 46, 45, 45, 44, 45, 47, 55, 57, 61, 64, 66],
+        hem: [71, 72, 73, 74, 75, 76, 76, 77, 78, 78, 79, 79, 79, 79, 79, 78, 78, 77, 77, 76, 76, 78, 78, 78, 77, 76, 75],
+        center: 83,
+        maxLift: 21,
+        knotEnd: 60,
+        gripStart: 58,
+        spreadStart: 82,
+        spreadEnd: 96,
+        riseStart: 86,
+        riseEnd: 96,
+        riseScale: 0.86,
+        spreadScale: 0.82,
+        foldStart: 68,
+        foldPeak: 81,
+        foldFadeStart: 86,
+        foldFadeEnd: 95,
+        ink: '#341501',
+        liningInner: '#6e2b0d',
+        liningOuter: '#9a4119',
+        trim: '#fdda99'
+    },
     armColors: {
         ink: '#3a1b00',
         armLight: '#fde4a6',

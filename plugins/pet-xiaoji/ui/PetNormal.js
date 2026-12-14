@@ -162,10 +162,6 @@ State.prototype.reset = function() {
     this.crossCycle = -1
     this.rainCycle = -1
     this.sealCycle = -1
-    this.shaolinTrail = []
-    this.shaolinAct3SlamKey = -1
-    this.shaolinSigStage = 0
-    this.shaolinStrokes = []
     this.cangjianTrails = [[], []]
     this.cangjianSlashKey = -1
     this.cangjianSwitchKey = -1
@@ -711,10 +707,6 @@ State.prototype.onActionEnter = function(action, serial, time, cx, cy, crownY, f
     this.crossCycle = -1
     this.rainCycle = -1
     this.sealCycle = -1
-    this.shaolinTrail = []
-    this.shaolinAct3SlamKey = -1
-    this.shaolinSigStage = 0
-    this.shaolinStrokes = []
     this.cangjianTrails = [[], []]
     this.cangjianSlashKey = -1
     this.cangjianSwitchKey = -1
@@ -785,10 +777,7 @@ State.prototype.onActionEnter = function(action, serial, time, cx, cy, crownY, f
         this.triggerBubble(pickLine(this.art, 'pamper', serial), time, 2.2)
     } else if (action === 'signature') {
         this.glintAt = time + 0.18
-        if (kit && kit.id === 'shaolin-chanzhang') {
-            this.spawnStar(cx - 58, crownY + 18, time, '#ffd86b', 0.10)
-            this.spawnStar(cx + 58, crownY + 18, time, '#fff4cf', 0.22)
-        } else if (kit && kit.id === 'cangjian-shuangjian') {
+        if (kit && kit.id === 'cangjian-shuangjian') {
             this.spawnStar(cx - 60, crownY + 20, time, '#ffd84d', 0.10)
             this.spawnStar(cx + 60, crownY + 20, time, '#fff5cc', 0.22)
         } else if (!kit || !martialForms[kit.id]) {
@@ -843,7 +832,6 @@ function bodyKinematics(action, actionTime, time, duration, motion, art, state, 
         }
     }
     if (form && privacy) return res
-    var isShaolin = kitId === 'shaolin-chanzhang'
     var isCangjian = kitId === 'cangjian-shuangjian'
     var isTiance = kitId === 'tiance-changqiang'
     var isChangge = kitId === 'changge-guqin'
@@ -877,32 +865,7 @@ function bodyKinematics(action, actionTime, time, duration, motion, art, state, 
         res.squash = settle * 0.11 - air * 0.045
     } else if (action === 'signature') {
         var p = clamp(actionTime / (duration || durations.signature), 0, 1)
-        if (isShaolin) {
-            // Shaolin '金钟佛光 · 韦陀献杵': deep crouch -> high aerial flipX somersault under golden dome -> thunderous slam!
-            res.danceMode = 'signature'
-            res.dancePhase = p
-            if (p < 0.16) {
-                res.squash = Math.sin(Math.PI * p / 0.16) * 0.15
-            } else if (p < 0.50) {
-                var su1 = (p - 0.16) / 0.34
-                res.liftY = 18 + Math.sin(Math.PI * su1) * 40
-                res.squash = -Math.sin(Math.PI * su1) * 0.07
-                res.tilt = Math.sin(su1 * Math.PI * 2) * 0.11
-                res.flipX = spinFlip(su1 * Math.PI * 2)
-            } else if (p < 0.62) {
-                var su2 = (p - 0.50) / 0.12
-                res.liftY = (1 - Rig.smooth(0, 0.72, su2)) * 18
-                res.squash = su2 > 0.55 ? Math.sin(Math.PI * (su2 - 0.55) / 0.45) * 0.20 : 0
-                res.tilt = -0.08 * Math.sin(Math.PI * su2)
-            } else if (p < 0.84) {
-                var impS = (p - 0.62) / 0.22
-                res.shiftX = Math.sin((p - 0.62) * 85) * 5.0 * Math.max(0, 1 - impS / 0.55)
-                res.squash = 0.07 * (1 - impS)
-                res.tilt = -0.04 * (1 - impS)
-            } else {
-                res.squash = Math.sin(Math.PI * ((p - 0.84) / 0.16)) * 0.08
-            }
-        } else if (isCangjian) {
+        if (isCangjian) {
             // Cangjian '鹤归孤山': deep crouch -> high soaring leap + mid-air flipX -> thunderous heavy greatsword dive slam!
             res.danceMode = 'signature'
             res.dancePhase = p
@@ -1389,36 +1352,7 @@ function bodyKinematics(action, actionTime, time, duration, motion, art, state, 
         res.squash = 0.05 * de
     } else if (action === 'practice') {
         var enter = Rig.smooth(0, 0.35, actionTime)
-        if (isShaolin) {
-            // Shaolin '罗汉舞棍 · 达摩降魔' (6.0s 3-act): 横扫六合左右大步冲刺(0..0.38) -> 腾空360翻滚旋棍(0.38..0.72) -> 摩诃无量重砸金钟(0.72..1.00)
-            var sCyc = (actionTime % 6.0) / 6.0
-            res.danceMode = 'practice'
-            res.dancePhase = sCyc
-            if (sCyc < 0.38) {
-                var sc1 = (sCyc / 0.38) * Math.PI * 2
-                res.shiftX = enter * Math.sin(sc1) * 42
-                res.liftY = enter * Math.abs(Math.sin(sc1 * 2)) * 18
-                res.tilt = enter * Math.sin(sc1) * 0.16
-                res.flipX = Math.sin(sc1) < -0.25 ? -1 : 1
-            } else if (sCyc < 0.72) {
-                var sc2 = (sCyc - 0.38) / 0.34
-                res.liftY = enter * (16 + Math.sin(Math.PI * sc2) * 40)
-                res.shiftX = enter * Math.sin(sc2 * Math.PI * 2) * 16
-                res.tilt = enter * Math.sin(sc2 * Math.PI * 2) * 0.11
-                res.flipX = spinFlip(sc2 * Math.PI * 4)
-            } else {
-                var sc3 = (sCyc - 0.72) / 0.28
-                if (sc3 < 0.34) {
-                    res.liftY = enter * Math.sin(Math.PI * sc3 / 0.34) * 32
-                    res.tilt = enter * -0.09 * (sc3 / 0.34)
-                } else if (sc3 < 0.56) {
-                    res.squash = enter * Math.sin(Math.PI * (sc3 - 0.34) / 0.22) * 0.20
-                    res.shiftX = enter * Math.sin((sc3 - 0.34) * 90) * 5
-                } else {
-                    res.squash = enter * 0.04 * (1 - (sc3 - 0.56) / 0.44)
-                }
-            }
-        } else if (isCangjian) {
+        if (isCangjian) {
             // Cangjian '风来吴山 & 啸日鹤归' (6.2s 3-act): Act 1 梦泉虎跑之字冲刺(0..0.36) -> Act 2 风来吴山高速大风车(0.36..0.70) -> Act 3 啸日切剑·鹤归震地(0.70..1.00)
             var cCyc = (actionTime % 6.2) / 6.2
             res.danceMode = 'practice'
@@ -2262,6 +2196,61 @@ var martialForms = {
                 [1, 0, 0, 0, 0, -5, 130, 6, 118, 350]
             ] }
         ]
+    },
+    // 少林：左臂（佛珠侧）单段直臂自佛珠下缘探出（dy >= 18）稳握禅杖，右臂（金莲袈裟侧）与遮眼一致自翻折下缘（cuff≈(85.5,64)）自然探出施印或外展，绝不从披风背面穿出。
+    'shaolin-chanzhang': {
+        period: 6.0, brushHand: 0, grip: [36, 4.5], tip: [2, 4.5], scale: .78,
+        specials: [
+            // 第一式金钟佛光：左手竖杖拄地稳如钟，右手自袈裟折口缓抬立掌施无畏佛印，庄严微浮于官方 signature.png 金钟罩正中，末段顿杖冲天金柱。
+            { name: '金钟佛光', bell: true, ikPoses: [
+                { t: 0,    shiftX:  0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-28,  44], right: [ 28,  46], angles: [ 72] },
+                { t: .14,  shiftX:  0, tilt:  .00, liftY:  0, squash:  .08, gaze:  .00, left: [-40,  28], right: [ 20,  26], angles: [ 90], ease: 'easeIn' },
+                { t: .28,  shiftX:  0, tilt:  .00, liftY: 12, squash: -.03, gaze:  .00, left: [-44,  22], right: [  8,   2], angles: [ 90], ease: 'smooth' },
+                { t: .48,  shiftX:  0, tilt:  .01, liftY: 15, squash: -.03, gaze:  .00, left: [-44,  22], right: [  6,  -2], angles: [ 90], ease: 'smooth' },
+                { t: .62,  shiftX:  0, tilt:  .00, liftY: 12, squash: -.02, gaze:  .00, left: [-44,  22], right: [  8,   2], angles: [ 90], ease: 'smooth' },
+                { t: .69,  shiftX:  0, tilt: -.02, liftY:  0, squash:  .13, gaze:  .00, left: [-42,  32], right: [ 16,  14], angles: [ 90], ease: 'snap' },
+                { t: .83,  shiftX:  0, tilt:  .00, liftY:  0, squash:  .06, gaze:  .00, left: [-40,  34], right: [ 22,  26], angles: [ 90], ease: 'smooth' },
+                { t: 1,    shiftX:  0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-28,  44], right: [ 28,  46], angles: [ 72], ease: 'smooth' }
+            ] },
+            // 第二式韦陀献杵（易筋经爆发）：右沉蓄力拖杖 -> 腾空高跃抡杖过顶 -> 雷霆俯冲重杖劈砸地面，金莲震波与双柱降魔！
+            { name: '韦陀献杵', weituo: true, customEffect: true, ikPoses: [
+                { t: 0,    shiftX:   0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-28,  44], right: [ 28,  46], angles: [  72] },
+                { t: .15,  shiftX:  18, tilt:  .09, liftY:  0, squash:  .11, gaze: -.25, left: [-38,  34], right: [ 26,  28], angles: [  44], ease: 'easeIn' },
+                { t: .34,  shiftX:  -6, tilt: -.05, liftY: 54, squash: -.07, gaze: -.35, left: [-44,  18], right: [ 58,  -6], angles: [ 116], ease: 'snap' },
+                { t: .42,  shiftX:  -8, tilt: -.06, liftY: 56, squash: -.05, gaze: -.35, left: [-46,  18], right: [ 60,  -8], angles: [ 122], ease: 'smooth' },
+                { t: .52,  shiftX: -12, tilt: -.10, liftY:  0, squash:  .18, gaze: -.40, left: [-48,  22], right: [ 56,  12], angles: [ -62], ease: 'snap' },
+                { t: .68,  shiftX: -10, tilt: -.07, liftY:  0, squash:  .10, gaze: -.30, left: [-46,  24], right: [ 52,  18], angles: [ -56], ease: 'smooth' },
+                { t: .83,  shiftX:   2, tilt:  .02, liftY: 10, squash: -.02, gaze:  .00, left: [-38,  26], right: [ 44,  18], angles: [  26], ease: 'smooth' },
+                { t: .93,  shiftX:   0, tilt:  .00, liftY:  0, squash:  .04, gaze:  .00, left: [-32,  40], right: [ 34,  38], angles: [  60], ease: 'smooth' },
+                { t: 1,    shiftX:   0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-28,  44], right: [ 28,  46], angles: [  72], ease: 'smooth' }
+            ] },
+            // 第三式狮子吼（负杖空掌群控）：深蹲双掌胸前低蓄 -> 猛然跃起双臂大张怒吼推波（气势震颤）-> 三层炽金狮吼声波震环爆发 -> 霸气落步。
+            { name: '狮子吼', lionRoar: true, palms: true, ikPoses: [
+                { t: 0,    shiftX:  0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-28,  44], right: [ 28,  46] },
+                { t: .18,  shiftX:  0, tilt:  .00, liftY:  0, squash:  .14, gaze:  .00, left: [-20,  50], right: [  4,  34], ease: 'easeIn' },
+                { t: .26,  shiftX:  0, tilt:  .00, liftY:  0, squash:  .13, gaze:  .00, left: [-20,  50], right: [  4,  34], ease: 'smooth' },
+                { t: .36,  shiftX: -5, tilt: -.03, liftY: 22, squash: -.07, gaze:  .00, left: [-54,  18], right: [ 62,  -2], ease: 'snap' },
+                { t: .46,  shiftX:  5, tilt:  .03, liftY: 24, squash: -.05, gaze:  .00, left: [-56,  18], right: [ 64,  -4], ease: 'linear' },
+                { t: .56,  shiftX: -4, tilt: -.02, liftY: 20, squash: -.04, gaze:  .00, left: [-54,  18], right: [ 62,  -2], ease: 'linear' },
+                { t: .66,  shiftX:  3, tilt:  .02, liftY: 14, squash: -.02, gaze:  .00, left: [-52,  20], right: [ 58,   4], ease: 'linear' },
+                { t: .78,  shiftX:  0, tilt:  .00, liftY:  0, squash:  .12, gaze:  .00, left: [-46,  34], right: [ 52,  18], ease: 'snap' },
+                { t: .90,  shiftX:  0, tilt:  .00, liftY:  0, squash:  .05, gaze:  .00, left: [-38,  40], right: [ 38,  34], ease: 'smooth' },
+                { t: 1,    shiftX:  0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-28,  44], right: [ 28,  46], ease: 'smooth' }
+            ] }
+        ],
+        // 连发演练罗汉舞棍（6.0s 对齐 practice.png 96 帧金光旋风）：左手紧握禅杖凌厉横扫回轮，右手自袈裟折口扬起立掌护身，末段跃起竖杖顿地激荡佛光。
+        practice: [
+            { t: 0,    shiftX:   0, tilt:  .00, liftY:  0, squash:  .02, gaze: -.15, left: [-36,  32], right: [ 46,  18], angles: [  84] },
+            { t: .10,  shiftX:  10, tilt:  .06, liftY:  2, squash:  .06, gaze:  .10, left: [-34,  34], right: [ 50,  14], angles: [  36], ease: 'easeIn' },
+            { t: .22,  shiftX: -12, tilt: -.08, liftY: 12, squash: -.04, gaze: -.40, left: [-48,  20], right: [ 60,  -4], angles: [ -56], ease: 'snap' },
+            { t: .34,  shiftX:  -6, tilt: -.04, liftY:  4, squash:  .04, gaze: -.25, left: [-42,  28], right: [ 46,  14], angles: [ -30], ease: 'smooth' },
+            { t: .46,  shiftX:  10, tilt:  .07, liftY: 18, squash: -.05, gaze:  .20, left: [-44,  18], right: [ 60,  -6], angles: [ 108], ease: 'snap' },
+            { t: .60,  shiftX: -12, tilt: -.08, liftY: 10, squash: -.03, gaze: -.40, left: [-48,  22], right: [ 58,   0], angles: [ -50], ease: 'snap' },
+            { t: .72,  shiftX:  -2, tilt: -.02, liftY: 24, squash: -.06, gaze: -.20, left: [-44,  18], right: [ 60,  -6], angles: [  94], ease: 'easeIn' },
+            { t: .82,  shiftX:  -4, tilt: -.03, liftY:  0, squash:  .14, gaze: -.15, left: [-42,  32], right: [ 14,   8], angles: [  90], ease: 'snap' },
+            { t: .91,  shiftX:  -2, tilt: -.01, liftY:  0, squash:  .07, gaze: -.15, left: [-40,  34], right: [ 22,  14], angles: [  88], ease: 'smooth' },
+            { t: 1,    shiftX:   0, tilt:  .00, liftY:  0, squash:  .02, gaze: -.15, left: [-36,  32], right: [ 46,  18], angles: [  84], ease: 'smooth' }
+        ]
     }
 }
 
@@ -2341,7 +2330,7 @@ function planForm(kin, form, action, elapsed, duration, art, state, time) {
     var phase = loop ? (elapsed % form.period) / form.period : clamp(elapsed / duration, 0, 1)
     var cycle = loop ? Math.floor(elapsed / form.period) : 0
     var writingScroll = loop && kitId === 'wanhua-hanmo'
-    var singleLoop = loop && (kitId === 'chunyang-xianling' || kitId === 'qixiu-chaidie')
+    var singleLoop = loop && (kitId === 'chunyang-xianling' || kitId === 'qixiu-chaidie' || kitId === 'shaolin-chanzhang')
     var count = writingScroll ? wanhuaWorks.length : singleLoop ? 1 : form.specials ? form.specials.length : 2
     var take = ((state ? state.formStart : 0) + cycle) % count
     if (state && !singleLoop) state.nextTake[action] = (take + 1) % count
@@ -2766,8 +2755,8 @@ function contactFlash(mark, time, plan, kit) {
     var spread = 1 - Math.pow(1 - age, 3)
     var alpha = (plan.loop ? .58 : .88) * (1 - Rig.smooth(.27, 1, age))
     var x = mark.x, y = mark.y, strokes = plan.strokes
-    if (kit.id === 'chunyang-xianling') {
-        // 落地时两片气浪从触地点向外推开，中央留空，不在脚下常驻光圈。
+    if (kit.id === 'chunyang-xianling' || kit.id === 'shaolin-chanzhang') {
+        // 落地/顿杖时两片气浪从触地点向外推开，中央留空，不在脚下常驻光圈。
         var radius = 24 + spread * 88
         for (var i = 0; i < 2; ++i) {
             var start = i * Math.PI + .25 + age * 1.15
@@ -3220,6 +3209,141 @@ function wanhuaJadeBurst(state, plan, cx, time, kit) {
     }
 }
 
+// 少林第二式「韦陀献杵」（易筋经重击）：凌空蓄力聚金芒 -> 雷霆砸地轰开双层金莲震波、两侧降魔金柱与高空曼陀罗光轮（<= 14 槽）。
+function shaolinWeituo(state, plan, cx, time, kit) {
+    var p = plan.phase, out = plan.strokes, ground = Anatomy.normalScene.groundY - 6
+    if (p < .50) {
+        // 蓄力腾空阶段：头顶外侧聚起佛光蓄势环与双弧
+        var ch = Rig.smooth(.16, .42, p)
+        if (ch <= .02) return
+        var topY = ground - 266 - 48 * ch
+        var r = 34 + 26 * (1 - ch * .35)
+        pushRing(out, cx - 10, topY, r, r * .28, kit.accent, kit.accentLight, 4.2, ch * .82)
+        pushStarburst(out, cx - 10, topY, 16 + 10 * ch, 4.5, 8, p * 2.8, '#ffe694', 1.8, ch * .90, '#fff9de')
+        return
+    }
+    var u = clamp((p - .50) / .42, 0, 1)
+    var fade = 1 - Rig.smooth(.54, 1, u)
+    if (fade <= .01) return
+    var burst = 1 - Math.pow(1 - u, 3)
+    // 脚下双层金莲震地波 + 八瓣金莲底座（3 槽）
+    var rOut = 46 + 144 * burst
+    var rIn = 26 + 92 * burst
+    pushRing(out, cx, ground, rOut, rOut * .20, '#f5b841', '#fff8d6', 5.8 - 2.6 * u, fade * .92, 'rgba(245,184,65,0.22)')
+    pushRing(out, cx, ground, rIn, rIn * .18, '#ffd86b', '', 2.8 - 1.2 * u, fade * .84)
+    var lotus = ''
+    for (var f = 0; f < 8; ++f) {
+        var fa = f * Math.PI * .25 + u * .35
+        var lx = Math.cos(fa) * rIn * 1.15, ly = Math.sin(fa) * rIn * .23
+        var px = -Math.sin(fa) * rIn * .20, py = Math.cos(fa) * rIn * .045
+        lotus += 'M' + round1(cx) + ' ' + round1(ground)
+            + 'Q' + round1(cx + lx * .55 + px) + ' ' + round1(ground + ly * .55 + py)
+            + ' ' + round1(cx + lx) + ' ' + round1(ground + ly)
+            + 'Q' + round1(cx + lx * .55 - px) + ' ' + round1(ground + ly * .55 - py)
+            + ' ' + round1(cx) + ' ' + round1(ground) + 'Z'
+    }
+    out.push({ d: lotus, color: '#fff2bd', width: 1.7, fill: '#f5b841', fillOpacity: .38, opacity: fade })
+    // 两侧渐收式降魔金光气焰（上尖下阔的佛光火焰柱，合批 2 槽：金焰光幕 + 耀白光锋）
+    var beamFade = fade * (1 - Rig.smooth(.44, .92, u))
+    if (beamFade > .02) {
+        var h1 = 156 + 134 * burst, h2 = 132 + 116 * burst
+        var w1 = 22 * (1 - .42 * u), w2 = 16 * (1 - .42 * u)
+        var lx0 = cx - 126, rx0 = cx + 126
+        var bFill = 'M' + round1(lx0 - w1) + ' ' + round1(ground)
+            + 'Q' + round1(lx0 - w1 * .55) + ' ' + round1(ground - h1 * .55) + ' ' + round1(lx0) + ' ' + round1(Math.max(24, ground - h1))
+            + 'Q' + round1(lx0 + w1 * .55) + ' ' + round1(ground - h1 * .55) + ' ' + round1(lx0 + w1) + ' ' + round1(ground) + 'Z'
+            + 'M' + round1(rx0 - w2) + ' ' + round1(ground)
+            + 'Q' + round1(rx0 - w2 * .55) + ' ' + round1(ground - h2 * .55) + ' ' + round1(rx0) + ' ' + round1(Math.max(42, ground - h2))
+            + 'Q' + round1(rx0 + w2 * .55) + ' ' + round1(ground - h2 * .55) + ' ' + round1(rx0 + w2) + ' ' + round1(ground) + 'Z'
+        var bCore = 'M' + round1(lx0) + ' ' + round1(ground) + 'L' + round1(lx0) + ' ' + round1(Math.max(32, ground - h1 * .90))
+            + 'M' + round1(rx0) + ' ' + round1(ground) + 'L' + round1(rx0) + ' ' + round1(Math.max(50, ground - h2 * .88))
+        out.push({ d: bFill, color: '#f5b841', width: 2.0, fill: '#ffd86b', fillOpacity: .48, opacity: beamFade })
+        out.push({ d: bCore, color: '#fffbe6', width: 3.6 - 1.6 * u, opacity: beamFade * .94 })
+    }
+    // 高空金色曼陀罗法轮（避开头部，2 槽）
+    var haloY = ground - 318
+    var hr = 32 + 34 * burst
+    pushRing(out, cx, haloY, hr, hr * .30, '#ffd86b', '#ffffff', 3.6 - 1.2 * u, fade * .88)
+    pushStarburst(out, cx, haloY, 24 + 28 * burst, 8 + 6 * burst, 8, u * 1.3, '#ffe48a', 2.4, fade * .94, 'rgba(255,224,120,0.34)')
+    // 落杖点冲击爆星（1 槽）
+    pushStarburst(out, cx - 126, ground - 10, 20 + 24 * (1 - u * .4), 6.5, 6, u * 1.6, '#fff8db', 2.2, beamFade, '#ffd86b')
+    if (!state.signatureBloomDone) {
+        state.signatureBloomDone = true
+        state.signatureDustDone = true
+        state.spawnDust(cx, Anatomy.normalScene.groundY, time)
+        state.spawnZenBloom(cx - 122, ground - 14, time)
+        state.spawnZenBloom(cx, haloY, time)
+    }
+}
+
+// 少林第三式「狮子吼」（负杖空掌）：深蹲聚气 -> 猛然推掌怒吼，周身爆开三层同心炽金声波震环与十二道放射金刺（<= 14 槽）。
+function shaolinLionRoar(state, plan, left, right, time, kit) {
+    var p = plan.phase, out = plan.strokes, ground = Anatomy.normalScene.groundY - 6
+    var cx = Anatomy.normalScene.centerX, cy = ground - 148
+    if (p < .30) {
+        // 蓄气阶段：脚下金环内收 + 双掌泛金光
+        var g = Rig.smooth(.06, .26, p)
+        if (g <= .02) return
+        var gr = 128 - 64 * g
+        pushRing(out, cx, ground, gr, gr * .20, '#f5b841', '#fff4cf', 4.0, g * .78)
+        pushStarburst(out, left.x, left.y, 10 + 5 * g, 3.2, 4, p * 4, '#ffe694', 1.8, g * .90, '#ffffff')
+        pushStarburst(out, right.x, right.y, 10 + 5 * g, 3.2, 4, -p * 4, '#ffe694', 1.8, g * .90, '#ffffff')
+        return
+    }
+    var u = clamp((p - .30) / .64, 0, 1)
+    var fade = 1 - Rig.smooth(.66, 1, u)
+    if (fade <= .01) return
+    // 三层连续爆发的炽金声波震环（自角色轮廓外缘扩散，不遮面部，6 槽）
+    var waves = [0, .14, .28]
+    for (var wi = 0; wi < waves.length; ++wi) {
+        var wu = clamp((u - waves[wi]) / .62, 0, 1)
+        if (wu <= .01 || wu >= 1) continue
+        var wFade = (1 - Rig.smooth(.45, 1, wu)) * fade
+        var r = 88 + 114 * (1 - Math.pow(1 - wu, 2.3))
+        var d = ''
+        var segs = 32
+        for (var s = 0; s <= segs; ++s) {
+            var a = s * Math.PI * 2 / segs + wi * .4
+            var jag = (s % 2 === 0 ? 1 : .93 - .03 * wi)
+            var px = cx + Math.cos(a) * r * jag
+            var py = cy + Math.sin(a) * r * .92 * jag
+            d += (s === 0 ? 'M' : 'L') + round1(px) + ' ' + round1(py)
+        }
+        d += 'Z'
+        out.push({ d: d, color: '#f5b841', width: 7.5 - 3.6 * wu, opacity: wFade * .64 })
+        out.push({ d: d, color: '#fff8db', width: 2.6 - 1.0 * wu, opacity: wFade * .95 })
+    }
+    // 十二道放射状刚猛金光音浪刺芒（严格自角色外环向外爆射，合批 2 槽，绝不遮挡面部与佛珠）
+    var spikeFade = fade * (1 - Rig.smooth(.45, .95, u))
+    if (spikeFade > .02) {
+        var spOuter = '', spCore = ''
+        var r0 = 104 + 34 * u, r1 = 152 + 64 * (1 - Math.pow(1 - u, 2.2))
+        for (var k = 0; k < 12; ++k) {
+            var ka = k * Math.PI / 6 + .13
+            var ca = Math.cos(ka), sa = Math.sin(ka)
+            var len = (k % 2 === 0 ? 1 : .78)
+            var sx0 = cx + ca * r0, sy0 = cy + sa * r0 * .92
+            var sx1 = cx + ca * (r0 + (r1 - r0) * len), sy1 = cy + sa * (r0 + (r1 - r0) * len) * .92
+            var nx = -sa * 5.8, ny = ca * 5.8
+            spOuter += 'M' + round1(sx0 + nx) + ' ' + round1(sy0 + ny) + 'L' + round1(sx1) + ' ' + round1(sy1)
+                + 'L' + round1(sx0 - nx) + ' ' + round1(sy0 - ny) + 'Z'
+            spCore += 'M' + round1(sx0) + ' ' + round1(sy0) + 'L' + round1(sx1) + ' ' + round1(sy1)
+        }
+        out.push({ d: spOuter, color: '#d98916', width: 1.5, fill: '#ffd86b', fillOpacity: .76, opacity: spikeFade })
+        out.push({ d: spCore, color: '#ffffff', width: 2.2, opacity: spikeFade * .94 })
+    }
+    // 脚下震尘双环（3 槽）
+    var gBurst = 1 - Math.pow(1 - u, 2.5)
+    pushRing(out, cx, ground, 52 + 128 * gBurst, (52 + 128 * gBurst) * .20, '#f5b841', '#fff4cf', 4.8 - 2.0 * u, fade * .86)
+    pushRing(out, cx, ground, 30 + 82 * gBurst, (30 + 82 * gBurst) * .18, '#ffd86b', '', 2.4, fade * .76)
+    if (!state.signatureBloomDone) {
+        state.signatureBloomDone = true
+        state.signatureDustDone = true
+        state.spawnDust(cx, Anatomy.normalScene.groundY, time)
+        state.spawnZenBloom(cx, cy, time)
+    }
+}
+
 // 空手招式取实际落脚点或掌心，保留背挂和命中位置，避免混入剑光。
 function palmEffects(state, plan, pose, time, kit) {
     if (plan.special.step) {
@@ -3228,6 +3352,7 @@ function palmEffects(state, plan, pose, time, kit) {
     }
     var left = handPalmScene(pose, pose.hands.leftHand), right = handPalmScene(pose, pose.hands.rightHand)
     if (plan.special.springMud) wanhuaSpringMud(state, plan, left, right, time, kit)
+    else if (plan.special.lionRoar) shaolinLionRoar(state, plan, left, right, time, kit)
     else if (plan.special.snow) qixiuSnow(plan, left, right, kit)
     else chunyangField(plan, left, right, kit)
 }
@@ -3297,15 +3422,29 @@ function stepForm(state, sim, pose, kin, backs, feetY, cx) {
         state.spawnDust(cx + 164, Anatomy.normalScene.groundY, time)
         state.contactMark = { x: cx + 164, y: Anatomy.normalScene.groundY - 4, time: time }
     }
-    if (!plan.loop && !state.signatureDustDone && kit.id !== 'wanhua-hanmo' &&
+    if (plan.loop && kit.id === 'shaolin-chanzhang' && plan.phase >= .815 && state.rainCycle !== plan.cycle) {
+        state.rainCycle = plan.cycle
+        state.spawnDust(cx, Anatomy.normalScene.groundY, time)
+        state.spawnZenBloom(cx - 72, Anatomy.normalScene.groundY - 12, time)
+        state.contactMark = { x: cx - 72, y: Anatomy.normalScene.groundY - 4, time: time }
+    }
+    if (!plan.loop && !state.signatureDustDone && kit.id !== 'wanhua-hanmo' && kit.id !== 'shaolin-chanzhang' &&
             plan.phase >= (kit.id === 'qixiu-chaidie' ? .795 : .855)) {
         state.signatureDustDone = true
         state.spawnDust(cx, Anatomy.normalScene.groundY, time)
         if (kit.id === 'chunyang-xianling')
             state.contactMark = { x: cx, y: Anatomy.normalScene.groundY - 6, time: time }
     }
+    if (!plan.loop && kit.id === 'shaolin-chanzhang' && plan.special && plan.special.bell && !state.signatureDustDone && plan.phase >= .67) {
+        state.signatureDustDone = true
+        state.spawnDust(cx, Anatomy.normalScene.groundY, time)
+        state.spawnZenBloom(cx, Anatomy.normalScene.groundY - 14, time)
+        state.contactMark = { x: cx, y: Anatomy.normalScene.groundY - 4, time: time }
+    }
     if (plan.special && plan.special.jadeBurst)
         wanhuaJadeBurst(state, plan, cx, time, kit)
+    if (plan.special && plan.special.weituo)
+        shaolinWeituo(state, plan, cx, time, kit)
     if (plan.weight < .97) {
         contactFlash(state.contactMark, time, plan, kit)
         return props
@@ -3347,6 +3486,10 @@ function stepForm(state, sim, pose, kin, backs, feetY, cx) {
                 state.spawnInkBloom(tip.x, tip.y, time)
             }
         }
+    } else if (kit.id === 'shaolin-chanzhang') {
+        if (!plan.loop && plan.special && plan.special.weituo && plan.phase >= .505 && !state.contactMark) {
+            state.contactMark = { x: cx - 122, y: Anatomy.normalScene.groundY - 4, time: time }
+        }
     } else if (plan.flight > 0) {
         flightWind(plan, props[0], kit)
         var palm = handPalmScene(pose, pose.hands.rightHand)
@@ -3363,19 +3506,23 @@ function restingProps(state, sim, backs, motion, dt, cx) {
         var back = backs[i], slot = state.propSlots[i]
         var target = Object.assign({}, back, { glint: motion ? glintIntensity(state, sim.time) : 0 })
         var brush = kit.id === 'wanhua-hanmo'
+        var staff = kit.id === 'shaolin-chanzhang'
         var sleeping = sim.action === 'sleep' || sim.sleep > .55
         if (!sim.privacy && sleeping) {
             if (brush) target.scaleX = target.scaleY = .92
-            target.x = cx + (backs.length > 1 ? (i ? 8 : -8) : brush ? -4 : -8)
-            target.y = Anatomy.normalScene.groundY + (kit.id === 'chunyang-xianling' ? 14 : 18)
+            if (staff) target.scaleX = target.scaleY = .88
+            target.x = cx + (backs.length > 1 ? (i ? 8 : -8) : (brush || staff) ? -4 : -8)
+            target.y = Anatomy.normalScene.groundY + (kit.id === 'chunyang-xianling' || staff ? 14 : 18)
             target.angleDeg = brush ? -64 : backs.length > 1 ? (i ? 173 : 7) : 0
             target.front = true
             target.docked = false
         } else if (!sim.privacy && sim.action === 'rest' && backs.length === 1) {
-            target.x = cx - 4
-            target.y = (brush ? 356 : 354) + (motion ? Math.sin(sim.time * 1.6) * (brush ? 3.5 : 4) : 0)
-            target.angleDeg = brush ? -64 + (motion ? Math.sin(sim.time * 1.1) * 3.5 : 0) : 0
+            target.x = cx - (staff ? 2 : 4)
+            target.y = (brush ? 356 : 354) + (motion ? Math.sin(sim.time * 1.6) * ((brush || staff) ? 3.5 : 4) : 0)
+            target.angleDeg = brush ? -64 + (motion ? Math.sin(sim.time * 1.1) * 3.5 : 0)
+                : staff ? (motion ? Math.sin(sim.time * 1.1) * 2.5 : 0) : 0
             if (brush) target.scaleX = target.scaleY = .9
+            if (staff) target.scaleX = target.scaleY = .88
             target.front = true
             target.docked = false
         }
@@ -3403,274 +3550,6 @@ function restingProps(state, sim, backs, motion, dt, cx) {
         result.push(target)
     }
     return result
-}
-
-function stepShaolinProp(state, sim, dt, pose, kin, motion, cx, feetY, crownTop, practicing, backPoses) {
-    var art = sim.art, kit = art.normalKit, s = Anatomy.normalScene
-    var time = sim.time, action = sim.action
-    var pr = art.rects[kit.propPart]
-    var pw = pr[2] * art.scale, ph = pr[3] * art.scale
-    var slot = state.propSlots[0]
-    var backPose = backPoses[0]
-    if (!slot.init && backPose) {
-        slot.init = true
-        slot.x = backPose.x; slot.y = backPose.y; slot.angle = backPose.angleDeg
-        slot.scale = 1
-    }
-
-    var docked = true
-    var tx = backPose ? backPose.x : 186
-    var ty = backPose ? backPose.y : 272
-    var ta = backPose ? backPose.angleDeg : 68
-    var tScale = 1, front = false, directSnap = false
-    state.shaolinStrokes = []
-
-    if (sim.privacy) {
-        docked = true
-    } else if (action === 'sleep' || sim.sleep > 0.55) {
-        docked = false
-        tx = cx - 4; ty = s.groundY + 14; ta = 0; tScale = 0.88; front = true
-    } else if (action === 'signature') {
-        // 少林 '金钟佛光·金刚伏魔'：拔棍入双手 -> 头顶风火轮金钟罩+莲花佛印 -> 腾空跃起双手砸地·金柱贯日三环震波 -> 归位！
-        docked = false
-        directSnap = true
-        var p = kin.dancePhase
-        var haloY = Math.max(s.top + 76, crownTop - 20)
-        var slamX = cx, slamY = s.groundY - pw * 0.46 * 0.82
-        var rhS = gripPoint(pose, 'right', cx + 48, feetY - 112)
-        if (p < 0.16) {
-            var u0 = Rig.smooth(0, 0.16, p)
-            var a0 = Math.sin(Math.PI * u0)
-            tx = mix(backPose.x, rhS.x + 12, u0) - a0 * 24
-            ty = mix(backPose.y, haloY, u0) - a0 * 14
-            ta = mix(backPose.angleDeg, 0 + 360, u0)
-            tScale = mix(1, 0.78, u0); front = u0 > 0.26
-        } else if (p < 0.52) {
-            var u1 = (p - 0.16) / 0.36
-            tx = rhS.x * 0.25 + cx * 0.75; ty = haloY
-            ta = u1 * 1080
-            tScale = 0.78; front = true
-            pushSpiralArc(state.shaolinStrokes, cx, haloY, 64, 24, u1 * 10, u1 * 10 + 3.2, '#f5b841', '#fff4cf', 6.8, 0.88)
-            if (motion && time - state.trailAt >= 0.055) {
-                state.trailAt = time
-                var hRad = ta * Math.PI / 180
-                for (var hs = -1; hs <= 1; hs += 2) {
-                    state.spawn({
-                        kind: Math.random() < 0.45 ? 'star' : 'mote',
-                        x: tx + Math.cos(hRad) * hs * (pw * 0.46 * tScale),
-                        y: ty + Math.sin(hRad) * hs * (pw * 0.46 * tScale),
-                        vx: Math.cos(hRad) * hs * 16, vy: -14 + Math.random() * 10,
-                        size: 2.3, born: time, life: 0.44,
-                        color: Math.random() < 0.5 ? '#ffd86b' : '#fff4cf', accent: '#ffffff'
-                    })
-                }
-            }
-        } else if (p < 0.82) {
-            var u2 = Rig.smooth(0.52, 0.62, p)
-            var dropImpact = p >= 0.60 ? Math.sin(Math.PI * clamp((p - 0.60) / 0.08, 0, 1)) : 0
-            tx = mix(cx, slamX - 96, u2)
-            ty = mix(haloY, slamY, u2) + dropImpact * 5
-            ta = mix(180, 90, u2)
-            tScale = mix(0.78, 0.84, u2); front = true
-            if (motion && state.shaolinSigStage < 1 && p >= 0.60) {
-                state.shaolinSigStage = 1; state.glintAt = time
-                state.spawnDust(slamX, s.groundY, time)
-                state.spawnZenBloom(slamX - 96, s.groundY - 12, time)
-                state.spawnZenBloom(cx, crownTop - 18, time)
-            }
-            if (p >= 0.58) {
-                var slU = (p - 0.58) / 0.24
-                var slOp = 1 - Rig.smooth(0.45, 1.0, slU)
-                pushBeam(state.shaolinStrokes, clX(slamX - 96), Math.max(s.top + 36, feetY - 210), clX(slamX - 96), s.groundY - 4,
-                    '#f5b841', '#ffffff', 10.5, slOp * 0.94)
-                pushBeam(state.shaolinStrokes, clX(slamX + 96), Math.max(s.top + 48, feetY - 190), clX(slamX + 96), s.groundY - 4,
-                    '#ffd86b', '#fffbe6', 7.2, slOp * 0.84)
-                pushStarburst(state.shaolinStrokes, slamX, Math.max(82, crownTop - 10), 32 + slU * 26, 13 + slU * 8, 8, slU * 1.4,
-                    '#ffd86b', 3.0, slOp * 0.90, 'rgba(255, 216, 107, 0.22)')
-            }
-        } else {
-            var u3 = Rig.smooth(0.82, 1.0, p)
-            var a3 = Math.sin(Math.PI * u3)
-            tx = mix(slamX - 96, backPose.x, u3) - a3 * 22
-            ty = mix(slamY, backPose.y, u3) - a3 * 18
-            ta = mix(90, backPose.angleDeg + 360, u3)
-            tScale = mix(0.84, 1, u3); front = u3 < 0.28
-        }
-
-        if (p >= 0.16 && p < 0.84) {
-            var reveal = p < 0.44 ? Rig.smooth(0.16, 0.44, p) : 1
-            var fade = p < 0.62 ? 1 : 1 - Rig.smooth(0.62, 0.84, p)
-            var expand = p >= 0.60 ? 1 + Rig.smooth(0.60, 0.84, p) * 0.16 : 1
-            var topY = Math.max(s.top + 60, haloY + 14)
-            var botY = s.groundY - 2
-            var maxHalfW = 130 * expand
-            var archPts = []
-            var samples = 24
-            for (var bi = 0; bi <= samples; ++bi) {
-                var frac = bi / samples
-                var sxn = (frac - 0.5) * 2
-                var ax = Math.abs(sxn)
-                var domeProfile = 1 - Math.sqrt(Math.max(0, 1 - ax * ax))
-                archPts.push([cx + sxn * maxHalfW * (0.94 + 0.06 * domeProfile) * Math.min(1, reveal * 1.15), topY + (botY - topY) * domeProfile * reveal])
-            }
-            var domeD = pointsToSmoothPath(archPts)
-            if (domeD) {
-                state.shaolinStrokes.push({ d: domeD, color: '#f5b841', width: 8.4, opacity: 0.46 * fade })
-                state.shaolinStrokes.push({ d: domeD, color: '#fff4cf', width: 2.8, opacity: 0.88 * fade })
-            }
-            if (p >= 0.36) {
-                var baseFade = p < 0.62 ? Rig.smooth(0.36, 0.48, p) : fade
-                var waveR = 114 * expand
-                pushRing(state.shaolinStrokes, cx, s.groundY - 2, waveR, 24 * expand, '#ffd86b', '#fffbe6', 4.8, 0.78 * baseFade, 'rgba(245, 184, 65, 0.18)')
-            }
-        }
-    } else if (practicing) {
-        // 少林 '罗汉棍阵·金刚伏魔' 3段武道连招：
-        // 1) 贴身左右横扫连击(手联动) -> 2) 自转风火旋风环绕金龙卷 -> 3) 跃起双手力劈华山·金柱光轮震爆！
-        docked = false
-        var cyc = kin.dancePhase || ((sim.actionTime % 6.0) / 6.0)
-        var cycleNum = Math.floor(sim.actionTime / 6.0)
-        var rhP = gripPoint(pose, 'right', cx + 48, feetY - 110)
-        var lhP = gripPoint(pose, 'left', cx - 48, feetY - 110)
-        if (cyc < 0.36) {
-            state.shaolinTrail = []
-            var u1 = cyc / 0.36
-            var beat = Math.floor(u1 * 3)
-            var bFrac = (u1 * 3) % 1
-            var useR = beat !== 1
-            var gp = useR ? rhP : lhP
-            var dirS = useR ? 1 : -1
-            tx = clamp(gp.x + dirS * 26, 40, 420)
-            ty = clamp(gp.y - 12 + (bFrac - 0.5) * 18, 44, s.groundY - 18)
-            ta = dirS > 0 ? mix(-42, 48, bFrac) : mix(222, 132, bFrac)
-            tScale = 0.80; front = true; directSnap = true
-            pushSlashArc(state.shaolinStrokes,
-                crescentArcPts(clamp(gp.x + dirS * 16, 62, 398), clamp(gp.y - 8, 56, s.groundY - 24), 68, 66,
-                    dirS > 0 ? -1.1 : Math.PI + 1.1, dirS > 0 ? -1.1 + clamp(bFrac * 1.4, 0.2, 1) * 2.2 : Math.PI + 1.1 - clamp(bFrac * 1.4, 0.2, 1) * 2.2, 12),
-                '#f5b841', '#fff4cf', 8.5, 3.0, (1 - bFrac * 0.45) * 0.94)
-            pushRing(state.shaolinStrokes, gp.x + dirS * 44, gp.y, 12 + bFrac * 24, 12 + bFrac * 24, '#ffd86b', '#ffffff', 2.8, (1 - bFrac) * 0.84)
-            if (motion && state.shaolinAct3SlamKey !== cycleNum * 10 + beat) {
-                state.shaolinAct3SlamKey = cycleNum * 10 + beat; state.glintAt = time
-                state.spawnZenBloom(tx + dirS * 28, ty, time)
-            }
-        } else if (cyc < 0.72) {
-            var u2 = (cyc - 0.36) / 0.36
-            var th = -Math.PI * 0.5 + u2 * Math.PI * 4.5
-            var orx = 132, ory = 36, ocy = feetY - 108
-            tx = cx + Math.cos(th) * orx
-            ty = ocy + Math.sin(th) * ory
-            ta = Math.atan2(Math.cos(th) * ory, -Math.sin(th) * orx) * 180 / Math.PI
-            var depth = Math.sin(th)
-            front = depth >= -0.35
-            tScale = 0.76 + depth * 0.10
-            pushSpiralArc(state.shaolinStrokes, cx, ocy, orx, ory, th - 1.4, th + 0.15, '#f5b841', '#fff5cc', 8.4, 0.94)
-            pushSpiralArc(state.shaolinStrokes, cx, haloY + 12, 84, 24, th * 1.3, th * 1.3 + 2.4, '#ffd86b', '#ffffff', 4.6, 0.82)
-            pushRing(state.shaolinStrokes, cx, s.groundY - 2, 84 + Math.sin(u2 * Math.PI * 2) * 16, 20, '#f5b841', '#fffbe6', 4.2, 0.82, 'rgba(245, 184, 65, 0.16)')
-            if (motion && time - state.trailAt >= 0.065) {
-                state.trailAt = time
-                state.spawn({
-                    kind: Math.random() < 0.45 ? 'star' : 'mote',
-                    x: tx, y: ty, vx: (Math.random() - 0.5) * 20, vy: -18,
-                    size: 2.3, born: time, life: 0.44, color: '#ffd86b', accent: '#fff4cf'
-                })
-            }
-        } else {
-            state.shaolinTrail = []
-            var u3 = (cyc - 0.72) / 0.28
-            var pX = cx - 96, pGroundY = s.groundY - pw * 0.46 * 0.82
-            directSnap = true
-            if (u3 < 0.28) {
-                var s3a = Rig.smooth(0, 0.28, u3)
-                tx = mix(cx - 118, pX, s3a)
-                ty = mix(feetY - 120, Math.max(s.top + 68, feetY - 196), s3a)
-                ta = mix(72, 90, s3a); tScale = 0.82
-            } else if (u3 < 0.44) {
-                var s3b = Rig.smooth(0.28, 0.44, u3)
-                tx = pX; ty = mix(Math.max(s.top + 68, feetY - 196), pGroundY, s3b)
-                ta = 90; tScale = 0.84
-            } else if (u3 < 0.84) {
-                var imp = u3 < 0.56 ? Math.sin(Math.PI * (u3 - 0.44) / 0.12) * 4 : 0
-                tx = pX; ty = pGroundY + imp; ta = 90; tScale = 0.84
-            } else {
-                var s3c = Rig.smooth(0.84, 1.0, u3)
-                tx = mix(pX, rhP.x + 24, s3c); ty = mix(pGroundY, rhP.y - 12, s3c)
-                ta = mix(90, -24, s3c); tScale = 0.80
-            }
-            front = true
-            if (motion && u3 >= 0.40 && state.shaolinAct3SlamKey !== cycleNum * 10 + 9) {
-                state.shaolinAct3SlamKey = cycleNum * 10 + 9; state.glintAt = time
-                state.spawnDust(cx, s.groundY, time)
-                state.spawnZenBloom(cx, s.groundY - 12, time)
-            }
-            if (u3 >= 0.36 && u3 < 0.94) {
-                var swU = (u3 - 0.36) / 0.58
-                var swOp = 1 - Rig.smooth(0.50, 1.0, swU)
-                pushBeam(state.shaolinStrokes, pX, Math.max(s.top + 36, feetY - 210), pX, s.groundY - 4,
-                    '#f5b841', '#ffffff', 11.0, swOp * 0.94)
-                pushBeam(state.shaolinStrokes, clX(cx + 96), Math.max(s.top + 48, feetY - 190), clX(cx + 96), s.groundY - 4,
-                    '#ffd86b', '#fffbe6', 7.2, swOp * 0.84)
-                pushRing(state.shaolinStrokes, cx, s.groundY - 3, 46 + swU * 96, 12 + swU * 24,
-                    '#f5b841', '#ffffff', 5.2, swOp * 0.92, 'rgba(245, 184, 65, 0.24)')
-                pushRing(state.shaolinStrokes, cx, s.groundY - 3, 24 + swU * 58, 7 + swU * 14,
-                    '#ffd86b', '#fffbe6', 3.4, swOp * 0.86)
-                pushStarburst(state.shaolinStrokes, pX, s.groundY - 18, 34 + swU * 34, 13 + swU * 10, 8, swU * 1.4,
-                    '#fff4cf', 2.8, swOp * 0.90)
-            }
-        }
-    } else if (action === 'rest') {
-        docked = false
-        tx = cx - 2; ty = 354 + (motion ? Math.sin(time * 1.6) * 3.5 : 0)
-        ta = motion ? Math.sin(time * 1.1) * 2.5 : 0; tScale = 0.88; front = true
-        if (motion && time - state.trailAt >= 0.52) {
-            state.trailAt = time
-            state.spawn({
-                kind: 'mote', x: tx + (Math.random() - 0.5) * 80, y: ty - 6,
-                vx: (Math.random() - 0.5) * 6, vy: -14,
-                size: 2.1, born: time, life: 0.72, color: '#ffd86b', accent: '#fff4cf'
-            })
-        }
-    } else if (action === 'finish') {
-        docked = false
-        directSnap = true
-        var fp = clamp(sim.actionTime / 0.9, 0, 1)
-        var arcF = Math.sin(Math.PI * fp)
-        tx = backPose.x - arcF * 28
-        ty = backPose.y - arcF * 24
-        ta = backPose.angleDeg - (1 - Rig.smooth(0, 1, fp)) * 360
-        tScale = 1; front = false
-    }
-
-    if (docked) {
-        var dist = Math.hypot(tx - slot.x, ty - slot.y)
-        if (motion && dist > 6) {
-            var rk = approach(12, dt)
-            slot.x += (tx - slot.x) * rk; slot.y += (ty - slot.y) * rk
-            slot.angle = angleApproach(slot.angle, ta, rk)
-            slot.scale += (1 - slot.scale) * rk
-        } else {
-            slot.x = tx; slot.y = ty; slot.angle = ta; slot.scale = 1
-        }
-        slot.front = false
-    } else if (motion && !directSnap) {
-        var k = approach(practicing ? 13 : 10, dt)
-        slot.x += (tx - slot.x) * k; slot.y += (ty - slot.y) * k
-        slot.angle = angleApproach(slot.angle, ta, k)
-        slot.scale += (tScale - slot.scale) * k
-        slot.front = front
-    } else {
-        slot.x = tx; slot.y = ty; slot.angle = ta; slot.scale = tScale
-        slot.front = front
-    }
-
-    var gAge = time - state.glintAt
-    var glint = motion && gAge >= 0 && gAge < 0.45 ? Math.sin(Math.PI * gAge / 0.45) : 0
-    return [{
-        visible: true, part: kit.propPart,
-        x: slot.x, y: slot.y, width: pw, height: ph,
-        angleDeg: slot.angle, scaleX: slot.scale, scaleY: slot.scale,
-        front: slot.front, glint: glint, accent: kit.accentLight, docked: docked,
-        hitRect: docked && backPose ? backPose.hitRect : makeHitRect(slot.x, slot.y, pw, ph, slot.angle, slot.scale)
-    }]
 }
 
 function crescentArcPts(cx, cy, rx, ry, a0, a1, n) {
@@ -7016,7 +6895,7 @@ function step(state, sim, dt, pose, kin, motion) {
         state.walkStepIndex = kin.walkStep
         state.spawnDust(cx, s.groundY, time)
     }
-    if (motion && !kin.form && action === 'signature' && !state.signatureDustDone && sim.actionTime >= durations.signature * (kit && kit.id === 'shaolin-chanzhang' ? 0.60 : kit && kit.id === 'cangjian-shuangjian' ? 0.57 : kit && kit.id === 'tiance-changqiang' ? 0.62 : kit && kit.id === 'changge-guqin' ? 0.68 : kit && kit.id === 'wudu-chongdi' ? 0.68 : kit && kit.id === 'tangmen-qianjinu' ? 0.74 : kit && (kit.id === 'mingjiao-wandao' || kit.id === 'gaibang-dagoubang' || kit.id === 'lingxuege-lianren' || kit.id === 'cangyun-dundao' || kit.id === 'badao-shuangdao' || kit.id === 'penglai-yusan' || kit.id === 'yantianzong-hundeng' || kit.id === 'yaozong-yaoxia' || kit.id === 'daozong-hengdao' || kit.id === 'wanling-changgong' || kit.id === 'duanshi-zheshan' || kit.id === 'wuxianglou-kuilei') ? 0.66 : 0.89)) {
+    if (motion && !kin.form && action === 'signature' && !state.signatureDustDone && sim.actionTime >= durations.signature * (kit && kit.id === 'cangjian-shuangjian' ? 0.57 : kit && kit.id === 'tiance-changqiang' ? 0.62 : kit && kit.id === 'changge-guqin' ? 0.68 : kit && kit.id === 'wudu-chongdi' ? 0.68 : kit && kit.id === 'tangmen-qianjinu' ? 0.74 : kit && (kit.id === 'mingjiao-wandao' || kit.id === 'gaibang-dagoubang' || kit.id === 'lingxuege-lianren' || kit.id === 'cangyun-dundao' || kit.id === 'badao-shuangdao' || kit.id === 'penglai-yusan' || kit.id === 'yantianzong-hundeng' || kit.id === 'yaozong-yaoxia' || kit.id === 'daozong-hengdao' || kit.id === 'wanling-changgong' || kit.id === 'duanshi-zheshan' || kit.id === 'wuxianglou-kuilei') ? 0.66 : 0.89)) {
         state.signatureDustDone = true
         state.spawnDust(cx, s.groundY, time)
     }
@@ -7090,9 +6969,7 @@ function step(state, sim, dt, pose, kin, motion) {
             for (var slotIndex = 0; slotIndex < props.length; ++slotIndex)
                 state.propSlots[slotIndex].last = props[slotIndex]
         } else {
-            if (kit.id === 'shaolin-chanzhang')
-                props = stepShaolinProp(state, sim, dt, pose, kin, motion, cx, feetY, crownTop, practicing, backPoses)
-            else if (kit.id === 'cangjian-shuangjian')
+            if (kit.id === 'cangjian-shuangjian')
                 props = stepCangjianProps(state, sim, dt, pose, kin, motion, cx, feetY, crownTop, practicing, backPoses)
             else if (kit.id === 'tiance-changqiang')
                 props = stepTianceProp(state, sim, dt, pose, kin, motion, cx, feetY, crownTop, practicing, backPoses)
@@ -7128,8 +7005,6 @@ function step(state, sim, dt, pose, kin, motion) {
                 props = stepWuxianglouProp(state, sim, dt, pose, kin, motion, cx, feetY, crownTop, practicing, backPoses)
         }
     } else {
-        state.shaolinTrail = []
-        state.shaolinStrokes = []
         state.cangjianTrails = [[], []]
         state.cangjianStrokes = []
         state.tianceStrokes = []
@@ -7150,8 +7025,6 @@ function step(state, sim, dt, pose, kin, motion) {
         state.wuxianglouStrokes = []
     }
     if (!practicing && action !== 'signature') {
-        state.shaolinTrail = []
-        state.shaolinStrokes = []
         state.cangjianTrails = [[], []]
         state.cangjianStrokes = []
         state.tianceStrokes = []
@@ -7231,8 +7104,6 @@ function step(state, sim, dt, pose, kin, motion) {
     var strokes = []
     if (kin.form)
         strokes = kin.form.strokes
-    else if (kit && kit.id === 'shaolin-chanzhang' && !sim.privacy && (practicing || action === 'signature'))
-        strokes = state.shaolinStrokes
     else if (kit && kit.id === 'cangjian-shuangjian' && !sim.privacy && (practicing || action === 'signature'))
         strokes = state.cangjianStrokes
     else if (kit && kit.id === 'tiance-changqiang' && !sim.privacy && (practicing || action === 'signature'))

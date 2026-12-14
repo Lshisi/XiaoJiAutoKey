@@ -62,7 +62,7 @@ function register(art) {
         rightHand: point(77, 52).concat(restPalm(87, 69, offsets.right))
     }
     result.privacyShoulders = [point(22, 57), point(78, 57)]
-    result.reach = 26 * unit
+    result.reach = (art.reach || 26) * unit
     result.mouseReach = 32 * unit
     result.chubbyArm = {
         pixelStep: unit,

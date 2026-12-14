@@ -157,10 +157,10 @@ State.prototype.reset = function() {
     this.contactMark = null
     this.bladesTogether = false
     this.lastForm = null
-    this.wingEntry = null
     this.footprints = []
     this.tipTrails = [[], []]
     this.crossCycle = -1
+    this.rainCycle = -1
     this.sealCycle = -1
     this.shaolinTrail = []
     this.shaolinAct3SlamKey = -1
@@ -709,6 +709,7 @@ State.prototype.onActionEnter = function(action, serial, time, cx, cy, crownY, f
     this.bladesTogether = false
     this.tipTrails = [[], []]
     this.crossCycle = -1
+    this.rainCycle = -1
     this.sealCycle = -1
     this.shaolinTrail = []
     this.shaolinAct3SlamKey = -1
@@ -1957,296 +1958,309 @@ function bodyKinematics(action, actionTime, time, duration, motion, art, state, 
     return res
 }
 
-// 只有纯阳和七秀使用这组短翅姿势。依次是上臂从下垂向前抬的角度、前臂偏离镜头的角度、
-// 前臂在画面里相对外侧水平线的方向、握姿相对前臂的微调，单位均为度。左右按画面镜像。
-// 朝前送时缩短的是投影，骨长不变。收至胸前经过低处，避免从眼前翻过去。
-var wing = {
-    rest:    [35, 14.5,  13,   0],
-    low:     [40, 27,    16,  -6],
-    loose:   [48, 29,     5,  -9],
-    gather:  [46, 22,   -47, -10],
-    guard:   [53, 28,   -65,  -8],
-    guide:   [66, 32,   -54, -10],
-    high:    [85, 41,   -65,  -8],
-    peak:    [99, 46,   -69, -10],
-    reach:   [73, 44,    -9,   4],
-    open:    [81, 51,   -20,   1],
-    rise:    [94, 53,   -37,  -6],
-    arch:    [108, 49,  -51,  -9],
-    cradle:  [50, 38,   165,   0, -15],
-    balance: [65, 39,    11,  -6],
-    // 纯阳交接时掌心在身侧偏下。接回后先带着落势下沉，再顺势屈肘。
-    release: [42, 25,    21, -18],
-    settle:  [45, 24,    23,  10],
-    level:   [59, 31,    -9,   5],
-    // 拢手时上臂向胸口内收，第五项控制水平转角。手仍在领口前，掌心不进入眼睛区域。
-    scoop:   [39, 43,  171,   0, -16],
-    cup:     [48, 52,  175,   0, -29],
-    seal:    [57, 58,  177,   0, -36],
-    pray:    [63, 56,  185,   0, -35],
-    hold:    [72, 51,  190,   0, -22],
-    // 七秀双手分列领花两侧，转向时肘先抬，前臂朝镜头经过，再拉开弧线。
-    turn:    [78, 13,    94,  -2],
-    trail:   [72, 22,   136,   6],
-    fold:    [58, 52,   185,  10],
-    cross:   [55, 57,   193,   8],
-    fan:     [75, 33,    31,  -6]
+// 分段关键帧插值，支持慢蓄力（easeIn）、快出招（snap）、平滑（smooth）与线性（linear）过渡。
+function timelineEase(mode, t) {
+    if (mode === 'linear') return t
+    if (mode === 'easeIn') return t * t
+    if (mode === 'snap') return 1 - Math.pow(1 - t, 3)
+    return t * t * (3 - 2 * t)
 }
 
-// 在加载关键帧时预先算出前臂投影。空掌从胸前向外打开时从正面经过，避免绕大半圈。
-function wingKey(arm) {
-    var span = Math.sin(arm[1] * Math.PI / 180), a = arm[2] * Math.PI / 180
-    return [arm[0], arm[4] ?? 30, span * Math.cos(a), span * Math.sin(a), arm[2], arm[3]]
+function sampleTimeline(keys, phase) {
+    var i = 1, end = keys.length - 1
+    while (i < end && phase > keys[i].t) ++i
+    var a = keys[i - 1], b = keys[i], span = Math.max(1e-4, b.t - a.t)
+    var s = clamp((phase - a.t) / span, 0, 1)
+    var u = timelineEase(b.ease || 'smooth', s)
+    var out = {
+        shiftX: mix(a.shiftX || 0, b.shiftX || 0, u),
+        tilt: mix(a.tilt || 0, b.tilt || 0, u),
+        liftY: mix(a.liftY || 0, b.liftY || 0, u),
+        squash: mix(a.squash || 0, b.squash || 0, u),
+        gaze: mix(a.gaze || 0, b.gaze || 0, u),
+        left: [mix(a.left[0], b.left[0], u), mix(a.left[1], b.left[1], u)],
+        right: [mix(a.right[0], b.right[0], u), mix(a.right[1], b.right[1], u)]
+    }
+    if (a.angles && b.angles) {
+        out.angles = []
+        for (var j = 0; j < a.angles.length; ++j)
+            out.angles.push(mix(a.angles[j], b.angles[j], u))
+    }
+    return out
 }
 
-// 前六列是进度、横移、倾角、腾空、压身和视线方向，后面两组关节分别属于画面左、右手。
-function paired(t, x, tilt, lift, sink, gaze, left, right) {
-    return [t, x, tilt, lift, sink, gaze].concat(wingKey(left), wingKey(right))
+// 纯阳离手御剑：前半段沿流风椭圆低掠身前、绕行身后，后半段绕至右侧外空竖立并随剑雨插落右侧地面。
+function chunyangPracticeSword(phase, plan, pose, cx, feetY, back) {
+    var crown = pose.art.crownBounds
+    var crownTop = Rig.scene(pose, crown[0] + crown[2] * .5, crown[1]).y
+    var orbitRx = 134, orbitRy = 38, orbitY = feetY - 78
+    var sideX = cx + 164
+    function orbitPose(p) {
+        // 与 practice.png 对拍：每 0.25 周期一圈，在 0.147 / 0.397 / 0.647 从右向左低掠脚前。
+        var th = (p - .147) * 4 * Math.PI * 2 + Math.PI * .5
+        var x = cx + orbitRx * Math.cos(th)
+        var y = orbitY + orbitRy * Math.sin(th) - 6 * Math.cos(th)
+        var vx = -orbitRx * Math.sin(th)
+        var vy = orbitRy * Math.cos(th) + 6 * Math.sin(th)
+        return {
+            x: x, y: y,
+            angleDeg: Math.atan2(vy, vx) * 180 / Math.PI,
+            scale: .66 + .06 * Math.sin(th),
+            front: Math.sin(th) >= .18
+        }
+    }
+    var target
+    if (phase < .69) {
+        target = orbitPose(phase)
+    } else if (phase < .76) {
+        var u1 = Rig.smooth(.69, .76, phase)
+        var leave = orbitPose(.69)
+        var startAng = angleApproach(90, leave.angleDeg, 1)
+        target = {
+            x: mix(leave.x, sideX, u1),
+            y: mix(leave.y, crownTop + 28, u1) - 18 * Math.sin(Math.PI * u1),
+            angleDeg: mix(startAng, 90, u1),
+            scale: mix(leave.scale, .68, u1),
+            front: false,
+            noTrail: true
+        }
+    } else if (phase < .79) {
+        target = { x: sideX, y: crownTop + 28, angleDeg: 90, scale: .68, front: true, noTrail: true }
+    } else if (phase < .86) {
+        var u2 = 1 - Math.pow(1 - clamp((phase - .79) / .07, 0, 1), 3)
+        target = { x: sideX, y: mix(crownTop + 28, feetY - 102, u2), angleDeg: 90, scale: .68, front: true }
+    } else if (phase < .92) {
+        target = { x: sideX, y: feetY - 102, angleDeg: 90, scale: .68, front: true, noTrail: true }
+    } else {
+        var u3 = Rig.smooth(.92, 1, phase)
+        var reentry = orbitPose(0)
+        var endAng = angleApproach(90, reentry.angleDeg, 1)
+        target = {
+            x: mix(sideX, reentry.x, u3),
+            y: mix(feetY - 102, reentry.y, u3) - 16 * Math.sin(Math.PI * u3),
+            angleDeg: mix(90, endAng, u3),
+            scale: mix(.68, reentry.scale, u3),
+            front: false,
+            noTrail: true
+        }
+    }
+    var enter = plan.cycle === 0 ? Rig.smooth(0, .09, phase) * plan.weight : 1
+    if (back && enter < 1) {
+        var refAng = angleApproach(target.angleDeg, back.angleDeg, 1)
+        return {
+            x: mix(back.x, target.x, enter),
+            y: mix(back.y, target.y, enter),
+            angleDeg: mix(refAng, target.angleDeg, enter),
+            scale: mix(back.scaleX, target.scale, enter),
+            front: false,
+            noTrail: true
+        }
+    }
+    return target
+}
+
+// 踏剑乘风离手御剑：全程位于角色下层（front: false），双脚真实踩在剑身上方，出回鞘沿背后弧线无穿模。
+function chunyangRideSword(phase, plan, pose, cx, feetY, back) {
+    var profile = pose.art.profile
+    var foot = Rig.scene(pose, profile[0], profile[2])
+    var plateTilt = pose.plate ? pose.plate.angle * 20 : 0
+    var rideY = Math.min(Anatomy.normalScene.groundY - 4, foot.y + 3)
+    if (phase < .18) {
+        var u0 = Rig.smooth(0, .18, phase)
+        var rot0 = Rig.smooth(0, .13, phase)
+        var backAng = back ? angleApproach(-4, back.angleDeg, 1) : 134
+        return {
+            x: mix(back ? back.x : cx, foot.x, u0) + 14 * Math.sin(Math.PI * u0),
+            y: Math.min(Anatomy.normalScene.groundY - 8, mix(back ? back.y : feetY - 90, rideY, u0 * u0) - 24 * Math.sin(Math.PI * u0)),
+            angleDeg: mix(backAng, -4, rot0),
+            scale: mix(back ? back.scaleX : 1, .80, u0),
+            front: false,
+            noTrail: true
+        }
+    }
+    if (phase < .86) {
+        return {
+            x: foot.x,
+            y: rideY,
+            angleDeg: -4 + plateTilt,
+            scale: .82,
+            front: false
+        }
+    }
+    var u1 = Rig.smooth(.86, 1, phase)
+    var rot1 = Rig.smooth(.90, 1, phase)
+    var lift1 = Rig.smooth(.86, .95, phase)
+    var retAng = back ? angleApproach(-4, back.angleDeg, 1) : 134
+    return {
+        x: mix(foot.x, back ? back.x : cx, u1) + 12 * Math.sin(Math.PI * u1),
+        y: mix(rideY, back ? back.y : feetY - 90, lift1) - 28 * Math.sin(Math.PI * u1),
+        angleDeg: mix(-4, retAng, rot1),
+        scale: mix(.82, back ? back.scaleX : 1, u1),
+        front: false,
+        noTrail: true
+    }
+}
+
+// 七秀云裳蝶舞（2 秒一圈，共三圈，对齐 practice.png 96 帧双弧节奏）：
+// 双臂全程单段连续自粉带下缘舒展（dy >= 18，绝不穿带或切层跳帧），配合身姿倾仰与双剑大弧挑舞。
+function qixiuPracticeCycle(u, cycleIndex) {
+    var flourish = cycleIndex === 1 ? -10 : cycleIndex === 2 ? 10 : 0
+    return sampleTimeline([
+        { t: 0,    shiftX:  -2, tilt:  .00, liftY:  2, squash:  .03, gaze:  .15, left: [-34,  42], right: [ 30,  42], angles: [ 120,   64] },
+        { t: .17,  shiftX:   0, tilt:  .07, liftY: 16, squash: -.03, gaze:  .48, left: [-30,  48], right: [ 32,  20], angles: [ 132,  -52 + flourish], ease: 'snap' },
+        { t: .30,  shiftX:   2, tilt:  .08, liftY: 20, squash: -.02, gaze:  .52, left: [-32,  46], right: [ 34,  18], angles: [ 118,  -78], ease: 'smooth' },
+        { t: .43,  shiftX:  -2, tilt:  .00, liftY:  8, squash: -.02, gaze:  .00, left: [-50,  18], right: [ 42,  18], angles: [ 236,  -56], ease: 'snap' },
+        { t: .51,  shiftX:  -2, tilt:  .00, liftY:  7, squash: -.01, gaze:  .00, left: [-50,  18], right: [ 42,  18], angles: [ 236,  -56], ease: 'smooth' },
+        { t: .67,  shiftX: -10, tilt: -.08, liftY: 20, squash: -.03, gaze: -.52, left: [-46,  18], right: [ 30,  46], angles: [ 258,   68], ease: 'snap' },
+        { t: .78,  shiftX:  -8, tilt: -.07, liftY: 16, squash: -.02, gaze: -.46, left: [-44,  20], right: [ 32,  44], angles: [ 232 - flourish,   60], ease: 'smooth' },
+        { t: .91,  shiftX:  -4, tilt: -.02, liftY:  4, squash:  .04, gaze: -.10, left: [-36,  40], right: [ 32,  40], angles: [ 132,   68], ease: 'smooth' },
+        { t: 1,    shiftX:  -2, tilt:  .00, liftY:  2, squash:  .03, gaze:  .15, left: [-34,  42], right: [ 30,  42], angles: [ 120,   64], ease: 'smooth' }
+    ], u)
 }
 
 var martialForms = {
     'chunyang-xianling': {
-        period: 5.6, grip: [20, 8], tip: [91, 8], scale: .69,
-        // 镇山河双掌在胸前拢气，抬起屏障后向下按实。生太极在脚下布气场。两式都把背饰留在原位。
+        period: 5.6, grip: [20, 8], tip: [91, 8], scale: .72,
+        // 踏剑乘风为主招牌，与 signature.png 48 帧对齐；双臂全程单段连续自围巾下缘展开（dy >= 18），绝不穿巾跳层。
         specials: [
-            { name: '镇山河', guard: true, palms: true, poses: [
-                paired(0,      0,     0, 0,     0,    0, wing.rest,   wing.rest),
-                paired(.135,  -4, -.022, 0,   .06, -.12, wing.cup,    wing.cradle),
-                paired(.235,  -1,  -.01, 0,   .09,    0, wing.seal,   wing.pray),
-                paired(.335,   0,     0, 0,  .035,    0, wing.seal,   wing.pray),
-                paired(.485,   3,  .016, 0, -.046,  .24, wing.hold,   wing.hold),
-                paired(.595,   6,  .028, 0, -.024,  .37, wing.high,   wing.peak),
-                paired(.705,   2,  .012, 0, -.035,  .12, wing.rise,   wing.arch),
-                paired(.79,    0,     0, 0,  -.04,    0, wing.rise,   wing.rise),
-                paired(.89,    0,     0, 0,  .125,    0, wing.balance, wing.balance),
-                paired(.938,   0,     0, 0,  .062,    0, wing.low,    wing.low),
-                paired(1,      0,     0, 0,     0,    0, wing.rest,   wing.rest)
+            { name: '踏剑乘风', ride: true, ikPoses: [
+                { t: 0,    shiftX:   0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .20, left: [-28,  45], right: [ 28,  45] },
+                { t: .11,  shiftX:  -6, tilt: -.04, liftY:  0, squash:  .09, gaze:  .42, left: [-22,  50], right: [ 48,  20], ease: 'easeIn' },
+                { t: .20,  shiftX:   4, tilt:  .03, liftY: 14, squash: -.04, gaze:  .48, left: [-48,  22], right: [ 54,  18], ease: 'snap' },
+                { t: .36,  shiftX:  20, tilt:  .08, liftY: 74, squash: -.05, gaze:  .36, left: [-56,  18], right: [ 56,  18], ease: 'smooth' },
+                { t: .56,  shiftX: -12, tilt: -.07, liftY: 78, squash: -.04, gaze: -.28, left: [-56,  18], right: [ 54,  22], ease: 'smooth' },
+                { t: .72,  shiftX:   0, tilt:  .00, liftY: 74, squash: -.03, gaze:  .00, left: [-54,  19], right: [ 54,  19], ease: 'smooth' },
+                { t: .86,  shiftX:   0, tilt:  .00, liftY:  0, squash:  .12, gaze:  .00, left: [-40,  42], right: [ 40,  42], ease: 'snap' },
+                { t: .93,  shiftX:   0, tilt:  .00, liftY:  0, squash:  .08, gaze:  .00, left: [-38,  43], right: [ 38,  43], ease: 'smooth' },
+                { t: 1,    shiftX:   0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-27,  45], right: [ 27,  45], ease: 'smooth' }
             ] },
-            { name: '生太极', field: true, palms: true, poses: [
-                paired(0,      0,     0, 0,     0,    0, wing.rest,   wing.rest),
-                paired(.138, -10, -.062, 0,  .067, -.34, wing.cup,    wing.cradle),
-                paired(.225, -14, -.072, 0,  .038, -.45, wing.hold,   wing.pray),
-                paired(.355, -10, -.036, 0, -.018, -.31, wing.guide,  wing.scoop),
-                paired(.48,    6,  .042, 0, -.028,  .33, wing.cradle, wing.hold),
-                paired(.603,  14,  .085, 0, -.015,  .51, wing.scoop,  wing.high),
-                paired(.721,   8,  .035, 0,  .035,  .23, wing.seal,   wing.pray),
-                paired(.805,   0,     0, 0,  .064,    0, wing.seal,   wing.pray),
-                paired(.89,    0,     0, 0,   .11,    0, wing.fan,    wing.fan),
-                paired(.95,    0,     0, 0,  .028,    0, wing.low,    wing.low),
-                paired(1,      0,     0, 0,     0,    0, wing.rest,   wing.rest)
+            { name: '镇山河', guard: true, palms: true, ikPoses: [
+                { t: 0,    shiftX:  0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-27,  45], right: [ 27,  45] },
+                { t: .20,  shiftX: -2, tilt: -.02, liftY:  0, squash:  .08, gaze:  .00, left: [-10,  54], right: [ 10,  54], ease: 'easeIn' },
+                { t: .32,  shiftX:  0, tilt:  .00, liftY:  0, squash:  .06, gaze:  .00, left: [-10,  54], right: [ 10,  54], ease: 'smooth' },
+                { t: .56,  shiftX:  0, tilt:  .00, liftY: 12, squash: -.05, gaze:  .00, left: [-56,  18], right: [ 56,  18], ease: 'snap' },
+                { t: .68,  shiftX:  0, tilt:  .00, liftY: 12, squash: -.04, gaze:  .00, left: [-56,  18], right: [ 56,  18], ease: 'smooth' },
+                { t: .82,  shiftX:  0, tilt:  .00, liftY:  0, squash:  .12, gaze:  .00, left: [-44,  40], right: [ 44,  40], ease: 'snap' },
+                { t: .91,  shiftX:  0, tilt:  .00, liftY:  0, squash:  .09, gaze:  .00, left: [-42,  42], right: [ 42,  42], ease: 'smooth' },
+                { t: 1,    shiftX:  0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-27,  45], right: [ 27,  45], ease: 'smooth' }
             ] },
-            { name: '踏剑乘风', ride: true }
+            { name: '生太极', field: true, palms: true, ikPoses: [
+                { t: 0,    shiftX:  0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-27,  45], right: [ 27,  45] },
+                { t: .22,  shiftX: -8, tilt: -.05, liftY:  0, squash:  .08, gaze: -.28, left: [-12,  54], right: [ 14,  52], ease: 'easeIn' },
+                { t: .34,  shiftX: -8, tilt: -.05, liftY:  0, squash:  .06, gaze: -.28, left: [-12,  54], right: [ 14,  52], ease: 'smooth' },
+                { t: .58,  shiftX:  8, tilt:  .06, liftY: 10, squash: -.04, gaze:  .30, left: [-52,  20], right: [ 56,  18], ease: 'snap' },
+                { t: .72,  shiftX:  0, tilt:  .00, liftY:  0, squash:  .05, gaze:  .00, left: [-22,  50], right: [ 22,  50], ease: 'smooth' },
+                { t: .83,  shiftX:  0, tilt:  .00, liftY:  0, squash:  .12, gaze:  .00, left: [-50,  34], right: [ 50,  34], ease: 'snap' },
+                { t: .92,  shiftX:  0, tilt:  .00, liftY:  0, squash:  .08, gaze:  .00, left: [-48,  36], right: [ 48,  36], ease: 'smooth' },
+                { t: 1,    shiftX:  0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-27,  45], right: [ 27,  45], ease: 'smooth' }
+            ] }
         ],
-        // 先压身送出，脚下气场撑开时平展双臂。飞行中保持一高一低，落光前才低头接回。
-        sky: [
-            paired(0,      0,     0,  0,     0,  .25, wing.rest,    wing.gather),
-            paired(.125,  -9, -.055,  0,   .08,  .55, wing.cradle,  wing.guard),
-            paired(.225,   4,  .045,  4,   .04,  .48, wing.cradle,  wing.release),
-            paired(.34,   16,  .082, 60, -.055,  .48, wing.balance, wing.level),
-            paired(.46,   22,  .065, 79, -.025,  .28, wing.reach,   wing.open),
-            paired(.62,   -7, -.045, 83,  -.02, -.36, wing.open,    wing.reach),
-            paired(.71,  -18, -.075, 73, -.018,  .12, wing.open,    wing.balance),
-            paired(.82,   -7, -.045, 54, -.025,  .52, wing.reach,   wing.release),
-            paired(.89,    6,  .056,  0,   .13,  .59, wing.balance, wing.settle),
-            paired(.938,   4,   .03,  0,   .04,  .38, wing.low,     wing.loose),
-            paired(1,      0,     0,  0,     0,  .25, wing.rest,    wing.loose)
-        ],
-        // 连发前三次流风依次为平送、提起、回拢。竖光从第 70 帧起，至第 80 帧落下。
-        lead: [
-            paired(0,      0,     0, 0,     0,  .32, wing.low,     wing.gather),
-            paired(.085, -10, -.057, 0,  .057,  .58, wing.cradle,  wing.guard),
-            paired(.155,   8,  .065, 0,  .012,  .76, wing.cradle,  wing.reach),
-            paired(.208,  11,  .077, 0,  .022,  .76, wing.cradle,  wing.reach),
-            paired(.295,   4,  .026, 0,  .015,  .53, wing.cradle,  wing.level),
-            paired(.37,   -6, -.045, 4, -.024,  .48, wing.balance, wing.rise),
-            paired(.425,  -8,  -.05, 4, -.018,  .44, wing.balance, wing.rise),
-            paired(.52,  -11, -.065, 0,  .038,  .35, wing.loose,   wing.guard),
-            paired(.605,  -3, -.015, 0,  .062,  .53, wing.cradle,  wing.gather),
-            paired(.705,   6,  .035, 5, -.035,  .52, wing.balance, wing.peak),
-            paired(.757,   7,  .035, 5,  -.03,  .54, wing.balance, wing.peak),
-            paired(.84,   12,  .075, 0,   .09,  .64, wing.reach,   wing.settle),
-            paired(.89,    9,  .052, 0,  .048,  .55, wing.balance, wing.loose),
-            paired(1,      0,     0, 0,     0,  .32, wing.low,     wing.gather)
-        ],
-        // 空掌领起第一道风，主手保持近身。换重心后沿低弧舒开，两手在光雨里一前一后收回。
-        answer: [
-            paired(0,      0,     0, 0,     0,  .32, wing.low,     wing.gather),
-            paired(.07,   -4, -.018, 0,  .037, -.39, wing.gather,  wing.gather),
-            paired(.162, -18, -.105, 3, -.015,  -.7, wing.open,    wing.guard),
-            paired(.225, -18,   -.1, 3, -.018, -.58, wing.open,    wing.guard),
-            paired(.32,   -8, -.045, 0,  .054,  .25, wing.guide,   wing.low),
-            paired(.405,   9,  .064, 0,  .028,  .62, wing.cradle,  wing.level),
-            paired(.485,  15,  .087, 2, -.021,  .71, wing.cradle,  wing.open),
-            paired(.55,   12,  .068, 2, -.018,  .58, wing.cradle,  wing.open),
-            paired(.645,   0, -.015, 0,  .028,  .35, wing.loose,   wing.guide),
-            paired(.73,   -7, -.038, 6, -.035,  .25, wing.high,    wing.high),
-            paired(.795,   1,  .025, 2,  .012,  .42, wing.high,    wing.level),
-            paired(.855,   7,   .04, 0,   .08,  .48, wing.level,   wing.low),
-            paired(.922,   4,   .02, 0,  .018,  .38, wing.low,     wing.loose),
-            paired(1,      0,     0, 0,     0,  .32, wing.low,     wing.gather)
-        ],
-        // 第三段以身侧画弧为主，肘不锁直，空掌托在身前。最后引光时才展开空掌。
+        // 连发手诀引剑：双手全程单段直臂自围巾下缘探出（dy >= 18），左右交替外展引剑，后段轻跃展臂召剑雨再下按定势。
         practice: [
-            paired(0,      0,     0, 0,     0,  .32, wing.low,     wing.gather),
-            paired(.092,  -8, -.045, 1, -.008,  .43, wing.cradle,  wing.high),
-            paired(.18,    4,  .038, 2, -.016,  .66, wing.cradle,  wing.open),
-            paired(.26,   11,  .058, 0,  .052,  .63, wing.cradle,  wing.low),
-            paired(.328,   7,   .04, 0,  .055,  .49, wing.cradle,  wing.loose),
-            paired(.41,   -6, -.045, 0,  .022,  .36, wing.cradle,  wing.guide),
-            paired(.52,  -14, -.092, 5, -.028,  .28, wing.low,     wing.peak),
-            paired(.59,  -12, -.072, 4, -.022,  .42, wing.low,     wing.peak),
-            paired(.675,   0,     0, 1,  .012,  .52, wing.level,   wing.rise),
-            paired(.745,   6,   .04, 0,  .025,  .65, wing.open,    wing.reach),
-            paired(.85,    5,  .024, 0,  .075,  .46, wing.balance, wing.release),
-            paired(.912,   2,  .014, 0,  .035,  .38, wing.loose,   wing.release),
-            paired(1,      0,     0, 0,     0,  .32, wing.low,     wing.gather)
+            { t: 0,    shiftX:   0, tilt:  .00, liftY:  0, squash:  .02, gaze:  .25, left: [-24,  48], right: [ 48,  20] },
+            { t: .09,  shiftX:   6, tilt:  .05, liftY:  4, squash: -.02, gaze:  .45, left: [-20,  50], right: [ 54,  18], ease: 'easeIn' },
+            { t: .20,  shiftX:  -8, tilt: -.06, liftY:  3, squash:  .03, gaze: -.38, left: [-52,  18], right: [ 22,  48], ease: 'snap' },
+            { t: .33,  shiftX:   7, tilt:  .05, liftY:  5, squash: -.02, gaze:  .45, left: [-20,  50], right: [ 54,  18], ease: 'easeIn' },
+            { t: .45,  shiftX:  -8, tilt: -.06, liftY:  3, squash:  .03, gaze: -.38, left: [-52,  18], right: [ 22,  48], ease: 'snap' },
+            { t: .58,  shiftX:   8, tilt:  .06, liftY:  5, squash: -.02, gaze:  .45, left: [-20,  50], right: [ 54,  18], ease: 'easeIn' },
+            { t: .68,  shiftX:  -6, tilt: -.05, liftY:  2, squash:  .03, gaze: -.30, left: [-50,  20], right: [ 24,  48], ease: 'snap' },
+            { t: .75,  shiftX:   0, tilt:  .00, liftY: 18, squash: -.05, gaze:  .22, left: [-54,  18], right: [ 36,  20], ease: 'easeIn' },
+            { t: .79,  shiftX:   0, tilt:  .00, liftY: 18, squash: -.05, gaze:  .22, left: [-54,  18], right: [ 36,  20], ease: 'smooth' },
+            { t: .86,  shiftX:   0, tilt:  .00, liftY:  0, squash:  .12, gaze:  .25, left: [-40,  42], right: [ 32,  42], ease: 'snap' },
+            { t: .92,  shiftX:   0, tilt:  .00, liftY:  0, squash:  .08, gaze:  .20, left: [-40,  42], right: [ 32,  42], ease: 'smooth' },
+            { t: 1,    shiftX:   0, tilt:  .00, liftY:  0, squash:  .02, gaze:  .25, left: [-24,  48], right: [ 48,  20], ease: 'smooth' }
         ]
     },
     'qixiu-chaidie': {
-        period: 6, grip: [14, 8], tip: [64, 8], scale: .73,
-        // 回雪按三跳给花心续光，头两次只轻轻托腕，最后才向两侧放开。剑舞和蝶步各有独立的落点。
+        period: 6, grip: [14, 8], tip: [64, 8], scale: .58,
+        // 名动四方为主招牌（双臂全程单段自粉带下缘舒展 dy >= 18，左右大弧挑剑 + 落步双翼展剑绽蝶）；回雪与蝶弄足同走此约束。
         specials: [
-            { name: '回雪飘摇', snow: true, palms: true, poses: [
-                paired(0,      0,     0, 0,     0,    0, wing.rest,   wing.rest),
-                paired(.13,   -8,  -.06, 0,  .068, -.28, wing.scoop,  wing.cradle),
-                paired(.222,  -4, -.035, 0,  .028, -.08, wing.cup,    wing.scoop),
-                paired(.285,  -1, -.014, 0, -.024,    0, wing.seal,   wing.pray),
-                paired(.385,   5,   .04, 0,  .034,  .13, wing.cup,    wing.cup),
-                paired(.532,   9,   .06, 0,  -.04,  .22, wing.pray,   wing.hold),
-                paired(.634,   6,  .035, 0,  .026,  .11, wing.scoop,  wing.cup),
-                paired(.732,  -2, -.015, 0, -.028, -.12, wing.hold,   wing.pray),
-                paired(.808,  -7, -.043, 0, -.042, -.24, wing.open,   wing.guide),
-                paired(.885,  -4, -.025, 0,  .024, -.15, wing.balance, wing.reach),
-                paired(.956,   0,     0, 0,   .02,    0, wing.low,    wing.low),
-                paired(1,      0,     0, 0,     0,    0, wing.rest,   wing.rest)
+            { name: '名动四方', ikPoses: [
+                { t: 0,    shiftX:   0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-27,  45], right: [ 27,  45], angles: [ 118,   64] },
+                { t: .12,  shiftX:  -6, tilt: -.04, liftY:  0, squash:  .10, gaze:  .28, left: [-32,  46], right: [ 28,  44], angles: [ 124,   64], ease: 'easeIn' },
+                { t: .28,  shiftX:  -2, tilt:  .07, liftY: 22, squash: -.05, gaze:  .50, left: [-32,  46], right: [ 34,  20], angles: [ 132,  -56], ease: 'snap' },
+                { t: .40,  shiftX:   0, tilt:  .08, liftY: 26, squash: -.04, gaze:  .46, left: [-34,  44], right: [ 36,  18], angles: [ 120,  -82], ease: 'smooth' },
+                { t: .56,  shiftX: -10, tilt: -.08, liftY: 34, squash: -.05, gaze: -.50, left: [-46,  18], right: [ 30,  46], angles: [ 262,   68], ease: 'snap' },
+                { t: .68,  shiftX:  -8, tilt: -.07, liftY: 28, squash: -.03, gaze: -.44, left: [-44,  20], right: [ 32,  44], angles: [ 236,   60], ease: 'smooth' },
+                { t: .80,  shiftX:  -2, tilt:  .00, liftY:  0, squash:  .11, gaze:  .00, left: [-50,  18], right: [ 42,  18], angles: [ 236,  -56], ease: 'snap' },
+                { t: .88,  shiftX:  -2, tilt:  .00, liftY:  0, squash:  .06, gaze:  .00, left: [-50,  18], right: [ 42,  18], angles: [ 236,  -56], ease: 'smooth' },
+                { t: .95,  shiftX:   0, tilt:  .00, liftY:  0, squash:  .02, gaze:  .00, left: [-30,  42], right: [ 28,  42], angles: [ 124,   64], ease: 'smooth' },
+                { t: 1,    shiftX:   0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-27,  45], right: [ 27,  45], angles: [ 118,   64], ease: 'smooth' }
             ] },
-            { name: '名动四方' },
-            { name: '蝶弄足', step: true, palms: true, poses: [
-                paired(0,      0,     0,  0,     0,    0, wing.rest,    wing.rest),
-                paired(.115, -12, -.085,  0,   .11,  .33, wing.cradle,  wing.scoop),
-                paired(.246,  12,  .082, 24, -.035,  .66, wing.balance, wing.guide),
-                paired(.348,  33,  .124,  0,  .095,  .52, wing.loose,   wing.rise),
-                paired(.438,  28,   .06,  0,   .04, -.42, wing.cradle,  wing.open),
-                paired(.57,   -9,  -.09, 38,  -.06, -.68, wing.rise,    wing.cup),
-                paired(.668, -32, -.127,  0,  .105, -.54, wing.open,    wing.low),
-                paired(.751, -17, -.065, 18, -.035, -.22, wing.reach,   wing.open),
-                paired(.808,  -3, -.014,  0,  .082,  .08, wing.fan,     wing.rise),
-                paired(.887,   6,  .034,  0,  .024,  .28, wing.cup,     wing.guide),
-                paired(1,      0,     0,  0,     0,    0, wing.rest,    wing.rest)
+            { name: '回雪飘摇', snow: true, palms: true, ikPoses: [
+                { t: 0,    shiftX:  0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-27,  45], right: [ 27,  45] },
+                { t: .18,  shiftX: -6, tilt: -.04, liftY:  0, squash:  .06, gaze: -.18, left: [-24,  48], right: [ 24,  48], ease: 'easeIn' },
+                { t: .29,  shiftX: -2, tilt: -.02, liftY:  3, squash:  .03, gaze:  .00, left: [-26,  46], right: [ 26,  46], ease: 'snap' },
+                { t: .39,  shiftX: -2, tilt: -.02, liftY:  3, squash:  .03, gaze:  .00, left: [-26,  46], right: [ 26,  46], ease: 'smooth' },
+                { t: .53,  shiftX:  8, tilt:  .07, liftY:  6, squash: -.02, gaze:  .22, left: [-38,  34], right: [ 52,  18], ease: 'snap' },
+                { t: .65,  shiftX:  6, tilt:  .05, liftY:  5, squash: -.01, gaze:  .18, left: [-40,  32], right: [ 52,  18], ease: 'smooth' },
+                { t: .81,  shiftX: -6, tilt: -.06, liftY:  0, squash:  .09, gaze: -.20, left: [-54,  18], right: [ 54,  18], ease: 'snap' },
+                { t: .90,  shiftX: -4, tilt: -.03, liftY:  0, squash:  .05, gaze: -.12, left: [-52,  20], right: [ 52,  20], ease: 'smooth' },
+                { t: 1,    shiftX:  0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-27,  45], right: [ 27,  45], ease: 'smooth' }
+            ] },
+            { name: '蝶弄足', step: true, palms: true, ikPoses: [
+                { t: 0,    shiftX:   0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-27,  45], right: [ 27,  45] },
+                { t: .12,  shiftX: -10, tilt: -.07, liftY:  0, squash:  .09, gaze:  .25, left: [-30,  46], right: [ 30,  46], ease: 'easeIn' },
+                { t: .26,  shiftX:  14, tilt:  .09, liftY: 28, squash: -.05, gaze:  .55, left: [-34,  44], right: [ 54,  18], ease: 'snap' },
+                { t: .35,  shiftX:  26, tilt:  .11, liftY:  0, squash:  .11, gaze:  .48, left: [-42,  34], right: [ 54,  20], ease: 'snap' },
+                { t: .56,  shiftX: -12, tilt: -.09, liftY: 38, squash: -.05, gaze: -.55, left: [-54,  18], right: [ 34,  44], ease: 'snap' },
+                { t: .67,  shiftX: -26, tilt: -.11, liftY:  0, squash:  .11, gaze: -.48, left: [-54,  20], right: [ 42,  34], ease: 'snap' },
+                { t: .81,  shiftX:   0, tilt:  .00, liftY:  0, squash:  .09, gaze:  .00, left: [-54,  18], right: [ 54,  18], ease: 'snap' },
+                { t: .90,  shiftX:   0, tilt:  .00, liftY:  0, squash:  .04, gaze:  .00, left: [-52,  20], right: [ 52,  20], ease: 'smooth' },
+                { t: 1,    shiftX:   0, tilt:  .00, liftY:  0, squash:  .00, gaze:  .00, left: [-27,  45], right: [ 27,  45], ease: 'smooth' }
             ] }
-        ],
-        // 合在胸下后，画面右手先牵出第一道绸光，另一手沿低弧跟出。反向回身后踏在花开那一拍。
-        sky: [
-            paired(0,       0,     0,  0,     0,    0, wing.turn,    wing.trail),
-            paired(.104,  -11, -.055,  0,  .075, -.17, wing.trail,   wing.fold),
-            paired(.173,  -13, -.062,  0,  .095,  .23, wing.fold,    wing.cross),
-            paired(.244,   -4, -.025,  2,   .03,  .58, wing.fold,    wing.turn),
-            paired(.32,    15,  .097, 13, -.045,  .72, wing.turn,    wing.open),
-            paired(.405,   23,  .135, 17, -.028,  .63, wing.fan,     wing.arch),
-            paired(.485,   12,  .065,  7,  .015,  .12, wing.reach,   wing.rise),
-            paired(.602,  -15, -.108,  0,   .08, -.62, wing.rise,    wing.low),
-            paired(.713,  -19, -.105, 36, -.058, -.56, wing.arch,    wing.reach),
-            paired(.774,  -10,  -.05, 19, -.026, -.18, wing.arch,    wing.rise),
-            paired(.808,   -4, -.023,  0,   .11,    0, wing.rise,    wing.rise),
-            paired(.874,    2,   .01,  0,  .026,  .16, wing.open,    wing.rise),
-            paired(.952,    4,   .02,  0,  .012,  .22, wing.low,     wing.loose),
-            paired(1,       0,     0,  0,     0,    0, wing.low,     wing.low)
-        ],
-        // 正反两次开扇，先出的一侧在高处等另一只手。中间用换脚换向，避免两手一起上下摆。
-        lead: [
-            paired(0,      0,     0, 0,     0,    0, wing.fan,     wing.fan),
-            paired(.065,  -7, -.046, 0,  .032, -.22, wing.turn,    wing.trail),
-            paired(.13,  -12, -.062, 0,  .065,  .12, wing.fold,    wing.cross),
-            paired(.185,  -4, -.018, 0,  .032,   .5, wing.fold,    wing.turn),
-            paired(.255,  12,  .078, 3, -.026,  .66, wing.turn,    wing.open),
-            paired(.325,  18,  .095, 5, -.032,  .65, wing.fan,     wing.rise),
-            paired(.41,   10,  .048, 0,  .024,  .29, wing.loose,   wing.open),
-            paired(.49,   -3, -.035, 0,  .032, -.32, wing.reach,   wing.fan),
-            paired(.565,   2,  .016, 0,  .026, -.05, wing.trail,   wing.turn),
-            paired(.63,   12,  .062, 0,  .072, -.18, wing.cross,   wing.fold),
-            paired(.692,   6,   .03, 0,  .025,  -.5, wing.turn,    wing.fold),
-            paired(.76,  -11, -.075, 3, -.025, -.64, wing.open,    wing.turn),
-            paired(.826, -16, -.093, 5,  -.03, -.58, wing.rise,    wing.fan),
-            paired(.91,   -9,  -.04, 0,  .024, -.28, wing.open,    wing.low),
-            paired(1,      0,     0, 0,     0,    0, wing.fan,     wing.fan)
-        ],
-        // 一手画高弧，一手压在腰侧。中段在身前交汇一次，从另一侧接着展开。
-        answer: [
-            paired(0,      0,     0, 0,     0,    0, wing.fan,     wing.fan),
-            paired(.08,   -6, -.044, 0,  .045,   .4, wing.loose,   wing.reach),
-            paired(.176,  14,  .094, 4, -.032,  .67, wing.low,     wing.arch),
-            paired(.244,  16,  .085, 4, -.018,   .5, wing.low,     wing.arch),
-            paired(.316,   5,   .02, 0,   .01,  .06, wing.fan,     wing.open),
-            paired(.39,   -7, -.043, 0,  .042, -.26, wing.turn,    wing.fan),
-            paired(.464, -10, -.062, 0,  .057, -.16, wing.fold,    wing.trail),
-            paired(.525,  -3,  -.01, 0,   .07,  .04, wing.cross,   wing.cross),
-            paired(.581,   7,  .038, 0,  .033,  .18, wing.fold,    wing.turn),
-            paired(.65,    9,  .052, 0,  .018, -.34, wing.turn,    wing.balance),
-            paired(.742, -12, -.083, 3, -.025,  -.6, wing.open,    wing.low),
-            paired(.824, -17, -.094, 5, -.034, -.63, wing.arch,    wing.low),
-            paired(.91,   -8, -.048, 0,  .016, -.31, wing.rise,    wing.balance),
-            paired(1,      0,     0, 0,     0,    0, wing.fan,     wing.fan)
-        ],
-        // 第三段把合拢留到尾声。左右换高低时保留一侧支点，另一侧再越过肩线。
-        practice: [
-            paired(0,      0,     0, 0,     0,    0, wing.fan,     wing.fan),
-            paired(.078,  -8,  -.04, 0,   .04, -.42, wing.open,    wing.low),
-            paired(.156, -16, -.094, 3, -.016,  -.6, wing.rise,    wing.low),
-            paired(.242,  -9, -.052, 1,  .005, -.26, wing.rise,    wing.reach),
-            paired(.334,  10,  .065, 0,  .034,  .44, wing.balance, wing.rise),
-            paired(.418,  18,  .106, 5, -.032,  .67, wing.low,     wing.arch),
-            paired(.49,   14,  .078, 3, -.014,  .43, wing.reach,   wing.rise),
-            paired(.588,  -5, -.035, 0,  .016, -.25, wing.open,    wing.fan),
-            paired(.66,  -12, -.084, 0,  .038, -.42, wing.reach,   wing.turn),
-            paired(.746,  -7, -.045, 0,  .045, -.15, wing.turn,    wing.fold),
-            paired(.81,    2,   .01, 0,  .075,  .08, wing.cross,   wing.cross),
-            paired(.866,   7,  .038, 0,   .04,  .21, wing.fold,    wing.trail),
-            paired(.934,   4,  .025, 0,  .016,  .18, wing.turn,    wing.fan),
-            paired(1,      0,     0, 0,     0,    0, wing.fan,     wing.fan)
         ]
     },
-    // 万花沿用二维肩角、屈肘角和笔的绝对角度，画面左侧是角色自己的右手。
+    // 万花沿用二维肩角、屈肘角和笔的绝对角度，画面左侧是角色自己的右手；三式招牌依次为墨韵生花、春泥护花与玉石俱焚。
     'wanhua-hanmo': {
         period: 5.6, brushHand: 0, grip: [14.5, 27], tip: [3, .5], tail: [23, 47], scale: .88, writingScale: .68,
-        // 招牌第二式低处拖锋、挑笔悬腕、两次顿笔。护袖的手在另一侧反向展开。
-        sky: [
-            [0, 0, 0, 0, 0, -5, 130, 6, 118, 127],
-            [.09, 14, .105, 0, .095, 36, 132, 17, 114, 147],
-            [.162, 23, .14, 0, .145, 55, 125, 28, 108, 169],
-            [.226, 7, .035, 0, .06, -12, 118, -9, 111, 223],
-            [.305, -28, -.155, 13, -.035, -51, 102, -35, 103, 267],
-            [.37, -35, -.17, 38, -.055, -88, 102, -41, 105, 287],
-            [.432, -16, -.065, 55, -.08, -113, 109, -14, 112, 314],
-            [.49, 3, .035, 44, -.015, -112, 113, 6, 110, 320],
-            [.546, 16, .14, 0, .15, -23, 130, 24, 109, 218],
-            [.61, 9, .06, 4, .025, -42, 123, -4, 116, 239],
-            [.679, -18, -.14, 39, -.07, -98, 110, -41, 104, 301],
-            [.711, -23, -.12, 33, -.03, -104, 113, -46, 110, 293],
-            [.754, -12, -.075, 0, .13, -63, 113, -29, 112, 232],
-            [.815, -11, -.055, 0, .09, -63, 113, -29, 112, 232],
-            [.875, 7, .06, 9, -.02, -85, 124, 2, 114, 275],
-            [.928, 8, .065, 0, .035, -61, 131, 8, 112, 261],
-            [1, 0, 0, 0, 0, -5, 130, 6, 118, 247]
-        ],
-        // 画面左手执笔。披风侧先在下摆外蓄势，展笔时反向撑开，落墨时屈肘护在花结外侧。
-        signature: [
-            [0, 0, 0, 0, 0, -5, 130, 6, 118, 127],
-            [.105, 11, .09, 0, .085, 42, 140, 13, 111, 146],
-            [.17, 24, .155, 0, .14, 66, 135, 32, 107, 159],
-            [.213, 21, .11, 7, .03, 47, 133, 16, 108, 181],
-            [.275, 4, -.015, 25, -.05, -8, 126, -14, 111, 224],
-            [.335, -17, -.11, 36, -.07, -57, 120, -38, 105, 268],
-            [.405, -29, -.155, 32, -.045, -102, 122, -49, 110, 309],
-            [.478, -15, -.07, 14, -.015, -118, 134, -24, 113, 335],
-            [.54, 8, .095, 0, .085, -41, 141, 12, 108, 283],
-            [.60, 16, .135, 9, .02, -5, 133, 5, 114, 226],
-            [.666, 0, -.045, 26, -.045, -91, 123, -32, 110, 274],
-            [.715, -9, -.09, 32, -.06, -114, 126, -47, 106, 285],
-            [.756, -5, -.055, 0, .12, -84, 143, -28, 116, 211],
-            [.796, -5, -.04, 0, .09, -80, 143, -18, 114, 211],
-            [.856, 4, .035, 7, -.02, -57, 130, 10, 108, 255],
-            [.919, 7, .07, 0, .02, -74, 135, 0, 111, 295],
-            [1, 0, 0, 0, 0, -5, 130, 6, 118, 247]
+        specials: [
+            // 第一式墨韵生花：沿用原版执笔高跃挥毫 + signature.png 紫翠大墨环图集，低处拖锋、挑笔悬腕、两次顿笔。
+            { name: '墨韵生花', keys: [
+                [0, 0, 0, 0, 0, -5, 130, 6, 118, 127],
+                [.09, 14, .105, 0, .095, 36, 132, 17, 114, 147],
+                [.162, 23, .14, 0, .145, 55, 125, 28, 108, 169],
+                [.226, 7, .035, 0, .06, -12, 118, -9, 111, 223],
+                [.305, -28, -.155, 13, -.035, -51, 102, -35, 103, 267],
+                [.37, -35, -.17, 38, -.055, -88, 102, -41, 105, 287],
+                [.432, -16, -.065, 55, -.08, -113, 109, -14, 112, 314],
+                [.49, 3, .035, 44, -.015, -112, 113, 6, 110, 320],
+                [.546, 16, .14, 0, .15, -23, 130, 24, 109, 218],
+                [.61, 9, .06, 4, .025, -42, 123, -4, 116, 239],
+                [.679, -18, -.14, 39, -.07, -98, 110, -41, 104, 301],
+                [.711, -23, -.12, 33, -.03, -104, 113, -46, 110, 293],
+                [.754, -12, -.075, 0, .13, -63, 113, -29, 112, 232],
+                [.815, -11, -.055, 0, .09, -63, 113, -29, 112, 232],
+                [.875, 7, .06, 9, -.02, -85, 124, 2, 114, 275],
+                [.928, 8, .065, 0, .035, -61, 131, 8, 112, 261],
+                [1, 0, 0, 0, 0, -5, 130, 6, 118, 247]
+            ] },
+            // 第二式春泥护花（离经易道）：负笔空掌结印——胸前沉身合掌聚气 -> 凌空悬浮对称展臂撑开紫翠护花穹顶 -> 五花绕身轻摇 -> 落步微笑收势。
+            { name: '春泥护花', springMud: true, palms: true, keys: [
+                [0, 0, 0, 0, 0, -5, 130, 6, 118, 127],
+                [.16, 0, 0, 0, .095, 34, 122, 30, 120, 127],
+                [.27, 0, -.01, 2, .07, 30, 122, 26, 120, 127],
+                [.45, 0, 0, 28, -.05, -52, 98, -52, 98, 127],
+                [.58, -8, -.045, 33, -.04, -64, 100, -40, 104, 127],
+                [.70, 8, .045, 31, -.03, -40, 104, -64, 100, 127],
+                [.83, 0, 0, 0, .10, -18, 108, -18, 108, 127],
+                [.92, 0, 0, 0, .05, -10, 120, -4, 114, 127],
+                [1, 0, 0, 0, 0, -5, 130, 6, 118, 127]
+            ] },
+            // 第三式玉石俱焚（花间游）：左踏疾刺点商阳 -> 右跃展披风点兰摧 -> 正中高跃举笔指天点钟林 -> 雷霆落笔劈地三印齐爆！
+            { name: '玉石俱焚', jadeBurst: true, customEffect: true, keys: [
+                [0, 0, 0, 0, 0, -5, 130, 6, 118, 345],
+                [.08, -4, -.025, 0, .06, -8, 114, 12, 114, 328],
+                [.17, -14, -.08, 4, .06, -24, 100, 20, 112, 302],
+                [.29, 24, .11, 18, -.03, -68, 106, -48, 96, 364],
+                [.41, -2, -.02, 46, -.07, -100, 96, -40, 104, 386],
+                [.47, 0, -.01, 48, -.05, -106, 98, -46, 102, 394],
+                [.56, -8, -.085, 0, .18, 14, 100, -20, 102, 226],
+                [.70, -6, -.055, 0, .10, 10, 106, -14, 108, 234],
+                [.82, 4, .03, 8, -.02, -26, 110, -4, 112, 294],
+                [.91, 2, .01, 0, .03, -14, 124, 4, 116, 332],
+                [1, 0, 0, 0, 0, -5, 130, 6, 118, 350]
+            ] }
         ]
     }
 }
@@ -2257,8 +2271,8 @@ function formSlope(prev, cur, next, j, before, after) {
     return a * b > 0 ? 2 * a * b / (a + b) : 0
 }
 
-// 轮换动作的首尾各自停稳，段内保留同向速度。纯阳和七秀先引目再动肩，万花沿用笔锋延迟。
-function formFrame(keys, phase, seconds) {
+// 万花关键帧插值（保留笔锋延迟）。
+function formFrame(keys, phase) {
     var i = 1, end = keys.length - 1
     while (i < end && phase > keys[i][0]) ++i
     var a = keys[i - 1], b = keys[i], span = b[0] - a[0]
@@ -2269,10 +2283,6 @@ function formFrame(keys, phase, seconds) {
         var from = prev ? formSlope(prev, a, b, j, a[0] - prev[0], span) : 0
         var to = next ? formSlope(a, b, next, j, span, next[0] - b[0]) : 0
         var delay = j >= 9 ? .12 : j >= 5 ? .065 : 0
-        if (seconds) {
-            var lag = j === 5 ? -.055 : j < 6 ? 0 : wingLag[(j - 6) % 6]
-            delay = clamp(lag / (span * seconds), -.16, .18)
-        }
         var u = t - delay * 16 * t * t * (1 - t) * (1 - t)
         frame.push(mix(a[j], b[j], u * u * (3 - 2 * u))
                    + span * u * (1 - u) * ((1 - u) * from - u * to))
@@ -2324,62 +2334,6 @@ function writeScroll(phase, index) {
     return { scroll: scroll, strokes: strokes, tip: tip, touching: touching }
 }
 
-// 按秒安排肩、肘、手的先后。短拍缩小延迟，各关节仍同拍到达落点。
-var wingLag = [.018, .018, .044, .044, .044, .068]
-
-// 上臂从自然下垂向前抬，水平转角决定是打开还是抱在胸前。前臂朝镜头伸出，两个骨段都用原长。
-// 限制两段相对镜头的夹角之和，避免屈肘超限。持物手沿小臂转，空掌从身前投影最短处换向。
-function projectWing(art, row, start, side, plan, held) {
-    var bones = art.armBones, step = art.unit * art.scale, rad = Math.PI / 180
-    var lead = Rig.smooth(0, .88, plan.weight)
-    var lift = mix(wing.rest[0], row[start], lead) * rad
-    var yaw = mix(30, row[start + 1], lead) * rad
-    var x = side * bones.upper * step * Math.sin(lift) * Math.sin(yaw)
-    var y = bones.upper * step * Math.cos(lift)
-    var forward = Math.sin(lift) * Math.cos(yaw)
-    var bend = clamp(bones.maxBend * rad - Math.acos(forward), 0, Math.PI * .5)
-    var u = row[start + 2], v = row[start + 3], span = Math.hypot(u, v)
-    var length = bones.lower * step * Math.min(span, Math.sin(bend))
-    var direction = held ? row[start + 4] * rad : Math.atan2(v, u)
-    plan.elbows.push([x, y])
-    plan.hands.push([x + side * length * Math.cos(direction), y + length * Math.sin(direction)])
-}
-
-// 两侧的偏角都以向外为零。仅镜像画面左手，手腕相对小臂的偏转限制在十八度内。
-function wingAngles(row, dual) {
-    var right = row[15] + clamp(row[16], -18, 18)
-    return dual ? [180 - row[9] - clamp(row[10], -18, 18), right] : [right]
-}
-
-// 掌心、袖口和道具角共用同一帧。空手施法时保留背挂，不生成握持点。
-function poseWings(plan, art, row) {
-    var dual = art.normalKit.id === 'qixiu-chaidie'
-    var held = !plan.special || !plan.special.palms
-    plan.joints = row
-    plan.elbows = []
-    plan.hands = []
-    projectWing(art, row, 5, -1, plan, held && dual)
-    projectWing(art, row, 11, 1, plan, held)
-    if (held) plan.angles = wingAngles(row, dual)
-}
-
-// 新的一段只在起手期间接续尚未收完的演练。暂停已久、切换皮肤和隐私遮眼都没有接续姿势。
-function resumeWings(plan, row, last, elapsed, time) {
-    var p = clamp((time - elapsed - last.time) / .48, 0, 1)
-    if (p >= 1) return
-    var follow = 1 - Rig.smooth(0, .85, p)
-    var weight = last.weight * (1 - Rig.smooth(.24, 1, p))
-    // 先按停手时长求出此刻的位置，第一帧从该姿势开始，避免把上次的收手比例再乘一遍。
-    var t = Rig.smooth(0, .29, elapsed)
-    var jointMix = t / Math.max(.0001, weight * (1 - t) + t)
-    for (var j = 0; j < row.length; ++j) {
-        var keep = j === 2 ? 1 - Rig.smooth(0, .55, p) : j < 4 ? follow : 1
-        row[j] = mix(last.joints[j] * keep, row[j], j < 4 ? t : jointMix)
-    }
-    plan.weight += weight * (1 - plan.weight)
-    if (weight > 0) plan.mountRef = last.mountRef
-}
-
 // 长按按整圈轮换，松开再按从下一段开始。门派招牌单独轮换，气泡和姿势取自同一招。
 function planForm(kin, form, action, elapsed, duration, art, state, time) {
     var kitId = art.normalKit.id
@@ -2387,9 +2341,10 @@ function planForm(kin, form, action, elapsed, duration, art, state, time) {
     var phase = loop ? (elapsed % form.period) / form.period : clamp(elapsed / duration, 0, 1)
     var cycle = loop ? Math.floor(elapsed / form.period) : 0
     var writingScroll = loop && kitId === 'wanhua-hanmo'
-    var count = writingScroll ? wanhuaWorks.length : loop ? 3 : form.specials ? form.specials.length : 2
+    var singleLoop = loop && (kitId === 'chunyang-xianling' || kitId === 'qixiu-chaidie')
+    var count = writingScroll ? wanhuaWorks.length : singleLoop ? 1 : form.specials ? form.specials.length : 2
     var take = ((state ? state.formStart : 0) + cycle) % count
-    if (state) state.nextTake[action] = (take + 1) % count
+    if (state && !singleLoop) state.nextTake[action] = (take + 1) % count
     var weight = loop ? Rig.smooth(0, .26, elapsed)
                       : Rig.smooth(0, .145, phase) * (1 - Rig.smooth(.9, 1, phase))
     // 连发脉冲只提亮拖尾或纸面落墨，不让按键频率改变手臂姿势。
@@ -2424,12 +2379,11 @@ function planForm(kin, form, action, elapsed, duration, art, state, time) {
         return
     }
     plan.special = !loop && form.specials ? form.specials[take] : null
-    var keys = loop ? (take === 0 ? form.lead : take === 1 ? form.answer : form.practice)
-                    : plan.special ? (plan.special.poses || form.sky) : (take === 0 ? form.sky : form.signature)
     plan.bodyRelative = true
-    var mountKey = keys[loop || phase < .5 ? 0 : keys.length - 1]
     if (kitId === 'wanhua-hanmo') {
-        // 万花保持原来的肩肘角、笔尖位置和起收笔节奏。
+        var keys = plan.special ? plan.special.keys : form.specials[0].keys
+        var mountKey = keys[loop || phase < .5 ? 0 : keys.length - 1]
+        // 万花三式招牌共用同一套二维肩肘与笔锋插值，保留原有起收笔节奏。
         var brush = formFrame(keys, phase)
         plan.mountRef = mountKey.slice(9)
         plan.hands = [Rig.armForward(art, -1, brush[4], brush[5]), Rig.armForward(art, 1, brush[6], brush[7])]
@@ -2440,18 +2394,35 @@ function planForm(kin, form, action, elapsed, duration, art, state, time) {
         kin.squash = brush[3]
         return
     }
-    var row = formFrame(keys, phase, loop ? form.period : duration)
-    plan.mountRef = wingAngles(mountKey.slice(1), kitId === 'qixiu-chaidie')
-    if (loop && state && state.wingEntry && elapsed < .29)
-        resumeWings(plan, row, state.wingEntry, elapsed, time)
-    kin.shiftX = row[0]
-    kin.tilt = row[1]
-    kin.liftY = row[2]
-    kin.squash = row[3]
-    poseWings(plan, art, row)
-    if (plan.special && plan.special.ride) {
-        plan.flight = Rig.smooth(.225, .34, phase) * (1 - Rig.smooth(.74, .82, phase))
-        kin.sigRide = plan.flight
+    var frame
+    if (kitId === 'qixiu-chaidie' && loop) {
+        var subIndex = Math.floor(phase * 3) % 3
+        var subU = (phase * 3) % 1
+        frame = qixiuPracticeCycle(subU, subIndex)
+        plan.mountRef = [118, 62]
+    } else {
+        var tl = plan.special ? plan.special.ikPoses : form.practice
+        frame = sampleTimeline(tl, phase)
+        if (frame.angles) {
+            var refKey = loop || phase < .5 ? tl[0] : tl[tl.length - 1]
+            plan.mountRef = refKey.angles ? refKey.angles.slice() : [0, 0]
+        } else {
+            plan.mountRef = [0]
+        }
+    }
+    kin.shiftX = frame.shiftX
+    kin.tilt = frame.tilt
+    kin.liftY = frame.liftY
+    kin.squash = frame.squash
+    plan.ikHands = [frame.left, frame.right]
+    plan.gaze = frame.gaze || 0
+    if (frame.angles) plan.angles = frame.angles
+    if (kitId === 'chunyang-xianling' && (loop || (plan.special && plan.special.ride))) {
+        plan.freeSwordMode = loop ? 'practice' : 'ride'
+        if (plan.special && plan.special.ride) {
+            plan.flight = Rig.smooth(.20, .34, phase) * (1 - Rig.smooth(.74, .84, phase))
+            kin.sigRide = plan.flight
+        }
     }
 }
 
@@ -2674,27 +2645,31 @@ function brushGrip(plan, shoulder, pose) {
     return { x: tip.x - Math.sin(angle) * span, y: tip.y - Math.cos(angle) * span }
 }
 
-// 起手时先转肩，再把前臂从自然下垂的位置送出。收势反向经过同一条弧，袖口与掌心一起退回领后。
-function wingTarget(plan, index, shoulder, rest, pose) {
-    var elbow = plan.elbows[index], palm = plan.hands[index], art = pose.art
-    var arm = Rig.rotate(elbow[0], elbow[1], pose.plate.angle)
-    var fore = Rig.rotate(palm[0] - elbow[0], palm[1] - elbow[1], pose.plate.angle)
-    var len = art.armBones.upper * art.unit * art.scale, down = wing.rest[0] * Math.PI / 180
-    var base = Rig.rotate((index ? .5 : -.5) * len * Math.sin(down), len * Math.cos(down), pose.plate.angle)
-    var reach = Rig.smooth(.07, .85, plan.weight)
-    var x = shoulder.x + arm.x, y = shoulder.y + arm.y
-    var target = { x: x + mix(rest.x - shoulder.x - base.x, fore.x, reach),
-                   y: y + mix(rest.y - shoulder.y - base.y, fore.y, reach) }
+// 保持 Q 版短臂顺滑连贯（不拆出折肘关节），只按臂长约束可达范围并随躯干旋转。
+function ikHandTarget(plan, index, shoulder, rest, pose) {
+    var hand = plan.ikHands[index], art = pose.art, bones = art.armBones
+    var offset = plan.bodyRelative ? Rig.rotate(hand[0], hand[1], pose.plate.angle)
+                                   : { x: hand[0], y: hand[1] }
+    var x = shoulder.x + offset.x, y = shoulder.y + offset.y
+    var target = { x: mix(rest.x, x, plan.weight), y: mix(rest.y, y, plan.weight) }
     if (plan.weight > .01) {
-        var split = Rig.smooth(.01, .55, plan.weight)
-        target.cuff = { x: mix(target.x, x, split), y: mix(target.y, y, split) }
+        var local = Rig.rotate((target.x - shoulder.x) / art.scale,
+                               (target.y - shoulder.y) / art.scale, -pose.plate.angle)
+        var maxLen = (bones.upper + bones.lower) * art.unit - 1
+        var dist = Math.hypot(local.x, local.y)
+        if (dist > maxLen) {
+            var scale = maxLen / dist
+            var clamped = Rig.rotate(local.x * scale * art.scale, local.y * scale * art.scale, pose.plate.angle)
+            target.x = shoulder.x + clamped.x
+            target.y = shoulder.y + clamped.y
+        }
     }
     return target
 }
 
 // 招牌和演练随躯干旋转。写字时以桌面纸笔为准，收势时沿用各自的坐标系。
 function formHand(plan, index, shoulder, rest, pose) {
-    if (plan.elbows) return wingTarget(plan, index, shoulder, rest, pose)
+    if (plan.ikHands) return ikHandTarget(plan, index, shoulder, rest, pose)
     var hand = plan.hands[index]
     var x = shoulder.x + hand[0], y = shoulder.y + hand[1]
     if (plan.bodyRelative) {
@@ -2737,9 +2712,9 @@ function recoverForm(state, kin, action, time) {
     kin.squash = last.squash * follow
     var page = last.scroll ? Object.assign({}, last.scroll, { opacity: last.scroll.opacity * follow }) : null
     kin.form = { form: last.form, weight: last.weight * (1 - Rig.smooth(.24, 1, p)),
-        hands: last.hands, bodyRelative: last.bodyRelative, angles: last.angles, mountRef: last.mountRef,
+        hands: last.hands, ikHands: last.ikHands, freeProps: last.freeProps,
+        bodyRelative: last.bodyRelative, angles: last.angles, mountRef: last.mountRef,
         flight: 0, recovery: true, scroll: page, strokes: [] }
-    if (last.joints) poseWings(kin.form, state.art, last.joints)
     if (page) {
         // 中途停手先从最后的笔画抬腕，纸张褪去后才将毛笔收回。
         kin.form.liftBrush = Math.sin(Math.PI * Rig.smooth(0, .68, p))
@@ -2768,17 +2743,17 @@ function traceTip(history, tip, time, strokes, color, light, strength, ink) {
         var a = history[Math.max(0, i - 1)], b = history[Math.min(last, i + 1)]
         var tx = b[0] - a[0], ty = b[1] - a[1], length = Math.hypot(tx, ty) || 1
         var u = i / last, p = history[i]
-        var width = (ink ? 12 : 9) * Math.sin(u * Math.PI * .84) * (.58 + power)
+        var width = (ink ? 12 : 5.2) * Math.sin(u * Math.PI * .84) * (.58 + power)
         var nx = -ty / length * width, ny = tx / length * width
         edge.push([p[0] + nx, p[1] + ny])
         inner.push([p[0] - .48 * nx, p[1] - .48 * ny])
         thread.push([p[0] + .57 * nx, p[1] + .57 * ny])
     }
     var ribbon = pointsToPath(edge.concat(inner.reverse())) + 'Z'
-    strokes.push({ d: ribbon, width: 0, fill: ink ? '#352343' : color, opacity: .56 * power })
-    strokes.push({ d: pointsToSmoothPath(history), width: ink ? 6.5 : 5.2, color: color, opacity: .84 * power })
+    strokes.push({ d: ribbon, width: 0, fill: ink ? '#352343' : color, opacity: (ink ? .56 : .34) * power })
+    strokes.push({ d: pointsToSmoothPath(history), width: ink ? 6.5 : 3.4, color: color, opacity: (ink ? .84 : .68) * power })
     strokes.push({ d: pointsToSmoothPath(thread.slice(Math.floor(last * .38))),
-                   width: ink ? 1.9 : 2.6, color: light, opacity: power })
+                   width: ink ? 1.9 : 1.6, color: light, opacity: power })
     pushStarburst(strokes, tip.x, tip.y, 8 + power * 7, 2.5, 4, .2, light, 1.2, power, light)
 }
 
@@ -2846,40 +2821,29 @@ function bladeCross(a, b) {
     return { x: a.grip.x + ax * u, y: a.grip.y + ay * u }
 }
 
-// 抽出和归鞘沿固定方向转动，握点到掌心后才切到身前。御剑时才从掌心移向脚下。
+// 抽出和归鞘沿固定方向转动，握点到掌心后才切到身前。
 function heldProp(back, plan, i, pose, feetY, cx) {
     var form = plan.form, size = pose.art.normalKit.propSize
     var handIndex = form.brushHand ?? (plan.angles.length === 2 ? i : 1)
     var side = handIndex === 0 ? 'left' : 'right'
     var hand = gripPoint(pose, side, cx, feetY - 120)
-    var weight = plan.weight, flight = plan.flight
-    var attach = Rig.smooth(.06, .54, weight)
-    var scale = mix(back.scaleX, plan.scroll ? form.writingScale : form.scale, attach) + .16 * flight
+    var attach = Rig.smooth(.06, .54, plan.weight)
+    var scale = mix(back.scaleX, plan.scroll ? form.writingScale : form.scale, attach)
     // 起收势用同一参考角选取背挂方向，防止手腕经过半圈时插值突然反向。
     var mount = angleApproach(plan.mountRef[i], back.angleDeg, 1)
-    var angle = plan.angles[i] + pose.plate.angle * 180 / Math.PI
-    if (plan.scroll) angle = plan.angles[i]
-    // 离掌后按身体起伏保持平衡，不能继续借空掌的高度控制脚下朝向。
-    if (flight > 0) angle = mix(angle, -3 + pose.plate.angle * 26, flight)
+    var angle = plan.scroll ? plan.angles[i] : plan.angles[i] + pose.plate.angle * 180 / Math.PI
     var prop = Object.assign({}, back, {
         angleDeg: mix(mount, angle, attach), scaleX: scale,
         scaleY: back.scaleY < 0 ? -scale : scale, glint: 0,
-        front: attach >= 1, docked: attach <= 0, held: attach >= 1 && flight === 0
+        front: attach >= 1, docked: attach <= 0, held: attach >= 1
     })
     var grip = propOffset(prop, form.grip, size)
     var tip = propOffset(prop, form.tip, size)
-    var targetX = hand.x - grip.x, targetY = hand.y - grip.y
-    if (flight > 0) {
-        var profile = pose.art.profile
-        var foot = Rig.scene(pose, profile[0], profile[2] - pose.art.unit * 2)
-        targetX = mix(targetX, foot.x, flight)
-        targetY = mix(targetY, foot.y + 5, flight)
-    }
-    prop.x = mix(back.x, targetX, attach)
-    prop.y = mix(back.y, targetY, attach)
+    prop.x = mix(back.x, hand.x - grip.x, attach)
+    prop.y = mix(back.y, hand.y - grip.y, attach)
     prop.grip = { x: prop.x + grip.x, y: prop.y + grip.y }
     prop.tip = { x: prop.x + tip.x, y: prop.y + tip.y }
-    // 握住后改由掌心绘制，剑尖拖尾也沿用该握点。七秀保留第二把的镜像，纯阳离手后交回场景。
+    // 握住后改由掌心绘制，剑尖拖尾也沿用该握点，七秀保留第二把的镜像。
     if (prop.held) {
         var mirror = prop.scaleY < 0 ? -1 : 1
         var shaft = Math.atan2((form.grip[1] - form.tip[1]) * mirror, form.grip[0] - form.tip[0])
@@ -3040,6 +3004,222 @@ function qixiuSteps(state, plan, pose, time, kit) {
     }
 }
 
+// 万花第二式「春泥护花」（空手结印）：双掌连气弧合拢紫翠护花穹顶，脚下生莲阵，五朵春花绕身外环流转（<= 17 槽，远低于 24 槽上限）。
+function wanhuaSpringMud(state, plan, left, right, time, kit) {
+    var p = plan.phase, out = plan.strokes, ground = Anatomy.normalScene.groundY - 8
+    var cx = Anatomy.normalScene.centerX
+    var fade = Rig.smooth(.10, .24, p) * (1 - Rig.smooth(.87, .99, p))
+    if (fade <= .01) return
+    var spread = Rig.smooth(.24, .54, p)
+    var pulse = Math.sin(Math.PI * Rig.smooth(.44, .70, p))
+    var radius = 58 + 94 * spread + 12 * pulse
+    // 脚下紫翠莲台双环 + 六瓣地莲剪影
+    pushRing(out, cx, ground, radius, radius * .20, kit.accent, '#f5e8ff', 4.8, fade * .86, 'rgba(180,138,230,0.22)')
+    pushRing(out, cx, ground, radius * .66, radius * .14, '#7cd6b0', '', 2.4, fade * .80)
+    var floorLotus = ''
+    for (var f = 0; f < 6; ++f) {
+        var fa = p * .9 + f * Math.PI / 3
+        var flx = Math.cos(fa) * radius * .72, fly = Math.sin(fa) * radius * .15
+        var fpx = -Math.sin(fa) * radius * .16, fpy = Math.cos(fa) * radius * .036
+        floorLotus += 'M' + round1(cx) + ' ' + round1(ground)
+            + 'Q' + round1(cx + flx * .55 + fpx) + ' ' + round1(ground + fly * .55 + fpy)
+            + ' ' + round1(cx + flx) + ' ' + round1(ground + fly)
+            + 'Q' + round1(cx + flx * .55 - fpx) + ' ' + round1(ground + fly * .55 - fpy)
+            + ' ' + round1(cx) + ' ' + round1(ground) + 'Z'
+    }
+    out.push({ d: floorLotus, color: '#9de5c7', width: 1.6, fill: '#b88ef0', fillOpacity: .26, opacity: fade * spread })
+    // 双掌引气弧：由左右掌心沿外弧连向护罩基座，直观呈现「双手撑开春泥罩」
+    var energy = fade * (1 - Rig.smooth(.78, .92, p))
+    var send = Rig.smooth(.22, .46, p)
+    var mx = (left.x + right.x) * .5, my = (left.y + right.y) * .5
+    for (var i = 0; i < 2; ++i) {
+        var palm = i ? right : left, side = i ? 1 : -1
+        var endX = mix(mx, cx + side * radius, send), endY = mix(my + 16, ground, send)
+        if (energy > .02) {
+            pushSlashArc(out, [[palm.x, palm.y], [palm.x + side * 24 * send, palm.y + 34],
+                [endX + side * 22 * send, endY - 18], [endX, endY]], '#8ee0be', '#f7ecff', 5.4, 1.8, energy * .74)
+            pushStarburst(out, palm.x, palm.y - 3, 10 + 5 * pulse, 3.2, 4, p * 2.5, '#f2dcff', 1.7, energy, '#8ef0ca')
+        }
+    }
+    // 左右双弧向上合拢护花穹顶
+    var sweep = Rig.smooth(.28, .54, p)
+    var top = ground - 332 + 12 * pulse
+    if (sweep > .02) {
+        for (var sign = -1; sign <= 1; sign += 2) {
+            var arc = []
+            for (var j = 0; j <= 14; ++j) {
+                var a = sweep * j * Math.PI / 28
+                arc.push([cx + sign * radius * Math.cos(a), mix(ground, top, Math.sin(a))])
+            }
+            pushSlashArc(out, arc, '#a67de0', '#e9fff4', 8.5 + 3.5 * pulse, 2.3, fade * .76)
+        }
+        var crownAlpha = fade * Rig.smooth(.48, .58, p)
+        if (crownAlpha > .02)
+            pushStarburst(out, cx, top, 14 + 7 * pulse, 3.8, 5, p * 1.5, '#8fe2be', 1.8, crownAlpha, '#fff7e6')
+    }
+    // 五层春泥：五朵五瓣春花沿护罩外环流转，完全避开面部与躯干
+    var petals = '', cores = ''
+    var orbRx = 160 + 8 * pulse, orbRy = 148 + 6 * pulse, orbY = ground - 166
+    var bloom = Rig.smooth(.24, .44, p)
+    for (var k = 0; k < 5; ++k) {
+        var th = p * 2.9 + k * Math.PI * 2 / 5 - Math.PI / 2
+        var fx = cx + orbRx * Math.cos(th)
+        var fy = orbY + orbRy * Math.sin(th)
+        var r = (19.0 + 5.0 * pulse) * (.40 + .60 * bloom)
+        for (var q = 0; q < 5; ++q) {
+            var ang = th + q * Math.PI * 2 / 5
+            var vx = Math.cos(ang) * r, vy = Math.sin(ang) * r
+            petals += 'M' + round1(fx) + ' ' + round1(fy)
+                + 'Q' + round1(fx + .55 * vx - .44 * vy) + ' ' + round1(fy + .55 * vy + .44 * vx)
+                + ' ' + round1(fx + vx) + ' ' + round1(fy + vy)
+                + 'Q' + round1(fx + .55 * vx + .44 * vy) + ' ' + round1(fy + .55 * vy - .44 * vx)
+                + ' ' + round1(fx) + ' ' + round1(fy) + 'Z'
+        }
+        var cr = 4.6 + 1.4 * pulse
+        cores += 'M' + round1(fx - cr) + ' ' + round1(fy) + 'L' + round1(fx) + ' ' + round1(fy - cr)
+            + 'L' + round1(fx + cr) + ' ' + round1(fy) + 'L' + round1(fx) + ' ' + round1(fy + cr) + 'Z'
+    }
+    out.push({ d: petals, color: '#6b3e86', width: 2.2, fill: '#f0ceff', fillOpacity: .90, opacity: fade * bloom })
+    out.push({ d: cores, color: '#fff8de', width: 1.6, fill: '#ffd966', fillOpacity: .98, opacity: fade * bloom })
+    if (p >= .45 && !state.signatureBloomDone) {
+        state.signatureBloomDone = true
+        state.spawnInkBloom(cx, ground - 160, time)
+    }
+}
+
+// 万花第三式「玉石俱焚」（花间游三毒引爆）：左紫商阳 -> 右翠兰摧 -> 顶金钟林三印次第点亮并连阵，重笔劈地瞬间三印齐爆玉碎花飞！
+function wanhuaJadeBurst(state, plan, cx, time, kit) {
+    var p = plan.phase, out = plan.strokes, ground = Anatomy.normalScene.groundY - 8
+    var seals = [
+        { x: cx - 146, y: ground - 216, at: .11, stroke: '#622b96', fill: '#d6acff', core: '#f9f0ff', spin: 1 },
+        { x: cx + 146, y: ground - 220, at: .23, stroke: '#1c7c74', fill: '#8ef5e2', core: '#eafffb', spin: -1 },
+        { x: cx,       y: ground - 348, at: .35, stroke: '#a02c66', fill: '#ffadd4', core: '#ffe27a', spin: 1 }
+    ]
+    var detAt = .54
+    if (p < detAt) {
+        // 蓄爆阶段：三印按拍次第浮现并连成引爆三角阵
+        for (var i = 0; i < seals.length; ++i) {
+            var sl = seals[i]
+            if (p < sl.at) continue
+            var age = clamp((p - sl.at) / .055, 0, 1)
+            var pop = 1 + .28 * Math.sin(Math.PI * age)
+            var r = 24.5 * (.38 + .62 * age) * pop
+            var rot = (p - sl.at) * 3.8 * sl.spin
+            // 外环 + 四瓣锐印合批为 1 槽，中心菱蕊 1 槽
+            var d = ''
+            for (var s = 0; s < 16; ++s) {
+                var a0 = s * Math.PI * 2 / 16
+                d += (s === 0 ? 'M' : 'L') + round1(sl.x + Math.cos(a0) * (r * 1.18)) + ' ' + round1(sl.y + Math.sin(a0) * (r * 1.18))
+            }
+            d += 'Z'
+            for (var k = 0; k < 4; ++k) {
+                var ka = rot + k * Math.PI * .5
+                var vx = Math.cos(ka) * r, vy = Math.sin(ka) * r
+                d += 'M' + round1(sl.x) + ' ' + round1(sl.y)
+                    + 'Q' + round1(sl.x + .5 * vx - .36 * vy) + ' ' + round1(sl.y + .5 * vy + .36 * vx)
+                    + ' ' + round1(sl.x + vx) + ' ' + round1(sl.y + vy)
+                    + 'Q' + round1(sl.x + .5 * vx + .36 * vy) + ' ' + round1(sl.y + .5 * vy - .36 * vx)
+                    + ' ' + round1(sl.x) + ' ' + round1(sl.y) + 'Z'
+            }
+            out.push({ d: d, color: sl.stroke, width: 2.4, fill: sl.fill, fillOpacity: .78, opacity: .96 * age })
+            var cr = 7.2 * pop
+            var cd = 'M' + round1(sl.x - cr) + ' ' + round1(sl.y) + 'L' + round1(sl.x) + ' ' + round1(sl.y - cr)
+                + 'L' + round1(sl.x + cr) + ' ' + round1(sl.y) + 'L' + round1(sl.x) + ' ' + round1(sl.y + cr) + 'Z'
+            out.push({ d: cd, color: '#ffffff', width: 1.6, fill: sl.core, fillOpacity: .98, opacity: .98 * age })
+        }
+        if (p >= .37) {
+            var linkA = Rig.smooth(.37, .43, p) * (.62 + .38 * Math.sin((p - .37) * 34))
+            var tri = 'M' + round1(seals[0].x) + ' ' + round1(seals[0].y)
+                + 'L' + round1(seals[1].x) + ' ' + round1(seals[1].y)
+                + 'L' + round1(seals[2].x) + ' ' + round1(seals[2].y) + 'Z'
+            out.push({ d: tri, color: '#f6dcff', width: 2.6, opacity: linkA * .88 })
+        }
+        return
+    }
+    // 引爆阶段（p >= 0.54）：双层脚下紫金冲击波 + 三印齐爆玉碎花焰 + 两侧升腾墨浪
+    var u = clamp((p - detAt) / .38, 0, 1)
+    var fade = 1 - Rig.smooth(.56, 1, u)
+    if (fade <= .01) return
+    var burst = 1 - Math.pow(1 - u, 3)
+    var rOut = 42 + 144 * burst
+    var rIn = 26 + 104 * burst
+    pushRing(out, cx, ground, rOut, rOut * .20, '#8d52d6', '#fff2d6', 5.5 - 2.4 * u, fade * .90, 'rgba(154,92,232,0.18)')
+    pushRing(out, cx, ground, rIn, rIn * .18, '#58d9c0', '', 2.8 - 1.2 * u, fade * .82)
+    // 两侧对称升腾的紫墨裂浪（合批 2 槽：深紫墨底 + 亮金紫刃边）
+    var waveFade = fade * (1 - Rig.smooth(.38, .85, u))
+    if (waveFade > .02) {
+        var wFill = '', wEdge = ''
+        var span = 62 + 106 * burst, h = 58 + 74 * Math.sin(Math.PI * clamp(u * 1.35, 0, 1))
+        for (var side = -1; side <= 1; side += 2) {
+            var bx = cx + side * (26 + 32 * burst)
+            var tx = cx + side * (span + 18)
+            var ty = ground - h
+            wFill += 'M' + round1(bx) + ' ' + round1(ground)
+                + 'Q' + round1(bx + side * 44) + ' ' + round1(ground - h * .45) + ' ' + round1(tx) + ' ' + round1(ty)
+                + 'Q' + round1(tx - side * 26) + ' ' + round1(ground - h * .28) + ' ' + round1(bx + side * 14) + ' ' + round1(ground) + 'Z'
+            wEdge += 'M' + round1(bx) + ' ' + round1(ground - 4)
+                + 'Q' + round1(bx + side * 44) + ' ' + round1(ground - h * .48) + ' ' + round1(tx) + ' ' + round1(ty)
+        }
+        out.push({ d: wFill, color: '#4d2278', width: 2.0, fill: '#9f6be6', fillOpacity: .58, opacity: waveFade })
+        out.push({ d: wEdge, color: '#ffe8a8', width: 2.4, opacity: waveFade * .92 })
+    }
+    // 三处花印同时炸裂成五瓣玉碎花焰与飞溅菱晶（每印合批为 1 槽，再合批 1 槽高光星爆）
+    var flash = ''
+    for (var j = 0; j < seals.length; ++j) {
+        var b = seals[j]
+        var bd = ''
+        var baseDist = 6 + 38 * burst
+        var petalLen = (26 + 22 * burst) * (1 - .42 * u)
+        var shardDist = 20 + 62 * burst
+        var shardR = 7.5 * (1 - .52 * u)
+        for (var m = 0; m < 5; ++m) {
+            var ma = m * Math.PI * 2 / 5 + j * .45 + u * .55 * b.spin
+            var ca = Math.cos(ma), sa = Math.sin(ma)
+            var sx = b.x + ca * baseDist, sy = b.y + sa * baseDist
+            var vx = ca * petalLen, vy = sa * petalLen
+            var pw = .42 * (1 - .45 * u)
+            bd += 'M' + round1(sx) + ' ' + round1(sy)
+                + 'Q' + round1(sx + .55 * vx - vy * pw) + ' ' + round1(sy + .55 * vy + vx * pw)
+                + ' ' + round1(sx + vx) + ' ' + round1(sy + vy)
+                + 'Q' + round1(sx + .55 * vx + vy * pw) + ' ' + round1(sy + .55 * vy - vx * pw)
+                + ' ' + round1(sx) + ' ' + round1(sy) + 'Z'
+            var rx = b.x + Math.cos(ma + .31) * shardDist, ry = b.y + Math.sin(ma + .31) * shardDist
+            bd += 'M' + round1(rx - shardR) + ' ' + round1(ry) + 'L' + round1(rx) + ' ' + round1(ry - shardR)
+                + 'L' + round1(rx + shardR) + ' ' + round1(ry) + 'L' + round1(rx) + ' ' + round1(ry + shardR) + 'Z'
+        }
+        out.push({ d: bd, color: b.stroke, width: 2.1, fill: b.fill, fillOpacity: .82, opacity: fade })
+        var sr = (22 + 16 * (1 - u)) * (1 - u * .65)
+        for (var q = 0; q < 4; ++q) {
+            var qa = q * Math.PI * .25 + .2
+            flash += 'M' + round1(b.x - Math.cos(qa) * sr) + ' ' + round1(b.y - Math.sin(qa) * sr)
+                + 'L' + round1(b.x + Math.cos(qa) * sr) + ' ' + round1(b.y + Math.sin(qa) * sr)
+        }
+    }
+    out.push({ d: flash, color: '#fff4d2', width: 2.6 - 1.2 * u, opacity: fade * (1 - .35 * u) })
+    if (!state.signatureBloomDone) {
+        state.signatureBloomDone = true
+        state.spawnDust(cx, Anatomy.normalScene.groundY, time)
+        var burstColors = ['#b48ae6', '#58e0c8', '#ff9ec8', '#ffe27a']
+        for (var bi = 0; bi < seals.length; ++bi) {
+            for (var bk = 0; bk < 4; ++bk) {
+                var th = (bk / 4) * Math.PI * 2 + bi * .5
+                state.spawn({
+                    kind: bk % 2 === 0 ? 'star' : 'diamond',
+                    x: seals[bi].x + Math.cos(th) * 8,
+                    y: seals[bi].y + Math.sin(th) * 8,
+                    vx: Math.cos(th) * (54 + bi * 8),
+                    vy: Math.sin(th) * 44 - 16,
+                    size: 3.2,
+                    born: time,
+                    life: .78,
+                    color: burstColors[(bi + bk) % burstColors.length],
+                    accent: '#ffffff'
+                })
+            }
+        }
+    }
+}
+
 // 空手招式取实际落脚点或掌心，保留背挂和命中位置，避免混入剑光。
 function palmEffects(state, plan, pose, time, kit) {
     if (plan.special.step) {
@@ -3047,8 +3227,35 @@ function palmEffects(state, plan, pose, time, kit) {
         return
     }
     var left = handPalmScene(pose, pose.hands.leftHand), right = handPalmScene(pose, pose.hands.rightHand)
-    if (plan.special.snow) qixiuSnow(plan, left, right, kit)
+    if (plan.special.springMud) wanhuaSpringMud(state, plan, left, right, time, kit)
+    else if (plan.special.snow) qixiuSnow(plan, left, right, kit)
     else chunyangField(plan, left, right, kit)
+}
+
+// 离手御剑直接由场景层按计算后的轨道绘制，并在收招时平滑飞回背挂点。
+function freeProp(back, fp, plan, pose) {
+    var size = pose.art.normalKit.propSize
+    var attach = plan.recovery ? Rig.smooth(0, .85, plan.weight) : 1
+    var backAng = angleApproach(fp.angleDeg, back.angleDeg, 1)
+    var scale = mix(back.scaleX, fp.scale, attach)
+    var prop = Object.assign({}, back, {
+        x: mix(back.x, fp.x, attach),
+        y: mix(back.y, fp.y, attach),
+        angleDeg: mix(backAng, fp.angleDeg, attach),
+        scaleX: scale,
+        scaleY: back.scaleY < 0 ? -scale : scale,
+        glint: 0,
+        front: attach > .32 ? !!fp.front : false,
+        docked: attach <= 0,
+        held: false,
+        noTrail: !!fp.noTrail
+    })
+    var grip = propOffset(prop, plan.form.grip, size)
+    var tip = propOffset(prop, plan.form.tip, size)
+    prop.grip = { x: prop.x + grip.x, y: prop.y + grip.y }
+    prop.tip = { x: prop.x + tip.x, y: prop.y + tip.y }
+    if (!prop.docked) prop.hitRect = makeHitRect(prop.x, prop.y, prop.width, prop.height, prop.angleDeg, scale)
+    return prop
 }
 
 // 以握点、交点和笔锋位置驱动特效。每次收势只续上原有姿势，避免重播接触与爆发。
@@ -3058,11 +3265,18 @@ function stepForm(state, sim, pose, kin, backs, feetY, cx) {
         palmEffects(state, plan, pose, time, kit)
         return backs
     }
+    if (plan.freeSwordMode && backs.length) {
+        plan.freeProps = [plan.freeSwordMode === 'practice'
+            ? chunyangPracticeSword(plan.phase, plan, pose, cx, feetY, backs[0])
+            : chunyangRideSword(plan.phase, plan, pose, cx, feetY, backs[0])]
+    }
     for (var i = 0; i < backs.length; ++i) {
-        var prop = heldProp(backs[i], plan, i, pose, feetY, cx)
+        var prop = plan.freeProps && plan.freeProps[i]
+            ? freeProp(backs[i], plan.freeProps[i], plan, pose)
+            : heldProp(backs[i], plan, i, pose, feetY, cx)
         props.push(prop)
         var trail = state.tipTrails[i]
-        if (plan.recovery || plan.weight < .97 || plan.scroll) {
+        if (plan.recovery || plan.weight < .97 || plan.scroll || prop.noTrail || plan.flight > .05) {
             trail.length = 0
         } else {
             var tint = i === 1 ? '#d38ada' : kit.accent
@@ -3074,17 +3288,24 @@ function stepForm(state, sim, pose, kin, backs, feetY, cx) {
     if (plan.loop) {
         state.lastForm = { time: time, form: plan.form, shiftX: kin.shiftX, tilt: kin.tilt,
             liftY: kin.liftY, squash: kin.squash, weight: plan.weight, angles: plan.angles,
-            hands: plan.joints ? plan.hands : plan.actualHands, joints: plan.joints,
+            hands: plan.actualHands, ikHands: plan.ikHands, freeProps: plan.freeProps,
             bodyRelative: plan.bodyRelative, scroll: plan.scroll, ink: plan.scroll ? plan.strokes : [],
             mountRef: plan.weight < .54 ? plan.mountRef : plan.angles }
     }
+    if (plan.loop && kit.id === 'chunyang-xianling' && plan.phase >= .855 && state.rainCycle !== plan.cycle) {
+        state.rainCycle = plan.cycle
+        state.spawnDust(cx + 164, Anatomy.normalScene.groundY, time)
+        state.contactMark = { x: cx + 164, y: Anatomy.normalScene.groundY - 4, time: time }
+    }
     if (!plan.loop && !state.signatureDustDone && kit.id !== 'wanhua-hanmo' &&
-            plan.phase >= (kit.id === 'qixiu-chaidie' ? .808 : .89)) {
+            plan.phase >= (kit.id === 'qixiu-chaidie' ? .795 : .855)) {
         state.signatureDustDone = true
         state.spawnDust(cx, Anatomy.normalScene.groundY, time)
         if (kit.id === 'chunyang-xianling')
-            state.contactMark = { x: props[0].tip.x, y: Anatomy.normalScene.groundY, time: time }
+            state.contactMark = { x: cx, y: Anatomy.normalScene.groundY - 6, time: time }
     }
+    if (plan.special && plan.special.jadeBurst)
+        wanhuaJadeBurst(state, plan, cx, time, kit)
     if (plan.weight < .97) {
         contactFlash(state.contactMark, time, plan, kit)
         return props
@@ -3092,15 +3313,20 @@ function stepForm(state, sim, pose, kin, backs, feetY, cx) {
     var tip = props[0].tip
     if (props.length === 2) {
         var cross = bladeCross(props[0], props[1])
-        // 分开后才允许下一次交剑，前后两段各留一次蝶光，双剑停在交点不会连续闪动。
-        var beatIndex = plan.cycle * 2 + (plan.phase < .43 ? 0 : 1)
-        if (cross && !state.bladesTogether && state.crossCycle !== beatIndex) {
+        // 双翼展剑定格或交剑时绽放蝶光，每段舞步仅触发一次，避免连续闪动。
+        var subPhase = (plan.phase * 3) % 1
+        var bloomBeat = plan.loop ? (subPhase >= .43 && subPhase < .51) : (plan.phase >= .795 && plan.phase < .89)
+        var beatIndex = plan.loop
+            ? plan.cycle * 3 + Math.min(2, Math.floor(plan.phase * 3))
+            : plan.cycle * 2 + (plan.phase < .43 ? 0 : 1)
+        var fxPoint = cross || (bloomBeat ? { x: cx, y: Anatomy.normalScene.groundY - 120 } : null)
+        if (fxPoint && !state.bladesTogether && state.crossCycle !== beatIndex) {
             state.crossCycle = beatIndex
-            state.contactMark = { x: cross.x, y: cross.y, time: time }
-            if (plan.loop) state.spawnStar(cross.x, cross.y, time, '#ffe6ae', 0)
-            else state.spawnButterflyBloom(cross.x, cross.y, time)
+            state.contactMark = { x: fxPoint.x, y: fxPoint.y, time: time }
+            if (plan.loop) state.spawnStar(fxPoint.x, fxPoint.y, time, '#ffe6ae', 0)
+            else state.spawnButterflyBloom(cx, Anatomy.normalScene.groundY - 10, time)
         }
-        state.bladesTogether = !!cross
+        state.bladesTogether = !!fxPoint
     } else if (kit.id === 'wanhua-hanmo') {
         // 连发只在纸上晕开一点湿墨，避免光带遮住字画。
         if (plan.touching && plan.phase < .76)
@@ -3110,13 +3336,16 @@ function stepForm(state, sim, pose, kin, backs, feetY, cx) {
             state.spawn({ kind: 'mote', x: tip.x, y: tip.y, vx: 4, vy: -21, size: 1.8,
                 born: time, life: .32, color: '#a575c0', accent: kit.accentLight })
         }
+        var bloomAt = plan.special && plan.special.jadeBurst ? .545 : .754
         if (plan.scroll && plan.scroll.sealVisible && state.sealCycle !== plan.cycle) {
             state.sealCycle = plan.cycle
             state.spawnStar(plan.scroll.sealX, plan.scroll.sealY, time, '#ffd86b', 0)
-        } else if (!plan.loop && plan.phase >= .754 && !state.signatureBloomDone) {
-            state.signatureBloomDone = true
+        } else if (!plan.loop && plan.phase >= bloomAt && !state.contactMark) {
             state.contactMark = { x: tip.x, y: tip.y, time: time }
-            state.spawnInkBloom(tip.x, tip.y, time)
+            if (!state.signatureBloomDone) {
+                state.signatureBloomDone = true
+                state.spawnInkBloom(tip.x, tip.y, time)
+            }
         }
     } else if (plan.flight > 0) {
         flightWind(plan, props[0], kit)
@@ -6777,7 +7006,6 @@ function step(state, sim, dt, pose, kin, motion) {
 
     if ((!motion || sim.privacy) && kit && martialForms[kit.id]) {
         state.lastForm = null
-        state.wingEntry = null
         state.tipTrails = [[], []]
         state.contactMark = null
         state.bladesTogether = false
@@ -7043,7 +7271,7 @@ function step(state, sim, dt, pose, kin, motion) {
     return {
         shadow: shadow,
         aura: aura,
-        effectAction: hasEffect && !(kin.form && kin.form.special && kin.form.special.palms) ? action : '',
+        effectAction: hasEffect && !(kin.form && kin.form.special && (kin.form.special.palms || kin.form.special.customEffect)) ? action : '',
         effectPhase: kin.dancePhase,
         pamperAnchor: hasEffect && action === 'pamper' ? Rig.scene(pose, art.profile[0], art.crownBounds[1]) : null,
         linkedForm: !!kin.form,

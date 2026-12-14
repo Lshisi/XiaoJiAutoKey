@@ -71,12 +71,13 @@ Item {
     }
     PetHand { id: leftWing; hand: root.pose.hands.leftHand; art: root.pose.art }
     PetHand { id: rightWing; hand: root.pose.hands.rightHand; art: root.pose.art }
-    // 万花披肩按托起的位置翻折，纯阳和七秀的垂饰由 PetPaint 按接缝摆动。
+    // 万花披肩与纯阳、七秀围巾在抬臂时按受力位置翻折，其余垂饰由 PetPaint 按接缝摆动。
     PetPaint {
         id: collar
         pose: root.pose
         part: "collar"
-        drawLayer: fabric.status !== Loader.Ready || !fabric.visible
+        drawLayer: (fabric.status !== Loader.Ready || !fabric.visible)
+                   && (scarfFold.status !== Loader.Ready || !scarfFold.visible)
         Loader {
             id: fabric
             active: collar.ready && !!root.pose.cape
@@ -89,6 +90,21 @@ Item {
             transformOrigin: Item.TopLeft
             sourceComponent: Component {
                 WanhuaCape { art: root.pose.art; cape: root.pose.cape }
+            }
+        }
+        Loader {
+            id: scarfFold
+            active: collar.ready && !!root.pose.scarf
+            visible: !!root.pose.scarf && (root.pose.scarf.left.contact > .02
+                     || Math.abs(root.pose.scarf.left.tail) > .02
+                     || root.pose.scarf.right.contact > .02
+                     || Math.abs(root.pose.scarf.right.tail) > .02)
+            x: collar.rect[0]
+            y: collar.rect[1]
+            scale: root.pose.art.unit
+            transformOrigin: Item.TopLeft
+            sourceComponent: Component {
+                ScarfFold { art: root.pose.art; scarf: root.pose.scarf; silk: root.pose.silk?.collar ?? null }
             }
         }
     }

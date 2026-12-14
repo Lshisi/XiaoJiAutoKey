@@ -110,6 +110,10 @@ function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
     this.capeFollow = this.art.id === 'wanhua' ? {
         contact: new Spring(0, 5.2, .84), knot: new Spring(0, 3.5, .74), tail: new Spring(0, 3.05, .58)
     } : null
+    this.scarfFollow = (this.art.id === 'chunyang' || this.art.id === 'qixiu') ? {
+        left: { contact: new Spring(0, 5.2, .84), tail: new Spring(0, 3.05, .58) },
+        right: { contact: new Spring(0, 5.2, .84), tail: new Spring(0, 3.05, .58) }
+    } : null
     this.spine = new Spring(0, 1.9, 0.72)
     this.hunch = new Spring(0, 2, 0.68)
     this.squash = new Spring(0, 2.6, 0.54)
@@ -136,8 +140,6 @@ Simulation.prototype.select = function(action, serial) {
     if (action === this.action && serial === this.serial) return
     if (this.art.armBones && (action === 'practice' || action === 'signature')) {
         this.normal.formStart = this.normal.nextTake[action]
-        var last = this.normal.lastForm
-        this.normal.wingEntry = action === 'practice' && last && last.joints ? last : null
     }
     if (action !== 'drag') this.lastDragX = NaN
     this.action = action
@@ -448,6 +450,39 @@ function followCape(sim, pose, dt, motion) {
                   knot: clamp(knot, -1, 4.5), tail: clamp(tail, -1.5, 16) }
 }
 
+// 纯阳细围巾与七秀领带按左右抬手轻柔受力。细带只作小幅拱起，七秀左侧花结下摆随之轻托。
+function followScarfSide(cloth, simHand, poseHand, side, art, pose, sim, dt, motion) {
+    var unit = art.unit, left = side < 0
+    var baseX = left ? 23 : 77
+    var lift = 0, contactX = left ? 22 : 78
+    var maxLift = art.id === 'qixiu' && left ? 4.4 : 3.6
+    if (poseHand.sleeve) {
+        var joint = Rig.rotate(poseHand.x - poseHand.sleeve.x, poseHand.y - poseHand.sleeve.y, -pose.plate.angle)
+        contactX = left ? clamp(baseX + joint.x / unit, 20, 26)
+                        : clamp(baseX + joint.x / unit, 74, 80)
+        var touch = Rig.smooth(.08, .35, simHand.cuffLift)
+        lift = touch * clamp((12 - joint.y / unit) * .45, 0, maxLift)
+    }
+    var wrist = Rig.rotate(simHand.dx, simHand.dy, -pose.plate.angle)
+    var free = motion && pose.displayMode === 'normal'
+    var swing = free ? 1.4 * (1 - Rig.smooth(-6, 12, wrist.y / unit)) : 0
+    var breath = free ? .2 * Math.sin(sim.breathPhase) * (1 - .5 * sim.sleep) - pose.body[1] * 1.4 : 0
+    var contact = drape(cloth.contact, Math.max(lift, swing) + breath, dt, motion, lift)
+    var tail = drape(cloth.tail, contact * 1.05 + breath, dt, motion, -.6)
+    return {
+        contact: clamp(contact, 0, maxLift),
+        center: contactX,
+        tail: clamp(tail, -.6, maxLift)
+    }
+}
+
+function followScarf(sim, pose, dt, motion) {
+    pose.scarf = {
+        left: followScarfSide(sim.scarfFollow.left, sim.left, pose.hands.leftHand, -1, pose.art, pose, sim, dt, motion),
+        right: followScarfSide(sim.scarfFollow.right, sim.right, pose.hands.rightHand, 1, pose.art, pose, sim, dt, motion)
+    }
+}
+
 // 纯阳扣下的穗子偏重，七秀花结下的短带随左侧袖口扬起。背后的长巾由转身、腾空和横移带起。
 function followSilk(sim, pose, kin, dt, motion) {
     var cloth = sim.silkFollow, art = pose.art
@@ -594,16 +629,18 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     } else if (wanhuaGaze) {
         gx = clamp((form.tip.x - 248 - kin.shiftX) / 86, -.92, .92)
         gy = clamp(.74 + (form.tip.y - 370) / 190, .52, .9)
-    } else if (form && form.joints) {
-        var aimY = (form.hands[0][1] + form.hands[1][1]) / 138
+    } else if (form && form.ikHands && !form.recovery) {
+        var aimY = (form.ikHands[0][1] + form.ikHands[1][1]) / 138
         if (special && special.field) aimY += .48 * Rig.smooth(.52, .81, form.phase)
         if (special && special.guard) aimY -= .31 * Math.sin(Math.PI * Rig.smooth(.33, .89, form.phase))
         if (special && special.snow) aimY += .32
-        gx += (form.joints[4] - gx) * form.weight
+        gx += ((form.gaze || 0) - gx) * form.weight
         gy += (clamp(aimY + form.flight * .25, -.58, .82) - gy) * form.weight
-    } else if (form && !form.recovery && !form.scroll) {
+    } else if (form && !form.recovery && !form.scroll && form.hands.length >= 2) {
         var leftPose = form.hands[0], rightPose = form.hands[1]
-        var focus = -.28 + leftPose[0] / 105
+        var focus = special && special.springMud ? 0
+            : special && special.jadeBurst ? (leftPose[0] + rightPose[0]) / 90
+            : -.28 + leftPose[0] / 105
         gx += (clamp(focus + kin.tilt * 3, -.92, .92) - gx) * form.weight
         gy += (clamp((leftPose[1] + rightPose[1]) / 115 + form.flight * .43, -.6, .86) - gy) * form.weight
     } else if (lookAt) {
@@ -643,7 +680,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     var deskLean = normalMode ? 0 : (motion ? this.deskLean.step(deskDrop, dt) : deskDrop)
     this.groovePhase += dt * (4.8 + this.energy * 5.2)
     // 已按拍点移步时抑制额外的输入摇摆，避免定势时还在晃肩。
-    var groove = Math.sin(this.groovePhase) * this.energy * (form && form.joints ? 1 - form.weight : 1)
+    var groove = Math.sin(this.groovePhase) * this.energy * (form && (form.ikHands || form.freeProps) ? 1 - form.weight : 1)
     var tilt = this.head.step(gaze * .045 + look * .095 + listen + ruffle * .045 + groove * .032 + pet * .08
         + (waiting ? Math.sin(this.time * 1.1) * 0.05 : 0), dt)
     var squash = this.squash.step(this.sleep * 0.12 + pet * 0.035 - stretch * 0.1 + hunch * 0.015
@@ -673,9 +710,9 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     // 护阵、回雪和蝶步只在落掌或落步时短暂眯眼，保留换向前的眼神。
     var formPhase = form ? form.phase : 0
     var qixiuDancing = normalMode && !this.privacy && art.normalKit && (
-        (art.normalKit.id === 'chunyang-xianling' && formPhase >= .895 && formPhase < .955)
-        || (art.normalKit.id === 'qixiu-chaidie' && ((this.action === 'practice' && formPhase >= .835 && formPhase < .9)
-            || (special && formPhase >= .808 && formPhase < (special.snow ? .92 : .867))))
+        (art.normalKit.id === 'chunyang-xianling' && formPhase >= .83 && formPhase < .93)
+        || (art.normalKit.id === 'qixiu-chaidie' && ((this.action === 'practice' && ((formPhase * 3) % 1) >= .42 && ((formPhase * 3) % 1) < .54)
+            || (special && formPhase >= .78 && formPhase < .91)))
         || (art.normalKit.id === 'wanhua-hanmo' && formPhase >= .81 && formPhase < .94)
         || (art.normalKit.id === 'shaolin-chanzhang' && ((this.action === 'signature' && kin.dancePhase >= 0.56 && kin.dancePhase < 0.84) || (this.action === 'practice' && kin.dancePhase >= 0.72 && kin.dancePhase < 0.94)))
         || (art.normalKit.id === 'cangjian-shuangjian' && ((this.action === 'practice' && kin.dancePhase >= 0.36 && kin.dancePhase < 0.88) || (this.action === 'signature' && kin.dancePhase >= 0.22 && kin.dancePhase < 0.84)))
@@ -729,8 +766,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     var activeArms = normalMode && motion && !this.privacy && jointed
     if (this.flowerFollow)
         dressWanhua(this, pose, dt, activeArms)
-    // 三派的招牌、演练和收势按骨长约束。键盘、托腮与捂眼继续使用各自的可达范围。
-    if (activeArms && form) pose.armWeight = form.weight
+    // 万花的招牌、演练和收势沿用原肘弯，纯阳和七秀保持直挺圆润小手避免抬臂内弯。
+    if (activeArms && form && !form.ikHands) pose.armWeight = form.weight
     var tidyPin = activeArms && this.action === 'ruffle' ? (art.silk ? art.silk.pin : [1, 69, 63]) : null
     // Leave room for the two crown tips when stretching or being lifted.
     var crown = art.crownBounds
@@ -806,7 +843,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
             engaged = true
         } else if (form) {
             target = Normal.formHand(form, i, shoulder, rest, pose)
-            maxReach = art.reach
+            maxReach = form.ikHands && art.armBones ? (art.armBones.upper + art.armBones.lower) * art.unit : art.reach
             pressure = form.touching && i === form.form.brushHand ? .28 : 0
             engaged = true
         } else if (motion && normalMode && this.action === 'signature') {
@@ -1422,7 +1459,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
             }
             var tidy = tidyPin && i === tidyPin[0] ? this.gestures.ruffle : 0
             var liftAmount = form ? 0 : Math.max(cover, .78 * cheekLift, .38 * tidy)
-            // 万花招牌的空掌要在披肩前托住下摆，随展臂抬袖；写字扶卷仍走原来的纸面轨迹。
+            // 万花招牌的空掌要在披肩前托住下摆，随展臂抬袖；纯阳和七秀出招保持单段直臂自围巾下缘探出，不在途中切层穿巾。
             if (wanhuaSkin && !left && form && form.bodyRelative) {
                 var drop = form.hands[i][1] / (art.unit * art.scale)
                 liftAmount = form.weight * (.34 + .56 * (1 - Rig.smooth(2, 19, drop)))
@@ -1436,6 +1473,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     }
     if (this.capeFollow)
         followCape(this, pose, dt, motion)
+    if (this.scarfFollow)
+        followScarf(this, pose, dt, motion)
     if (this.silkFollow)
         followSilk(this, pose, kin, dt, motion)
     if (!normalMode) this.updateKeyPoses(dt, motion)

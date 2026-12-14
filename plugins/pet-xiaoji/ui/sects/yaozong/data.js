@@ -2,7 +2,35 @@
 
 var rig = {
     id: 'yaozong',
-    restPalmOffsets: { right: [0, 3] },
+    // 骨长与碧青药囊披风裁片按 112×98 原画像素测量；左侧翠带与青叶扣(x<=57)固定，右侧药囊披风随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [7.5, 21] },
+    restPalmOffsets: { left: [0, 3], right: [0, 3] },
+    cape: {
+        splitCol: 58,
+        topEdge: [45, 53, 52, 51, 50, 49, 48, 47, 47, 46, 44, 43, 43, 43, 44, 52, 54, 56, 58, 61, 65],
+        hem: [75, 63, 65, 67, 69, 71, 72, 74, 75, 76, 77, 78, 78, 77, 75, 74, 72, 70, 72, 72, 71],
+        center: 79,
+        maxLift: 12.0,
+        cuffStart: [7.5, 20],
+        knotEnd: 68,
+        gripStart: 66,
+        spreadStart: 81,
+        spreadEnd: 96,
+        riseStart: 83,
+        riseEnd: 96,
+        riseScale: 0.64,
+        spreadScale: 0.52,
+        foldStart: 69,
+        foldPeak: 79,
+        foldFadeStart: 85,
+        foldFadeEnd: 95,
+        ink: '#07220e',
+        liningInner: '#2e6e5e',
+        liningOuter: '#51a4a4',
+        trim: '#f6dfc0'
+    },
     armColors: {
         ink: '#07220e',
         armLight: '#d4f0e0',
@@ -188,7 +216,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '千枝绽蕊',
     detail: '翠叶银杏缀襟，双臂自碧青药囊披风两侧探出敲键。',
-    normalDetail: '北天药宗左肩后斜负竹木灵草药匣。平时会自行施展「千枝绽蕊」药香翠波，连发或循环时演练「本草济世」。',
+    normalDetail: '北天药宗左肩后斜负竹木灵草药匣。平时会轮换施展「千枝绽蕊」「银光照雪」「绿野蔓生」三式灵素绝学，连发或循环时演练「本草济世」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '小青叶还要入药呢叽~',

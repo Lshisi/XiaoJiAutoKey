@@ -2,7 +2,35 @@
 
 var rig = {
     id: 'daozong',
-    restPalmOffsets: { right: [0, 2] },
+    // 骨长与沧浪藏青披帛裁片按 112×98 原画像素测量；左侧披带与明珠蓝穗扣(x<=59)固定，右侧沧浪披风随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [7.5, 21] },
+    restPalmOffsets: { left: [0, 3], right: [0, 3] },
+    cape: {
+        splitCol: 60,
+        topEdge: [46, 52, 51, 50, 50, 49, 48, 47, 47, 45, 45, 44, 45, 46, 55, 57, 58, 60, 62, 65],
+        hem: [82, 71, 73, 74, 75, 76, 76, 77, 77, 77, 77, 77, 77, 75, 74, 73, 72, 72, 72, 72],
+        center: 80,
+        maxLift: 11.5,
+        cuffStart: [7.5, 20],
+        knotEnd: 69,
+        gripStart: 67,
+        spreadStart: 81,
+        spreadEnd: 96,
+        riseStart: 83,
+        riseEnd: 96,
+        riseScale: 0.64,
+        spreadScale: 0.52,
+        foldStart: 70,
+        foldPeak: 80,
+        foldFadeStart: 86,
+        foldFadeEnd: 95,
+        ink: '#0b111e',
+        liningInner: '#284070',
+        liningOuter: '#3e5a94',
+        trim: '#f6e5ca'
+    },
     armColors: {
         ink: '#0b111e',
         armLight: '#e0e6f4',
@@ -172,7 +200,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '孤锋破浪',
     detail: '俏皮眨眼、沧浪云纹藏青披帛垂肩，双臂自襟侧探出敲键。',
-    normalDetail: '刀宗左肩后斜负靛蓝唐横刀。平时会自行施展「孤锋破浪」一闪斩霜，连发或循环时演练「决云断浪」。',
+    normalDetail: '刀宗左肩后斜负靛蓝唐横刀。平时会轮换施展「孤锋破浪」「沧浪三叠」「行云势」三式孤锋绝学，连发或循环时演练「决云断浪」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '头顶蓝羽可别拨歪了叽！',

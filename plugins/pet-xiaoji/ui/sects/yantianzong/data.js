@@ -2,7 +2,35 @@
 
 var rig = {
     id: 'yantianzong',
-    restPalmOffsets: { right: [4, 4] },
+    // 骨长与星宿紫披风裁片按 112×98 原画像素测量；左侧星带与金星盘吊坠(x<=59)固定，右侧星宿披风随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [7.5, 22.5] },
+    restPalmOffsets: { left: [0, 3], right: [0, 4] },
+    cape: {
+        splitCol: 60,
+        topEdge: [46, 52, 52, 51, 50, 49, 48, 47, 46, 45, 44, 44, 44, 45, 53, 54, 56, 59, 62],
+        hem: [81, 73, 75, 76, 77, 78, 79, 80, 80, 81, 81, 82, 82, 82, 80, 78, 75, 74, 73],
+        center: 79,
+        maxLift: 12.0,
+        cuffStart: [7.5, 21.5],
+        knotEnd: 69,
+        gripStart: 67,
+        spreadStart: 81,
+        spreadEnd: 94,
+        riseStart: 83,
+        riseEnd: 94,
+        riseScale: 0.64,
+        spreadScale: 0.52,
+        foldStart: 70,
+        foldPeak: 79,
+        foldFadeStart: 85,
+        foldFadeEnd: 93,
+        ink: '#230923',
+        liningInner: '#56296b',
+        liningOuter: '#7c4296',
+        trim: '#f1c798'
+    },
     armColors: {
         ink: '#230923',
         armLight: '#ecd3ef',
@@ -198,7 +226,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '鬼星开穴',
     detail: '星盘悬襟、星宿缀紫披风，双臂自襟翼两侧探出敲键。',
-    normalDetail: '衍天宗左肩后斜悬六棱紫晶魂灯。平时会自行施展「鬼星开穴」连星阵，连发或循环时演练「衍天星灯」。',
+    normalDetail: '衍天宗左肩后斜悬六棱紫晶魂灯。平时会轮换施展「鬼星开穴」「起卦星阵」「斗转星移」三式占星绝学，连发或循环时演练「衍天星灯」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '星象发簪在占卜呢叽~',

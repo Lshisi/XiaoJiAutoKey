@@ -15,6 +15,7 @@ Item {
     readonly property bool ready: !root.hasProp || image.status === Image.Ready
     readonly property bool failed: root.hasProp && image.status === Image.Error
     visible: root.hasProp
+    opacity: root.hasProp && root.prop.opacity !== undefined ? root.prop.opacity : 1
     Accessible.ignored: true
 
     Item {

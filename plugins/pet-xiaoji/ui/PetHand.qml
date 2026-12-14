@@ -6,6 +6,8 @@ Item {
     id: root
     required property var hand
     required property var art
+    property bool showArm: true
+    property bool showPalm: true
     readonly property var geom: root.hand.art
     readonly property var colors: root.art.chubbyArm.colors
     readonly property var blobSprite: root.hand.art.blob
@@ -13,17 +15,17 @@ Item {
     readonly property bool ready: true
     readonly property bool failed: false
     x: root.hand.x; y: root.hand.y
-    z: root.hand.front ? 1 : 0
+    z: root.hand.behind ? -1 : root.hand.front ? 1 : 0
     rotation: root.hand.angle
     transformOrigin: Item.TopLeft
     Accessible.ignored: true
 
-    // 只给绕到衣领外侧的前臂补圆润的肘缘，普通短翅仍沿用开口的肩根。
+    // 抬臂绕到衣领前方时给一段式臂根补齐平齐的圆润像素底缘，留在衣领后时保持开口肩根。
     Shape {
-        visible: !!root.hand.sleeve && root.geom.hasArm
+        visible: root.showArm && root.hand.front && root.geom.hasArm
         width: 1
         height: 1
-        scale: 1.7
+        scale: 1.65
         transformOrigin: Item.TopLeft
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
@@ -32,9 +34,9 @@ Item {
             PathSvg { path: root.blobSprite.edge }
         }
     }
-    // 先绘制手臂和掌心轮廓，再用内部的色块连接手腕。
+    // 先绘制一段式手臂和掌心轮廓，再用内部的色块连接手腕。
     Repeater {
-        model: root.geom.edges.length
+        model: root.showArm ? root.geom.edges.length : 0
         Shape {
             id: edgeShape
             required property int index
@@ -51,6 +53,7 @@ Item {
         }
     }
     Shape {
+        visible: root.showArm && root.showPalm
         x: root.geom.palmX
         y: root.geom.palmY
         width: 1; height: 1
@@ -64,7 +67,7 @@ Item {
     }
     // Pass 2: Arm interior fill & shading (bridges shoulder root and fuses wrist cleanly)
     Item {
-        visible: root.geom.hasArm
+        visible: root.showArm && root.geom.hasArm
         Repeater {
             model: root.geom.joints.length
             Shape {
@@ -116,18 +119,22 @@ Item {
             }
         }
     }
-    // 三派的手持道具在前臂上方、圆掌下方，以握点为轴，先扣除手臂已经转过的角度。
+    // 持物在前臂上方、圆掌下方。以握点为轴保持像素锐度，支持变体图切换、轻微景深缩放与淡出。
     readonly property var grasp: root.hand.grasp ?? null
     Loader {
-        active: !!root.grasp
+        active: root.showPalm && !!root.grasp
         x: root.geom.palmX
         y: root.geom.palmY
         transformOrigin: Item.TopLeft
         rotation: root.grasp ? root.grasp.angle - root.hand.angle : 0
         scale: root.grasp ? root.grasp.scale : 1
+        opacity: root.grasp && root.grasp.opacity !== undefined ? root.grasp.opacity : 1
         sourceComponent: Component {
             Item {
-                transform: Scale { yScale: root.grasp?.mirror ?? 1 }
+                transform: Scale {
+                    xScale: root.grasp?.lengthScale ?? 1
+                    yScale: (root.grasp?.widthScale ?? 1) * (root.grasp?.mirror ?? 1)
+                }
                 PetLayer {
                     art: root.art
                     asynchronous: false
@@ -140,6 +147,7 @@ Item {
     }
     // 补回握住道具的掌心轮廓，空手仍沿用底层描边。
     Shape {
+        visible: root.showPalm
         x: root.geom.palmX
         y: root.geom.palmY
         width: 1; height: 1
@@ -147,8 +155,8 @@ Item {
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeWidth: -1
-            fillColor: root.grasp ? root.colors.ink : "transparent"
-            PathSvg { path: root.grasp ? root.palmSprite.ink : "" }
+            fillColor: (root.grasp || !root.showArm) ? root.colors.ink : "transparent"
+            PathSvg { path: (root.grasp || !root.showArm) ? root.palmSprite.ink : "" }
         }
         ShapePath {
             strokeWidth: -1
@@ -168,7 +176,7 @@ Item {
     }
     // 拇指贴着握点随道具转动，松手或御剑时不画。
     Loader {
-        active: !!root.grasp
+        active: root.showPalm && !!root.grasp
         x: root.geom.palmX
         y: root.geom.palmY
         scale: root.art.unit

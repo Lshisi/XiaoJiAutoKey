@@ -127,6 +127,7 @@ function timelineEase(mode, t) {
     return t * t * (3 - 2 * t)
 }
 
+// 可选空间关键帧和原平面动作共用时间插值，掌心深度以场景像素计。
 function sampleTimeline(keys, phase) {
     var i = 1, end = keys.length - 1
     while (i < end && phase > keys[i].t) ++i
@@ -142,6 +143,17 @@ function sampleTimeline(keys, phase) {
         left: [mix(a.left[0], b.left[0], u), mix(a.left[1], b.left[1], u)],
         right: [mix(a.right[0], b.right[0], u), mix(a.right[1], b.right[1], u)]
     }
+    if (a.turn !== undefined || b.turn !== undefined) {
+        out.turn = mix(a.turn || 0, b.turn || 0, u)
+    }
+    if (a.pitch !== undefined || b.pitch !== undefined) {
+        out.pitch = mix(a.pitch || 0, b.pitch || 0, u)
+        out.roll = mix(a.roll || 0, b.roll || 0, u)
+    }
+    if (a.left.length > 2 || b.left.length > 2)
+        out.left.push(mix(a.left[2] || 0, b.left[2] || 0, u))
+    if (a.right.length > 2 || b.right.length > 2)
+        out.right.push(mix(a.right[2] || 0, b.right[2] || 0, u))
     if (a.angles && b.angles) {
         out.angles = []
         for (var j = 0; j < a.angles.length; ++j)
@@ -269,6 +281,45 @@ function pushSlashArc(strokes, pts, outerCol, innerCol, outerW, innerW, op) {
     if (!d || op <= 0.01) return
     strokes.push({ d: d, color: outerCol, width: outerW, opacity: op * 0.50 })
     strokes.push({ d: d, color: innerCol, width: innerW, opacity: op * 0.92 })
+}
+
+// 围绕真实握点画轻盈锐利的外缘剑气风弧：薄刃渐宽、不遮挡角色正脸，用来呼应像素涂抹帧。
+function pushSwordSmear(strokes, cx, cy, rxOut, ryOut, rxIn, ryIn, aStart, aEnd, outerCol, fillCol, coreCol, op) {
+    if (!strokes || strokes.length >= 21 || op <= 0.02) return
+    var steps = 14
+    var outer = [], inner = [], lead = []
+    for (var i = 0; i <= steps; ++i) {
+        var u = i / steps
+        var th = mix(aStart, aEnd, u)
+        var cs = Math.cos(th), sn = Math.sin(th)
+        // 保持纤薄锐利的月牙弧带，尾端尖收、前锋高亮，绝不鼓成挡脸的大扇面。
+        var widthEnv = Math.sin(Math.pow(u, .82) * Math.PI * .92)
+        var rOx = rxOut, rOy = ryOut
+        var rIx = mix(rxOut, rxIn, widthEnv)
+        var rIy = mix(ryOut, ryIn, widthEnv)
+        outer.push([clX(cx + cs * rOx), clY(cy + sn * rOy)])
+        inner.push([clX(cx + cs * rIx), clY(cy + sn * rIy)])
+        if (u >= .30) {
+            var rLx = mix(rOx, rIx, .22), rLy = mix(rOy, rIy, .22)
+            lead.push([clX(cx + cs * rLx), clY(cy + sn * rLy)])
+        }
+    }
+    var poly = pointsToPath(outer.concat(inner.reverse())) + 'Z'
+    strokes.push({ d: poly, color: outerCol, width: 1.5, fill: fillCol, fillOpacity: .32, opacity: op * .85 })
+    if (lead.length >= 2 && strokes.length < 23) {
+        strokes.push({ d: pointsToSmoothPath(lead), color: coreCol, width: 3.4, opacity: op * .95 })
+    }
+}
+
+// 触地/命中顿帧微震：高幅高频衰减横震配合压缩回弹，强化重兵器砸实感。
+function hitstopOffset(phase, tImpact, duration, ampX, ampSq) {
+    if (phase < tImpact || phase >= tImpact + duration) return null
+    var u = (phase - tImpact) / duration
+    var decay = Math.pow(1 - u, 1.55)
+    return {
+        shiftX: Math.sin((phase - tImpact) * 340) * ampX * decay,
+        squash: ampSq * decay * (.45 + .55 * Math.abs(Math.sin((phase - tImpact) * 190)))
+    }
 }
 
 function parseFillSpec(fillCol) {

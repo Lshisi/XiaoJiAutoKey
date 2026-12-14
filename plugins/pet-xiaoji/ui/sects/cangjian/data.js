@@ -167,7 +167,8 @@ var rig = {
         id: 'cangjian-shuangjian',
         propParts: ['qingjian', 'zhongjian'],
         propCount: 2,
-        backMounts: [[36, 48, 52, 1], [62, 48, 128, -1]],
+        // 两剑共用右肩（画面左侧）的背带，平行错开少量像素，让两枚剑柄都能露出来。
+        backMounts: [[33, 50, 51, 1], [39, 44, 51, 1]],
         accent: '#f5be38',
         accentLight: '#fff5cc',
         accentDeep: '#9e6312',
@@ -180,9 +181,18 @@ var rig = {
     },
     rects: {
         qingjian: [0, 0, 64, 13],
-        zhongjian: [0, 0, 70, 19]
+        qingjian_smear: [0, 0, 90, 54],
+        zhongjian: [0, 0, 70, 19],
+        zhongjian_slam: [0, 0, 70, 26],
+        zhongjian_smear: [0, 0, 92, 74]
     },
-    sourceSizes: { qingjian: [64, 13], zhongjian: [70, 19] }
+    sourceSizes: {
+        qingjian: [64, 13],
+        qingjian_smear: [90, 54],
+        zhongjian: [70, 19],
+        zhongjian_slam: [70, 26],
+        zhongjian_smear: [92, 74]
+    }
 }
 
 var meta = {
@@ -191,7 +201,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '鹤归孤山',
     detail: '潇洒单眨、背负重剑，双臂自鎏金领饰与黑金银杏披风后探出敲键。',
-    normalDetail: '藏剑背后交叉负一轻一重金银双剑。平时会自行施展「鹤归孤山」重剑砸地，连发或循环时演练「啸日换剑」。',
+    normalDetail: '藏剑右肩并背一轻一重金银双剑。平时会自行施展「鹤归孤山」重剑砸地，连发或循环时演练「啸日换剑」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '本庄主的银杏发饰别弄乱啦',

@@ -134,6 +134,9 @@ function pixelEyePose(art, eyeOpen, blink, pet, sleep, resting, yawn, gaze, gaze
     }
     var frames = baked[state] || baked.open
     var eyes = new Array(frames.length)
+    var turn = extra && extra.turn ? extra.turn : 0
+    var turnSin = Math.sin(turn)
+    var turnShift = turnSin * step * 4.6
     var activeGaze = motion && !privacy && sleep < .5 && !resting
     var offsetX = activeGaze ? gaze * step * 2 * (style.gazeX ?? 1) : 0
     var offsetY = activeGaze ? gazeVertical * step * 1.1 * (style.gazeY ?? 1) : 0
@@ -141,10 +144,15 @@ function pixelEyePose(art, eyeOpen, blink, pet, sleep, resting, yawn, gaze, gaze
     for (var i = 0; i < frames.length; ++i) {
         var f = frames[i]
         var gScale = f.gaze ? 1 : .72
+        // 球面转头时远侧眼向轮廓收窄，近侧眼略微舒展，不拉伸眼眶高度。
+        var eyeSide = i === 0 ? -1 : 1
+        var farAmount = Math.max(0, eyeSide * turnSin)
+        var nearAmount = Math.max(0, -eyeSide * turnSin)
+        var turnSx = 1 - .28 * farAmount + .06 * nearAmount
         eyes[i] = {
-            cx: f.cx + offsetX * gScale,
+            cx: f.cx + offsetX * gScale + turnShift,
             cy: f.cy + offsetY * gScale + dy,
-            sx: sx,
+            sx: sx * turnSx,
             sy: sy,
             wx: f.gaze ? gaze * .92 * follow : 0,
             wy: f.gaze ? Rig.clamp(gazeVertical * .22, -.24, .22) * follow : 0,

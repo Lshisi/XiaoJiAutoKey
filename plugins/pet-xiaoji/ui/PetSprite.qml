@@ -246,7 +246,7 @@ Item {
                 }
             }
         }
-        PetBodyFront { id: front; pose: root.pose; z: 1 }
+        PetBodyFront { id: front; pose: root.pose; backLayer: back; z: 1 }
         Loader {
             id: normalCanvasLoader
             anchors.fill: parent

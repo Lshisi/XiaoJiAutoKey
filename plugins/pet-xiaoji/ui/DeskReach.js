@@ -78,9 +78,8 @@ function stroke(age, held, motion, automatic) {
         pressure: Math.max(pressure, held ? .46 * Rig.smooth(tapContact, .14, age) : 0) }
 }
 
-// 每只手独立记录掌心和袖口进度，侧耳等单手动作不会带起另一边。
+// 每只手独立记录掌心与敲击状态，统一以肩到掌的一段式短臂求解。
 function Hand(part, side, axis) {
-    this.cuffLift = 0
     this.part = part
     this.side = side
     this.axis = axis
@@ -108,8 +107,8 @@ Hand.prototype.keyPoint = function(time, motion) {
         : this.held || (motion ? this.lastPoint : null)
 }
 
-// 招式直接传入投影后的袖口。只在未分层时反求肘点，避免二次弯折，日常手势保留原来的可达范围。
-Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, dt, motion, front, maxReach, cuff) {
+// 统一输出从肩根直连掌心的一段式短臂，不再按假肘点拆分二段袖管。
+Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, dt, motion, front, maxReach) {
     var chubby = pose.art.chubbyArm
     var follow = motion ? 1 - Math.exp(-26 * dt) : 1
     var root = Rig.local(pose, shoulder.x, shoulder.y)
@@ -127,20 +126,6 @@ Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, dt, moti
     var scaleLen = rawLen > 1e-4 ? clampedLen / rawLen : 1
     var dx = n(localVec.x * scaleLen)
     var dy = n(localVec.y * scaleLen)
-    var sleeve = null, shift = null
-    if (cuff) {
-        var joint = Rig.local(pose, cuff.x, cuff.y)
-        shift = Rig.rotate(joint.x - root.x, joint.y - root.y, -pose.plate.angle)
-    }
-    if (shift) {
-        // 只拆开绘制，肩腕缓存仍对应整条手臂。袖口已经是肘部，不再给前臂算第二个肘。
-        var offset = Rig.rotate(shift.x, shift.y, pose.plate.angle)
-        sleeve = root
-        root = { x: root.x + offset.x, y: root.y + offset.y }
-        dx = n(dx - shift.x)
-        dy = n(dy - shift.y)
-        armWeight = 0
-    }
     var sq = Math.round(Rig.clamp(Math.max(this.squash, this.pressure * .55, pose.privacy ? .26 : 0), 0, 1) * 40) / 40
     if (!this.drawing || this.drawing.dx !== dx || this.drawing.dy !== dy || this.drawing.sq !== sq
             || this.drawing.armWeight !== armWeight) {
@@ -154,8 +139,8 @@ Hand.prototype.solve = function(pose, shoulder, target, lift, pressure, dt, moti
         y: root.y,
         angle: pose.plate.angle * 180 / Math.PI,
         side: this.side,
-        sleeve: sleeve,
-        front: !!front || !!sleeve,
+        sleeve: null,
+        front: !!front,
         art: this.drawing
     }
 }

@@ -7,6 +7,7 @@ import "PetExpression.js" as Face
 Item {
     id: root
     required property var pose
+    required property Item backLayer
     readonly property bool failed: collar.failed || leftWing.failed || rightWing.failed || eyes.failed
     readonly property bool ready: collar.ready && leftWing.ready && rightWing.ready && eyes.ready
     readonly property var mouthPoint: Rig.point(root.pose, root.pose.art.mouth[0], root.pose.art.mouth[1])
@@ -37,40 +38,21 @@ Item {
         }
     }
     PetEyes { id: eyes; pose: root.pose }
-    // 贴脸和出招时肩根都藏在衣领后，PetHand 从同一袖口接上前臂和掌心。
-    Repeater {
-        model: root.pose.art.armBones ? 2 : 0
-        Shape {
-            id: sleeve
-            required property int index
-            readonly property var hand: sleeve.index === 0 ? root.pose.hands.leftHand : root.pose.hands.rightHand
-            readonly property var base: sleeve.hand.sleeve
-            visible: !!sleeve.base
-            width: 1
-            height: 1
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {
-                strokeWidth: 8.6 * root.pose.art.unit
-                strokeColor: root.pose.art.chubbyArm.colors.ink
-                capStyle: ShapePath.RoundCap
-                fillColor: "transparent"
-                startX: sleeve.base?.x ?? sleeve.hand.x
-                startY: sleeve.base?.y ?? sleeve.hand.y
-                PathLine { x: sleeve.hand.x; y: sleeve.hand.y }
-            }
-            ShapePath {
-                strokeWidth: 5 * root.pose.art.unit
-                strokeColor: root.pose.art.chubbyArm.colors.armBase
-                capStyle: ShapePath.RoundCap
-                fillColor: "transparent"
-                startX: sleeve.base?.x ?? sleeve.hand.x
-                startY: sleeve.base?.y ?? sleeve.hand.y
-                PathLine { x: sleeve.hand.x; y: sleeve.hand.y }
-            }
-        }
+    // 前后层共用角色原点；全部门派统一为一段式短臂，臂身留在衣领后，持物或抬掌至衣领前方时仅将掌心与兵器提至前层。
+    PetHand {
+        id: leftWing
+        hand: root.pose.hands.leftHand
+        art: root.pose.art
+        showPalm: !(leftWing.hand.frontPalm && !leftWing.hand.behind && !leftWing.hand.front)
+        parent: leftWing.hand.behind ? root.backLayer : root
     }
-    PetHand { id: leftWing; hand: root.pose.hands.leftHand; art: root.pose.art }
-    PetHand { id: rightWing; hand: root.pose.hands.rightHand; art: root.pose.art }
+    PetHand {
+        id: rightWing
+        hand: root.pose.hands.rightHand
+        art: root.pose.art
+        showPalm: !(rightWing.hand.frontPalm && !rightWing.hand.behind && !rightWing.hand.front)
+        parent: rightWing.hand.behind ? root.backLayer : root
+    }
     // 披肩（单侧/双侧）与细围巾在抬臂时按受力位置翻折，其余垂饰由 PetPaint 按接缝摆动。
     PetPaint {
         id: collar
@@ -107,6 +89,25 @@ Item {
             transformOrigin: Item.TopLeft
             sourceComponent: Component {
                 ScarfFold { art: root.pose.art; scarf: root.pose.scarf; silk: root.pose.silk?.collar ?? null }
+            }
+        }
+    }
+    // 一段式短翅持物时，臂身留在衣领后不穿围脖，仅将兵器、圆掌与拇指置于衣领前方。
+    Repeater {
+        model: 2
+        Loader {
+            id: frontPalmLayer
+            required property int index
+            readonly property var hand: frontPalmLayer.index === 0 ? root.pose.hands.leftHand : root.pose.hands.rightHand
+            active: !!(frontPalmLayer.hand.frontPalm && !frontPalmLayer.hand.behind && !frontPalmLayer.hand.front)
+            z: 1
+            sourceComponent: Component {
+                PetHand {
+                    hand: frontPalmLayer.hand
+                    art: root.pose.art
+                    showArm: false
+                    showPalm: true
+                }
             }
         }
     }

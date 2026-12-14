@@ -8,6 +8,8 @@
 var form = {
     kitId: 'cangjian-shuangjian',
     period: 6.0,
+    // 手位按画面编号，正面朝向时 0 是小叽自己的右手，轻重剑共用这一只手。
+    brushHand: 0,
     sizes: [[64, 13], [70, 19]],
     grips: [[9.5, 4.0], [9.5, 9.0]],
     tips: [[62, 4.0], [68, 9.0]],

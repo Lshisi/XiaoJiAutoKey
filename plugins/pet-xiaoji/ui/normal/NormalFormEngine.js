@@ -6,29 +6,6 @@
 // 通用骨骼招式引擎：规划招式时间轴、IK 手部目标、武器持握/离手、收势过渡与静息摆件。
 // 所有门派与技能专属逻辑通过 skill 钩子注入，本文件不包含任何具体门派判断。
 
-// 检测某招式在动作周期内是否会抬臂进入衣领区域（y < 16）；结果缓存在 skill 对象上。
-function skillRaisesArms(active) {
-    if (!active) return { left: false, right: false }
-    if (active._armRaises) return active._armRaises
-    var left = false, right = false
-    if (active.ikPoses) {
-        for (var i = 0; i < active.ikPoses.length; ++i) {
-            var k = active.ikPoses[i]
-            if (k.left && k.left[1] < 16) left = true
-            if (k.right && k.right[1] < 16) right = true
-        }
-    } else if (active.sample) {
-        var dummy = { phase: 0, cycle: 0, strokes: [], angles: [] }
-        for (var s = 0; s <= 10; ++s) {
-            var fr = active.sample(s / 10, 0, dummy)
-            if (fr && fr.left && fr.left[1] < 16) left = true
-            if (fr && fr.right && fr.right[1] < 16) right = true
-        }
-    }
-    active._armRaises = { left: left, right: right }
-    return active._armRaises
-}
-
 // 长按按整圈轮换，松开再按从下一段开始。门派招牌单独轮换，气泡和姿势取自同一招。
 function planForm(kin, form, action, elapsed, duration, art, state, time) {
     var loop = action === 'practice'
@@ -77,9 +54,14 @@ function planForm(kin, form, action, elapsed, duration, art, state, time) {
     kin.liftY = frame.liftY
     kin.squash = frame.squash
     plan.ikHands = [frame.left, frame.right]
-    var raises = skillRaisesArms(active)
-    plan.leftRaises = raises.left
-    plan.rightRaises = raises.right
+    // 任意招式只要在关键帧给出 turn，即可驱动球面侧转视差；不再局限于单槽透视投影。
+    if (frame.turn !== undefined) {
+        plan.turn = frame.turn * Math.PI / 180 * weight
+    }
+    if (active?.spatialProp !== undefined && frame.pitch !== undefined) {
+        plan.pitch = frame.pitch * Math.PI / 180
+        plan.roll = frame.roll * Math.PI / 180
+    }
     plan.gaze = frame.gaze || 0
     if (frame.angles) plan.angles = frame.angles
     if (active && active.propAttach) plan.propAttach = active.propAttach
@@ -112,17 +94,21 @@ function brushGrip(plan, shoulder, pose) {
     return { x: tip.x - Math.sin(angle) * span, y: tip.y - Math.cos(angle) * span }
 }
 
-// 保持 Q 版短臂顺滑连贯（不拆出折肘关节），只按臂长约束可达范围并随躯干旋转。
+// 掌心纵深只参与臂长和前后遮挡，肩腕之间沿用短翅的柔和轮廓。
 function ikHandTarget(plan, index, shoulder, rest, pose) {
     var hand = plan.ikHands[index], art = pose.art, bones = art.armBones
     var offset = plan.bodyRelative ? Rig.rotate(hand[0], hand[1], pose.plate.angle)
                                    : { x: hand[0], y: hand[1] }
+    // 朝镜头伸手时保留纵深占用的臂长，避免横向伸展同时达到最大值。
+    var spatial = hand.length > 2
+    var depth = spatial ? hand[2] * plan.weight : 0
     var x = shoulder.x + offset.x, y = shoulder.y + offset.y
     var target = { x: Kit.mix(rest.x, x, plan.weight), y: Kit.mix(rest.y, y, plan.weight) }
     if (plan.weight > .01) {
         var local = Rig.rotate((target.x - shoulder.x) / art.scale,
                                (target.y - shoulder.y) / art.scale, -pose.plate.angle)
         var maxLen = (bones.upper + bones.lower) * art.unit - 1
+        if (depth) maxLen = Math.sqrt(Math.max(0, maxLen * maxLen - Math.pow(depth / art.scale, 2)))
         var dist = Math.hypot(local.x, local.y)
         if (dist > maxLen) {
             var scale = maxLen / dist
@@ -130,6 +116,10 @@ function ikHandTarget(plan, index, shoulder, rest, pose) {
             target.x = shoulder.x + clamped.x
             target.y = shoulder.y + clamped.y
         }
+    }
+    if (spatial) {
+        // 关键帧显式给出纵深：负值切到躯干后层（拔剑/收鞘/蓄力绕背），正值留在身前，不被转腰误推到背后。
+        target.gripDepth = depth
     }
     return target
 }
@@ -179,8 +169,9 @@ function recoverForm(state, kin, action, time) {
     kin.squash = last.squash * follow
     var page = last.scroll ? Object.assign({}, last.scroll, { opacity: last.scroll.opacity * follow }) : null
     kin.form = { form: last.form, skill: null, special: null, weight: last.weight * (1 - Rig.smooth(.24, 1, p)),
+        turn: (last.turn || 0) * follow,
         hands: last.hands, ikHands: last.ikHands, freeProps: last.freeProps, propAttach: last.propAttach,
-        bodyRelative: last.bodyRelative, leftRaises: last.leftRaises, rightRaises: last.rightRaises,
+        bodyRelative: last.bodyRelative,
         angles: last.angles, mountRef: last.mountRef,
         flight: 0, recovery: true, scroll: page, strokes: [] }
     if (page) {
@@ -192,10 +183,12 @@ function recoverForm(state, kin, action, time) {
     }
 }
 
-// 抽出和归鞘沿固定方向转动，握点到掌心后才切到身前。
+// 抽出和归鞘沿固定方向转动。完全握住后支持按招式动态切换像素变体图（3/4 透视帧、挥砍涂抹帧）与克制景深缩放。
 function heldProp(back, plan, i, pose, feetY, cx) {
     var form = plan.form
-    var size = (form.sizes && form.sizes[i]) || pose.art.sourceSizes[back.part] || pose.art.normalKit.propSize
+    var variant = (!plan.recovery && plan.propVariants && plan.propVariants[i]) || null
+    var partName = back.part
+    var size = (form.sizes && form.sizes[i]) || pose.art.sourceSizes[partName] || pose.art.normalKit.propSize
     var gripPt = (form.grips && form.grips[i]) || form.grip
     var tipPt = (form.tips && form.tips[i]) || form.tip
     var boost = (plan.propBoost && plan.propBoost[i]) || 1
@@ -205,15 +198,29 @@ function heldProp(back, plan, i, pose, feetY, cx) {
     var hand = Kit.gripPoint(pose, side, cx, feetY - 120)
     var baseAttach = plan.propAttach ? plan.propAttach[i] : 1
     var attach = baseAttach <= .001 ? 0 : Rig.smooth(.06, .54, plan.weight * baseAttach)
+    var held = attach >= 1
+    if (held && variant && variant.part && pose.art.rects[variant.part]) {
+        partName = variant.part
+        size = (pose.art.sourceSizes && pose.art.sourceSizes[partName]) || size
+        if (variant.grip) gripPt = variant.grip
+        if (variant.tip) tipPt = variant.tip
+        if (variant.scale) targetScale *= variant.scale
+    }
     var scale = Kit.mix(back.scaleX, targetScale, attach)
     var mount = Kit.angleApproach(plan.mountRef[i], back.angleDeg, 1)
     var angle = plan.scroll ? plan.angles[i] : plan.angles[i] + pose.plate.angle * 180 / Math.PI
     var backSign = back.scaleY < 0 ? -1 : 1
-    var targetSign = (form.heldMirror !== undefined && attach >= .5) ? form.heldMirror : backSign
+    var targetSign = (held && variant && variant.mirror !== undefined) ? variant.mirror
+        : (form.heldMirror !== undefined && attach >= .5) ? form.heldMirror : backSign
+    var pr = pose.art.rects[partName]
+    var pw = pr ? pr[2] * pose.art.scale : back.width
+    var ph = pr ? pr[3] * pose.art.scale : back.height
     var prop = Object.assign({}, back, {
+        part: partName, width: pw, height: ph,
         angleDeg: Kit.mix(mount, angle, attach), scaleX: scale,
         scaleY: targetSign * scale, glint: 0,
-        front: attach >= 1, docked: attach <= 0, held: attach >= 1
+        front: held, docked: attach <= 0, held: held,
+        noTrail: !!(held && variant && variant.noTrail)
     })
     var grip = Kit.propOffset(prop, gripPt, size)
     var tip = Kit.propOffset(prop, tipPt, size)
@@ -223,20 +230,37 @@ function heldProp(back, plan, i, pose, feetY, cx) {
     prop.tip = { x: prop.x + tip.x, y: prop.y + tip.y }
     if (prop.held) {
         var mirror = prop.scaleY < 0 ? -1 : 1
-        var shaft = Math.atan2((gripPt[1] - tipPt[1]) * mirror, gripPt[0] - tipPt[0])
-        pose.hands[side + 'Hand'].grasp = { part: prop.part, grip: gripPt, scale: scale, mirror: mirror,
-            angle: prop.angleDeg, shaft: prop.angleDeg + shaft * 180 / Math.PI }
+        var shaftRef = (variant && variant.shaftTip) ? variant.shaftTip
+            : (variant && variant.smear ? [gripPt[0] + 40, gripPt[1]] : tipPt)
+        var shaft = Math.atan2((gripPt[1] - shaftRef[1]) * mirror, gripPt[0] - shaftRef[0])
+        var palm = pose.hands[side + 'Hand']
+        var depthScale = palm.gripDepth !== undefined ? 1 + Kit.clamp(palm.gripDepth / 680, -.10, .14) : 1
+        var lenScale = variant && variant.lengthScale !== undefined ? variant.lengthScale : 1
+        var widScale = variant && variant.widthScale !== undefined ? variant.widthScale : 1
+        var opacity = variant && variant.opacity !== undefined ? variant.opacity : 1
+        palm.grasp = {
+            part: prop.part, grip: gripPt, scale: scale * depthScale, mirror: mirror,
+            lengthScale: lenScale, widthScale: widScale, opacity: opacity,
+            angle: prop.angleDeg, shaft: prop.angleDeg + shaft * 180 / Math.PI
+        }
+        if (palm.gripDepth !== undefined) prop.front = palm.gripDepth >= 0
+        // 全部门派均为一段式短臂，臂身藏在衣领后，持物出招时仅将兵器、圆掌与拇指提至衣领前方。
+        if (!palm.behind && !palm.front) palm.frontPalm = true
     }
     if (!prop.docked) prop.hitRect = Kit.makeHitRect(prop.x, prop.y, prop.width, prop.height, prop.angleDeg, scale)
     return prop
 }
 
-// 离手御剑直接由场景层按计算后的轨道绘制，并在收招时平滑飞回背挂点。
+// 离手御剑直接由场景层按计算后的轨道绘制，并在收招时平滑飞回背挂点；支持按段切换像素涂抹变体图。
 function freeProp(back, fp, plan, pose, i) {
     var form = plan.form
-    var size = (form.sizes && form.sizes[i]) || pose.art.sourceSizes[back.part] || pose.art.normalKit.propSize
-    var gripPt = (form.grips && form.grips[i]) || form.grip
-    var tipPt = (form.tips && form.tips[i]) || form.tip
+    var useVariant = !plan.recovery && fp.part && pose.art.rects[fp.part]
+    var partName = useVariant ? fp.part : back.part
+    var pr = pose.art.rects[partName]
+    var size = (useVariant && pose.art.sourceSizes && pose.art.sourceSizes[partName])
+        || (form.sizes && form.sizes[i]) || pose.art.sourceSizes[back.part] || pose.art.normalKit.propSize
+    var gripPt = (useVariant && fp.grip) || (form.grips && form.grips[i]) || form.grip
+    var tipPt = (useVariant && fp.tip) || (form.tips && form.tips[i]) || form.tip
     var attach = plan.recovery ? Rig.smooth(0, .85, plan.weight) : 1
     var backAng = Kit.angleApproach(fp.angleDeg, back.angleDeg, 1)
     var scale = Kit.mix(back.scaleX, fp.scale, attach)
@@ -244,11 +268,15 @@ function freeProp(back, fp, plan, pose, i) {
     var sy = Kit.mix(Math.abs(back.scaleY), fp.scaleY !== undefined ? fp.scaleY : fp.scale, attach)
     var sySign = fp.mirror !== undefined ? fp.mirror : (back.scaleY < 0 ? -1 : 1)
     var prop = Object.assign({}, back, {
+        part: partName,
+        width: pr ? pr[2] * pose.art.scale : back.width,
+        height: pr ? pr[3] * pose.art.scale : back.height,
         x: Kit.mix(back.x, fp.x, attach),
         y: Kit.mix(back.y, fp.y, attach),
         angleDeg: Kit.mix(backAng, fp.angleDeg, attach),
         scaleX: sx,
         scaleY: sySign * sy,
+        opacity: fp.opacity !== undefined ? fp.opacity : 1,
         glint: 0,
         front: attach > .32 ? !!fp.front : false,
         docked: attach <= 0,
@@ -283,7 +311,7 @@ function stepForm(state, sim, pose, kin, backs, feetY, cx) {
             : heldProp(backs[i], plan, i, pose, feetY, cx)
         props.push(prop)
         var trail = state.tipTrails[i]
-        if (plan.recovery || plan.weight < .97 || plan.scroll || prop.docked || prop.noTrail || plan.flight > .05) {
+        if (plan.recovery || plan.weight < .97 || plan.scroll || prop.docked || prop.noTrail || skill?.noTrail || plan.flight > .05) {
             trail.length = 0
         } else {
             var tint = form.trailTint ? form.trailTint(i, kit) : (i === 1 ? '#d38ada' : kit.accent)
@@ -294,9 +322,9 @@ function stepForm(state, sim, pose, kin, backs, feetY, cx) {
     if (plan.recovery) return props
     if (plan.loop) {
         state.lastForm = { time: time, form: form, shiftX: kin.shiftX, tilt: kin.tilt,
-            liftY: kin.liftY, squash: kin.squash, weight: plan.weight, angles: plan.angles,
+            liftY: kin.liftY, squash: kin.squash, weight: plan.weight, turn: plan.turn || 0, angles: plan.angles,
             hands: plan.actualHands, ikHands: plan.ikHands, freeProps: plan.freeProps, propAttach: plan.propAttach,
-            bodyRelative: plan.bodyRelative, leftRaises: plan.leftRaises, rightRaises: plan.rightRaises,
+            bodyRelative: plan.bodyRelative,
             scroll: plan.scroll, ink: plan.scroll ? plan.strokes : [],
             mountRef: plan.weight < .54 ? plan.mountRef : plan.angles }
     }

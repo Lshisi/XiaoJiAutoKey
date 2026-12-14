@@ -1,6 +1,5 @@
 .pragma library
 
-// The painted body moves as one surface, as in KuroCat's 2D BigFish.
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)) }
 function smooth(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t) }
 function rotate(x, y, angle) {
@@ -17,20 +16,27 @@ function base(pose, x, y) {
         + s[3] * (-14 + (t - 0.18) * 16)
     return { x: f[0] + (x - f[0]) * (1 + b[1] * 0.3), y: f[2] + (y - f[2]) * (1 - b[1]) }
 }
+// 围绕衣领中点做球面侧转：圆身保持丰满轮廓不做纸片透视斜切，由眼睛、衣饰和双肩分层视差表达转腰。
 function bodyPlate(pose) {
     var f = pose.art.profile, knot = pose.art.axes.collar
     var neck = base(pose, knot[0], knot[1]), crown = base(pose, knot[0], f[1])
     var dx = crown.x + pose.head[1] - neck.x, dy = neck.y - crown.y - pose.head[2]
     var angle = Math.atan2(dx, dy) + pose.head[0] + pose.head[3]
     var flipX = pose.flipX !== undefined ? pose.flipX : 1
-    var scaleX = (1 + pose.body[1] * .3) * flipX
+    var turn = pose.turn || 0
+    var turnSin = Math.sin(turn), turnCos = Math.cos(turn)
+    var scaleX = (1 + pose.body[1] * .3) * flipX * (.90 + .10 * turnCos)
     var scaleY = Math.hypot(dx, dy) / (knot[1] - f[1])
     var cosine = Math.cos(angle), sine = Math.sin(angle)
     var a = cosine * scaleX, b = sine * scaleX, c = -sine * scaleY, d = cosine * scaleY
     var waistY = f[2] - 48
     var center = rotate(neck.x - f[0], neck.y - waistY, pose.head[3])
-    return { angle: angle, matrix: [a, b, c, d,
-        center.x + f[0] - a * knot[0] - c * knot[1], center.y + waistY - b * knot[0] - d * knot[1]] }
+    var px = center.x + f[0] + turnSin * 3.5 * pose.art.unit
+    var py = center.y + waistY
+    return {
+        angle: angle, scaleX: scaleX, turn: turn, turnSin: turnSin, turnCos: turnCos,
+        matrix: [a, b, c, d, px - a * knot[0] - c * knot[1], py - b * knot[0] - d * knot[1]]
+    }
 }
 function point(pose, x, y) {
     var m = pose.plate.matrix

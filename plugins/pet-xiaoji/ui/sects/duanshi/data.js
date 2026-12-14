@@ -2,6 +2,35 @@
 
 var rig = {
     id: 'duanshi',
+    // 骨长与折扇纹月白披风裁片按 112×98 原画像素测量；左侧碧带与小熊猫玉坠(x<=56)固定，右侧月白披风随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [7.5, 21] },
+    restPalmOffsets: { left: [0, 3], right: [0, 3] },
+    cape: {
+        splitCol: 57,
+        topEdge: [47, 54, 53, 53, 52, 51, 50, 50, 49, 48, 46, 45, 44, 44, 46, 51, 53, 56, 58, 61],
+        hem: [82, 73, 75, 75, 76, 77, 77, 77, 77, 77, 77, 76, 75, 74, 74, 73, 71, 70, 69, 69],
+        center: 78,
+        maxLift: 11.5,
+        cuffStart: [7.5, 20],
+        knotEnd: 67,
+        gripStart: 65,
+        spreadStart: 80,
+        spreadEnd: 94,
+        riseStart: 82,
+        riseEnd: 94,
+        riseScale: 0.64,
+        spreadScale: 0.52,
+        foldStart: 68,
+        foldPeak: 78,
+        foldFadeStart: 84,
+        foldFadeEnd: 93,
+        ink: '#0c111a',
+        liningInner: '#366899',
+        liningOuter: '#6aa3d4',
+        trim: '#fdf5f0'
+    },
     armColors: {
         ink: '#0c111a',
         armLight: '#dbeef9',
@@ -186,7 +215,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '风流云散',
     detail: '灵动眨眼、折扇纹月白披风垂肩，双臂自碧蓝襟侧探出敲键。',
-    normalDetail: '段氏左肩后斜负云纹折扇。平时会自行施展「风流云散」裁风卷云，连发或循环时演练「清风折扇」。',
+    normalDetail: '段氏左肩后斜负云纹折扇。平时会轮换施展「风流云散」「一阳指风」「苍山洱海」三式大理绝学，连发或循环时演练「清风折扇」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '大理世家云带莫扯散叽~',

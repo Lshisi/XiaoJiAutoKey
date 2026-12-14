@@ -17,9 +17,9 @@
 .import "../sects/yantianzong/index.js" as Yantianzong
 .import "../sects/yaozong/index.js" as Yaozong
 .import "../sects/daozong/index.js" as Daozong
-.import "../sects/wanling/legacy.js" as Wanling
-.import "../sects/duanshi/legacy.js" as Duanshi
-.import "../sects/wuxianglou/legacy.js" as Wuxianglou
+.import "../sects/wanling/index.js" as Wanling
+.import "../sects/duanshi/index.js" as Duanshi
+.import "../sects/wuxianglou/index.js" as Wuxianglou
 
 // 正常模式门派动作注册表：已升级门派注册到 formsByKit，待升级门派注册到 legacyByKit。
 
@@ -27,16 +27,15 @@ var formsByKit = {}
 var upgradedList = [
     Chunyang.form, Qixiu.form, Wanhua.form, Shaolin.form, Cangjian.form, Tiance.form,
     Changge.form, Wudu.form, Tangmen.form, Mingjiao.form, Gaibang.form, Cangyun.form,
-    Badao.form, Penglai.form, Lingxuege.form, Yantianzong.form, Yaozong.form, Daozong.form
+    Badao.form, Penglai.form, Lingxuege.form, Yantianzong.form, Yaozong.form, Daozong.form,
+    Wanling.form, Duanshi.form, Wuxianglou.form
 ]
 for (var i = 0; i < upgradedList.length; ++i) {
     formsByKit[upgradedList[i].kitId] = upgradedList[i]
 }
 
 var legacyByKit = {}
-var legacyList = [
-    Wanling, Duanshi, Wuxianglou
-]
+var legacyList = []
 for (var j = 0; j < legacyList.length; ++j) {
     legacyByKit[legacyList[j].kitId] = legacyList[j]
 }

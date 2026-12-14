@@ -2,6 +2,35 @@
 
 var rig = {
     id: 'wanling',
+    // 骨长与苍金兽纹披风裁片按 112×98 原画像素测量；左侧披带与虎首玉佩(x<=55)固定，右侧披风随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [7.5, 20.5] },
+    restPalmOffsets: { left: [0, 3], right: [0, 3] },
+    cape: {
+        splitCol: 56,
+        topEdge: [46, 54, 53, 53, 52, 50, 49, 48, 47, 46, 46, 45, 45, 44, 44, 46, 49, 54],
+        hem: [80, 70, 71, 73, 73, 74, 74, 74, 74, 74, 74, 73, 72, 71, 70, 68, 65, 64],
+        center: 76,
+        maxLift: 11.0,
+        cuffStart: [7.5, 19.5],
+        knotEnd: 65,
+        gripStart: 63,
+        spreadStart: 78,
+        spreadEnd: 89,
+        riseStart: 80,
+        riseEnd: 89,
+        riseScale: 0.64,
+        spreadScale: 0.50,
+        foldStart: 66,
+        foldPeak: 76,
+        foldFadeStart: 81,
+        foldFadeEnd: 89,
+        ink: '#3d1901',
+        liningInner: '#785a2e',
+        liningOuter: '#a8814a',
+        trim: '#fcdc91'
+    },
     armColors: {
         ink: '#3d1901',
         armLight: '#fde29b',
@@ -187,7 +216,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '白羽流星',
     detail: '背负羽箭筒、虎首玉佩系襟，双臂自苍金披风两侧探出敲键。',
-    normalDetail: '万灵山庄左肩后负雕花猎弓、右肩背羽箭筒。平时会自行施展「白羽流星」，连发或循环时演练「引弓逐影」。',
+    normalDetail: '万灵山庄左肩后负雕花猎弓、右肩背羽箭筒。平时会轮换施展「白羽流星」「朝仪万汇」「引风聚灵」三式灵箭绝学，连发或循环时演练「引弓逐影」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '小羽箭发饰别碰歪了叽！',

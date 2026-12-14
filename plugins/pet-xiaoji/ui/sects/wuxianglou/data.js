@@ -2,7 +2,35 @@
 
 var rig = {
     id: 'wuxianglou',
-    restPalmOffsets: { right: [0, 3] },
+    // 骨长与粉紫云纹霓裳披肩裁片按 112×98 原画像素测量；左侧披带与青玉桃穗扣(x<=55)固定，右侧霓裳披肩随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [7.5, 21] },
+    restPalmOffsets: { left: [0, 3], right: [0, 3] },
+    cape: {
+        splitCol: 56,
+        topEdge: [47, 55, 55, 54, 53, 53, 52, 51, 50, 49, 48, 46, 45, 44, 44, 45, 53, 55, 57, 59, 62],
+        hem: [83, 72, 72, 72, 72, 72, 74, 75, 76, 77, 77, 77, 76, 76, 75, 74, 73, 69, 70, 70, 70],
+        center: 78,
+        maxLift: 11.5,
+        cuffStart: [7.5, 20],
+        knotEnd: 66,
+        gripStart: 64,
+        spreadStart: 80,
+        spreadEnd: 95,
+        riseStart: 82,
+        riseEnd: 95,
+        riseScale: 0.64,
+        spreadScale: 0.52,
+        foldStart: 67,
+        foldPeak: 78,
+        foldFadeStart: 84,
+        foldFadeEnd: 94,
+        ink: '#2a0a1a',
+        liningInner: '#6b2c82',
+        liningOuter: '#a46cc0',
+        trim: '#f5f0f4'
+    },
     armColors: {
         ink: '#2a0a1a',
         armLight: '#f1d6ef',
@@ -172,7 +200,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '悬丝戏影',
     detail: '俏皮单眨、粉樱发簪配青玉环扣，双臂自粉紫云纹霓裳披肩后探出敲键。',
-    normalDetail: '无相楼左肩后悬金轮傀儡丝偶。平时会自行施展「悬丝戏影」，连发或循环时演练「千机幻戏」。',
+    normalDetail: '无相楼左肩后悬金轮傀儡丝偶。平时会轮换施展「悬丝戏影」「木偶登台」「百戏落幕」三式悬丝绝学，连发或循环时演练「千机幻戏」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving', 'dance'],
     status: {
         pamper: '小桃花傀儡丝别缠手啦叽~',

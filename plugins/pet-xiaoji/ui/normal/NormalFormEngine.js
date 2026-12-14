@@ -181,9 +181,11 @@ function heldProp(back, plan, i, pose, feetY, cx) {
     var scale = Kit.mix(back.scaleX, targetScale, attach)
     var mount = Kit.angleApproach(plan.mountRef[i], back.angleDeg, 1)
     var angle = plan.scroll ? plan.angles[i] : plan.angles[i] + pose.plate.angle * 180 / Math.PI
+    var backSign = back.scaleY < 0 ? -1 : 1
+    var targetSign = (form.heldMirror !== undefined && attach >= .5) ? form.heldMirror : backSign
     var prop = Object.assign({}, back, {
         angleDeg: Kit.mix(mount, angle, attach), scaleX: scale,
-        scaleY: back.scaleY < 0 ? -scale : scale, glint: 0,
+        scaleY: targetSign * scale, glint: 0,
         front: attach >= 1, docked: attach <= 0, held: attach >= 1
     })
     var grip = Kit.propOffset(prop, gripPt, size)

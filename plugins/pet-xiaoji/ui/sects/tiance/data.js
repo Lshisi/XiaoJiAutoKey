@@ -2,6 +2,34 @@
 
 var rig = {
     id: 'tiance',
+    // 骨长与朱红云纹战袍裁片按 112×98 原画像素测量；左侧红带金扣固定，右侧战袍随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [7.5, 20] },
+    cape: {
+        splitCol: 52,
+        topEdge: [46, 52, 51, 50, 49, 48, 48, 47, 46, 45, 44, 43, 43, 43, 43, 44, 49, 51, 54, 56],
+        hem: [60, 58, 59, 64, 69, 70, 70, 71, 71, 72, 73, 73, 73, 72, 71, 70, 69, 68, 67, 67],
+        center: 78,
+        maxLift: 12.5,
+        cuffStart: [7.5, 19],
+        knotEnd: 64,
+        gripStart: 62,
+        spreadStart: 80,
+        spreadEnd: 92,
+        riseStart: 82,
+        riseEnd: 92,
+        riseScale: 0.62,
+        spreadScale: 0.56,
+        foldStart: 66,
+        foldPeak: 78,
+        foldFadeStart: 82,
+        foldFadeEnd: 89,
+        ink: '#350c01',
+        liningInner: '#7e1d1c',
+        liningOuter: '#a62a28',
+        trim: '#fdc667'
+    },
     armColors: {
         ink: '#390c01',
         armLight: '#fd9773',

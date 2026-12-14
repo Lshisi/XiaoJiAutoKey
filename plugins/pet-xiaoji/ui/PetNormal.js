@@ -24,11 +24,7 @@ function isHappyEye(art, action, kin) {
     return Registry.isHappyEye(art, action, kin)
 }
 
-function legacyHandPose(art, ctx) {
-    return Registry.legacyHandPose(art, ctx)
-}
-
-// 先定重心及手势，再构造躯干矩阵。已升级门派走统一骨骼招式引擎，待升级门派委托各自 legacy 模块。
+// 先定重心及手势，再构造躯干矩阵。全部 21 门派统一走骨骼招式引擎。
 function bodyKinematics(action, actionTime, time, duration, motion, art, state, privacy) {
     var walkDir = action === 'walk-left' ? -1 : action === 'walk-right' ? 1 : 0
     var res = {
@@ -59,7 +55,6 @@ function bodyKinematics(action, actionTime, time, duration, motion, art, state, 
         }
     }
     if (form && privacy) return res
-    var legacy = Registry.getLegacy(kitId)
 
     if (walkDir !== 0) {
         var freq = 2.65
@@ -76,14 +71,12 @@ function bodyKinematics(action, actionTime, time, duration, motion, art, state, 
         res.squash = settle * 0.11 - air * 0.045
     } else if (action === 'signature') {
         var p = Kit.clamp(actionTime / (duration || durations.signature), 0, 1)
-        if (!legacy || !legacy.bodyKinematics(res, action, actionTime, time, duration, p, 1)) {
-            var j1 = Math.sin(Math.PI * Kit.clamp(p / 0.42, 0, 1))
-            var j2 = p > 0.46 ? Math.sin(Math.PI * Kit.clamp((p - 0.46) / 0.42, 0, 1)) : 0
-            res.liftY = Math.max(j1 * 38, j2 * 44)
-            res.shiftX = Math.sin(p * Math.PI * 2) * 12
-            res.tilt = Math.sin(p * Math.PI * 4) * 0.11
-            res.squash = p > 0.88 ? Math.sin(Math.PI * (p - 0.88) / 0.12) * 0.12 : 0
-        }
+        var j1 = Math.sin(Math.PI * Kit.clamp(p / 0.42, 0, 1))
+        var j2 = p > 0.46 ? Math.sin(Math.PI * Kit.clamp((p - 0.46) / 0.42, 0, 1)) : 0
+        res.liftY = Math.max(j1 * 38, j2 * 44)
+        res.shiftX = Math.sin(p * Math.PI * 2) * 12
+        res.tilt = Math.sin(p * Math.PI * 4) * 0.11
+        res.squash = p > 0.88 ? Math.sin(Math.PI * (p - 0.88) / 0.12) * 0.12 : 0
     } else if (action === 'pamper') {
         res.dancePhase = Kit.clamp(actionTime / (duration || durations.pamper), 0, 1)
         var pe = Math.sin(Math.PI * res.dancePhase)
@@ -96,13 +89,10 @@ function bodyKinematics(action, actionTime, time, duration, motion, art, state, 
         res.shiftX = Math.sin(time * 5.2) * 6 * de
         res.squash = 0.05 * de
     } else if (action === 'practice') {
-        var enter = Rig.smooth(0, 0.35, actionTime)
-        if (!legacy || !legacy.bodyKinematics(res, action, actionTime, time, duration, 0, enter)) {
-            var groove = Math.sin(time * 4.4)
-            res.liftY = Math.max(0, groove) * 6.5
-            res.tilt = Math.sin(time * 2.2) * 0.032
-            res.squash = -groove * 0.022
-        }
+        var groove = Math.sin(time * 4.4)
+        res.liftY = Math.max(0, groove) * 6.5
+        res.tilt = Math.sin(time * 2.2) * 0.032
+        res.squash = -groove * 0.022
     } else if (action === 'rest' && form && form.restKinematics) {
         form.restKinematics(res, time)
     } else if (action === 'idle') {
@@ -117,7 +107,6 @@ function step(state, sim, dt, pose, kin, motion) {
     var kit = art.normalKit
     var kitId = kit ? kit.id : ''
     var form = Registry.getForm(kitId)
-    var legacy = Registry.getLegacy(kitId)
     var s = Anatomy.normalScene
     var time = sim.time
     var action = sim.action
@@ -144,8 +133,7 @@ function step(state, sim, dt, pose, kin, motion) {
         state.walkStepIndex = kin.walkStep
         state.spawnDust(cx, s.groundY, time)
     }
-    var dustAt = legacy ? legacy.dustAt : 0.89
-    if (motion && !kin.form && action === 'signature' && !state.signatureDustDone && sim.actionTime >= durations.signature * dustAt) {
+    if (motion && !kin.form && action === 'signature' && !state.signatureDustDone && sim.actionTime >= durations.signature * 0.89) {
         state.signatureDustDone = true
         state.spawnDust(cx, s.groundY, time)
     }
@@ -210,21 +198,12 @@ function step(state, sim, dt, pose, kin, motion) {
 
     var props = []
     var parts = Kit.kitPropParts(kit)
-    if (parts.length && art.rects[parts[0]]) {
+    if (parts.length && art.rects[parts[0]] && form) {
         var backPoses = Kit.backMountedProps(pose, art)
-        if (form) {
-            props = kin.form ? FormEngine.stepForm(state, sim, pose, kin, backPoses, feetY, cx)
-                             : FormEngine.restingProps(state, sim, backPoses, motion, dt, cx, form)
-            for (var slotIndex = 0; slotIndex < props.length; ++slotIndex)
-                state.propSlots[slotIndex].last = props[slotIndex]
-        } else if (legacy) {
-            props = legacy.stepProp(state, sim, dt, pose, kin, motion, cx, feetY, crownTop, practicing, backPoses)
-        }
-    } else {
-        state.legacy.strokes = []
-    }
-    if (!practicing && action !== 'signature') {
-        state.legacy.strokes = []
+        props = kin.form ? FormEngine.stepForm(state, sim, pose, kin, backPoses, feetY, cx)
+                         : FormEngine.restingProps(state, sim, backPoses, motion, dt, cx, form)
+        for (var slotIndex = 0; slotIndex < props.length; ++slotIndex)
+            state.propSlots[slotIndex].last = props[slotIndex]
     }
 
     var activeParticles = []
@@ -283,8 +262,7 @@ function step(state, sim, dt, pose, kin, motion) {
         y: Math.max(s.top + 14, crownTop - 32 - bubbleExtraLift - (1 - bOp) * 6)
     }
 
-    var strokes = kin.form ? kin.form.strokes
-        : (legacy && !sim.privacy && (practicing || action === 'signature') ? state.legacy.strokes : [])
+    var strokes = kin.form ? kin.form.strokes : []
 
     return {
         shadow: shadow,

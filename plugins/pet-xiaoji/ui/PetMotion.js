@@ -846,14 +846,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
             pressure = form.touching && i === form.form.brushHand ? .28 : 0
             engaged = true
         } else if (motion && normalMode && (this.action === 'signature' || this.action === 'practice')) {
-            var legacyEngaged = Normal.legacyHandPose(art, {
-                action: this.action, target: target, shoulder: shoulder, kin: kin,
-                left: left, sign: sign, vLeft: vLeft, vSign: vSign,
-                time: this.time, actionTime: this.actionTime, keyPulse: this.keyPulse
-            })
-            if (legacyEngaged !== null) {
-                engaged = legacyEngaged
-            } else if (this.action === 'signature') {
+            if (this.action === 'signature') {
                 var sg = this.gestures.signature
                 target.x += (shoulder.x + sign * 58 - target.x) * sg
                 target.y += (shoulder.y - 16 + Math.sin(this.time * 16 + sign) * 12 - target.y) * sg

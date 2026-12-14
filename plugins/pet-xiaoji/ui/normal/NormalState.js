@@ -76,8 +76,7 @@ State.prototype.reset = function() {
     this.crossCycle = -1
     this.rainCycle = -1
     this.sealCycle = -1
-    // 未升级门派的旧版局部状态统一收口到 legacy，不再为每个门派平铺重复字段。
-    this.legacy = { sigStage: 0, shotKey: -1, auxKey: -1, strokes: [] }
+    this.practiceShotKey = -1
     this.bubbleText = ''
     this.bubbleAt = -10
     this.bubbleDuration = 2.2
@@ -202,10 +201,7 @@ State.prototype.onActionEnter = function(action, serial, time, cx, cy, crownY, f
     this.crossCycle = -1
     this.rainCycle = -1
     this.sealCycle = -1
-    this.legacy.sigStage = 0
-    this.legacy.shotKey = -1
-    this.legacy.auxKey = -1
-    this.legacy.strokes = []
+    this.practiceShotKey = -1
     if (action === 'practice') {
         this.orbitAngle = -0.52
         this.trailAt = time

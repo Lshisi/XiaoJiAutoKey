@@ -5,9 +5,9 @@
 .import "../sects/shaolin/index.js" as Shaolin
 .import "../sects/cangjian/index.js" as Cangjian
 .import "../sects/tiance/index.js" as Tiance
-.import "../sects/changge/legacy.js" as Changge
-.import "../sects/wudu/legacy.js" as Wudu
-.import "../sects/tangmen/legacy.js" as Tangmen
+.import "../sects/changge/index.js" as Changge
+.import "../sects/wudu/index.js" as Wudu
+.import "../sects/tangmen/index.js" as Tangmen
 .import "../sects/mingjiao/legacy.js" as Mingjiao
 .import "../sects/gaibang/legacy.js" as Gaibang
 .import "../sects/lingxuege/legacy.js" as Lingxuege
@@ -24,14 +24,17 @@
 // 正常模式门派动作注册表：已升级门派注册到 formsByKit，待升级门派注册到 legacyByKit。
 
 var formsByKit = {}
-var upgradedList = [Chunyang.form, Qixiu.form, Wanhua.form, Shaolin.form, Cangjian.form, Tiance.form]
+var upgradedList = [
+    Chunyang.form, Qixiu.form, Wanhua.form, Shaolin.form, Cangjian.form, Tiance.form,
+    Changge.form, Wudu.form, Tangmen.form
+]
 for (var i = 0; i < upgradedList.length; ++i) {
     formsByKit[upgradedList[i].kitId] = upgradedList[i]
 }
 
 var legacyByKit = {}
 var legacyList = [
-    Changge, Wudu, Tangmen, Mingjiao, Gaibang, Lingxuege, Cangyun,
+    Mingjiao, Gaibang, Lingxuege, Cangyun,
     Badao, Penglai, Yantianzong, Yaozong, Daozong, Wanling, Duanshi, Wuxianglou
 ]
 for (var j = 0; j < legacyList.length; ++j) {

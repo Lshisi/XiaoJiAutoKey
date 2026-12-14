@@ -215,12 +215,13 @@ function freeProp(back, fp, plan, pose, i) {
     var scale = Kit.mix(back.scaleX, fp.scale, attach)
     var sx = Kit.mix(back.scaleX, fp.scaleX !== undefined ? fp.scaleX : fp.scale, attach)
     var sy = Kit.mix(Math.abs(back.scaleY), fp.scaleY !== undefined ? fp.scaleY : fp.scale, attach)
+    var sySign = fp.mirror !== undefined ? fp.mirror : (back.scaleY < 0 ? -1 : 1)
     var prop = Object.assign({}, back, {
         x: Kit.mix(back.x, fp.x, attach),
         y: Kit.mix(back.y, fp.y, attach),
         angleDeg: Kit.mix(backAng, fp.angleDeg, attach),
         scaleX: sx,
-        scaleY: back.scaleY < 0 ? -sy : sy,
+        scaleY: sySign * sy,
         glint: 0,
         front: attach > .32 ? !!fp.front : false,
         docked: attach <= 0,

@@ -2,7 +2,35 @@
 
 var rig = {
     id: 'tangmen',
-    restPalmOffsets: { right: [0, 4] },
+    // 骨长与墨青机关披肩裁片按 112×98 原画像素测量；左侧领带与双铜齿轮(x<=69)固定，右侧墨青披肩随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [7.5, 20] },
+    restPalmOffsets: { left: [0, 3], right: [0, 4] },
+    cape: {
+        splitCol: 70,
+        topEdge: [44, 47, 46, 45, 44, 43, 43, 45, 52, 54, 57, 62, 64],
+        hem: [77, 72, 71, 72, 73, 73, 73, 75, 73, 73, 75, 75, 73],
+        center: 82,
+        maxLift: 11.5,
+        cuffStart: [7.5, 19],
+        knotEnd: 74,
+        gripStart: 73,
+        spreadStart: 82,
+        spreadEnd: 92,
+        riseStart: 83,
+        riseEnd: 92,
+        riseScale: 0.65,
+        spreadScale: 0.52,
+        foldStart: 75,
+        foldPeak: 83,
+        foldFadeStart: 86,
+        foldFadeEnd: 92,
+        ink: '#132310',
+        liningInner: '#1e464a',
+        liningOuter: '#2d6369',
+        trim: '#ebc276'
+    },
     armColors: {
         ink: '#132310',
         armLight: '#cce1d8',
@@ -198,7 +226,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '暴雨梨花针',
     detail: '机巧齿轮饰于襟前，双臂自墨青披肩两侧探出，兼顾敲键与鼠标。',
-    normalDetail: '唐门左肩后斜负青钢机关臂弩。平时会自行施展「暴雨梨花针」腾空齐射，连发或循环时演练「千机连射」。',
+    normalDetail: '唐门左肩后斜负青钢机关臂弩。平时会轮换施展「暴雨梨花针」「追命箭」「千机变」三式机关绝学，连发或循环时演练「千机连射」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '别碰头顶的小齿轮，会卡壳的叽！',

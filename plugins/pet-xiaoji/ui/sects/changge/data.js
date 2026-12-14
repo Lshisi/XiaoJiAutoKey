@@ -2,6 +2,28 @@
 
 var rig = {
     id: 'changge',
+    scarf: {
+        leftMaxLift: 3.8,
+        rightMaxLift: 4.4,
+        leftBowFold: true,
+        hasTassel: false,
+        leftStartCol: 12,
+        leftTopEdge: [52, 46, 45, 44, 46, 48, 49, 50, 51, 52, 52, 53, 54, 54, 55, 55, 55],
+        leftHem: [57, 57, 58, 58, 59, 60, 61, 82, 83, 84, 84, 84, 84, 82, 67, 67, 67],
+        centerCol: 46,
+        centerSpan: 24,
+        rightStartCol: 70,
+        rightTopEdge: [47, 46, 46, 45, 44, 43, 43, 43, 44, 47, 54, 54, 54, 54, 54, 54, 54, 56, 58, 61],
+        rightHem: [61, 59, 58, 59, 61, 63, 65, 67, 72, 71, 73, 75, 76, 77, 77, 77, 76, 70, 71, 71],
+        rightBandMaxLift: 3.4,
+        ink: '#0d2624',
+        liningInner: '#1f645e',
+        liningOuter: '#358c84',
+        trim: '#ced3b6'
+    },
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [8.5, 16] },
     restPalmOffsets: { right: [0, 3] },
     armColors: {
         ink: '#132b06',
@@ -147,7 +169,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '高山流水',
     detail: '碧青长巾轻扬，双臂自青鸾披帛两侧探出，兼顾敲键与鼠标。',
-    normalDetail: '长歌左肩后斜负桐木青穗古琴。平时会自行施展「高山流水」抚琴音域，连发或循环时怀抱弹奏「平沙落雁」。',
+    normalDetail: '长歌左肩后斜负桐木青穗古琴。平时会轮换施展「高山流水」「阳春白雪」「孤影化双」三式音律绝学，连发或循环时抚奏「平沙落雁」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '抚琴莫扰，竹叶发饰别散啦',

@@ -2,7 +2,35 @@
 
 var rig = {
     id: 'wudu',
+    // 骨长与紫蝶银饰披肩裁片按 112×98 原画像素测量；左侧领饰与银月扣固定，右侧紫蝶披肩随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [7.5, 22] },
     restPalmOffsets: { left: [0, 3], right: [0, 4] },
+    cape: {
+        splitCol: 53,
+        topEdge: [45, 54, 54, 54, 53, 53, 52, 52, 51, 50, 49, 48, 47, 46, 45, 45, 45, 45, 53, 55, 57, 60, 63],
+        hem: [71, 68, 71, 73, 75, 76, 77, 78, 78, 78, 77, 77, 77, 77, 77, 76, 76, 74, 72, 71, 72, 72, 72],
+        center: 80,
+        maxLift: 12.5,
+        cuffStart: [7.5, 21],
+        knotEnd: 65,
+        gripStart: 63,
+        spreadStart: 82,
+        spreadEnd: 96,
+        riseStart: 84,
+        riseEnd: 96,
+        riseScale: 0.64,
+        spreadScale: 0.54,
+        foldStart: 68,
+        foldPeak: 80,
+        foldFadeStart: 86,
+        foldFadeEnd: 95,
+        ink: '#26153a',
+        liningInner: '#3f1e63',
+        liningOuter: '#5b3085',
+        trim: '#d8b4ff'
+    },
     armColors: {
         ink: '#26153a',
         armLight: '#d2c2f5',
@@ -188,7 +216,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '千蝶吐瑞',
     detail: '翎羽缀顶，双臂自紫蝶银饰披肩两侧探出，兼顾敲键与鼠标。',
-    normalDetail: '五毒左肩后斜负青穗素白虫笛。平时会自行施展「千蝶吐瑞」吹笛唤蝶，连发或循环时演练「碧蝶引灵」。',
+    normalDetail: '五毒左肩后斜负青穗素白虫笛。平时会轮换施展「千蝶吐瑞」「凤凰蛊」「百足枯残」三式蛊毒绝学，连发或循环时演练「碧蝶引灵」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '头顶的孔雀翎别碰歪啦',

@@ -177,10 +177,10 @@ Item {
                 z: plane.index === 0 ? -1.5 : root.pose.normal?.scroll ? .35 : 2.5
                 visible: effects.painted
                 clip: true
-                // 墨韵生花的落点随右手移到画面左侧。这里只翻转单帧墨花，角色、卷轴与字迹方向不变。
+                // 部分门派招牌落点偏向画面左侧，按 normalKit.signatureMirror 翻转单帧特效图集，角色与字迹方向不变。
                 transform: Scale {
                     origin.x: plane.width / 2
-                    xScale: effects.clipName === "signature" && root.pose.art.id === "wanhua" ? -1 : 1
+                    xScale: effects.clipName === "signature" && !!root.pose.art.normalKit.signatureMirror ? -1 : 1
                 }
                 Accessible.ignored: true
                 Image {

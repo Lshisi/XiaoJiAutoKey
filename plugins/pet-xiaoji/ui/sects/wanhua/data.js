@@ -2,9 +2,34 @@
 
 var rig = {
     id: 'wanhua',
-    // 骨长和簪花支点均使用原皮肤像素，屈肘角以度计，保留圆掌与肩膀之间的空间。
+    // 骨长、披肩裁片和簪花支点均使用原皮肤像素，屈肘角以度计，保留圆掌与肩膀之间的空间。
     armBones: { upper: 18, lower: 18, maxBend: 144 },
+    armRest: { left: [-7.5, 12], right: [8, 17] },
     flowerPin: [61, 18],
+    cape: {
+        splitCol: 51,
+        topEdge: [44, 53, 53, 52, 52, 51, 51, 50, 49, 48, 47, 46, 45, 44, 43, 42, 42, 42, 48, 51, 54, 55, 57],
+        hem: [61, 61, 63, 65, 65, 69, 72, 73, 74, 74, 74, 74, 74, 72, 71, 69, 67, 67, 68, 68, 68, 68, 68],
+        center: 83,
+        maxLift: 12,
+        cuffStart: [8, 17],
+        knotEnd: 66,
+        gripStart: 65,
+        spreadStart: 78,
+        spreadEnd: 95,
+        riseStart: 81,
+        riseEnd: 94,
+        riseScale: 1.0,
+        spreadScale: 1.0,
+        foldStart: 70,
+        foldPeak: 82,
+        foldFadeStart: 86,
+        foldFadeEnd: 94,
+        ink: '#23091f',
+        liningInner: '#572b50',
+        liningOuter: '#754366',
+        trim: '#efb9b4'
+    },
     armColors: {
         ink: '#20071c',
         armLight: '#ecdbf0',
@@ -143,6 +168,7 @@ var rig = {
         propPart: 'hanmo',
         propSize: [27, 49],
         backMount: [20, 39, -5],
+        signatureMirror: true,
         accent: '#b48ae6',
         accentLight: '#f6edff',
         accentDeep: '#5b3a8c',

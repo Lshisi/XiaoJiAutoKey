@@ -102,12 +102,12 @@ function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
     this.right = new Desk.Hand('rightHand', 1, this.art.axes.rightHand)
     this.head = new Spring(0, 2.6, 0.62)
     this.flowerFollow = this.art.flowerPin ? new Spring(0, 2.85, .54) : null
-    // 万花披肩分三处回弹。纯阳与七秀分别计算领下垂饰、背后长绸的惯性。
+    // 披肩分三处回弹；领下垂饰与背后长绸按接缝各自计算惯性。
     this.silkFollow = this.art.silk ? {
         travel: new Spring(0, 3.6, .75), knot: new Spring(0, 4.7, .7),
         tassel: new Spring(0, 3.4, .63), bend: new Spring(0, 3.5, .74), tip: new Spring(0, 2.4, .61)
     } : null
-    this.capeFollow = (this.art.id === 'wanhua' || !!this.art.cape) ? {
+    this.capeFollow = this.art.cape ? {
         contact: new Spring(0, 5.2, .84), knot: new Spring(0, 3.5, .74), tail: new Spring(0, 3.05, .58)
     } : null
     this.capeLeftFollow = (this.art.cape && this.art.cape.left) ? {
@@ -402,8 +402,8 @@ Simulation.prototype.updateKeyPoses = function(dt, motion) {
     for (var index of this.movingKeys) this.pressedKeys.push(poses[index])
 }
 
-// 在原有节拍上驱动万花簪花。隐私、静态或键盘模式不沿用上次的摆幅。
-function dressWanhua(sim, pose, dt, active) {
+// 在原有节拍上驱动头顶发饰支点。隐私、静态或键盘模式不沿用上次的摆幅。
+function followOrnamentPin(sim, pose, dt, active) {
     if (!active) {
         sim.flowerFollow.x = 0
         sim.flowerFollow.v = 0
@@ -526,10 +526,10 @@ function followScarf(sim, pose, dt, motion) {
     }
 }
 
-// 纯阳扣下的穗子偏重，七秀花结下的短带随左侧袖口扬起。背后的长巾由转身、腾空和横移带起。
+// 领下垂穗与背后长绸按接缝惯性摆动；舞姿飘带可通过 silk.dance 调整摆向与扬起幅度。
 function followSilk(sim, pose, kin, dt, motion) {
     var cloth = sim.silkFollow, art = pose.art
-    var dance = art.id === 'qixiu', normal = motion && !!kin
+    var dance = !!art.silk.dance, normal = motion && !!kin
     var arm = art.silk.pin[0] === 0 ? sim.left : sim.right
     var wrist = Rig.rotate(arm.dx, arm.dy, -pose.plate.angle)
     var raised = normal ? 1 - Rig.smooth(-8, 15, wrist.y / art.unit) : 0
@@ -555,7 +555,7 @@ function followSilk(sim, pose, kin, dt, motion) {
 // 从身侧托起布边，再把圆掌向脸收拢。捂眼、托腮和反向放手都走同一条弧线。
 function liftPalm(pose, hand, start, end, t) {
     var axis = hand.axis, side = hand.side, unit = pose.art.unit
-    var capeSide = (side > 0 && (pose.art.id === 'wanhua' || !!pose.art.cape))
+    var capeSide = (side > 0 && !!pose.art.cape)
                    || (side < 0 && !!(pose.art.cape && pose.art.cape.left))
     var out = Rig.scene(pose, axis[0] + side * (capeSide ? 22 : 17) * unit,
                         axis[1] + (capeSide ? 20 : 13) * unit)
@@ -674,15 +674,15 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     this.glancePop *= Math.exp(-8.5 * dt)
     this.keyPulse *= Math.exp(-14 * dt)
     var gx = gazeX + this.idleGlanceX, gy = gazeY + this.idleGlanceY
-    // 两派先看向发力的一边，收势后再看桌面。万花继续盯住笔尖。
-    var wanhuaGaze = form && form.tip && form.phase < .84
+    // 出招时先看向发力方向或笔尖，收势后再回到常态视线。
+    var formTipGaze = form && form.tip && form.phase < .84
     if (bracing) {
         gx = sway * .85
         gy = .45 - Math.abs(sway) * .35
     } else if (normalMode && kin.walkDir !== 0) {
         gx = kin.walkDir * .88
         gy = .10
-    } else if (wanhuaGaze) {
+    } else if (formTipGaze) {
         gx = clamp((form.tip.x - 248 - kin.shiftX) / 86, -.92, .92)
         gy = clamp(.74 + (form.tip.y - 370) / 190, .52, .9)
     } else if (form && form.ikHands && !form.recovery) {
@@ -759,8 +759,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
         blink = Math.max(blink, Rig.smooth(0.04, 0.34, blinkPhase) * (1 - Rig.smooth(0.5, 0.92, blinkPhase)))
     }
     var blush = this.expression.step(this.time, dt, Math.max(pet, this.gestures.pamper * 1.4), this.privacy, motion)
-    // 护阵、回雪和蝶步只在落掌或落步时短暂眯眼，保留换向前的眼神。
-    var qixiuDancing = normalMode && !this.privacy && Normal.isHappyEye(art, this.action, kin)
+    // 招式笑眼只在落掌或收势窗口短暂眯起，保留换向前的眼神。
+    var happySkillEye = normalMode && !this.privacy && Normal.isHappyEye(art, this.action, kin)
     var workingEyes = resting || waiting || dizzy ? 0 : typing && this.expression.tier === 2 ? .86 : 1
     var eyeTarget = (1 - this.sleep) * (1 - pet * .97) * (1 - yawn * .68) * workingEyes
     this.eyeRest = motion ? this.eyeRest + (eyeTarget - this.eyeRest) * approach(14, dt) : eyeTarget
@@ -780,20 +780,19 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
         head: motion ? [tilt + ruffle * .045, gaze * 1.3, gazeVertical, bodyTilt] : [0, 0, 0, bodyTilt],
         parts: { eyesOpen: [eyeOpen, eyeX, eyeY] },
         hands: {}, yawn: motion ? yawn : 0, eyeOpen: eyeOpen,
-        pixelEyes: art.pixelEyes ? Face.pixelEyePose(art, eyeOpen, blink, Math.max(pet, qixiuDancing ? .72 : 0), this.sleep,
+        pixelEyes: art.pixelEyes ? Face.pixelEyePose(art, eyeOpen, blink, Math.max(pet, happySkillEye ? .72 : 0), this.sleep,
             resting || waiting || dizzy, yawn, gaze, gazeVertical, motion, this.privacy,
             { pop: blinkRebound + this.glancePop * .07 - this.keyPulse * .04 + sigPop + Math.abs(sway) * .10 }) : null,
         privacy: this.privacy,
         flipX: normalMode && motion && kin.flipX !== undefined ? kin.flipX : 1,
         sleepTime: this.action === 'sleep' ? this.actionTime : 0,
-        mouseX: mx, mouseY: my, blush: Math.max(blush, this.gestures.pamper * .85, qixiuDancing ? .55 : 0)
+        mouseX: mx, mouseY: my, blush: Math.max(blush, this.gestures.pamper * .85, happySkillEye ? .55 : 0)
     }
     pose.plate = Rig.bodyPlate(pose)
-    var wanhuaSkin = art.id === 'wanhua'
     var jointed = !!art.armBones
     var activeArms = normalMode && motion && !this.privacy && jointed
     if (this.flowerFollow)
-        dressWanhua(this, pose, dt, activeArms)
+        followOrnamentPin(this, pose, dt, activeArms)
     // 万花的招牌、演练和收势沿用原肘弯，纯阳和七秀保持直挺圆润小手避免抬臂内弯。
     if (activeArms && form && !form.ikHands) pose.armWeight = form.weight
     var tidyPin = activeArms && this.action === 'ruffle' ? (art.silk ? art.silk.pin : [1, 69, 63]) : null
@@ -826,11 +825,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
             anchorY += (ps[1] - anchorY) * this.privacyBlend
         }
         var shoulder = Rig.scene(pose, anchorX, anchorY), rest = Rig.scene(pose, axis[2], axis[3])
-        if (wanhuaSkin && normalMode) {
-            // 画面右边是小叽自己的左手，披肩的下缘更低，掌心向下多露出四个皮肤像素。
-            rest = Rig.scene(pose, axis[0] + (left ? -7.5 : 8) * art.unit, axis[1] + (left ? 12 : 17) * art.unit)
-        } else if (jointed && normalMode) {
-            // 深下摆袈裟需要更长的待机臂，掌心落在下摆外缘，收势时不会缩进衣料后突然消失。
+        if (jointed && normalMode) {
+            // 按门派 armRest 配置对齐待机掌心，深下摆披肩/袈裟使掌心自然落在下摆外缘不缩入衣料后。
             var armRest = art.armRest && art.armRest[left ? 'left' : 'right']
             rest = armRest ? Rig.scene(pose, axis[0] + armRest[0] * art.unit, axis[1] + armRest[1] * art.unit)
                            : Rig.scene(pose, axis[0] + sign * 8.5 * art.unit, axis[1] + 14 * art.unit)
@@ -961,16 +957,16 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
                 pressure *= 1 - cover
             }
             var tidy = tidyPin && i === tidyPin[0] ? this.gestures.ruffle : 0
+            var rightCape = !left && !!art.cape
             var leftCape = left && !!(art.cape && art.cape.left)
-            var petLift = (!left && art.cape) || leftCape ? .92 * pet : 0
+            var petLift = (rightCape || leftCape) ? .92 * pet : 0
             var liftAmount = form ? 0 : Math.max(cover, .78 * cheekLift, .38 * tidy, petLift)
-            // 万花披肩、右侧披风与双侧披风左翼的空掌按遮眼同款折口逻辑从翻折下缘探出，绝不从披风背面穿出或压穿纹样。
-            if (((wanhuaSkin || art.cape) && !left || leftCape) && form && form.bodyRelative) {
+            // 披风侧与需要抬臂进入衣领带的招式侧，统一沿袖口弧线从衣领下缘绕到身前，绝不从衣领背面穿出或被领带截断。
+            var collarCuff = form && (left ? !!form.leftRaises : !!form.rightRaises)
+            if ((rightCape || leftCape || collarCuff) && form && form.bodyRelative) {
                 var handVec = form.ikHands ? form.ikHands[i] : form.hands[i]
                 var drop = handVec[1] / (art.unit * art.scale)
-                liftAmount = art.cape
-                    ? form.weight * (.45 + .55 * (1 - Rig.smooth(0, 16, drop)))
-                    : form.weight * (.34 + .56 * (1 - Rig.smooth(2, 19, drop)))
+                liftAmount = form.weight * (.45 + .55 * (1 - Rig.smooth(0, 16, drop)))
             }
             cuff = raisedCuff(pose, hand, liftAmount, dt, motion && !form, tidy)
             // 关节动作直接给出投影肘点，空掌、持物和收势都走同一处袖口分层。

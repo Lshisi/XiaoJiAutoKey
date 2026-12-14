@@ -2,7 +2,22 @@
 
 var rig = {
     id: 'chunyang',
-    scarf: { leftMaxLift: 3.6, rightMaxLift: 3.6 },
+    scarf: {
+        leftMaxLift: 3.6,
+        rightMaxLift: 3.6,
+        leftBowFold: false,
+        hasTassel: true,
+        leftStartCol: 14,
+        leftTopEdge: [45, 45, 45, 45, 48, 49, 50, 51, 52, 53, 54, 54, 55, 56, 56, 56, 56],
+        leftHem: [52, 53, 55, 59, 59, 60, 62, 63, 63, 65, 65, 66, 66, 66, 66, 65, 65],
+        centerCol: 48,
+        centerSpan: 14,
+        rightStartCol: 62,
+        rightTopEdge: [54, 53, 52, 50, 49, 49, 48, 47, 46, 45, 45, 49, 49],
+        rightHem: [60, 60, 60, 60, 60, 60, 59, 58, 58, 58, 57, 56, 56],
+        leftBandMaxLift: 2.2,
+        rightBandMaxLift: 2.2
+    },
     // 骨长与裁片均以原画像素计。太极扣固定，穗子和背后长巾从各自接缝开始摆动。
     armBones: { upper: 16, lower: 16, maxBend: 148 },
     silk: { pin: [1, 55, 61], collar: [68, 84], ornament: [58, 93] },

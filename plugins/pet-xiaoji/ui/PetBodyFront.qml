@@ -71,7 +71,7 @@ Item {
     }
     PetHand { id: leftWing; hand: root.pose.hands.leftHand; art: root.pose.art }
     PetHand { id: rightWing; hand: root.pose.hands.rightHand; art: root.pose.art }
-    // 万花披肩与纯阳、七秀围巾在抬臂时按受力位置翻折，其余垂饰由 PetPaint 按接缝摆动。
+    // 披肩（单侧/双侧）与细围巾在抬臂时按受力位置翻折，其余垂饰由 PetPaint 按接缝摆动。
     PetPaint {
         id: collar
         pose: root.pose
@@ -91,7 +91,7 @@ Item {
             scale: root.pose.art.unit
             transformOrigin: Item.TopLeft
             sourceComponent: Component {
-                WanhuaCape { art: root.pose.art; cape: root.pose.cape }
+                CapeFold { art: root.pose.art; cape: root.pose.cape }
             }
         }
         Loader {

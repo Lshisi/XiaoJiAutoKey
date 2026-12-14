@@ -6,6 +6,29 @@
 // 通用骨骼招式引擎：规划招式时间轴、IK 手部目标、武器持握/离手、收势过渡与静息摆件。
 // 所有门派与技能专属逻辑通过 skill 钩子注入，本文件不包含任何具体门派判断。
 
+// 检测某招式在动作周期内是否会抬臂进入衣领区域（y < 16）；结果缓存在 skill 对象上。
+function skillRaisesArms(active) {
+    if (!active) return { left: false, right: false }
+    if (active._armRaises) return active._armRaises
+    var left = false, right = false
+    if (active.ikPoses) {
+        for (var i = 0; i < active.ikPoses.length; ++i) {
+            var k = active.ikPoses[i]
+            if (k.left && k.left[1] < 16) left = true
+            if (k.right && k.right[1] < 16) right = true
+        }
+    } else if (active.sample) {
+        var dummy = { phase: 0, cycle: 0, strokes: [], angles: [] }
+        for (var s = 0; s <= 10; ++s) {
+            var fr = active.sample(s / 10, 0, dummy)
+            if (fr && fr.left && fr.left[1] < 16) left = true
+            if (fr && fr.right && fr.right[1] < 16) right = true
+        }
+    }
+    active._armRaises = { left: left, right: right }
+    return active._armRaises
+}
+
 // 长按按整圈轮换，松开再按从下一段开始。门派招牌单独轮换，气泡和姿势取自同一招。
 function planForm(kin, form, action, elapsed, duration, art, state, time) {
     var loop = action === 'practice'
@@ -54,6 +77,9 @@ function planForm(kin, form, action, elapsed, duration, art, state, time) {
     kin.liftY = frame.liftY
     kin.squash = frame.squash
     plan.ikHands = [frame.left, frame.right]
+    var raises = skillRaisesArms(active)
+    plan.leftRaises = raises.left
+    plan.rightRaises = raises.right
     plan.gaze = frame.gaze || 0
     if (frame.angles) plan.angles = frame.angles
     if (active && active.propAttach) plan.propAttach = active.propAttach
@@ -154,7 +180,8 @@ function recoverForm(state, kin, action, time) {
     var page = last.scroll ? Object.assign({}, last.scroll, { opacity: last.scroll.opacity * follow }) : null
     kin.form = { form: last.form, skill: null, special: null, weight: last.weight * (1 - Rig.smooth(.24, 1, p)),
         hands: last.hands, ikHands: last.ikHands, freeProps: last.freeProps, propAttach: last.propAttach,
-        bodyRelative: last.bodyRelative, angles: last.angles, mountRef: last.mountRef,
+        bodyRelative: last.bodyRelative, leftRaises: last.leftRaises, rightRaises: last.rightRaises,
+        angles: last.angles, mountRef: last.mountRef,
         flight: 0, recovery: true, scroll: page, strokes: [] }
     if (page) {
         kin.form.liftBrush = Math.sin(Math.PI * Rig.smooth(0, .68, p))
@@ -269,7 +296,8 @@ function stepForm(state, sim, pose, kin, backs, feetY, cx) {
         state.lastForm = { time: time, form: form, shiftX: kin.shiftX, tilt: kin.tilt,
             liftY: kin.liftY, squash: kin.squash, weight: plan.weight, angles: plan.angles,
             hands: plan.actualHands, ikHands: plan.ikHands, freeProps: plan.freeProps, propAttach: plan.propAttach,
-            bodyRelative: plan.bodyRelative, scroll: plan.scroll, ink: plan.scroll ? plan.strokes : [],
+            bodyRelative: plan.bodyRelative, leftRaises: plan.leftRaises, rightRaises: plan.rightRaises,
+            scroll: plan.scroll, ink: plan.scroll ? plan.strokes : [],
             mountRef: plan.weight < .54 ? plan.mountRef : plan.angles }
     }
     if (skill && skill.onStep) {

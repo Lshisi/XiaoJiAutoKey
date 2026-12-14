@@ -95,7 +95,7 @@
 ## 目录结构
 
 - `plugin.json`、`Main.qml`、`Background.qml`、`Pet.qml`、`Menu.qml`、`Toast.qml`：插件清单、设置页、常驻后台、无边框透明桌面窗口、右键状态菜单与穿透提示浮层。
-- `ui/`：`PetSprite.qml`、`PetCaption.qml`、`PetMotion.js`、`PetNormal.js`、`PetAnatomy.js`、`PetSize.js`、`PetRig.js`、`DeskReach.js`、`PetExpression.js`、`PetAmbient.js`、`PetCharacters.js`、`PetOverview.qml`、`PetSettings.qml`、`PetWindowSettings.qml`、`PetDockSettings.qml`、`PetDock.js`、`PetController.qml`、`PetSession.qml`、`PetBodyBack.qml`、`PetBodyFront.qml`、`PetEyes.qml`、`PetHand.qml`、`PetPaint.qml`、`PetLayer.qml`、`PetKeyboard.qml`、`PetMouse.qml`、`PetKeyBubbles.qml`、`PetSleepMarks.qml`、`PetNormalBackdrop.qml`、`PetNormalCanvas.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`、`WanhuaCape.qml`、`ScarfFold.qml`、`KeyboardLayout.js`、`KeyboardArtwork.js`、`KeyBubbles.js`。
+- `ui/`：`PetSprite.qml`、`PetCaption.qml`、`PetMotion.js`、`PetNormal.js`、`PetAnatomy.js`、`PetSize.js`、`PetRig.js`、`DeskReach.js`、`PetExpression.js`、`PetAmbient.js`、`PetCharacters.js`、`PetOverview.qml`、`PetSettings.qml`、`PetWindowSettings.qml`、`PetDockSettings.qml`、`PetDock.js`、`PetController.qml`、`PetSession.qml`、`PetBodyBack.qml`、`PetBodyFront.qml`、`PetEyes.qml`、`PetHand.qml`、`PetPaint.qml`、`PetLayer.qml`、`PetKeyboard.qml`、`PetMouse.qml`、`PetKeyBubbles.qml`、`PetSleepMarks.qml`、`PetNormalBackdrop.qml`、`PetNormalCanvas.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`、`CapeFold.qml`、`ScarfFold.qml`、`KeyboardLayout.js`、`KeyboardArtwork.js`、`KeyBubbles.js`。
 - `ui/normal/`：正常模式公共引擎（`NormalState.js`、`NormalFormEngine.js`、`NormalStrokeKit.js`、`NormalRegistry.js`）。
 - `ui/sects/<门派>/`：21 门派各自独立目录，含 `data.js`（外观、骨骼、领饰翻折与状态文案）、`index.js` 总装配、`practice.js` 连发演练以及三式招牌技能独立文件。
 - `skins/<门派>/hd/`、`skins/keyboard/kurocat-mouse.svg`、`icons/pet.svg`：21 门派像素皮肤与兵器图、鼠标底图及导航图标。

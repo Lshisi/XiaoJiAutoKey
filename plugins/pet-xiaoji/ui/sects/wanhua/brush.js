@@ -15,6 +15,7 @@ var inkBloom = {
 function planBrushKeys(keys, ctx) {
     var plan = ctx.plan, kin = ctx.kin, art = ctx.art, phase = ctx.phase
     plan.bodyRelative = true
+    plan.leftRaises = true
     var mountKey = keys[ctx.loop || phase < .5 ? 0 : keys.length - 1]
     var brush = Kit.formFrame(keys, phase)
     plan.mountRef = mountKey.slice(9)

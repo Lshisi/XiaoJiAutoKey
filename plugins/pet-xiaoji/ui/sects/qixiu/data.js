@@ -2,10 +2,29 @@
 
 var rig = {
     id: 'qixiu',
-    scarf: { leftMaxLift: 4.4, rightMaxLift: 3.6 },
+    scarf: {
+        leftMaxLift: 4.4,
+        rightMaxLift: 3.6,
+        leftBowFold: true,
+        hasTassel: false,
+        leftStartCol: 16,
+        leftTopEdge: [47, 47, 47, 48, 49, 51, 51, 51, 50, 50, 51, 53, 54, 53, 53, 53, 53, 53],
+        leftHem: [53, 53, 56, 56, 73, 83, 83, 83, 83, 82, 75, 74, 77, 76, 75, 74, 68, 68],
+        centerCol: 52,
+        centerSpan: 4,
+        rightStartCol: 56,
+        rightTopEdge: [55, 54, 54, 53, 53, 52, 52, 51, 50, 49, 48, 47, 47, 47],
+        rightHem: [61, 61, 60, 59, 59, 58, 58, 57, 57, 57, 56, 55, 54, 54],
+        leftBandMaxLift: 2.2,
+        rightBandMaxLift: 2.2,
+        ink: '#3f0209',
+        liningInner: '#a62b46',
+        liningOuter: '#cc425e',
+        trim: '#f6a4b5'
+    },
     // 花结在画面左侧。固定头花和领结上沿，垂带与脑后的长绸各按原画接缝分段。
     armBones: { upper: 16, lower: 16, maxBend: 148 },
-    silk: { pin: [0, 33, 57], collar: [67, 83], ornament: [33, 81] },
+    silk: { dance: true, pin: [0, 33, 57], collar: [67, 83], ornament: [33, 81] },
     armColors: {
         ink: '#3e0609',
         armLight: '#fdd8db',

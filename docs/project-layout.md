@@ -26,7 +26,7 @@ xiao-ji-auto-key/
 └── docs/                      按需读取的需求、开发规范与操作说明
 ```
 
-桌宠插件在 `plugins/pet-xiaoji/` 维护设置页、后台、透明无边框窗口与 21 门派像素皮肤素材（位于 `skins/<门派>/hd/`）。`ui/` 中的 `PetCharacters` 与 `PetAnatomy` 维护门派登记与公共模型坐标，`PetMotion`、`DeskReach`、`PetExpression`、`PetEyes`、`PetHand` 共用键鼠输入、像素短臂与分眼闪烁，`PetNormal` 及相关 QML 组件提供全门派正常模式站姿与武器动作演出，`KeyboardLayout` 与 `KeyboardArtwork` 提供 108 键、鼠标及主题反馈。桌面、设置页与 Qt 预览共用同一实现。插件独立分发，许可副本随插件保留，详见[桌宠说明](../plugins/pet-xiaoji/README.md)。
+桌宠插件在 `plugins/pet-xiaoji/` 维护设置页、后台、透明无边框窗口与 21 门派像素皮肤素材（位于 `skins/<门派>/hd/`）。`ui/` 中的 `PetCharacters` 与 `PetAnatomy` 维护门派登记与公共模型坐标，`PetMotion`、`DeskReach`、`PetExpression`、`PetEyes`、`PetHand` 共用键鼠输入、像素短臂与分眼闪烁，`PetNormal` 联合 `ui/normal/`（正常模式公共引擎）与 `ui/sects/<门派>/`（门派外观数据与按技能拆分的动作特效）及相关 QML 组件提供全门派正常模式站姿与武器动作演出，`KeyboardLayout` 与 `KeyboardArtwork` 提供 108 键、鼠标及主题反馈。桌面、设置页与 Qt 预览共用同一实现。插件独立分发，许可副本随插件保留，详见[桌宠说明](../plugins/pet-xiaoji/README.md)。
 
 ## 源码命名
 

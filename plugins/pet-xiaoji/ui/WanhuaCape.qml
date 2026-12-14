@@ -61,8 +61,9 @@ Item {
             readonly property real fold: cloth.curl * Rig.smooth(cloth.foldStart, cloth.foldPeak, band.mid)
                                          * (5.6 - 3.6 * Rig.smooth(cloth.foldFadeStart, cloth.foldFadeEnd, band.mid))
             readonly property real stretch: 1 - (band.lift - band.rise - band.fold * .75) / Math.max(4, band.hemY - band.pin)
+            readonly property real overlap: band.index < cloth.hem.length - 1 ? .15 : 0
             x: band.column + cloth.spreadAt(band.column)
-            width: band.span
+            width: band.span + band.overlap
             height: band.hemY - band.lift
             clip: true
             transform: Scale {

@@ -110,7 +110,7 @@ function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
     this.capeFollow = (this.art.id === 'wanhua' || !!this.art.cape) ? {
         contact: new Spring(0, 5.2, .84), knot: new Spring(0, 3.5, .74), tail: new Spring(0, 3.05, .58)
     } : null
-    this.scarfFollow = (this.art.id === 'chunyang' || this.art.id === 'qixiu') ? {
+    this.scarfFollow = this.art.scarf ? {
         left: { contact: new Spring(0, 5.2, .84), tail: new Spring(0, 3.05, .58) },
         right: { contact: new Spring(0, 5.2, .84), tail: new Spring(0, 3.05, .58) }
     } : null
@@ -473,7 +473,7 @@ function followScarfSide(cloth, simHand, poseHand, side, art, pose, sim, dt, mot
     var unit = art.unit, left = side < 0
     var baseX = left ? 23 : 77
     var lift = 0, contactX = left ? 22 : 78
-    var maxLift = art.id === 'qixiu' && left ? 4.4 : 3.6
+    var maxLift = left ? (art.scarf.leftMaxLift ?? 3.6) : (art.scarf.rightMaxLift ?? 3.6)
     if (poseHand.sleeve) {
         var joint = Rig.rotate(poseHand.x - poseHand.sleeve.x, poseHand.y - poseHand.sleeve.y, -pose.plate.angle)
         contactX = left ? clamp(baseX + joint.x / unit, 20, 26)
@@ -550,9 +550,11 @@ function raisedCuff(pose, hand, amount, dt, motion, tidy) {
     var x = left ? -7.5 + 4.5 * lift - 3 * arc : 8 - 4.5 * lift + 4.5 * arc
     var y = left ? 12 - 10 * lift : 17 - 12 * lift
     if (!left && pose.art.cape) {
-        // 深下摆袈裟侧：肘点走与万花一致的抬手弧线，抬满时与万花同高；起落起点贴合待机掌心下摆，由袈裟整片翻起跟随手臂。
-        x = 7 - 3.5 * lift + 4 * arc
-        y = 23 - 18 * lift
+        // 披风/袈裟侧：肘点走与万花一致的抬手弧线，抬满时同高；起落起点按门派下摆配置贴合待机掌心，由布料整片翻起跟随手臂。
+        var cs = pose.art.cape.cuffStart
+        var sx = cs ? cs[0] : 8, sy = cs ? cs[1] : 17
+        x = sx + (3.5 - sx) * lift + 4.2 * arc
+        y = sy + (5 - sy) * lift
     } else if (pose.art.silk) {
         x = hand.side * (8.5 - 4.5 * lift + 3 * arc - 6 * tidy)
         y = 14 - 11 * lift
@@ -653,16 +655,12 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
         gy = clamp(.74 + (form.tip.y - 370) / 190, .52, .9)
     } else if (form && form.ikHands && !form.recovery) {
         var aimY = (form.ikHands[0][1] + form.ikHands[1][1]) / 138
-        if (special && special.field) aimY += .48 * Rig.smooth(.52, .81, form.phase)
-        if (special && special.guard) aimY -= .31 * Math.sin(Math.PI * Rig.smooth(.33, .89, form.phase))
-        if (special && special.snow) aimY += .32
+        if (special && special.gazeAimY) aimY += special.gazeAimY(form.phase)
         gx += ((form.gaze || 0) - gx) * form.weight
         gy += (clamp(aimY + form.flight * .25, -.58, .82) - gy) * form.weight
     } else if (form && !form.recovery && !form.scroll && form.hands.length >= 2) {
         var leftPose = form.hands[0], rightPose = form.hands[1]
-        var focus = special && special.springMud ? 0
-            : special && special.jadeBurst ? (leftPose[0] + rightPose[0]) / 90
-            : -.28 + leftPose[0] / 105
+        var focus = special && special.gazeFocus ? special.gazeFocus(leftPose, rightPose) : -.28 + leftPose[0] / 105
         gx += (clamp(focus + kin.tilt * 3, -.92, .92) - gx) * form.weight
         gy += (clamp((leftPose[1] + rightPose[1]) / 115 + form.flight * .43, -.6, .86) - gy) * form.weight
     } else if (lookAt) {
@@ -730,32 +728,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     }
     var blush = this.expression.step(this.time, dt, Math.max(pet, this.gestures.pamper * 1.4), this.privacy, motion)
     // 护阵、回雪和蝶步只在落掌或落步时短暂眯眼，保留换向前的眼神。
-    var formPhase = form ? form.phase : 0
-    var qixiuDancing = normalMode && !this.privacy && art.normalKit && (
-        (art.normalKit.id === 'chunyang-xianling' && formPhase >= .83 && formPhase < .93)
-        || (art.normalKit.id === 'qixiu-chaidie' && ((this.action === 'practice' && ((formPhase * 3) % 1) >= .42 && ((formPhase * 3) % 1) < .54)
-            || (special && formPhase >= .78 && formPhase < .91)))
-        || (art.normalKit.id === 'wanhua-hanmo' && formPhase >= .81 && formPhase < .94)
-        || (art.normalKit.id === 'shaolin-chanzhang' && ((this.action === 'practice' && formPhase >= .81 && formPhase < .94)
-            || (special && ((special.bell && formPhase >= .20 && formPhase < .78) || (!special.bell && formPhase >= .74 && formPhase < .93)))))
-        || (art.normalKit.id === 'cangjian-shuangjian' && ((this.action === 'practice' && kin.dancePhase >= 0.36 && kin.dancePhase < 0.88) || (this.action === 'signature' && kin.dancePhase >= 0.22 && kin.dancePhase < 0.84)))
-        || (art.normalKit.id === 'tiance-changqiang' && ((this.action === 'signature' && kin.dancePhase >= 0.62 && kin.dancePhase < 0.84) || (this.action === 'practice' && kin.dancePhase >= 0.76 && kin.dancePhase < 0.94)))
-        || (art.normalKit.id === 'changge-guqin' && ((this.action === 'signature' && kin.dancePhase >= 0.18 && kin.dancePhase < 0.84) || (this.action === 'practice' && kin.dancePhase >= 0.36 && kin.dancePhase < 0.88)))
-        || (art.normalKit.id === 'wudu-chongdi' && ((this.action === 'signature' && kin.dancePhase >= 0.56 && kin.dancePhase < 0.84) || (this.action === 'practice' && kin.dancePhase >= 0.70 && kin.dancePhase < 0.94)))
-        || (art.normalKit.id === 'tangmen-qianjinu' && ((this.action === 'signature' && kin.dancePhase >= 0.64 && kin.dancePhase < 0.84) || (this.action === 'practice' && ((kin.dancePhase >= 0.48 && kin.dancePhase < 0.65) || (kin.dancePhase >= 0.80 && kin.dancePhase < 0.93)))))
-        || (art.normalKit.id === 'mingjiao-wandao' && ((this.action === 'signature' && kin.dancePhase >= 0.54 && kin.dancePhase < 0.84) || (this.action === 'practice' && ((kin.dancePhase >= 0.46 && kin.dancePhase < 0.64) || (kin.dancePhase >= 0.78 && kin.dancePhase < 0.93)))))
-        || (art.normalKit.id === 'gaibang-dagoubang' && ((this.action === 'signature' && kin.dancePhase >= 0.58 && kin.dancePhase < 0.84) || (this.action === 'practice' && ((kin.dancePhase >= 0.48 && kin.dancePhase < 0.64) || (kin.dancePhase >= 0.80 && kin.dancePhase < 0.93)))))
-        || (art.normalKit.id === 'lingxuege-lianren' && ((this.action === 'signature' && kin.dancePhase >= 0.54 && kin.dancePhase < 0.84) || (this.action === 'practice' && ((kin.dancePhase >= 0.46 && kin.dancePhase < 0.64) || (kin.dancePhase >= 0.78 && kin.dancePhase < 0.93)))))
-        || (art.normalKit.id === 'cangyun-dundao' && ((this.action === 'signature' && kin.dancePhase >= 0.58 && kin.dancePhase < 0.84) || (this.action === 'practice' && ((kin.dancePhase >= 0.48 && kin.dancePhase < 0.66) || (kin.dancePhase >= 0.82 && kin.dancePhase < 0.94)))))
-        || (art.normalKit.id === 'badao-shuangdao' && ((this.action === 'signature' && kin.dancePhase >= 0.46 && kin.dancePhase < 0.84) || (this.action === 'practice' && ((kin.dancePhase >= 0.44 && kin.dancePhase < 0.66) || (kin.dancePhase >= 0.80 && kin.dancePhase < 0.94)))))
-        || (art.normalKit.id === 'penglai-yusan' && ((this.action === 'signature' && kin.dancePhase >= 0.22 && kin.dancePhase < 0.82) || (this.action === 'practice' && kin.dancePhase >= 0.36 && kin.dancePhase < 0.88)))
-        || (art.normalKit.id === 'yantianzong-hundeng' && ((this.action === 'signature' && kin.dancePhase >= 0.28 && kin.dancePhase < 0.82) || (this.action === 'practice' && kin.dancePhase >= 0.42 && kin.dancePhase < 0.90)))
-        || (art.normalKit.id === 'yaozong-yaoxia' && ((this.action === 'signature' && kin.dancePhase >= 0.24 && kin.dancePhase < 0.84) || (this.action === 'practice' && kin.dancePhase >= 0.38 && kin.dancePhase < 0.92)))
-        || (art.normalKit.id === 'daozong-hengdao' && ((this.action === 'signature' && kin.dancePhase >= 0.36 && kin.dancePhase < 0.84) || (this.action === 'practice' && ((kin.dancePhase >= 0.46 && kin.dancePhase < 0.66) || (kin.dancePhase >= 0.78 && kin.dancePhase < 0.94)))))
-        || (art.normalKit.id === 'wanling-changgong' && ((this.action === 'signature' && kin.dancePhase >= 0.36 && kin.dancePhase < 0.84) || (this.action === 'practice' && ((kin.dancePhase >= 0.48 && kin.dancePhase < 0.66) || (kin.dancePhase >= 0.80 && kin.dancePhase < 0.94)))))
-        || (art.normalKit.id === 'duanshi-zheshan' && ((this.action === 'signature' && kin.dancePhase >= 0.24 && kin.dancePhase < 0.84) || (this.action === 'practice' && kin.dancePhase >= 0.38 && kin.dancePhase < 0.92)))
-        || (art.normalKit.id === 'wuxianglou-kuilei' && ((this.action === 'signature' && kin.dancePhase >= 0.24 && kin.dancePhase < 0.84) || (this.action === 'practice' && kin.dancePhase >= 0.38 && kin.dancePhase < 0.92)))
-    )
+    var qixiuDancing = normalMode && !this.privacy && Normal.isHappyEye(art, this.action, kin)
     var workingEyes = resting || waiting || dizzy ? 0 : typing && this.expression.tier === 2 ? .86 : 1
     var eyeTarget = (1 - this.sleep) * (1 - pet * .97) * (1 - yawn * .68) * workingEyes
     this.eyeRest = motion ? this.eyeRest + (eyeTarget - this.eyeRest) * approach(14, dt) : eyeTarget
@@ -872,500 +845,18 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
             maxReach = form.ikHands && art.armBones ? (art.armBones.upper + art.armBones.lower) * art.unit : art.reach
             pressure = form.touching && i === form.form.brushHand ? .28 : 0
             engaged = true
-        } else if (motion && normalMode && this.action === 'signature') {
-            if (art.normalKit && art.normalKit.id === 'cangjian-shuangjian') {
-                // Cangjian '鹤归孤山': left light-sword guard sweep + right heavy greatsword leap raise -> fiery heavy ground slam!
-                var cp = kin.dancePhase
-                var cEnv = Rig.smooth(0.08, 0.18, cp) * (1 - Rig.smooth(0.84, 0.94, cp))
-                if (cp < 0.22) {
-                    target.x += (shoulder.x + vSign * 44 - target.x) * cEnv
-                    target.y += (shoulder.y + (vLeft ? 6 : -10) - target.y) * cEnv
-                } else if (cp < 0.48) {
-                    target.x += (shoulder.x + vSign * 48 - target.x) * cEnv
-                    target.y += (shoulder.y + (vLeft ? -6 : -24) - target.y) * cEnv
-                } else if (!vLeft) {
-                    target.x += (shoulder.x + 42 - target.x) * cEnv
-                    target.y += (shoulder.y + 12 - target.y) * cEnv
-                } else {
-                    target.x += (shoulder.x - 46 - target.x) * cEnv
-                    target.y += (shoulder.y - 10 - target.y) * cEnv
-                }
-                engaged = cEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'tiance-changqiang') {
-                // Tiance '龙牙破阵': dynamic left/right lance lunges -> spin transition -> heroic planted spear grip + salute!
-                var tp = kin.dancePhase
-                var tEnv = Rig.smooth(0.08, 0.18, tp) * (1 - Rig.smooth(0.84, 0.94, tp))
-                if (tp < 0.31) {
-                    target.x += (shoulder.x + (vLeft ? -52 : 36) - target.x) * tEnv
-                    target.y += (shoulder.y + (vLeft ? -6 : 8) - target.y) * tEnv
-                } else if (tp < 0.52) {
-                    target.x += (shoulder.x + (vLeft ? -36 : 52) - target.x) * tEnv
-                    target.y += (shoulder.y + (vLeft ? 6 : -14) - target.y) * tEnv
-                } else {
-                    target.x += (shoulder.x + (vLeft ? -40 : 38) - target.x) * tEnv
-                    target.y += (shoulder.y + (vLeft ? 6 : -14) - target.y) * tEnv
-                }
-                engaged = tEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'changge-guqin') {
-                // Changge '高山流水': draw guqin cleanly then cradle & pluck expressively across chest strings + crescendo raise!
-                var gp = kin.dancePhase
-                var gEnv = Rig.smooth(0.08, 0.18, gp) * (1 - Rig.smooth(0.84, 0.94, gp))
-                if (gp >= 0.56) {
-                    target.x += (shoulder.x + vSign * 44 - target.x) * gEnv
-                    target.y += (shoulder.y - 14 + Math.sin(this.time * 10 + vSign) * 8 - target.y) * gEnv
-                } else if (vLeft) {
-                    target.x += (shoulder.x + 20 + Math.sin(this.time * 4.5) * 4 - target.x) * gEnv
-                    target.y += (shoulder.y + 18 + Math.cos(this.time * 4.5) * 4 - target.y) * gEnv
-                } else {
-                    target.x += (shoulder.x - 20 - target.x) * gEnv
-                    target.y += (shoulder.y + 10 + Math.sin(this.time * 10.5) * 9 - target.y) * gEnv
-                }
-                engaged = gEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'wudu-chongdi') {
-                // Wudu '千蝶吐瑞': left flipper holds flute near beak, right flipper conducts wide spirit wings + bloom lift!
-                var wp = kin.dancePhase
-                var wEnv = Rig.smooth(0.08, 0.18, wp) * (1 - Rig.smooth(0.84, 0.94, wp))
-                if (vLeft) {
-                    target.x += (shoulder.x - 18 - target.x) * wEnv
-                    target.y += (shoulder.y - 10 + Math.sin(this.time * 5) * 4 - target.y) * wEnv
-                } else {
-                    target.x += (shoulder.x + 48 + Math.cos(this.time * 5) * 8 - target.x) * wEnv
-                    target.y += (shoulder.y - 12 + Math.sin(this.time * 7) * 10 - target.y) * wEnv
-                }
-                engaged = wEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'tangmen-qianjinu') {
-                // Tangmen '暴雨梨花针': level crossbow aiming arms with alternating left/right recoil -> elevated fan aim!
-                var mp = kin.dancePhase
-                var mEnv = Rig.smooth(0.08, 0.18, mp) * (1 - Rig.smooth(0.84, 0.94, mp))
-                if (mp < 0.32) {
-                    target.x += (shoulder.x + (vLeft ? -48 : 34) - target.x) * mEnv
-                    target.y += (shoulder.y + (vLeft ? -6 : 6) - target.y) * mEnv
-                } else {
-                    target.x += (shoulder.x + (vLeft ? -36 : 48) - target.x) * mEnv
-                    target.y += (shoulder.y + (vLeft ? 6 : -14) - target.y) * mEnv
-                }
-                engaged = mEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'mingjiao-wandao') {
-                // Mingjiao '净世破魔击': unsheathe -> alternating Sun-Right/Moon-Left slash swing -> overhead cross -> wide X-slash!
-                var mjp = kin.dancePhase
-                var mjEnv = Rig.smooth(0.08, 0.18, mjp) * (1 - Rig.smooth(0.84, 0.94, mjp))
-                if (mjp < 0.33) {
-                    var u1 = Rig.smooth(0.20, 0.33, mjp)
-                    target.x += (shoulder.x + (vLeft ? -38 : 48) - target.x) * mjEnv
-                    target.y += (shoulder.y + (vLeft ? 8 : (-18 + 30 * u1)) - target.y) * mjEnv
-                } else if (mjp < 0.46) {
-                    var u2 = Rig.smooth(0.33, 0.46, mjp)
-                    target.x += (shoulder.x + (vLeft ? -48 : 38) - target.x) * mjEnv
-                    target.y += (shoulder.y + (vLeft ? (-18 + 30 * u2) : 8) - target.y) * mjEnv
-                } else if (mjp < 0.60) {
-                    target.x += (shoulder.x + vSign * 40 - target.x) * mjEnv
-                    target.y += (shoulder.y - 20 - target.y) * mjEnv
-                } else {
-                    target.x += (shoulder.x + vSign * 54 - target.x) * mjEnv
-                    target.y += (shoulder.y + 8 - target.y) * mjEnv
-                }
-                engaged = mjEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'gaibang-dagoubang') {
-                // Gaibang '亢龙有悔': unsheathe -> alternating sweeps -> overhead whirl -> forward dragon thrust!
-                var gbp = kin.dancePhase
-                var gbEnv = Rig.smooth(0.08, 0.18, gbp) * (1 - Rig.smooth(0.84, 0.94, gbp))
-                if (gbp < 0.31) {
-                    var gu1 = Rig.smooth(0.18, 0.31, gbp)
-                    target.x += (shoulder.x + (left ? -36 : 46) - target.x) * gbEnv
-                    target.y += (shoulder.y + (left ? 8 : (12 - 28 * gu1)) - target.y) * gbEnv
-                } else if (gbp < 0.44) {
-                    var gu2 = Rig.smooth(0.31, 0.44, gbp)
-                    target.x += (shoulder.x + (left ? -46 : 36) - target.x) * gbEnv
-                    target.y += (shoulder.y + (left ? (-14 + 26 * gu2) : 6) - target.y) * gbEnv
-                } else if (gbp < 0.58) {
-                    target.x += (shoulder.x + sign * 42 - target.x) * gbEnv
-                    target.y += (shoulder.y - 18 - target.y) * gbEnv
-                } else {
-                    target.x += (shoulder.x + (left ? -40 : 50) - target.x) * gbEnv
-                    target.y += (shoulder.y + (left ? 6 : 2) - target.y) * gbEnv
-                }
-                engaged = gbEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'lingxuege-lianren') {
-                // Lingxuege '乱天狼': unsheathe -> alternating chain-whip flings -> overhead cross -> crimson X-slash!
-                var lxp = kin.dancePhase
-                var lxEnv = Rig.smooth(0.08, 0.18, lxp) * (1 - Rig.smooth(0.84, 0.94, lxp))
-                if (lxp < 0.32) {
-                    target.x += (shoulder.x + (vLeft ? -36 : 54) - target.x) * lxEnv
-                    target.y += (shoulder.y + (vLeft ? 8 : -8) - target.y) * lxEnv
-                } else if (lxp < 0.46) {
-                    target.x += (shoulder.x + (vLeft ? -54 : 36) - target.x) * lxEnv
-                    target.y += (shoulder.y + (vLeft ? -8 : 8) - target.y) * lxEnv
-                } else if (lxp < 0.60) {
-                    target.x += (shoulder.x + vSign * 42 - target.x) * lxEnv
-                    target.y += (shoulder.y - 20 - target.y) * lxEnv
-                } else {
-                    target.x += (shoulder.x + vSign * 56 - target.x) * lxEnv
-                    target.y += (shoulder.y + 8 - target.y) * lxEnv
-                }
-                engaged = lxEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'cangyun-dundao') {
-                var cyp = kin.dancePhase
-                var cyEnv = Rig.smooth(0.08, 0.18, cyp) * (1 - Rig.smooth(0.84, 0.94, cyp))
-                if (cyp < 0.48) {
-                    target.x += (shoulder.x + (left ? -46 : 42) - target.x) * cyEnv
-                    target.y += (shoulder.y + (left ? 4 : -8) - target.y) * cyEnv
-                } else if (cyp < 0.66) {
-                    target.x += (shoulder.x + sign * 42 - target.x) * cyEnv
-                    target.y += (shoulder.y - 18 - target.y) * cyEnv
-                } else {
-                    target.x += (shoulder.x + (left ? -44 : 56) - target.x) * cyEnv
-                    target.y += (shoulder.y + (left ? 6 : 12) - target.y) * cyEnv
-                }
-                engaged = cyEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'badao-shuangdao') {
-                var bdp = kin.dancePhase
-                var bdEnv = Rig.smooth(0.08, 0.18, bdp) * (1 - Rig.smooth(0.84, 0.94, bdp))
-                if (bdp < 0.40) {
-                    target.x += (shoulder.x + sign * 48 - target.x) * bdEnv
-                    target.y += (shoulder.y + (left ? 8 : -10) - target.y) * bdEnv
-                } else {
-                    target.x += (shoulder.x + sign * 52 - target.x) * bdEnv
-                    target.y += (shoulder.y - 6 + Math.sin(this.time * 16 + sign) * 10 - target.y) * bdEnv
-                }
-                engaged = bdEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'penglai-yusan') {
-                var plp = kin.dancePhase
-                var plEnv = Rig.smooth(0.08, 0.18, plp) * (1 - Rig.smooth(0.82, 0.94, plp))
-                target.x += (shoulder.x + (left ? -24 : 38) - target.x) * plEnv
-                target.y += (shoulder.y + (left ? -18 : 6 + Math.sin(this.time * 8) * 6) - target.y) * plEnv
-                engaged = plEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'yantianzong-hundeng') {
-                var ytp = kin.dancePhase
-                var ytEnv = Rig.smooth(0.08, 0.18, ytp) * (1 - Rig.smooth(0.82, 0.94, ytp))
-                target.x += (shoulder.x + sign * 44 - target.x) * ytEnv
-                target.y += (shoulder.y - 12 + Math.cos(this.time * 10 + sign) * 8 - target.y) * ytEnv
-                engaged = ytEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'yaozong-yaoxia') {
-                var yzp = kin.dancePhase
-                var yzEnv = Rig.smooth(0.08, 0.18, yzp) * (1 - Rig.smooth(0.82, 0.94, yzp))
-                target.x += (shoulder.x + sign * 42 - target.x) * yzEnv
-                target.y += (shoulder.y + (left ? -6 : -14 + Math.sin(this.time * 11) * 6) - target.y) * yzEnv
-                engaged = yzEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'daozong-hengdao') {
-                var dzp = kin.dancePhase
-                var dzEnv = Rig.smooth(0.08, 0.18, dzp) * (1 - Rig.smooth(0.84, 0.94, dzp))
-                if (dzp < 0.24) {
-                    target.x += (shoulder.x + (left ? -40 : 28) - target.x) * dzEnv
-                    target.y += (shoulder.y + 8 - target.y) * dzEnv
-                } else {
-                    target.x += (shoulder.x + (left ? -36 : 56) - target.x) * dzEnv
-                    target.y += (shoulder.y + (left ? 8 : -6) - target.y) * dzEnv
-                }
-                engaged = dzEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'wanling-changgong') {
-                var wlp = kin.dancePhase
-                var wlEnv = Rig.smooth(0.08, 0.18, wlp) * (1 - Rig.smooth(0.84, 0.94, wlp))
-                target.x += (shoulder.x + (left ? -22 : 54) - target.x) * wlEnv
-                target.y += (shoulder.y + (left ? -4 : -6 + Math.sin(this.time * 14) * 5) - target.y) * wlEnv
-                engaged = wlEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'duanshi-zheshan') {
-                var dsp = kin.dancePhase
-                var dsEnv = Rig.smooth(0.08, 0.18, dsp) * (1 - Rig.smooth(0.82, 0.94, dsp))
-                target.x += (shoulder.x + sign * 44 - target.x) * dsEnv
-                target.y += (shoulder.y - 8 + Math.sin(this.time * 12 + (left ? 0 : Math.PI)) * 10 - target.y) * dsEnv
-                engaged = dsEnv > 0.08
-            } else if (art.normalKit && art.normalKit.id === 'wuxianglou-kuilei') {
-                var wxp = kin.dancePhase
-                var wxEnv = Rig.smooth(0.08, 0.18, wxp) * (1 - Rig.smooth(0.84, 0.94, wxp))
-                target.x += (shoulder.x + (left ? -40 : 52) - target.x) * wxEnv
-                target.y += (shoulder.y - 10 + Math.sin(this.time * 14 + (left ? 0 : Math.PI)) * 8 - target.y) * wxEnv
-                engaged = wxEnv > 0.08
-            } else {
+        } else if (motion && normalMode && (this.action === 'signature' || this.action === 'practice')) {
+            var legacyEngaged = Normal.legacyHandPose(art, {
+                action: this.action, target: target, shoulder: shoulder, kin: kin,
+                left: left, sign: sign, vLeft: vLeft, vSign: vSign,
+                time: this.time, actionTime: this.actionTime, keyPulse: this.keyPulse
+            })
+            if (legacyEngaged !== null) {
+                engaged = legacyEngaged
+            } else if (this.action === 'signature') {
                 var sg = this.gestures.signature
                 target.x += (shoulder.x + sign * 58 - target.x) * sg
                 target.y += (shoulder.y - 16 + Math.sin(this.time * 16 + sign) * 12 - target.y) * sg
-                engaged = true
-            }
-        } else if (motion && normalMode && this.action === 'practice') {
-            if (art.normalKit && art.normalKit.id === 'cangjian-shuangjian') {
-                // Cangjian '风来吴山 & 啸日鹤归': Act 1 light-sword strikes -> Act 2 spin cyclone conduct -> Act 3 greatsword smash!
-                var cCyc = kin.dancePhase || ((this.actionTime % 6.2) / 6.2)
-                if (cCyc < 0.36) {
-                    var cBeat = Math.floor((cCyc / 0.36) * 3)
-                    var cBf = ((cCyc / 0.36) * 3) % 1
-                    var cActLeft = cBeat === 1
-                    target.x = shoulder.x + vSign * (vLeft === cActLeft ? 52 : 34)
-                    target.y = shoulder.y + (vLeft === cActLeft ? (-16 + cBf * 28) : 6) - this.keyPulse * 4
-                } else if (cCyc < 0.70) {
-                    var cOrb = ((cCyc - 0.36) / 0.34) * Math.PI * 4
-                    target.x = shoulder.x + vSign * (50 + Math.sin(cOrb) * 10)
-                    target.y = shoulder.y - 12 + Math.cos(cOrb + (vLeft ? 0 : Math.PI)) * 12
-                } else {
-                    if (vLeft) {
-                        target.x = shoulder.x - 42
-                        target.y = shoulder.y + (cCyc < 0.80 ? -18 : -6)
-                    } else {
-                        target.x = shoulder.x + 44
-                        target.y = shoulder.y + (cCyc < 0.80 ? -22 : 12)
-                    }
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'tiance-changqiang') {
-                // Tiance '枪舞傲血·战八方': Act 1 alternating thrusts -> Act 2 whirlwind spin wings -> Act 3 leap slam!
-                var tCyc = kin.dancePhase || ((this.actionTime % 6.2) / 6.2)
-                if (tCyc < 0.36) {
-                    var tBeat = Math.floor((tCyc / 0.36) * 3)
-                    var tActLeft = tBeat !== 1
-                    target.x = shoulder.x + vSign * (vLeft === tActLeft ? 52 : 34)
-                    target.y = shoulder.y + (vLeft === tActLeft ? -6 : 8) - this.keyPulse * 4
-                } else if (tCyc < 0.70) {
-                    var tOrb = ((tCyc - 0.36) / 0.34) * Math.PI * 4
-                    target.x = shoulder.x + vSign * (50 + Math.sin(tOrb) * 8)
-                    target.y = shoulder.y - 10 + Math.cos(tOrb + (vLeft ? 0 : Math.PI)) * 12
-                } else {
-                    target.x = shoulder.x + (vLeft ? -42 : 38)
-                    target.y = shoulder.y + (vLeft ? (tCyc < 0.80 ? -16 : 8) : -14)
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'changge-guqin') {
-                // Changge '平沙落雁': Act 1 cradle & pluck -> Act 2 levitating spin conduct -> Act 3 finale raise!
-                var cgCyc = kin.dancePhase || ((this.actionTime % 6.4) / 6.4)
-                if (cgCyc < 0.36) {
-                    if (vLeft) {
-                        target.x = shoulder.x + 20 + Math.sin(this.time * 3.8) * 4
-                        target.y = shoulder.y + 18 + Math.cos(this.time * 3.8) * 3.5 - this.keyPulse * 3
-                    } else {
-                        target.x = shoulder.x - 20
-                        target.y = shoulder.y + 10 + Math.sin(this.time * 8.4) * 8.5 - this.keyPulse * 4
-                    }
-                } else if (cgCyc < 0.70) {
-                    var cgPhi = ((cgCyc - 0.36) / 0.34) * Math.PI * 4
-                    target.x = shoulder.x + vSign * (44 + Math.sin(cgPhi) * 8)
-                    target.y = shoulder.y - 10 + Math.cos(cgPhi + (vLeft ? 0 : Math.PI)) * 12 - this.keyPulse * 4
-                } else {
-                    target.x = shoulder.x + vSign * 46
-                    target.y = shoulder.y - 16 + Math.sin(this.time * 10 + vSign) * 6
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'wudu-chongdi') {
-                // Wudu '碧蝶引灵': left cradles flute during Act 1 & 3 -> wide spinning butterfly dance in Act 2!
-                var wCyc = kin.dancePhase || ((this.actionTime % 6.4) / 6.4)
-                if (wCyc < 0.36 || wCyc >= 0.70) {
-                    if (vLeft) {
-                        target.x = shoulder.x - 18
-                        target.y = shoulder.y - 10 + Math.sin(this.time * 4.2) * 3.5
-                    } else {
-                        target.x = shoulder.x + 44
-                        target.y = shoulder.y - 10 + Math.cos(this.time * 5.2) * 10
-                    }
-                } else {
-                    var wPhi = ((wCyc - 0.36) / 0.34) * Math.PI * 4
-                    target.x = shoulder.x + vSign * (48 + Math.sin(wPhi) * 8)
-                    target.y = shoulder.y - 8 - Math.cos(wPhi + (vLeft ? 0 : Math.PI)) * 12 - this.keyPulse * 4
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'tangmen-qianjinu') {
-                // Tangmen '千机连射': guerrilla 3-angle aim -> spin barrel roll & aerial fan -> sniper brace & recoil!
-                var mCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (mCyc < 0.34) {
-                    var lIdx = Math.min(2, Math.floor((mCyc / 0.34) * 3))
-                    var lBounce = Math.sin(((mCyc / 0.34) * 3 % 1) * Math.PI)
-                    target.x = shoulder.x + (vLeft ? -48 + lBounce * 8 : 36 + lBounce * 6)
-                    target.y = shoulder.y + (vLeft ? (lIdx === 0 ? 6 : lIdx === 1 ? -4 : -16) : 4 - lBounce * 8)
-                } else if (mCyc < 0.68) {
-                    target.x = shoulder.x + vSign * 48
-                    target.y = shoulder.y + (mCyc < 0.44 ? -18 : -10 + Math.sin(this.time * 12 + vSign) * 6)
-                } else if (mCyc < 0.81) {
-                    target.x = shoulder.x + (vLeft ? -40 : 50)
-                    target.y = shoulder.y + (vLeft ? 10 : -12)
-                } else if (mCyc < 0.93) {
-                    target.x = shoulder.x + vSign * 48
-                    target.y = shoulder.y - 16 + Math.sin(this.time * 18) * 6
-                } else {
-                    target.x = shoulder.x + vSign * 42
-                    target.y = shoulder.y - 14
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'mingjiao-wandao') {
-                // Mingjiao '日月连斩': Act 1 fiery right slashes + left guard -> Act 2 mid-air conductor -> Act 3 crouched pullback & X-slash!
-                var mjCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (mjCyc < 0.34) {
-                    var mlU = ((mjCyc / 0.34) * 3) % 1
-                    target.x = shoulder.x + (vLeft ? -40 : 48 + Math.sin(mlU * Math.PI) * 6)
-                    target.y = shoulder.y + (vLeft ? 6 + Math.sin(this.time * 10) * 5 : -16 + mlU * 26)
-                } else if (mjCyc < 0.68) {
-                    var orbP = ((mjCyc - 0.34) / 0.34) * Math.PI * 4
-                    target.x = shoulder.x + vSign * (48 + Math.sin(orbP) * 8)
-                    target.y = shoulder.y - 10 + Math.cos(orbP + (vLeft ? 0 : Math.PI)) * 12
-                } else if (mjCyc < 0.80) {
-                    target.x = shoulder.x + vSign * 40
-                    target.y = shoulder.y - 18
-                } else if (mjCyc < 0.93) {
-                    target.x = shoulder.x + vSign * 54
-                    target.y = shoulder.y + 8 + Math.sin(this.time * 18) * 5
-                } else {
-                    target.x = shoulder.x + vSign * 44
-                    target.y = shoulder.y - 10
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'gaibang-dagoubang') {
-                // Gaibang '天下无狗': Act 1 alternating sweeps -> Act 2 overhead helicopter whirl -> Act 3 high gather & slam!
-                var gCyc2 = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (gCyc2 < 0.34) {
-                    var glSub = (gCyc2 / 0.34) * 3
-                    var glIdx = Math.floor(glSub)
-                    var glU = glSub % 1
-                    var actDir = glIdx === 1 ? -1 : 1
-                    target.x = shoulder.x + sign * (38 + (sign === actDir ? 8 : 0))
-                    target.y = shoulder.y + (sign === actDir ? (-14 + glU * 24) : 6)
-                } else if (gCyc2 < 0.68) {
-                    target.x = shoulder.x + sign * 44
-                    target.y = shoulder.y - 16 + Math.sin(this.time * 14 + (left ? 0 : Math.PI)) * 6
-                } else if (gCyc2 < 0.80) {
-                    target.x = shoulder.x + sign * 42
-                    target.y = shoulder.y - 18
-                } else if (gCyc2 < 0.93) {
-                    target.x = shoulder.x + sign * 48
-                    target.y = shoulder.y + 12
-                } else {
-                    target.x = shoulder.x + sign * 40
-                    target.y = shoulder.y - 10
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'lingxuege-lianren') {
-                // Lingxuege '斩无常': Act 1 chain-whip thrusts -> Act 2 aerial double-chain orbit -> Act 3 pullback & execution!
-                var lxCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (lxCyc < 0.34) {
-                    var lIdx4 = Math.floor((lxCyc / 0.34) * 3)
-                    var whipDir = lIdx4 === 1 ? -1 : 1
-                    target.x = shoulder.x + vSign * (vSign === whipDir ? 54 : 36)
-                    target.y = shoulder.y + (vSign === whipDir ? (lIdx4 === 2 ? -14 : -4) : 8)
-                } else if (lxCyc < 0.68) {
-                    var orbPx = ((lxCyc - 0.34) / 0.34) * Math.PI * 4
-                    target.x = shoulder.x + vSign * (48 + Math.sin(orbPx) * 8)
-                    target.y = shoulder.y - 10 + Math.cos(orbPx + (vLeft ? 0 : Math.PI)) * 12
-                } else if (lxCyc < 0.80) {
-                    target.x = shoulder.x + vSign * 40
-                    target.y = shoulder.y - 18
-                } else if (lxCyc < 0.93) {
-                    target.x = shoulder.x + vSign * 56
-                    target.y = shoulder.y + 8 + Math.sin(this.time * 18) * 5
-                } else {
-                    target.x = shoulder.x + vSign * 44
-                    target.y = shoulder.y - 10
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'cangyun-dundao') {
-                var cyCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (cyCyc < 0.34) {
-                    target.x = shoulder.x + (left ? -46 : 48)
-                    target.y = shoulder.y + (left ? 2 : -4)
-                } else if (cyCyc < 0.68) {
-                    target.x = shoulder.x + sign * 46
-                    target.y = shoulder.y - 14 + Math.sin(this.time * 12) * 8
-                } else if (cyCyc < 0.80) {
-                    target.x = shoulder.x + (left ? -44 : 26)
-                    target.y = shoulder.y - 18
-                } else {
-                    target.x = shoulder.x + (left ? -46 : 56)
-                    target.y = shoulder.y + (left ? 4 : 12)
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'badao-shuangdao') {
-                var bdCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (bdCyc < 0.34) {
-                    target.x = shoulder.x + sign * 50
-                    target.y = shoulder.y + Math.sin(this.time * 14 + (left ? 0 : Math.PI)) * 10
-                } else if (bdCyc < 0.68) {
-                    target.x = shoulder.x + sign * 48
-                    target.y = shoulder.y - 14 + Math.cos(this.time * 16 + sign) * 8
-                } else {
-                    target.x = shoulder.x + sign * 52
-                    target.y = shoulder.y + (bdCyc < 0.80 ? -18 : 12)
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'penglai-yusan') {
-                var plCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (plCyc < 0.34) {
-                    target.x = shoulder.x + sign * 42
-                    target.y = shoulder.y - 4 + Math.sin(this.time * 10) * 8
-                } else if (plCyc < 0.68) {
-                    target.x = shoulder.x + (left ? -24 : 38)
-                    target.y = shoulder.y + (left ? -18 : 6)
-                } else {
-                    target.x = shoulder.x + sign * 40
-                    target.y = shoulder.y - 8 + Math.cos(this.time * 8) * 6
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'yantianzong-hundeng') {
-                var ytCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (ytCyc < 0.34) {
-                    target.x = shoulder.x + (left ? -48 : 36)
-                    target.y = shoulder.y + (left ? -10 : 6)
-                } else if (ytCyc < 0.68) {
-                    target.x = shoulder.x + sign * 44
-                    target.y = shoulder.y - 12 + Math.sin(this.time * 12) * 8
-                } else {
-                    target.x = shoulder.x + sign * 38
-                    target.y = shoulder.y - 18
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'yaozong-yaoxia') {
-                var yzCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (yzCyc < 0.34) {
-                    target.x = shoulder.x + (left ? -44 : 46)
-                    target.y = shoulder.y + (left ? 4 : -6)
-                } else if (yzCyc < 0.68) {
-                    target.x = shoulder.x + sign * 44
-                    target.y = shoulder.y - 10 + Math.sin(this.time * 11) * 8
-                } else {
-                    target.x = shoulder.x + sign * 38
-                    target.y = shoulder.y - 16
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'daozong-hengdao') {
-                var dzCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (dzCyc < 0.34) {
-                    target.x = shoulder.x + sign * 52
-                    target.y = shoulder.y - 4 + Math.sin(this.time * 15) * 10
-                } else if (dzCyc < 0.68) {
-                    target.x = shoulder.x + sign * 46
-                    target.y = shoulder.y - 12
-                } else {
-                    target.x = shoulder.x + (left ? -38 : (dzCyc < 0.80 ? 28 : 56))
-                    target.y = shoulder.y + (dzCyc < 0.80 ? 8 : -4)
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'wanling-changgong') {
-                var wlCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (wlCyc < 0.68) {
-                    target.x = shoulder.x + (left ? -22 : 54)
-                    target.y = shoulder.y - 6 + Math.sin(this.time * 12) * 6
-                } else {
-                    target.x = shoulder.x + (left ? -24 : 58)
-                    target.y = shoulder.y - 6
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'duanshi-zheshan') {
-                var dsCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (dsCyc < 0.34) {
-                    target.x = shoulder.x + (left ? -48 : 34)
-                    target.y = shoulder.y - 6 + Math.sin(this.time * 14) * 8
-                } else if (dsCyc < 0.68) {
-                    target.x = shoulder.x + sign * 42
-                    target.y = shoulder.y - 16
-                } else {
-                    target.x = shoulder.x + (left ? -36 : 48)
-                    target.y = shoulder.y - 4 + Math.cos(this.time * 10) * 6
-                }
-                engaged = true
-            } else if (art.normalKit && art.normalKit.id === 'wuxianglou-kuilei') {
-                var wxCyc = kin.dancePhase || ((this.actionTime % 5.6) / 5.6)
-                if (wxCyc < 0.34) {
-                    target.x = shoulder.x + sign * 46
-                    target.y = shoulder.y - 8 + Math.sin(this.time * 14 + (left ? 0 : Math.PI)) * 10
-                } else if (wxCyc < 0.68) {
-                    target.x = shoulder.x + sign * 48
-                    target.y = shoulder.y - 14 + Math.cos(this.time * 14) * 8
-                } else {
-                    target.x = shoulder.x + (left ? -38 : 52)
-                    target.y = shoulder.y - 8
-                }
                 engaged = true
             } else {
                 target.x = shoulder.x + sign * 52

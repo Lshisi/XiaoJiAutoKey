@@ -25,8 +25,8 @@
 ## 角色素材与共用框架
 
 - 全部 21 门派统一存放于 `skins/<门派>/hd/`，包含 `1:1` 原生像素无眼躯干 `body.png`、前景遮挡领饰 `collar.png` 以及各门派专属兵器精灵图；全部门派共用 `chubbyArm` 一体连通像素短臂＋固定圆掌与 `pixelEyes` 分眼静态烘焙像素眼（支持连续挤扁眨眼、高光视差、空闲张望、摸头笑弧、明教异色虹膜及睡眠闭眼）。
-- `PetCharacters.js` 登记全部 21 门派设定与描述，`PetAnatomy.js` 统一注册躯干框、`keyboardModel`/`normalModel` 等尺寸场景框及 `keyboardCanvas`/`normalCanvas` 外扩缓冲，设置页 `PetOverview.qml`、后台控制器 `PetController.qml` 与桌面窗口 `Pet.qml` 共用同一 `PetSprite.qml` 渲染与状态驱动。
-- 万花正常模式使用肩、肘两段骨骼带动手腕。招牌按关节角度展臂，演练以笔锋和卷轴定位。键盘模式沿用原敲键姿态。后续门派、配饰和陪伴场景见[桌宠动作与陪伴计划](桌宠动作与陪伴计划.md)。
+- `PetCharacters.js` 聚合 `ui/sects/<门派>/data.js` 登记全部 21 门派设定、外观与状态文案，`PetAnatomy.js` 统一注册躯干框、`keyboardModel`/`normalModel` 等尺寸场景框及 `keyboardCanvas`/`normalCanvas` 外扩缓冲，设置页 `PetOverview.qml`、后台控制器 `PetController.qml` 与桌面窗口 `Pet.qml` 共用同一 `PetSprite.qml` 渲染与状态驱动。
+- 正常模式拆分为公共引擎 `ui/normal/`（状态机、骨骼招式引擎、绘制原语与门派注册表）和按门派分目录的 `ui/sects/<门派>/`：已升级门派（纯阳、七秀、万花、少林、藏剑）按技能独立拆分文件（`practice.js` 与各招牌技能文件，由 `index.js` 装配），其余门派的旧动作收口于各自 `legacy.js`，后续逐门派升级时原地替换即可。键盘模式沿用原敲键姿态。后续门派、配饰和陪伴场景见[桌宠动作与陪伴计划](桌宠动作与陪伴计划.md)。
 
 ## 动作状态
 
@@ -57,7 +57,7 @@
 | 七秀 | 名动四方 / 回雪飘摇 / 蝶弄足 | 云裳蝶舞 |
 | 万花 | 墨韵生花 / 春泥护花 / 玉石俱焚 | 挥毫泼墨 |
 | 少林 | 金钟佛光 / 韦陀献杵 / 狮子吼 | 罗汉舞棍 |
-| 藏剑 | 鹤归孤山 | 啸日换剑 |
+| 藏剑 | 鹤归孤山 / 风来吴山 / 九溪弥烟 | 啸日换剑 |
 | 天策 | 龙牙破阵 | 枪舞傲血 |
 | 长歌 | 高山流水 | 平沙落雁 |
 | 五毒 | 千蝶吐瑞 | 碧蝶引灵 |
@@ -95,6 +95,8 @@
 ## 目录结构
 
 - `plugin.json`、`Main.qml`、`Background.qml`、`Pet.qml`、`Menu.qml`、`Toast.qml`：插件清单、设置页、常驻后台、无边框透明桌面窗口、右键状态菜单与穿透提示浮层。
-- `ui/`：`PetSprite.qml`、`PetCaption.qml`、`PetMotion.js`、`PetNormal.js`、`PetAnatomy.js`、`PetSize.js`、`PetRig.js`、`DeskReach.js`、`PetExpression.js`、`PetAmbient.js`、`PetCharacters.js`、`PetOverview.qml`、`PetSettings.qml`、`PetWindowSettings.qml`、`PetDockSettings.qml`、`PetDock.js`、`PetController.qml`、`PetSession.qml`、`PetBodyBack.qml`、`PetBodyFront.qml`、`PetEyes.qml`、`PetHand.qml`、`PetPaint.qml`、`PetLayer.qml`、`PetKeyboard.qml`、`PetMouse.qml`、`PetKeyBubbles.qml`、`PetSleepMarks.qml`、`PetNormalBackdrop.qml`、`PetNormalCanvas.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`、`KeyboardLayout.js`、`KeyboardArtwork.js`、`KeyBubbles.js` 及 21 份门派 `*Data.js`。
+- `ui/`：`PetSprite.qml`、`PetCaption.qml`、`PetMotion.js`、`PetNormal.js`、`PetAnatomy.js`、`PetSize.js`、`PetRig.js`、`DeskReach.js`、`PetExpression.js`、`PetAmbient.js`、`PetCharacters.js`、`PetOverview.qml`、`PetSettings.qml`、`PetWindowSettings.qml`、`PetDockSettings.qml`、`PetDock.js`、`PetController.qml`、`PetSession.qml`、`PetBodyBack.qml`、`PetBodyFront.qml`、`PetEyes.qml`、`PetHand.qml`、`PetPaint.qml`、`PetLayer.qml`、`PetKeyboard.qml`、`PetMouse.qml`、`PetKeyBubbles.qml`、`PetSleepMarks.qml`、`PetNormalBackdrop.qml`、`PetNormalCanvas.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`、`WanhuaCape.qml`、`ScarfFold.qml`、`KeyboardLayout.js`、`KeyboardArtwork.js`、`KeyBubbles.js`。
+- `ui/normal/`：正常模式公共引擎（`NormalState.js`、`NormalFormEngine.js`、`NormalStrokeKit.js`、`NormalRegistry.js`）。
+- `ui/sects/<门派>/`：21 门派各自独立目录，含 `data.js`（外观、骨骼与状态文案），已升级门派附 `index.js`、`practice.js` 与逐招牌技能独立文件，未升级门派附 `legacy.js`。
 - `skins/<门派>/hd/`、`skins/keyboard/kurocat-mouse.svg`、`icons/pet.svg`：21 门派像素皮肤与兵器图、鼠标底图及导航图标。
 - `third_party/kurocat/`：所参考开源项目 [KuroCat](https://github.com/qianyiai/KuroCat) 的 MIT 许可证与改编说明。

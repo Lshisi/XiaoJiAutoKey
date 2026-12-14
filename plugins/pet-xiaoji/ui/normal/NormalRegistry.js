@@ -1,0 +1,64 @@
+.pragma library
+.import "../sects/chunyang/index.js" as Chunyang
+.import "../sects/qixiu/index.js" as Qixiu
+.import "../sects/wanhua/index.js" as Wanhua
+.import "../sects/shaolin/index.js" as Shaolin
+.import "../sects/cangjian/index.js" as Cangjian
+.import "../sects/tiance/legacy.js" as Tiance
+.import "../sects/changge/legacy.js" as Changge
+.import "../sects/wudu/legacy.js" as Wudu
+.import "../sects/tangmen/legacy.js" as Tangmen
+.import "../sects/mingjiao/legacy.js" as Mingjiao
+.import "../sects/gaibang/legacy.js" as Gaibang
+.import "../sects/lingxuege/legacy.js" as Lingxuege
+.import "../sects/cangyun/legacy.js" as Cangyun
+.import "../sects/badao/legacy.js" as Badao
+.import "../sects/penglai/legacy.js" as Penglai
+.import "../sects/yantianzong/legacy.js" as Yantianzong
+.import "../sects/yaozong/legacy.js" as Yaozong
+.import "../sects/daozong/legacy.js" as Daozong
+.import "../sects/wanling/legacy.js" as Wanling
+.import "../sects/duanshi/legacy.js" as Duanshi
+.import "../sects/wuxianglou/legacy.js" as Wuxianglou
+
+// 正常模式门派动作注册表：已升级门派注册到 formsByKit，待升级门派注册到 legacyByKit。
+
+var formsByKit = {}
+var upgradedList = [Chunyang.form, Qixiu.form, Wanhua.form, Shaolin.form, Cangjian.form]
+for (var i = 0; i < upgradedList.length; ++i) {
+    formsByKit[upgradedList[i].kitId] = upgradedList[i]
+}
+
+var legacyByKit = {}
+var legacyList = [
+    Tiance, Changge, Wudu, Tangmen, Mingjiao, Gaibang, Lingxuege, Cangyun,
+    Badao, Penglai, Yantianzong, Yaozong, Daozong, Wanling, Duanshi, Wuxianglou
+]
+for (var j = 0; j < legacyList.length; ++j) {
+    legacyByKit[legacyList[j].kitId] = legacyList[j]
+}
+
+function getForm(kitId) {
+    return kitId ? (formsByKit[kitId] || null) : null
+}
+
+function getLegacy(kitId) {
+    return kitId ? (legacyByKit[kitId] || null) : null
+}
+
+function isHappyEye(art, action, kin) {
+    var kitId = art && art.normalKit ? art.normalKit.id : ''
+    if (!kitId) return false
+    var form = kin && kin.form
+    if (formsByKit[kitId]) {
+        return !!(form && !form.recovery && form.skill && form.skill.happyEye && form.skill.happyEye(form.phase))
+    }
+    var legacy = legacyByKit[kitId]
+    return !!(legacy && legacy.happyEye && legacy.happyEye(action, kin ? kin.dancePhase : 0))
+}
+
+function legacyHandPose(art, ctx) {
+    var kitId = art && art.normalKit ? art.normalKit.id : ''
+    var legacy = kitId ? legacyByKit[kitId] : null
+    return (legacy && legacy.handPose) ? legacy.handPose(ctx) : null
+}

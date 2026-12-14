@@ -2,7 +2,35 @@
 
 var rig = {
     id: 'badao',
-    restPalmOffsets: { right: [0, 4] },
+    // 骨长与绛紫貂绒披风裁片按 112×98 原画像素测量；左侧貂领与金扣固定，右侧紫披风随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [7.5, 23] },
+    restPalmOffsets: { left: [0, 3], right: [0, 4] },
+    cape: {
+        splitCol: 55,
+        topEdge: [47, 54, 54, 53, 53, 52, 52, 51, 50, 50, 49, 48, 48, 48, 48, 48, 48, 50, 52, 55, 58, 61],
+        hem: [66, 69, 70, 72, 73, 75, 76, 77, 78, 78, 78, 78, 78, 78, 78, 78, 76, 74, 73, 72, 72, 70],
+        center: 79,
+        maxLift: 12.0,
+        cuffStart: [7.5, 22],
+        knotEnd: 66,
+        gripStart: 64,
+        spreadStart: 81,
+        spreadEnd: 96,
+        riseStart: 83,
+        riseEnd: 96,
+        riseScale: 0.64,
+        spreadScale: 0.54,
+        foldStart: 68,
+        foldPeak: 79,
+        foldFadeStart: 85,
+        foldFadeEnd: 95,
+        ink: '#150211',
+        liningInner: '#562170',
+        liningOuter: '#7c349e',
+        trim: '#f5e8ea'
+    },
     armColors: {
         ink: '#180313',
         armLight: '#f9ebf6',
@@ -180,7 +208,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '项王击鼎',
     detail: '双刀负背、貂绒缀领，双臂自绛紫披风两侧探出，兼顾敲键与鼠标。',
-    normalDetail: '霸刀右肩后错落负雪絮长刀与鞘刀。平时会自行施展「项王击鼎」紫雷风车斩，连发或循环时演练「雪絮刀舞」。',
+    normalDetail: '霸刀右肩后错落负雪絮长刀与鞘刀。平时会轮换施展「项王击鼎」「散流霞」「西楚悲歌」三式北傲绝学，连发或循环时演练「雪絮刀舞」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '北傲决毛绒发饰不许乱揉叽！',

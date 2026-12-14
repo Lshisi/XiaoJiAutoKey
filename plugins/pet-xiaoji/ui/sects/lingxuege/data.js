@@ -2,7 +2,35 @@
 
 var rig = {
     id: 'lingxuege',
-    restPalmOffsets: { right: [6, 2] },
+    // 骨长与赤黑狼头披风裁片按 112×98 原画像素测量；左侧暗带与银狼扣(x<=62)固定，右侧玄红披风随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [10.0, 24] },
+    restPalmOffsets: { left: [0, 3], right: [0, 4] },
+    cape: {
+        splitCol: 63,
+        topEdge: [43, 49, 49, 48, 47, 46, 45, 44, 43, 42, 43, 45, 52, 54, 56, 58, 60, 63, 67],
+        hem: [66, 67, 68, 69, 71, 72, 74, 75, 86, 86, 85, 84, 83, 80, 77, 73, 74, 75, 75],
+        center: 81,
+        maxLift: 12.0,
+        cuffStart: [9.5, 22],
+        knotEnd: 71,
+        gripStart: 69,
+        spreadStart: 83,
+        spreadEnd: 97,
+        riseStart: 85,
+        riseEnd: 97,
+        riseScale: 0.64,
+        spreadScale: 0.52,
+        foldStart: 72,
+        foldPeak: 81,
+        foldFadeStart: 87,
+        foldFadeEnd: 96,
+        ink: '#180701',
+        liningInner: '#6e191e',
+        liningOuter: '#a6282e',
+        trim: '#e6b8b8'
+    },
     armColors: {
         ink: '#1d0a01',
         armLight: '#f9a39a',
@@ -208,7 +236,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '乱天狼',
     detail: '银链锁甲、赤黑披风扬起，双臂自玄红襟侧探出敲键。',
-    normalDetail: '凌雪阁背后对称交叉负玄铁链刃。平时会自行施展「乱天狼」甩链截击，连发或循环时演练「斩无常」。',
+    normalDetail: '凌雪阁背后对称交叉负玄铁链刃。平时会轮换施展「乱天狼」「铁马冰河」「血覆黄泉」三式隐龙绝学，连发或循环时演练「斩无常」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '别碰头顶的红梅发簪，会散的叽！',

@@ -2,7 +2,35 @@
 
 var rig = {
     id: 'penglai',
-    restPalmOffsets: { right: [0, 5] },
+    // 骨长与海浪披风裁片按 112×98 原画像素测量；左侧海带与白贝壳扣(x<=64)固定，右侧蔚蓝披风随抬臂翻折。
+    armBones: { upper: 17, lower: 17, maxBend: 146 },
+    reach: 29,
+    armRest: { left: [-8.5, 16], right: [7.5, 21] },
+    restPalmOffsets: { left: [0, 3], right: [0, 5] },
+    cape: {
+        splitCol: 65,
+        topEdge: [45, 50, 49, 48, 48, 47, 46, 45, 45, 45, 45, 52, 54, 56, 58, 61, 64, 69],
+        hem: [77, 69, 71, 73, 74, 75, 76, 76, 76, 75, 75, 75, 76, 77, 79, 80, 80, 77],
+        center: 82,
+        maxLift: 11.5,
+        cuffStart: [7.5, 20],
+        knotEnd: 72,
+        gripStart: 70,
+        spreadStart: 83,
+        spreadEnd: 97,
+        riseStart: 85,
+        riseEnd: 97,
+        riseScale: 0.65,
+        spreadScale: 0.52,
+        foldStart: 73,
+        foldPeak: 82,
+        foldFadeStart: 87,
+        foldFadeEnd: 96,
+        ink: '#010e23',
+        liningInner: '#1e5082',
+        liningOuter: '#3978b5',
+        trim: '#e4f2ff'
+    },
     armColors: {
         ink: '#060e1d',
         armLight: '#d0e3f4',
@@ -147,7 +175,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '浮游天地',
     detail: '贝羽簪顶、海浪纹披帛垂肩，双臂自蔚蓝披风两侧探出敲键。',
-    normalDetail: '蓬莱左肩后斜负海浪油纸伞。平时会自行施展「浮游天地」乘风撑伞，连发或循环时演练「蓬莱伞舞」。',
+    normalDetail: '蓬莱左肩后斜负海浪油纸伞。平时会轮换施展「浮游天地」「木落雁归」「逐波灵游」三式溟海绝学，连发或循环时演练「蓬莱伞舞」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '贝壳白羽冠别揉歪啦叽~',

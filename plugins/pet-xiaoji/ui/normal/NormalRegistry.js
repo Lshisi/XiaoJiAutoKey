@@ -10,10 +10,10 @@
 .import "../sects/tangmen/index.js" as Tangmen
 .import "../sects/mingjiao/index.js" as Mingjiao
 .import "../sects/gaibang/index.js" as Gaibang
-.import "../sects/lingxuege/legacy.js" as Lingxuege
+.import "../sects/lingxuege/index.js" as Lingxuege
 .import "../sects/cangyun/index.js" as Cangyun
-.import "../sects/badao/legacy.js" as Badao
-.import "../sects/penglai/legacy.js" as Penglai
+.import "../sects/badao/index.js" as Badao
+.import "../sects/penglai/index.js" as Penglai
 .import "../sects/yantianzong/legacy.js" as Yantianzong
 .import "../sects/yaozong/legacy.js" as Yaozong
 .import "../sects/daozong/legacy.js" as Daozong
@@ -26,7 +26,8 @@
 var formsByKit = {}
 var upgradedList = [
     Chunyang.form, Qixiu.form, Wanhua.form, Shaolin.form, Cangjian.form, Tiance.form,
-    Changge.form, Wudu.form, Tangmen.form, Mingjiao.form, Gaibang.form, Cangyun.form
+    Changge.form, Wudu.form, Tangmen.form, Mingjiao.form, Gaibang.form, Cangyun.form,
+    Badao.form, Penglai.form, Lingxuege.form
 ]
 for (var i = 0; i < upgradedList.length; ++i) {
     formsByKit[upgradedList[i].kitId] = upgradedList[i]
@@ -34,7 +35,7 @@ for (var i = 0; i < upgradedList.length; ++i) {
 
 var legacyByKit = {}
 var legacyList = [
-    Lingxuege, Badao, Penglai, Yantianzong, Yaozong, Daozong, Wanling, Duanshi, Wuxianglou
+    Yantianzong, Yaozong, Daozong, Wanling, Duanshi, Wuxianglou
 ]
 for (var j = 0; j < legacyList.length; ++j) {
     legacyByKit[legacyList[j].kitId] = legacyList[j]

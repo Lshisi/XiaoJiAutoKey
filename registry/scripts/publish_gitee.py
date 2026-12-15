@@ -103,7 +103,7 @@ def publish(args):
     if release is None:
         release = api.request("/releases", "POST", {"tag_name": args.tag, "target_commitish": args.target,
             "name": "小叽按键插件目录" if args.tag == "catalog" else files[0].stem.replace("-v", " v"),
-            "body": "小叽按键签名插件目录。" if args.tag == "catalog" else "请在小叽按键的插件中心安装。候选版需要先在设置中开启「接收插件候选版（RC）」。", "prerelease": "true" if "-rc." in args.tag else "false"})
+            "body": "小叽按键签名插件目录。" if args.tag == "catalog" else "请在小叽按键的插件中心安装。候选版需要先在设置中开启「接收候选版（RC）」。", "prerelease": "true" if "-rc." in args.tag else "false"})
     if not isinstance(release, dict) or release.get("tag_name") != args.tag or not isinstance(release.get("id"), int):
         raise ValueError("Gitee 未返回匹配的发行版")
     target = release.get("target_commitish", "")

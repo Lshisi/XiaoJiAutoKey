@@ -193,16 +193,16 @@ QuietScrollView {
                 QuietLabel { Layout.fillWidth: true; text: qsTr("有更新时提示，由你选择下载、安装和重启。"); color: Theme.muted }
                 RowLayout {
                     Layout.fillWidth: true
-                    QuietLabel { text: qsTr("接收插件候选版（RC）"); Layout.fillWidth: true }
+                    QuietLabel { text: qsTr("接收候选版（RC）"); Layout.fillWidth: true }
                     QuietSwitch {
                         checked: root.page.state.pluginReleaseCandidates
                         onClicked: root.page.pluginReleaseCandidatesToggled(checked)
-                        Accessible.name: qsTr("接收插件候选版（RC）")
+                        Accessible.name: qsTr("接收候选版（RC）")
                     }
                 }
                 QuietLabel {
                     Layout.fillWidth: true
-                    text: qsTr("候选版可能不稳定。关闭后保留已安装的版本，只提示正式版更新。")
+                    text: qsTr("同时接收小叽和插件的候选版更新。候选版可能不稳定，关闭后只提示正式版。")
                     color: Theme.muted
                     wrapMode: Text.Wrap
                 }

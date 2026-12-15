@@ -41,6 +41,7 @@ public:
     void restoreBadgeFromConfig();
     void startBackgroundChecks();
     void refreshBackgroundChecks();
+    void releaseChannelChanged();
 
 private:
     void handleCheckFinished(bool ok, const QString& message, const AppUpdateRelease& release);
@@ -56,4 +57,5 @@ private:
     QTimer backgroundTimer_;
     bool checking_ = false;
     bool manualCheck_ = false;
+    bool checkingRc_ = false;
 };

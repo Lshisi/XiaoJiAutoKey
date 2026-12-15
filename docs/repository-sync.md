@@ -5,7 +5,7 @@
 - Gitee：<https://gitee.com/fourteen-fourteen/xiao-ji-auto-key>
 - GitHub：<https://github.com/Lshisi/XiaoJiAutoKey>
 
-Gitee 是主程序发行版同步的来源。GitHub 复用相同的应用 tag、发布说明和 ZIP 附件，并承载由同步工作流生成的正式版更新清单。仅在处理 Git 远端、tag 和两端发行版同步时读取本文。打包与更新规则见 [应用发布](release-process.md)。
+Gitee 是主程序发行版同步的来源。GitHub 复用相同的应用 tag、发布说明和 ZIP 附件，并承载由同步工作流生成的正式版和候选版更新清单。仅在处理 Git 远端、tag 和两端发行版同步时读取本文。打包与更新规则见 [应用发布](release-process.md)。
 
 ## 本机代码推送
 
@@ -70,6 +70,6 @@ git config --local push.followTags false
 
 ## 软件内更新
 
-框架更新读取官网静态签名清单，官网不可用时读取 GitHub 正式发行中的同一份清单。发行同步工作流在两端正式版 ZIP 核对完成后签名并发布清单，官网独立同步该文件。检查保持异步及后台低频调度，关于页可手动检查，下载、安装和重启由用户主动触发。具体联网约定见 [应用发布与更新](release-process.md#联网与更新交互)。插件目录和独立插件发行使用 [插件发布](plugin-release.md) 中的签名目录及专属 tag。
+框架更新读取官网正式版签名清单，失败时读取 GitHub 正式发行中的同一份清单。开启候选版后额外读取官网 RC 清单。发行同步工作流在两端 ZIP 核对完成后签名并发布 stable.json 或 rc.json，官网定时同步。检查保持异步及后台低频调度，关于页可手动检查，下载、安装和重启由用户主动触发。具体联网约定见 [应用发布与更新](release-process.md#联网与更新交互)。插件目录和独立插件发行使用 [插件发布](plugin-release.md) 中的签名目录及专属 tag。
 
 官方插件的签名目录与同哈希安装包以 Gitee 插件仓库为主，成功后才写入 GitHub 独立分发仓库作备用，Gitee 凭据为 `XIAOJI_GITEE_TOKEN`；Gitee 缺少已有附件时可通过 `Restore Gitee primary from GitHub backup` 用备用原文件恢复。社区插件在任意一端公开标记和发行后自动发现，不必先向主仓库登记。具体标记、包格式及镜像身份以插件发布文档为准。

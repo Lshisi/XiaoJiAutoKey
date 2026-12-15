@@ -35,8 +35,18 @@ private:
     bool locked_ = false;
 };
 
+// 缺少显式选择时跟随当前构建，RC 升级到正式版后自动回归稳定渠道。
+bool DefaultReleaseCandidates() {
+#ifdef APP_VERSION
+    return QStringLiteral(APP_VERSION).contains(QStringLiteral("-rc."));
+#else
+    return false;
+#endif
+}
+
 AppConfig DefaultConfig(bool offerOnboarding = false) {
     AppConfig config;
+    config.pluginReleaseCandidates = DefaultReleaseCandidates();
     config.onboardingStatus = offerOnboarding ? OnboardingStatus::Pending : OnboardingStatus::Completed;
     config.onboardingSeenTips = offerOnboarding ? 0 : 7;
     ProfileConfig profile;
@@ -505,8 +515,12 @@ AppConfig ConfigStore::Load() const {
         config.activeDriverId = config.driverMode == DriverMode::Legacy ? "xiaoji.driver.dd/default"
             : config.driverMode == DriverMode::Usb ? "xiaoji.driver.usb/default" : "xiaoji.driver.xiaoji/default";
     }
-    // 旧配置未选择试用时只推荐正式插件。
-    if (const auto enabled = GetBoolField(*object, "pluginReleaseCandidates")) config.pluginReleaseCandidates = *enabled;
+    if (const auto enabled = GetBoolField(*object, "pluginReleaseCandidates")) {
+        config.pluginReleaseCandidates = *enabled;
+        config.releaseChannelExplicit = true;
+    } else {
+        config.pluginReleaseCandidates = DefaultReleaseCandidates();
+    }
     if (const auto enabled = GetBoolField(*object, "automaticUpdateChecks")) config.automaticUpdateChecks = *enabled;
     if (const auto order = object->find("sidebarPageOrder"); order != object->end()) {
         if (const auto* pages = order->second.AsArray()) {
@@ -761,7 +775,7 @@ bool ConfigStore::Save(
     root.emplace("driverMode", std::string(driverMode));
     root.emplace("activeDriverId", config.activeDriverId);
     // 渠道与后台定时检查独立保存，手动刷新也沿用渠道选择。
-    root.emplace("pluginReleaseCandidates", config.pluginReleaseCandidates);
+    if (config.releaseChannelExplicit) root.emplace("pluginReleaseCandidates", config.pluginReleaseCandidates);
     root.emplace("automaticUpdateChecks", config.automaticUpdateChecks);
     jsonlite::Array sidebarPageOrder;
     for (const auto& id : config.sidebarPageOrder) sidebarPageOrder.emplace_back(id);

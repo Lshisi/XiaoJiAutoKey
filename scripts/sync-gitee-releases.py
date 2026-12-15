@@ -14,14 +14,13 @@ from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 import zipfile
 
-from app_update_feed import FEED_NAME, STABLE_TAG, signed_manifest
+from app_update_feed import RC_TAG, STABLE_TAG, signed_manifest
 
 
 GITEE_REPOSITORY = "fourteen-fourteen/xiao-ji-auto-key"
 GITHUB_REPOSITORY = "Lshisi/XiaoJiAutoKey"
 USER_AGENT = "XiaoJiAutoKey-release-sync"
 TAG_PATTERN = re.compile(r"v\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?")
-RC_TAG_PATTERN = re.compile(r"v\d+\.\d+\.\d+-rc\.?[1-9][0-9]{0,5}")
 
 
 def request(url, *, token=None, method="GET", data=None, content_type=None):
@@ -173,20 +172,21 @@ def sync_release(source, assets, token):
     tag = source["tag_name"]
     verify_tag(source, token)
     # 兼容旧客户端公测标签 -rc1 和常规标签 -rc.1。即使源站漏标，GitHub 上也按预发布同步。
-    is_rc = RC_TAG_PATTERN.fullmatch(tag) is not None
+    is_rc = RC_TAG.fullmatch(tag) is not None
     metadata = {
         "tag_name": tag,
         "name": source.get("name") or tag,
         "body": source.get("body") or "",
         "prerelease": is_rc or bool(source.get("prerelease")),
     }
-    stable_name = None
-    if not metadata["prerelease"] and STABLE_TAG.fullmatch(tag):
+    feed_name = "rc.json" if is_rc else "stable.json"
+    package_name = None
+    if is_rc or (not metadata["prerelease"] and STABLE_TAG.fullmatch(tag)):
         gitee_packages = dict(assets)
-        stable_name = next((name for name in (f"XiaoJiAutoKey-{tag}.zip", "XiaoJiAutoKey.zip")
-                            if name in gitee_packages), None)
-        if not stable_name:
-            raise ValueError(f"{tag} has no official Windows package for its stable update manifest.")
+        package_name = next((name for name in (f"XiaoJiAutoKey-{tag}.zip", "XiaoJiAutoKey.zip")
+                             if name in gitee_packages), None)
+        if not package_name:
+            raise ValueError(f"{tag} has no official Windows package for its update manifest.")
 
     target = find_github_release(tag, token)
     if target is None:
@@ -201,17 +201,17 @@ def sync_release(source, assets, token):
             break
         page += 1
     uploaded_assets = {asset["name"]: asset for asset in existing_assets if asset.get("state") == "uploaded"}
-    manifest_needed = stable_name is not None and FEED_NAME not in uploaded_assets
+    manifest_needed = package_name is not None and feed_name not in uploaded_assets
     with tempfile.TemporaryDirectory(prefix="xiaoji-release-sync-") as temporary:
         for name, url in assets:
-            signs_stable_package = manifest_needed and name == stable_name
-            if name in uploaded_assets and not signs_stable_package:
+            signs_package = manifest_needed and name == package_name
+            if name in uploaded_assets and not signs_package:
                 continue
             package = Path(temporary) / name
             digest = download_package(url, package)
             if name not in uploaded_assets:
                 uploaded_assets[name] = upload_asset(target["id"], name, package.read_bytes(), "application/zip", digest, token)
-            if signs_stable_package:
+            if signs_package:
                 gitee_url = f"https://gitee.com/{GITEE_REPOSITORY}/releases/download/{tag}/{name}"
                 if url != gitee_url:
                     raise ValueError(f"Gitee returned an unexpected download URL for {tag}/{name}.")
@@ -226,7 +226,7 @@ def sync_release(source, assets, token):
                 github_url = f"https://github.com/{GITHUB_REPOSITORY}/releases/download/{tag}/{name}"
                 manifest = signed_manifest(tag, [gitee_url, github_url], digest, size, metadata["body"],
                                            os.environ.get("XIAOJI_REGISTRY_SIGNING_KEY_PEM", ""))
-                upload_asset(target["id"], FEED_NAME, manifest, "application/json", hashlib.sha256(manifest).hexdigest(), token)
+                upload_asset(target["id"], feed_name, manifest, "application/json", hashlib.sha256(manifest).hexdigest(), token)
                 manifest_needed = False
     if target.get("draft") or any(target.get(key) != value for key, value in metadata.items()):
         published_metadata = {**metadata, "draft": False}

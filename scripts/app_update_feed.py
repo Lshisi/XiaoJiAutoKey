@@ -1,4 +1,4 @@
-"""Sign the stable application manifest published alongside the verified ZIP."""
+"""Sign application manifests published alongside verified ZIPs."""
 
 import base64
 import json
@@ -8,7 +8,7 @@ import re
 
 VERSION_PART = r"(?:0|[1-9][0-9]{0,8})"
 STABLE_TAG = re.compile(rf"v{VERSION_PART}(?:\.{VERSION_PART}){{2}}")
-FEED_NAME = "stable.json"
+RC_TAG = re.compile(rf"({STABLE_TAG.pattern})-rc\.?([1-9][0-9]{{0,5}})")
 SIGNATURE_CONTEXT = b"XiaoJiAutoKey app update v1\n"
 
 
@@ -18,7 +18,7 @@ def signed_manifest(tag, urls, digest, size, notes, secret):
     from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
     if not secret:
-        raise ValueError("XIAOJI_REGISTRY_SIGNING_KEY_PEM is required for the stable app manifest.")
+        raise ValueError("XIAOJI_REGISTRY_SIGNING_KEY_PEM is required for the app manifest.")
     key = serialization.load_pem_private_key(secret.encode("utf-8"), password=None)
     if not isinstance(key, ec.EllipticCurvePrivateKey) or not isinstance(key.curve, ec.SECP256R1):
         raise ValueError("The release signing key must be ECDSA P-256.")
@@ -27,9 +27,13 @@ def signed_manifest(tag, urls, digest, size, notes, secret):
     if base64.b64encode(public).decode("ascii") != public_path.read_text(encoding="ascii").strip():
         raise ValueError("The release signer does not match the public key built into the app.")
 
+    candidate = RC_TAG.fullmatch(tag)
+    if not candidate and not STABLE_TAG.fullmatch(tag):
+        raise ValueError("Invalid application release tag")
+    version = f"{candidate[1][1:]}-rc.{candidate[2]}" if candidate else tag[1:]
     payload = json.dumps({
-        "type": "xiaoji-app-stable",
-        "version": tag[1:],
+        "type": "xiaoji-app-rc" if candidate else "xiaoji-app-stable",
+        "version": version,
         "notes": notes.strip()[:6000],
         "urls": urls,
         "sha256": digest,

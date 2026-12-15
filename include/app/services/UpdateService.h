@@ -32,14 +32,12 @@ public:
     UpdateService(const UpdateService&) = delete;
     UpdateService& operator=(const UpdateService&) = delete;
 
-    // Reads the signed stable release manifest. Runs on a
-    // worker thread; results are delivered via checkFinished.
-    void checkForUpdate();
+    void checkForUpdate(bool includeRc);
     bool isBusy() const noexcept { return workerBusy_.load(); }
 
     // Downloads the release asset and unpacks it into a staging directory.
     // Results are delivered via downloadProgress / stageFinished.
-    void downloadAndStageUpdate(const AppUpdateRelease& release);
+    void downloadAndStageUpdate(const AppUpdateRelease& release, bool includeRc);
 
     // Replaces the installation next to the running exe with a previously
     // staged package. The caller must stop output first. Locked native DLLs
@@ -54,7 +52,7 @@ public:
     // 在后台定时重试删除 .old.exe，直到成功或超时；不阻塞界面。
     static void retryOldExeCleanupInBackground(QObject* context);
 
-    [[nodiscard]] static bool isVersionNewer(const QString& candidate, const QString& reference);
+    [[nodiscard]] static bool isVersionNewer(const QString& candidate, const QString& reference, bool includeRc);
     [[nodiscard]] static QString normalizedVersion(const QString& version);
     [[nodiscard]] static QString releasePageUrl();
 

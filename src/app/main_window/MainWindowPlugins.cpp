@@ -152,11 +152,12 @@ void MainWindow::initializePlugins() {
     connect(&view_, &MainWindowView::themeChanged, pluginService_.get(), &Plugins::PluginService::refreshTheme);
     connect(view_.settingsPage(), &SettingsPageModel::automaticUpdateChecksToggled, pluginService_.get(),
         [this](bool) { pluginService_->refreshBackgroundChecks(); });
-    // 切换渠道只刷新插件中心，不触发下载或重启已加载的插件。
+    // 主程序与插件共用更新渠道，按当前选择刷新提示。
     connect(view_.settingsPage(), &SettingsPageModel::pluginReleaseCandidatesToggled, pluginService_.get(),
         [this](bool enabled) {
             view_.settingsPage()->setPluginReleaseCandidates(enabled);
             pluginService_->setReleaseCandidates(enabled);
+            updateCoordinator_.releaseChannelChanged();
         });
     connect(view_.driverPage(), &DriverPageModel::providerSelected, this, [this](const QString& id) { (void)switchPluginDriver(id); });
     connect(view_.driverPage(), &DriverPageModel::pluginManagementRequested, this, [this](const QString& operation) {

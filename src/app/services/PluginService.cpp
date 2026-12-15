@@ -848,6 +848,7 @@ void PluginService::refreshDialogState() {
 void PluginService::setReleaseCandidates(bool enabled) {
     if (config_.pluginReleaseCandidates == enabled) return;
     config_.pluginReleaseCandidates = enabled;
+    config_.releaseChannelExplicit = true;
     emit saveRequested();
     updateModel();
 }

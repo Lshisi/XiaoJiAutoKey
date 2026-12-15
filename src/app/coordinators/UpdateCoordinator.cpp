@@ -1,4 +1,5 @@
 #include "coordinators/UpdateCoordinator.h"
+#include "core/ReleaseVersion.h"
 
 #include "dialogs/AppMessageDialog.h"
 #include "dialogs/UpdateDialog.h"
@@ -73,6 +74,20 @@ void UpdateCoordinator::refreshBackgroundChecks() {
         QTimer::singleShot(2000, this, [this] { requestCheck(false); });
 }
 
+void UpdateCoordinator::releaseChannelChanged() {
+    if (!context_.config || !context_.aboutPage || !stagedDir_.isEmpty()) return;
+    if (!context_.config->pluginReleaseCandidates && !latestKnownVersion_.isEmpty()
+        && !ReleaseVersion::stable(latestKnownVersion_)) {
+        latestKnownVersion_.clear();
+        pendingRelease_ = {};
+        context_.config->latestKnownVersion.clear();
+        if (context_.saveConfig) context_.saveConfig();
+        if (context_.keyPage) context_.keyPage->setUpdateBadge(QString());
+        if (!manualCheck_) context_.aboutPage->setUpdateIdle();
+    }
+    if (!checking_) refreshBackgroundChecks();
+}
+
 void UpdateCoordinator::requestCheck(bool manual) {
     if (!context_.updateService || !context_.aboutPage || !context_.config
         || (!manual && !context_.config->automaticUpdateChecks) || !stagedDir_.isEmpty()) return;
@@ -84,7 +99,8 @@ void UpdateCoordinator::requestCheck(bool manual) {
     checking_ = true;
     manualCheck_ = manual;
     if (manual) context_.aboutPage->setChecking();
-    context_.updateService->checkForUpdate();
+    checkingRc_ = context_.config->pluginReleaseCandidates;
+    context_.updateService->checkForUpdate(checkingRc_);
 }
 
 void UpdateCoordinator::restoreBadgeFromConfig() {
@@ -95,7 +111,7 @@ void UpdateCoordinator::restoreBadgeFromConfig() {
     }
     const QString stored = QString::fromStdString(context_.config->latestKnownVersion);
     if (!stored.isEmpty() &&
-        UpdateService::isVersionNewer(stored, QString::fromLatin1(APP_VERSION))) {
+        UpdateService::isVersionNewer(stored, QString::fromLatin1(APP_VERSION), context_.config->pluginReleaseCandidates)) {
         latestKnownVersion_ = stored;
         context_.keyPage->setUpdateBadge(stored);
     } else {
@@ -107,6 +123,11 @@ void UpdateCoordinator::handleCheckFinished(bool ok, const QString& message, con
     const bool manual = manualCheck_;
     checking_ = false;
     manualCheck_ = false;
+    if (context_.config && checkingRc_ != context_.config->pluginReleaseCandidates) {
+        // Ignore the previous channel's response, including any error or empty result.
+        QTimer::singleShot(0, this, [this, manual] { requestCheck(manual); });
+        return;
+    }
     if (!ok) {
         if (!latestKnownVersion_.isEmpty()) context_.aboutPage->setUpdateAvailable(latestKnownVersion_, !pendingRelease_.assetUrls.isEmpty());
         else context_.aboutPage->setUpdateIdle();
@@ -173,7 +194,7 @@ void UpdateCoordinator::openUpdateDialog() {
         }
         context_.aboutPage->setUpdateBusy();
         dialog->beginDownload();
-        context_.updateService->downloadAndStageUpdate(release);
+        context_.updateService->downloadAndStageUpdate(release, context_.config->pluginReleaseCandidates);
     });
 
     connect(dialog, &UpdateDialog::restartRequested, this, [this]() {

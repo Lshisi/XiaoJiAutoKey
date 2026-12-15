@@ -34,7 +34,7 @@ jobs:
           python-version: '3.12'
       - name: Install release signing dependencies
         run: python -m pip install -r registry/requirements.txt
-      - name: Sync ZIP and publish the signed stable manifest
+      - name: Sync ZIP and publish the signed application manifest
         run: python scripts/sync-gitee-releases.py
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -44,9 +44,11 @@ PreviewController::PreviewController(QObject* parent)
         settingsPage_.setAutoStartState({enabled});
     });
     connect(&settingsPage_, &SettingsPageModel::automaticUpdateChecksToggled, &settingsPage_, &SettingsPageModel::setAutomaticUpdateChecks);
-    // 切换试用渠道只更新内存中的目录和侧栏角标。
+    // 切换渠道时刷新示例推荐，下次检查使用当前渠道。
     connect(&settingsPage_, &SettingsPageModel::pluginReleaseCandidatesToggled, this, [this](bool enabled) {
         settingsPage_.setPluginReleaseCandidates(enabled);
+        aboutPage_.setUpdateIdle();
+        keys_.model()->update("updateVersion", QString());
         refreshPreviewPlugins();
     });
     // The preview never touches Windows toasts; it only shows the states the real page can reach.
@@ -156,8 +158,10 @@ PreviewController::PreviewController(QObject* parent)
             if (!demoData_) { aboutPage_.setNoUpdate(); return; }
             auto parts = version().split('.');
             parts.last() = QString::number(parts.last().toInt() + 1);
-            aboutPage_.setUpdateAvailable(parts.join('.'), true);
-            keys_.model()->update("updateVersion", parts.join('.'));
+            auto nextVersion = parts.join('.');
+            if (settingsPage_.state().value("pluginReleaseCandidates").toBool()) nextVersion += QStringLiteral("-rc.1");
+            aboutPage_.setUpdateAvailable(nextVersion, true);
+            keys_.model()->update("updateVersion", nextVersion);
         });
     });
     connect(&aboutPage_, &AboutPageModel::updateActionRequested, this, &PreviewController::showUpdateProgress);

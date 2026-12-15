@@ -229,7 +229,8 @@ struct AppConfig {
     std::map<std::string, PluginPreferences> plugins;
     std::vector<std::string> sidebarPageOrder;
     bool automaticUpdateChecks = true;
-    bool pluginReleaseCandidates = false; // 仅影响插件中心的发现和更新推荐。
+    bool pluginReleaseCandidates = false; // 主程序与插件共用，保留原配置字段。
+    bool releaseChannelExplicit = false;
     std::string pluginRegistryUrl = XIAOJI_PLUGIN_CATALOG_URL;
     std::string pluginRegistryFallbackUrl = XIAOJI_PLUGIN_CATALOG_FALLBACK_URL;
     std::string pluginRegistryPublicKey = XIAOJI_PLUGIN_CATALOG_PUBLIC_KEY;

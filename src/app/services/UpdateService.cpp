@@ -37,11 +37,12 @@
 namespace {
 
 constexpr char kUpdateManifestUrl[] = "https://helloxiaoji.com/updates/stable.json";
+constexpr char kCandidateManifestUrl[] = "https://helloxiaoji.com/updates/rc.json";
 constexpr char kUpdateManifestBackupUrl[] =
     "https://github.com/Lshisi/XiaoJiAutoKey/releases/latest/download/stable.json";
 constexpr qint64 kMaximumUpdateManifestBytes = 64 * 1024;
 
-bool validAppAssetUrls(const QStringList& urls, const QString& version) {
+bool matchesAssetTag(const QStringList& urls, const QString& version) {
     if (urls.size() != 2) return false;
     const auto gitee = QStringLiteral("https://gitee.com/fourteen-fourteen/xiao-ji-auto-key/releases/download/v%1/").arg(version);
     const auto github = QStringLiteral("https://github.com/Lshisi/XiaoJiAutoKey/releases/download/v%1/").arg(version);
@@ -52,8 +53,13 @@ bool validAppAssetUrls(const QStringList& urls, const QString& version) {
     return false;
 }
 
-bool decodeAppUpdateManifest(const QByteArray& bytes, AppUpdateRelease* release) {
-    const auto envelope = QJsonDocument::fromJson(bytes).object();
+bool validAppAssetUrls(const QStringList& urls, QString version) {
+    if (matchesAssetTag(urls, version)) return true;
+    return version.contains(QStringLiteral("-rc."))
+        && matchesAssetTag(urls, version.replace(QStringLiteral("-rc."), QStringLiteral("-rc")));
+}
+
+bool decodeAppUpdateManifest(const QJsonObject& envelope, bool candidate, AppUpdateRelease* release) {
     if (envelope.value(QStringLiteral("format")).toInt() != 1
         || envelope.value(QStringLiteral("algorithm")).toString() != QStringLiteral("ecdsa-p256-sha256")) return false;
     const auto payload = QByteArray::fromBase64Encoding(envelope.value(QStringLiteral("payload")).toString().toLatin1(),
@@ -65,7 +71,8 @@ bool decodeAppUpdateManifest(const QByteArray& bytes, AppUpdateRelease* release)
         signature.decoded, publicKey)) return false;
 
     const auto data = QJsonDocument::fromJson(payload.decoded).object();
-    if (data.value(QStringLiteral("type")).toString() != QStringLiteral("xiaoji-app-stable")) return false;
+    const auto type = candidate ? QStringLiteral("xiaoji-app-rc") : QStringLiteral("xiaoji-app-stable");
+    if (data.value(QStringLiteral("type")).toString() != type) return false;
 
     AppUpdateRelease parsed;
     parsed.version = data.value(QStringLiteral("version")).toString();
@@ -75,7 +82,8 @@ bool decodeAppUpdateManifest(const QByteArray& bytes, AppUpdateRelease* release)
 
     const auto sha256 = data.value(QStringLiteral("sha256")).toString();
     static const QRegularExpression digestPattern(QStringLiteral(R"(^[a-f0-9]{64}\z)"));
-    if (!ReleaseVersion::stable(parsed.version) || !digestPattern.match(sha256).hasMatch()
+    if (!ReleaseVersion::validVersion(parsed.version) || ReleaseVersion::stable(parsed.version) == candidate
+        || !digestPattern.match(sha256).hasMatch()
         || parsed.assetBytes <= 0 || !validAppAssetUrls(parsed.assetUrls, parsed.version)) return false;
     parsed.sha256 = QByteArray::fromHex(sha256.toLatin1());
     *release = std::move(parsed);
@@ -444,35 +452,49 @@ bool UpdateService::fetchUrl(const QString& url, const std::function<bool(qint64
     return true;
 }
 
-void UpdateService::checkForUpdate() {
-    runWorker([this]() {
+void UpdateService::checkForUpdate(bool includeRc) {
+    runWorker([this, includeRc]() {
         QString error;
         const auto bounded = [](qint64 received, qint64 total) {
             return received <= kMaximumUpdateManifestBytes && total <= kMaximumUpdateManifestBytes;
         };
+        QByteArray body;
+        AppUpdateRelease release;
         for (const auto* url : {kUpdateManifestUrl, kUpdateManifestBackupUrl}) {
-            QByteArray body;
             if (!fetchUrl(QString::fromLatin1(url), bounded, &body, &error)) continue;
-
-            AppUpdateRelease release;
-            if (!decodeAppUpdateManifest(body, &release)) {
-                error = tr("正式版更新清单校验失败。");
-                continue;
-            }
-            if (!isVersionNewer(release.version, QString::fromLatin1(APP_VERSION))) {
-                emit checkFinished(true, tr("已是最新版本"), {});
-            } else {
-                emit checkFinished(true, tr("发现新版本"), release);
-            }
+            if (decodeAppUpdateManifest(QJsonDocument::fromJson(body).object(), false, &release)) break;
+            error = tr("正式版更新清单校验失败。");
+        }
+        if (release.version.isEmpty()) {
+            emit checkFinished(false, tr("暂时无法读取更新清单。可前往 helloxiaoji.com/download 手动下载。\n%1").arg(error), {});
             return;
         }
-        emit checkFinished(false, tr("暂时无法读取更新清单。可前往 helloxiaoji.com/download 手动下载。\n%1").arg(error), {});
+        const auto local = QString::fromLatin1(APP_VERSION);
+        const bool stableUpgrade = isVersionNewer(release.version, local, false);
+        // 已安装的 RC 优先转到同号或更高正式版。
+        if (includeRc && (!stableUpgrade || ReleaseVersion::stable(local))) {
+            const bool fetched = fetchUrl(QString::fromLatin1(kCandidateManifestUrl), bounded, &body, &error);
+            const auto feed = fetched ? QJsonDocument::fromJson(body).object() : QJsonObject{};
+            const auto manifest = feed.value(QStringLiteral("manifest"));
+            AppUpdateRelease candidate;
+            if (decodeAppUpdateManifest(manifest.toObject(), true, &candidate)) {
+                if (isVersionNewer(candidate.version, local, true)
+                    && ReleaseVersion::compareVersions(candidate.version, release.version) > 0) {
+                    release = std::move(candidate);
+                }
+            } else if (!stableUpgrade && !manifest.isNull() && !feed.value(QStringLiteral("candidate")).isNull()) {
+                emit checkFinished(false, tr("暂时无法获取已签名的候选版清单，请稍后重试。"), {});
+                return;
+            }
+        }
+        if (isVersionNewer(release.version, local, includeRc)) emit checkFinished(true, tr("发现新版本"), release);
+        else emit checkFinished(true, tr("已是最新版本"), {});
     });
 }
 
-void UpdateService::downloadAndStageUpdate(const AppUpdateRelease& release) {
-    runWorker([this, release]() {
-        if (!isVersionNewer(release.version, QString::fromLatin1(APP_VERSION))
+void UpdateService::downloadAndStageUpdate(const AppUpdateRelease& release, bool includeRc) {
+    runWorker([this, release, includeRc]() {
+        if (!isVersionNewer(release.version, QString::fromLatin1(APP_VERSION), includeRc)
             || !validAppAssetUrls(release.assetUrls, release.version) || release.sha256.size() != 32 || release.assetBytes <= 0) {
             emit stageFinished(false, tr("更新信息无效，请重新检查更新。"), {});
             return;
@@ -717,12 +739,15 @@ QString UpdateService::normalizedVersion(const QString& version) {
     return ReleaseVersion::validVersion(text) ? text : QString();
 }
 
-// 联网结果与本地角标只接受正式版，RC 主程序也只提示升级至正式版。
-bool UpdateService::isVersionNewer(const QString& candidate, const QString& reference) {
+bool UpdateService::isVersionNewer(const QString& candidate, const QString& reference, bool includeRc) {
     const auto target = normalizedVersion(candidate);
     const auto local = normalizedVersion(reference);
-    return ReleaseVersion::stable(target) && !local.isEmpty()
-        && ReleaseVersion::compareVersions(target, local) > 0;
+    if (target.isEmpty() || local.isEmpty()) return false;
+    if (!ReleaseVersion::stable(target)) {
+        if (!includeRc) return false;
+        if (!ReleaseVersion::stable(local) && target.section('-', 0, 0) != local.section('-', 0, 0)) return false;
+    }
+    return ReleaseVersion::compareVersions(target, local) > 0;
 }
 
 QString UpdateService::releasePageUrl() {

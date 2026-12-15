@@ -1,12 +1,12 @@
 {
   "format": 1,
   "plugins": [
-    {"id": "xiaoji.driver.xiaoji", "tagPrefix": "plugins/driver-xiaoji/v", "assetPrefix": "XiaoJiPluginXiaoji-"},
-    {"id": "xiaoji.driver.dd", "tagPrefix": "plugins/driver-dd/v", "assetPrefix": "XiaoJiPluginDD-"},
-    {"id": "xiaoji.driver.usb", "tagPrefix": "plugins/driver-usb/v", "assetPrefix": "XiaoJiPluginUSB-"},
-    {"id": "xiaoji.page.baixiaosheng", "tagPrefix": "plugins/page-baixiaosheng/v", "assetPrefix": "XiaoJiPluginBaixiaosheng-"},
-    {"id": "xiaoji.page.usage", "tagPrefix": "plugins/page-usage/v", "assetPrefix": "XiaoJiPluginUsage-"},
-    {"id": "xiaoji.page.overlay", "tagPrefix": "plugins/page-overlay/v", "assetPrefix": "XiaoJiPluginOverlay-"},
-    {"id": "xiaoji.pet.xiaoji", "tagPrefix": "plugins/pet-xiaoji/v", "assetPrefix": "XiaoJiPluginPet-"}
+    {"id": "xiaoji.driver.xiaoji", "tagPrefix": "plugins/driver-xiaoji/v", "assetPrefix": "小叽驱动-"},
+    {"id": "xiaoji.driver.dd", "tagPrefix": "plugins/driver-dd/v", "assetPrefix": "DD驱动-"},
+    {"id": "xiaoji.driver.usb", "tagPrefix": "plugins/driver-usb/v", "assetPrefix": "USB驱动-"},
+    {"id": "xiaoji.page.baixiaosheng", "tagPrefix": "plugins/page-baixiaosheng/v", "assetPrefix": "百晓生-"},
+    {"id": "xiaoji.page.usage", "tagPrefix": "plugins/page-usage/v", "assetPrefix": "使用统计-"},
+    {"id": "xiaoji.page.overlay", "tagPrefix": "plugins/page-overlay/v", "assetPrefix": "状态悬浮窗-"},
+    {"id": "xiaoji.pet.xiaoji", "tagPrefix": "plugins/pet-xiaoji/v", "assetPrefix": "江湖啾伴-"}
   ]
 }

@@ -1,26 +1,26 @@
 # 插件发布与目录运营
 
-SDK、官方插件和目录服务均在现有主仓库，GitHub 为 `Lshisi/XiaoJiAutoKey`，Gitee 为 `fourteen-fourteen/xiao-ji-auto-key`，无需额外创建仓库。官方插件独立发行，平台配置与目录初始化见下方操作约定。
+插件源码、SDK、审核策略和发布工作流保留在主仓库。分发使用 [GitHub 插件仓库](https://github.com/Lshisi/XiaoJiAutoKey-Plugins) 的 `main` 分支和 [Gitee 插件仓库](https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins) 的发行版。主仓库仅保留主程序发行版和兼容 1.1.9 RC1 的 `catalog` 入口。
 
 ## 官方插件独立发行
 
 | 源码 | 独立包目标 | tag | 附件 |
 | --- | --- | --- | --- |
-| `plugins/driver-dd` | `XiaoJiPluginDDPackage` | `plugins/driver-dd/vx.y.z` | `XiaoJiPluginDD-vx.y.z.zip` |
-| `plugins/driver-xiaoji` | `XiaoJiPluginXiaojiPackage` | `plugins/driver-xiaoji/vx.y.z` | `XiaoJiPluginXiaoji-vx.y.z.zip` |
-| `plugins/driver-usb` | `XiaoJiPluginUSBPackage` | `plugins/driver-usb/vx.y.z` | `XiaoJiPluginUSB-vx.y.z.zip` |
-| `plugins/page-baixiaosheng` | 纯 QML，直接打包源码目录 | `plugins/page-baixiaosheng/vx.y.z` | `XiaoJiPluginBaixiaosheng-vx.y.z.zip` |
-| `plugins/page-usage` | 纯 QML，直接打包源码目录 | `plugins/page-usage/vx.y.z` | `XiaoJiPluginUsage-vx.y.z.zip` |
-| `plugins/page-overlay` | 纯 QML，随包部署并独立打包 | `plugins/page-overlay/vx.y.z` | `XiaoJiPluginOverlay-vx.y.z.zip` |
-| `plugins/pet-xiaoji` | 纯 QML，直接打包源码目录 | `plugins/pet-xiaoji/vx.y.z` | `XiaoJiPluginPet-vx.y.z.zip` |
+| `plugins/driver-dd` | `XiaoJiPluginDDPackage` | `plugins/driver-dd/vx.y.z` | `DD驱动-vx.y.z.zip` |
+| `plugins/driver-xiaoji` | `XiaoJiPluginXiaojiPackage` | `plugins/driver-xiaoji/vx.y.z` | `小叽驱动-vx.y.z.zip` |
+| `plugins/driver-usb` | `XiaoJiPluginUSBPackage` | `plugins/driver-usb/vx.y.z` | `USB驱动-vx.y.z.zip` |
+| `plugins/page-baixiaosheng` | 纯 QML，直接打包源码目录 | `plugins/page-baixiaosheng/vx.y.z` | `百晓生-vx.y.z.zip` |
+| `plugins/page-usage` | 纯 QML，直接打包源码目录 | `plugins/page-usage/vx.y.z` | `使用统计-vx.y.z.zip` |
+| `plugins/page-overlay` | 纯 QML，随包部署并独立打包 | `plugins/page-overlay/vx.y.z` | `状态悬浮窗-vx.y.z.zip` |
+| `plugins/pet-xiaoji` | 纯 QML，直接打包源码目录 | `plugins/pet-xiaoji/vx.y.z` | `江湖啾伴-vx.y.z.zip` |
 
 官方插件首次正式发布使用 `1.0.0`。首次发布后，准备下一次发版时再更新对应清单的 `version`。提交源文件后再发布对应 tag。协议、宿主和固件版本分开管理。已发布的同一 ID + 版本不能替换包内容，重做包应使用新版本。原生官方入口的版本宏由清单生成。
 
-[plugin-release.yml](../.github/workflows/plugin-release.yml) 在推送上述 tag 后独立构建和打包，无需 Qt；百晓生、使用统计、状态悬浮窗和桌宠跳过编译，直接收集源码、声明资源和许可证，正式皮肤必须按清单资源完整提供。不执行驱动、安装助手或输入操作，向 GitHub Release 上传 zip 及 `.sha256`；配置 Gitee 发布凭据后，将同一份文件上传到 Gitee Release。两端不分别重建 ZIP，确保包哈希一致。先同步源提交到两端，再推插件 tag。
+[plugin-release.yml](../.github/workflows/plugin-release.yml) 在推送上述 tag 后独立构建和打包，无需 Qt；百晓生、使用统计、状态悬浮窗和桌宠跳过编译，直接收集源码、声明资源和许可证，正式皮肤必须按清单资源完整提供。不执行驱动、安装助手或输入操作，将 ZIP 和 `.sha256` 写入 GitHub 分发仓库的 `packages/<插件目录名>/`；配置 Gitee 发布凭据后，将同一份文件上传到 Gitee Release。两端不分别重建 ZIP，确保包哈希一致。先同步源提交到两端，再推插件 tag。
 
-已发布插件附件不可覆盖。若 GitHub 发布成功、Gitee 失败，用 [Retry Gitee plugin mirror](../.github/workflows/plugin-mirror.yml) 手动填写同一个 tag，直接下载 GitHub 已发布附件补镜像；不重新构建或重打包。相同内容可幂等补传，不同内容拒绝覆盖。
+已发布插件附件不可覆盖。若 GitHub 发布成功、Gitee 失败，用 [Retry Gitee plugin mirror](../.github/workflows/plugin-mirror.yml) 手动填写同一个 tag，直接下载 GitHub 分发仓库的原文件补镜像；不重新构建或重打包。相同内容可幂等补传，不同内容拒绝覆盖。
 
-也可以自行构建后使用 `scripts/package-plugin.ps1`。例如，显式构建 `XiaoJiPluginDDPackage` 后，从 `build-qt6/plugins/driver-dd/Release/` 打包，`-PackageName XiaoJiPluginDD`。主程序默认构建依赖小叽与 DD 两种内置驱动，USB 保留按需独立构建和发行目标；内置驱动仍可独立发布版本。脚本只收集清单、原生模块、页面及其图标文件、后台 QML、窗口入口、声明的资源、管理工具和许可证，不重新编译或执行插件。页面图标由 `pages[].icon` 声明；收录时与宿主一致校验内置名称或包内 SVG / PNG 文件，具体规则见 [插件页面](plugin-development.md#qml-页面)。
+也可以自行构建后使用 `scripts/package-plugin.ps1`。例如，显式构建 `XiaoJiPluginDDPackage` 后，从 `build-qt6/plugins/driver-dd/Release/` 打包，默认按清单中文名去掉空格后命名。主程序默认构建依赖小叽与 DD 两种内置驱动，USB 保留按需独立构建和发行目标；内置驱动仍可独立发布版本。脚本只收集清单、原生模块、页面及其图标文件、后台 QML、窗口入口、声明的资源、管理工具和许可证，不重新编译或执行插件。页面图标由 `pages[].icon` 声明；收录时与宿主一致校验内置名称或包内 SVG / PNG 文件，具体规则见 [插件页面](plugin-development.md#qml-页面)。
 
 后台和独立窗口仍使用同一套发布与审核流程，不单独建发布平台。清单声明和 SDK 桌宠/原生后台示例见 [插件运行时](plugin-runtime.md)；纯 QML 版本之间一起替换页面、后台和窗口，新旧任一版本包含原生模块或进程仍保留已加载模块时整体等待重启。
 
@@ -30,9 +30,9 @@ SDK、官方插件和目录服务均在现有主仓库，GitHub 为 `Lshisi/Xiao
 
 ## 插件候选版（RC）
 
-首次发布时，工作流查询尚不存在的 Release 可能输出 `release not found`，随后按标签创建预发布并上传附件。若 GitHub 附件已完整、仅 Gitee 同步失败，使用 `Retry Gitee plugin mirror` 补传原文件，避免重新打包同一版本。
+GitHub Release 上传会改写中文附件名，因此官方 ZIP 使用 Git 文件路径。Gitee 保留中文发行标题和中文附件名。目录校验文件版本、清单和 SHA-256 后才替换旧地址，单端不可用时保留历史回退。插件 ID 和源码标签不随文件名变化。
 
-- 在插件清单中填写 `1.0.0-rc.1`，同步源提交后按原流程发布对应标签，例如 `plugins/pet-xiaoji/v1.0.0-rc.1`。GitHub 和 Gitee 工作流标记预发布，附件为 `XiaoJiPluginPet-v1.0.0-rc.1.zip`。正式版使用独立的 `1.0.0` 清单、标签和附件。正式应用包仍只随附正式插件。
+- 在插件清单中填写 `1.0.0-rc.1`，同步源提交后按原流程发布对应标签，例如 `plugins/pet-xiaoji/v1.0.0-rc.1`。GitHub 按完整文件版本收录，Gitee 标记预发布，附件为 `江湖啾伴-v1.0.0-rc.1.zip`。正式版使用独立的 `1.0.0` 清单、标签和附件。正式应用包仍只随附正式插件。
 - 目录跳过草稿和其他预发布。候选版标签末尾的完整版本必须与清单一致，镜像缺少预发布标记时也按 RC 处理。审核、签名、摘要、镜像与禁用规则对每个完整版本分别生效。先部署支持 RC 的目录脚本和客户端，再收录首个 RC，早期只接受三段数字的试用客户端无法读取含 RC 的目录。
 
 ### 渠道选择与已安装版本
@@ -81,7 +81,7 @@ Gitee 的公开搜索和 GitHub topic API 不同，不能假设 `topic:` 查询�
 
 搜索有索引延迟和 API 配额，发布后不保证即时出现。搜索故障或达到分页上限时保留此前有效结果；完整搜索确认撤去标记后，自动来源退出公开展示，已有安装和策略记录保留。单仓库读取最近 30 个 Release，每插件最多保留 128 个版本；本版 GitHub 最多搜索 500 个仓库，Gitee 最多 250 个，达到上限会在 `collection-errors.json` 说明。
 
-“补充插件来源”Issue 只用于搜索漏收录或索引延迟的可选补充，由自动任务处理，不是发布或审核门槛。首次有效收录绑定来源；不同仓库同 ID 不改写发布者，只能把已知版本、哈希一致的包作为备用下载地址。维护者可在 `registry.json` 显式绑定可信镜像，允许镜像独立提供新版本。官方 GitHub / Gitee 仓库已声明此绑定。
+“补充插件来源”Issue 只用于搜索漏收录或索引延迟的可选补充，由自动任务处理，不是发布或审核门槛。首次有效收录绑定来源；不同仓库同 ID 不改写发布者，只能把已知版本、哈希一致的包作为备用下载地址。维护者可在 `registry.json` 显式绑定可信镜像，允许镜像独立提供新版本。官方 GitHub / Gitee 插件分发仓库已声明此绑定。
 
 自动任务不安装、不加载社区插件，不执行包内代码；格式和网络错误写入 `collection-errors.json`。Actions 缓存失效时，任务先验证已发布目录的签名，再恢复来源绑定和包哈希历史。没有有效缓存、两端目录又都不可恢复时，停止本轮收录和发布，保留线上目录。不能把历史读取失败当成空历史继续签名。
 
@@ -89,17 +89,17 @@ Gitee 的公开搜索和 GitHub topic API 不同，不能假设 `topic:` 查询�
 
 此前试用插件及测试目录已撤回，正式运营需要配置工作流凭据并重新发布。沿用已配置的客户端公钥、受保护签名密钥及可信目录历史，不应为恢复发布清空版本历史或复用已试发版本的不同包内容。访问令牌与目录签名密钥分别管理；本机凭据、私钥和缓存不提交 Git。
 
-1. 在现有 GitHub 仓库启用 Actions，保护默认分支并限制 `registry/` 和工作流的修改权限；保持源码提交同步到现有 Gitee 仓库。
+1. 在 GitHub 插件分发仓库配置专用可写 Deploy Key，私钥存入主仓库 Actions secret `XIAOJI_PLUGIN_DEPLOY_KEY`。它只负责传输文件，目录签名使用单独的密钥。在现有 GitHub 仓库启用 Actions，保护默认分支并限制 `registry/` 和工作流的修改权限；保持源码提交同步到现有 Gitee 仓库。
 2. 首次部署时生成 ECDSA P-256 密钥，将 PEM 私钥放入 Actions secret `XIAOJI_REGISTRY_SIGNING_KEY_PEM`；已有可信公钥和签名密钥时沿用原密钥。私钥不得放进源码、客户端、Issue 或插件包。
 3. 配置 `XIAOJI_GITEE_TOKEN` Actions secret，授予现有 Gitee 仓库的 Release 与附件写入权限。任务通过官方 OpenAPI 发布相同目录和官方插件包；该 token 不进入客户端、源码或日志。
-4. 首次手动运行 `Publish plugin catalog` 时勾选 `bootstrap_catalog`；仅在没有本地缓存且全部历史目录地址明确返回 404 时允许创建首份目录。网络、验签或格式失败不会触发初始化。已有历史时始终沿用已恢复的历史，后续正常运行保持该选项关闭。等效本地命令为 `python registry/scripts/catalog.py --collect --bootstrap-catalog`，由维护者自行执行。任务向两端 `catalog` Release 发布相同的签名元数据；公钥为 `public-key.txt` 中 65 字节非压缩点的 Base64，通过可信渠道核对后再分发客户端。
+4. 首次手动运行 `Publish plugin catalog` 时勾选 `bootstrap_catalog`；仅在没有本地缓存且全部历史目录地址明确返回 404 时允许创建首份目录。网络、验签或格式失败不会触发初始化。已有历史时始终沿用已恢复的历史，后续正常运行保持该选项关闭。等效本地命令为 `python registry/scripts/catalog.py --collect --bootstrap-catalog`，由维护者自行执行。任务向独立仓库发布签名元数据，并同步主仓库旧 `catalog` 兼容入口；公钥为 `public-key.txt` 中 65 字节非压缩点的 Base64，通过可信渠道核对后再分发客户端。
 5. 发行客户端时将公钥通过 CMake `XIAOJI_PLUGIN_CATALOG_PUBLIC_KEY` 固化，或给打包脚本传 `-PluginCatalogPublicKey '<Base64公钥>'`。主目录由 `XIAOJI_PLUGIN_CATALOG_URL` 指定，备用由 `XIAOJI_PLUGIN_CATALOG_FALLBACK_URL` 指定；默认分别为下表两端。插件中心不提供地址安装或目录设置入口；自建发行在构建配置或本机配置中指定自己的目录和备用源。
 6. 由维护者实际确认两平台自动发现、收录、包更新、审核、禁用和镜像回退。源码实现完成不代表此链路已经运行通过。
 
 | 目录源 | 默认 HTTPS 地址 |
 | --- | --- |
-| GitHub | `https://github.com/Lshisi/XiaoJiAutoKey/releases/download/catalog/catalog.json` |
-| Gitee | `https://gitee.com/fourteen-fourteen/xiao-ji-auto-key/releases/download/catalog/catalog.json` |
+| GitHub | `https://raw.githubusercontent.com/Lshisi/XiaoJiAutoKey-Plugins/main/catalog.json` |
+| Gitee | `https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins/releases/download/catalog/catalog.json` |
 
 主源联网、签名或修订号校验失败时，客户端尝试备用源；两端验证同一把可信公钥，并拒绝回退到已缓存修订号之前。包镜像同样逐个尝试，只有与签名目录 SHA-256 一致的文件才能进入安装流程。全部失败保留本地目录、策略和安装状态。
 

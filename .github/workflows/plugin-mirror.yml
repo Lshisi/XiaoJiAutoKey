@@ -29,35 +29,29 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Download published artifacts and mirror them
+      - uses: actions/checkout@v4
+        with:
+          repository: Lshisi/XiaoJiAutoKey-Plugins
+          ref: main
+          path: distribution
+          persist-credentials: false
+      - name: Mirror the published bytes
         env:
-          GH_TOKEN: ${{ github.token }}
           XIAOJI_GITEE_TOKEN: ${{ secrets.XIAOJI_GITEE_TOKEN }}
           MIRROR_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          if [ -z "$XIAOJI_GITEE_TOKEN" ]; then
-            echo '::error::Configure XIAOJI_GITEE_TOKEN before retrying a Gitee publication.'
-            exit 1
+          : "${XIAOJI_GITEE_TOKEN:?Missing Gitee token}"
+          if [[ "$MIRROR_TAG" == catalog ]]; then
+            files=(distribution/catalog.json distribution/public-key.txt distribution/collection-errors.json)
+            python registry/scripts/publish_gitee.py --tag catalog --replace-catalog "${files[@]}"
+            python registry/scripts/publish_gitee.py --repository https://gitee.com/fourteen-fourteen/xiao-ji-auto-key --tag catalog --replace-catalog "${files[@]}"
+            exit 0
           fi
-          if [ "$MIRROR_TAG" = catalog ]; then
-            gh release download catalog --dir dist/mirror --pattern catalog.json --pattern public-key.txt --pattern collection-errors.json
-            python registry/scripts/publish_gitee.py --tag catalog --replace-catalog dist/mirror/catalog.json dist/mirror/public-key.txt dist/mirror/collection-errors.json
-          else
-            [[ "$MIRROR_TAG" =~ ^plugins/(driver-(dd|xiaoji|usb)|page-baixiaosheng|page-usage|page-overlay|pet-xiaoji)/v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]{0,5})?$ ]] || { echo '::error::Invalid plugin tag'; exit 1; }
-            case "$MIRROR_TAG" in
-              plugins/driver-dd/*) prefix=XiaoJiPluginDD ;;
-              plugins/driver-xiaoji/*) prefix=XiaoJiPluginXiaoji ;;
-              plugins/driver-usb/*) prefix=XiaoJiPluginUSB ;;
-              plugins/page-baixiaosheng/*) prefix=XiaoJiPluginBaixiaosheng ;;
-              plugins/page-usage/*) prefix=XiaoJiPluginUsage ;;
-              plugins/page-overlay/*) prefix=XiaoJiPluginOverlay ;;
-              plugins/pet-xiaoji/*) prefix=XiaoJiPluginPet ;;
-            esac
-            version="${MIRROR_TAG##*/v}"
-            package="$prefix-v$version.zip"
-            encoded=$(jq -rn --arg tag "$MIRROR_TAG" '$tag | @uri')
-            target=$(gh api "repos/$GITHUB_REPOSITORY/commits/$encoded" --jq .sha)
-            gh release download "$MIRROR_TAG" --dir dist/mirror --pattern "$package" --pattern "$package.sha256"
-            python registry/scripts/publish_gitee.py --tag "$MIRROR_TAG" --target "$target" dist/mirror/"$package" dist/mirror/"$package.sha256"
-          fi
+          [[ "$MIRROR_TAG" =~ ^plugins/(driver-(dd|xiaoji|usb)|page-baixiaosheng|page-usage|page-overlay|pet-xiaoji)/v([0-9]+[.][0-9]+[.][0-9]+(-rc[.][1-9][0-9]{0,5})?)$ ]] || exit 1
+          shopt -s nullglob
+          packages=(distribution/packages/"${BASH_REMATCH[1]}"/*-v"${BASH_REMATCH[3]}".zip)
+          [[ ${#packages[@]} == 1 ]]
+          file=${packages[0]}
+          [[ $(sha256sum "$file" | cut -d' ' -f1) == "$(tr -d '[:space:]' < "$file.sha256")" ]]
+          python registry/scripts/publish_gitee.py --tag "$MIRROR_TAG" "$file" "$file.sha256"

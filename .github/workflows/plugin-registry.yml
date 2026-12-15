@@ -73,15 +73,38 @@ jobs:
           else
             python scripts/catalog.py --collect
           fi
-      - name: Publish catalog release
-        if: hashFiles('registry/dist/catalog.json') != ''
+      - name: Check out plugin distribution
+        uses: actions/checkout@v4
+        with:
+          repository: Lshisi/XiaoJiAutoKey-Plugins
+          ref: main
+          path: distribution
+          ssh-key: ${{ secrets.XIAOJI_PLUGIN_DEPLOY_KEY }}
+          fetch-depth: 1
+      - name: Publish signed catalog to the distribution repository
+        run: |
+          set -euo pipefail
+          diff -Z public-key.txt dist/public-key.txt
+          cp dist/{catalog.json,public-key.txt,collection-errors.json} ../distribution/
+          cd ../distribution
+          git add catalog.json public-key.txt collection-errors.json
+          git config user.name github-actions[bot]
+          git config user.email github-actions[bot]@users.noreply.github.com
+          git commit -m "更新签名插件目录"
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git rebase origin/main
+          done
+          exit 1
+      - name: Keep the original RC1 catalog endpoint current
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view catalog >/dev/null 2>&1 || gh release create catalog --title "Plugin catalog" --notes "Signed plugin metadata. Publication does not imply review."
-          gh release upload catalog dist/catalog.json dist/public-key.txt dist/collection-errors.json --clobber
-      - name: Publish identical catalog to Gitee
-        if: hashFiles('registry/dist/catalog.json') != ''
+        run: gh release upload catalog dist/catalog.json dist/public-key.txt dist/collection-errors.json --clobber
+      - name: Publish catalog and RC1 compatibility copy to Gitee
         env:
           XIAOJI_GITEE_TOKEN: ${{ secrets.XIAOJI_GITEE_TOKEN }}
-        run: python scripts/publish_gitee.py --tag catalog --replace-catalog dist/catalog.json dist/public-key.txt dist/collection-errors.json
+        run: |
+          files=(dist/catalog.json dist/public-key.txt dist/collection-errors.json)
+          python scripts/publish_gitee.py --tag catalog --replace-catalog "${files[@]}"
+          python scripts/publish_gitee.py --repository https://gitee.com/fourteen-fourteen/xiao-ji-auto-key --tag catalog --replace-catalog "${files[@]}"

@@ -17,8 +17,9 @@ if ($LocalId) {
     if ($manifest.native) { throw 'Local ID packaging is supported only for QML-only plugins.' }
     $manifest.id = $LocalId
 }
+if (-not $PackageName -and $manifest.id.StartsWith('xiaoji.')) { $PackageName = $manifest.name.Replace(' ', '') }
 if (-not $PackageName) { $PackageName = $manifest.id }
-if ($PackageName -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$') { throw 'Invalid package name.' }
+if ($PackageName -notmatch '^[A-Za-z0-9\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff._-]{0,95}$') { throw 'Invalid package name.' }
 $distributionRoot = [System.IO.Path]::GetFullPath((Join-Path $repositoryRoot 'dist\plugins'))
 if ($OutputDirectory) {
     $outputRoot = [System.IO.Path]::GetFullPath((Join-Path $repositoryRoot $OutputDirectory))

@@ -72,4 +72,4 @@ git config --local push.followTags false
 
 框架更新仍读取 Gitee Releases，允许启动后异步及后台低频检查，并保留关于页手动检查；下载、安装和重启由用户主动触发，退出不发起新检查。具体联网约定见 [应用发布与更新](release-process.md#联网与更新交互)。插件目录和独立插件发行使用 [插件发布](plugin-release.md) 中的签名目录及专属 tag，不混入应用发行版同步。
 
-插件与目录采用各自的双平台发布工作流：从同一产物上传 GitHub 和 Gitee，Gitee 凭据为 `XIAOJI_GITEE_TOKEN`；失败时通过 `Retry Gitee plugin mirror` 复用 GitHub 原附件补传。社区插件在任意一端公开标记和发行后自动发现，不必先向主仓库登记。具体标记、包格式及镜像身份以插件发布文档为准。
+插件与目录采用各自的双平台发布工作流：从同一产物写入 GitHub 独立分发仓库并上传 Gitee 插件仓库，主仓库同步旧版目录，Gitee 凭据为 `XIAOJI_GITEE_TOKEN`；失败时通过 `Retry Gitee plugin mirror` 复用 GitHub 分发仓库的原文件补传。社区插件在任意一端公开标记和发行后自动发现，不必先向主仓库登记。具体标记、包格式及镜像身份以插件发布文档为准。

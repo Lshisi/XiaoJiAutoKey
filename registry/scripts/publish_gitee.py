@@ -84,7 +84,7 @@ def publish(args):
         raise ValueError("仅目录元数据允许替换，插件附件不可覆盖")
     files = [Path(name) for name in args.files]
     for file in files:
-        if not file.is_file() or not re.fullmatch(r"[A-Za-z0-9._-]+", file.name) or file.stat().st_size > 64 * 1024 * 1024:
+        if not file.is_file() or not re.fullmatch(r"[A-Za-z0-9\u4e00-\u9fff._-]+", file.name) or file.stat().st_size > 64 * 1024 * 1024:
             raise ValueError("发布文件缺失、文件名无效或超过 64 MB")
         if args.tag == "catalog" and file.name not in ("catalog.json", "public-key.txt", "collection-errors.json"):
             raise ValueError("目录发行版只允许发布约定的元数据文件")
@@ -103,7 +103,8 @@ def publish(args):
     # 镜像沿用 GitHub 的 RC 标记，不将试用附件提升为正式版。
     if release is None:
         release = api.request("/releases", "POST", {"tag_name": args.tag, "target_commitish": args.target,
-            "name": args.tag, "body": "XiaoJi plugin artifacts. Review status is supplied by the signed catalog.", "prerelease": "true" if "-rc." in args.tag else "false"})
+            "name": "小叽按键插件目录" if args.tag == "catalog" else files[0].stem.replace("-v", " v"),
+            "body": "小叽按键签名插件目录。" if args.tag == "catalog" else "请在小叽按键的插件中心安装。候选版需要先在设置中开启「接收插件候选版（RC）」。", "prerelease": "true" if "-rc." in args.tag else "false"})
     if not isinstance(release, dict) or release.get("tag_name") != args.tag or not isinstance(release.get("id"), int):
         raise ValueError("Gitee 未返回匹配的发行版")
     target = release.get("target_commitish", "")
@@ -124,7 +125,7 @@ def publish(args):
         existing = next((row for row in attachments if row.get("name") == file.name), None)
         if existing:
             address = existing.get("browser_download_url", "")
-            if address and hashlib.sha256(download(address, 64 * 1024 * 1024)).digest() == hashlib.sha256(file.read_bytes()).digest():
+            if address and hashlib.sha256(download(urllib.parse.quote(address, safe=":/%?&=+-._~"), 64 * 1024 * 1024)).digest() == hashlib.sha256(file.read_bytes()).digest():
                 print(f"Gitee kept identical artifact: {file.name}")
                 continue
             if not args.replace_catalog:
@@ -136,9 +137,9 @@ def publish(args):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--repository", default="https://gitee.com/fourteen-fourteen/xiao-ji-auto-key")
+    parser.add_argument("--repository", default="https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins")
     parser.add_argument("--tag", required=True)
-    parser.add_argument("--target", default=os.environ.get("GITHUB_SHA", "master"))
+    parser.add_argument("--target", default="master")
     parser.add_argument("--replace-catalog", action="store_true")
     parser.add_argument("files", nargs="+")
     publish(parser.parse_args())

@@ -12,7 +12,7 @@ on:
       - 'plugins/pet-xiaoji/v*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: plugin-release-${{ github.ref }}
@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        shell: powershell
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
         with:
@@ -54,33 +54,56 @@ jobs:
       - name: Package immutable artifact
         run: |
           $source = if ($env:PLUGIN_SLUG -like 'driver-*') { 'build-plugin/Release' } else { "plugins/$env:PLUGIN_SLUG" }
-          ./scripts/package-plugin.ps1 -SourceDirectory $source -PackageName $env:PLUGIN_TARGET
-      - uses: actions/setup-python@v5
+          ./scripts/package-plugin.ps1 -SourceDirectory $source
+      - uses: actions/upload-artifact@v4
         with:
-          python-version: '3.12'
-      - name: Publish plugin release
-        env:
-          GH_TOKEN: ${{ github.token }}
+          name: plugin
+          path: dist/plugins/*.zip*
+          if-no-files-found: error
+          retention-days: 1
+  distribute:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin
+          path: packaged
+      - name: Check out plugin distribution
+        uses: actions/checkout@v4
+        with:
+          repository: Lshisi/XiaoJiAutoKey-Plugins
+          ref: main
+          path: distribution
+          ssh-key: ${{ secrets.XIAOJI_PLUGIN_DEPLOY_KEY }}
+          fetch-depth: 1
+      - name: Publish immutable Chinese package names
+        shell: bash
         run: |
-          $ErrorActionPreference = 'Stop'
-          $tag = $env:GITHUB_REF_NAME
-          # Windows PowerShell treats redirected native stderr as a terminating
-          # error under Stop. A missing release is expected on first publication.
-          gh release view "$tag" --json tagName > $null
-          if ($LASTEXITCODE -ne 0) {
-            $flags = @()
-            if ($env:PLUGIN_VERSION.Contains('-rc.')) { $flags += '--prerelease' }
-            gh release create "$tag" @flags --verify-tag --title "$env:PLUGIN_TARGET v$env:PLUGIN_VERSION" --notes 'Official plugin package. Version review status is supplied separately by the signed plugin catalog.'
-            if ($LASTEXITCODE -ne 0) { throw 'Could not create plugin release.' }
-          }
-          $packageBase = '{0}-v{1}' -f $env:PLUGIN_TARGET, $env:PLUGIN_VERSION
-          $assets = @("dist/plugins/$packageBase.zip", "dist/plugins/$packageBase.zip.sha256")
-          gh release upload "$tag" @assets
-          if ($LASTEXITCODE -ne 0) { throw 'Upload failed. Existing version artifacts must never be overwritten.' }
-      - name: Publish identical plugin package to Gitee
+          set -euo pipefail
+          slug=${GITHUB_REF_NAME#plugins/}
+          slug=${slug%/*}
+          cd distribution
+          mkdir -p "packages/$slug"
+          for file in ../packaged/*.zip*; do
+            target="packages/$slug/$(basename "$file")"
+            if [[ -e "$target" ]]; then echo "Version already published"; exit 1; fi
+            cp "$file" "$target"
+            git add -- "$target"
+          done
+          git config user.name github-actions[bot]
+          git config user.email github-actions[bot]@users.noreply.github.com
+          git commit -m "发布 $GITHUB_REF_NAME 的插件包"
+          for attempt in 1 2 3 4 5; do
+            if git push origin HEAD:main; then exit 0; fi
+            git fetch origin main
+            git rebase origin/main
+          done
+          exit 1
+      - name: Mirror original files to Gitee
         env:
           XIAOJI_GITEE_TOKEN: ${{ secrets.XIAOJI_GITEE_TOKEN }}
-        run: |
-          $packageBase = '{0}-v{1}' -f $env:PLUGIN_TARGET, $env:PLUGIN_VERSION
-          python registry/scripts/publish_gitee.py --tag "$env:GITHUB_REF_NAME" "dist/plugins/$packageBase.zip" "dist/plugins/$packageBase.zip.sha256"
-          if ($LASTEXITCODE -ne 0) { throw 'Gitee plugin mirror failed. Keep the GitHub artifact; retry with the same source files.' }
+        run: python3 registry/scripts/publish_gitee.py --tag "$GITHUB_REF_NAME" packaged/*.zip packaged/*.zip.sha256

@@ -14,6 +14,8 @@ import sys
 import time
 import unicodedata
 import zipfile
+from functools import lru_cache
+from urllib.parse import quote
 
 from sources import HOST_VERSION, SourceHTTPError, VERSION, descriptor, discover, download, repository, validate_identity
 
@@ -326,7 +328,37 @@ def metadata_key(version: str) -> tuple:
 
 
 # 预发布记录只接收明确的 RC，避免其他试用包进入正式渠道。
+OFFICIAL_GITHUB = "https://github.com/Lshisi/XiaoJiAutoKey-Plugins"
+OFFICIAL_GITEE = "https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins"
+
+
+@lru_cache(maxsize=1)
+def distribution_tree():
+    data = json.loads(download("https://api.github.com/repos/Lshisi/XiaoJiAutoKey-Plugins/git/trees/main?recursive=1", MAX_DOCUMENT_BYTES))
+    if data.get("truncated") or not isinstance(data.get("tree"), list):
+        raise ValueError("插件分发仓库文件列表不完整")
+    return data["tree"]
+
+
+def distribution_packages(source: dict) -> list[dict]:
+    slug = source["tagPrefix"].split("/")[1]
+    prefix = f"packages/{slug}/{source['assetPrefix']}v"
+    result = []
+    for item in distribution_tree():
+        path = item.get("path", "")
+        if item.get("type") != "blob" or not path.startswith(prefix) or not path.endswith(".zip"):
+            continue
+        version = path[len(prefix):-4]
+        if VERSION.fullmatch(version):
+            result.append({"url": "https://raw.githubusercontent.com/Lshisi/XiaoJiAutoKey-Plugins/main/" + quote(path),
+                           "fileVersion": version, "rcVersion": version if "-rc." in version else "",
+                           "notes": "", "publishedAt": ""})
+    return sorted(result, key=lambda row: version_key(row["fileVersion"]), reverse=True)[:128]
+
+
 def releases(source: dict) -> list[dict]:
+    if source["repository"] == OFFICIAL_GITHUB and source.get("tagPrefix", "").startswith("plugins/") and source.get("assetPrefix"):
+        return distribution_packages(source)
     host, owner, name = repository(source["repository"])
     if host == "github":
         address = f"https://api.github.com/repos/{owner}/{name}/releases?per_page=30"
@@ -367,6 +399,8 @@ def releases(source: dict) -> list[dict]:
                 continue
             if "/releases/download/" not in url and "api.github.com/repos/" not in url:
                 continue
+            if source["repository"] == OFFICIAL_GITEE:
+                url = quote(url, safe=":/%?&=+-._~")
             result.append({"url": url, "rcVersion": rc_tag.group(1) if rc_tag else "", "notes": str(row.get("body", ""))[:8000], "publishedAt": row.get("published_at", row.get("created_at", ""))})
             if len(result) >= 128:
                 return result
@@ -552,6 +586,8 @@ def check_release(release: dict, plugin_id: str):
     package = download(release["url"], MAX_PACKAGE_BYTES)
     manifest, contents_hash, icon_meta = check_package(package, plugin_id)
     expected = manifest["version"] if "-rc." in manifest["version"] else ""
+    if release.get("fileVersion", manifest["version"]) != manifest["version"]:
+        raise ValueError("分发文件名与插件清单版本不一致")
     if release["rcVersion"] != expected:
         raise ValueError("RC 发行标签与插件清单版本不一致")
     return manifest, contents_hash, icon_meta, package
@@ -572,6 +608,7 @@ def collect(bootstrap: bool = False):
     for plugin_id, source in sources.items():
         validate_identity(plugin_id)
         known = {row["version"]: row for row in old.get(plugin_id, {}).get("versions", [])}
+        verified_locations = {}
         manifest = None
         newest_icon = {}
         locations = [(source, False)]
@@ -595,6 +632,8 @@ def collect(bootstrap: bool = False):
                     if prior and prior["sha256"] != digest:
                         errors.append({"id": plugin_id, "repository": address, "error": f"版本 {version} 内容已变化，拒绝覆盖"})
                         continue
+                    if address in (OFFICIAL_GITHUB, OFFICIAL_GITEE) and not mirror_only:
+                        verified_locations.setdefault(version, []).append(release["url"])
                     if prior:
                         prior["contentsSha256"] = contents_hash
                         urls = list(dict.fromkeys([prior["url"], *prior.get("mirrors", []), release["url"]]))
@@ -611,6 +650,13 @@ def collect(bootstrap: bool = False):
                 errors.append({"id": plugin_id, "repository": address, "error": str(error)})
         if not known:
             continue
+        # 只迁移与原摘要一致的版本，单端暂不可用时保留已有回退。
+        for number, locations in verified_locations.items():
+            row = known[number]
+            if len(set(locations)) < 2:
+                locations.extend([row["url"], *row.get("mirrors", [])])
+            row["url"], *fallback = dict.fromkeys(locations)
+            row["mirrors"] = fallback[:4]
         for version in known.values():
             if version.get("contentsSha256"):
                 continue

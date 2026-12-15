@@ -33,7 +33,7 @@ Item {
     Loader {
         id: ribbon
         active: root.ready && !!root.swing
-        visible: !!root.swing && (Math.abs(root.swing.tip) > .02 || Math.abs(root.swing.bend) > .02
+        visible: root.drawLayer && !!root.swing && (Math.abs(root.swing.tip) > .02 || Math.abs(root.swing.bend) > .02
                                   || root.swing.lift > .02)
         x: root.rect[0]
         y: root.rect[1]

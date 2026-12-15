@@ -110,7 +110,7 @@ function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
     this.capeFollow = this.art.cape ? {
         contact: new Spring(0, 5.2, .84), knot: new Spring(0, 3.5, .74), tail: new Spring(0, 3.05, .58)
     } : null
-    this.capeLeftFollow = (this.art.cape && this.art.cape.left) ? {
+    this.capeLeftFollow = this.art.cape ? {
         contact: new Spring(0, 5.2, .84), knot: new Spring(0, 3.5, .74), tail: new Spring(0, 3.05, .58)
     } : null
     this.scarfFollow = this.art.scarf ? {
@@ -485,12 +485,43 @@ function solveCapeSide(cloth, simHand, poseHand, spec, left, pose, sim, dt, moti
     }
 }
 
-// 用披肩/袈裟侧袖口相对肩点的实际升高量托起布边；双侧披风门派同步求解左翼。
+// 单侧披风门派（如万花、藏剑、天策、少林等）左侧细领带/围脖在左臂抬起时轻柔拱起并微幅外展，避免僵直切臂。
+function solveLeftNeckband(cloth, simHand, poseHand, pose, sim, dt, motion) {
+    var unit = pose.art.unit
+    var maxLift = 4.6
+    var lift = 0, contactX = 22
+    var m = pose.plate.matrix
+    var scaleX = Math.max(.2, Math.hypot(m[0], m[1]))
+    var scaleY = Math.max(.2, Math.hypot(m[2], m[3]))
+    var wrist = Rig.rotate(simHand.dx, simHand.dy, -pose.plate.angle)
+    var armDx = wrist.x / (unit * scaleX)
+    var armDy = wrist.y / (unit * scaleY)
+    var liftTrig = 1 - Rig.smooth(-4, 14, armDy)
+    if (liftTrig > .02 && !poseHand.behind) {
+        contactX = clamp(23 + armDx * .45, 18, 28)
+        lift = liftTrig * clamp((14 - Math.min(armDy * .55, armDy)) * .36, 0, maxLift)
+    }
+    var free = motion && pose.displayMode === 'normal'
+    var swing = free ? 1.1 * (1 - Rig.smooth(-6, 12, wrist.y / unit)) : 0
+    var breath = free ? .25 * Math.sin(sim.breathPhase) * (1 - .5 * sim.sleep) - pose.body[1] * 1.6 : 0
+    var contact = drape(cloth.contact, Math.max(lift, swing) + breath, dt, motion, lift)
+    var tail = drape(cloth.tail, contact * 1.08 + breath, dt, motion, -.6)
+    return {
+        contact: clamp(contact, 0, maxLift),
+        center: contactX,
+        knot: 0,
+        tail: clamp(tail, -.6, maxLift + 1.0)
+    }
+}
+
+// 用披肩/袈裟侧袖口相对肩点的实际升高量托起布边；双侧披风同步求解左翼，单侧披风求解左侧围脖/领带拱起。
 function followCape(sim, pose, dt, motion) {
     var spec = pose.art.cape || null
     var right = solveCapeSide(sim.capeFollow, sim.right, pose.hands.rightHand, spec, false, pose, sim, dt, motion)
-    if (sim.capeLeftFollow && spec && spec.left) {
-        right.left = solveCapeSide(sim.capeLeftFollow, sim.left, pose.hands.leftHand, spec.left, true, pose, sim, dt, motion)
+    if (sim.capeLeftFollow && spec) {
+        right.left = spec.left
+            ? solveCapeSide(sim.capeLeftFollow, sim.left, pose.hands.leftHand, spec.left, true, pose, sim, dt, motion)
+            : solveLeftNeckband(sim.capeLeftFollow, sim.left, pose.hands.leftHand, pose, sim, dt, motion)
     }
     pose.cape = right
 }
@@ -601,7 +632,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     var mousing = atDesk && (motion ? this.usingMouse() : this.mouseLeft || this.mouseRight || this.mouseMiddle)
     var hands = [this.left, this.right]
     var keyPoints = normalMode ? [null, null] : [this.left.keyPoint(this.time, motion), this.right.keyPoint(this.time, motion)]
-    var dance = motion && Characters.byId[art.id].ambient.indexOf('dance') >= 0 && this.action === 'dance' && !this.privacy && !typing && !mousing
+    var dance = motion && Characters.resolve(art.id).ambient.indexOf('dance') >= 0 && this.action === 'dance' && !this.privacy && !typing && !mousing
         ? env * Math.sin(2 * Math.PI * clamp(this.actionTime / duration, 0, 1)) : 0
     var kin = normalMode ? Normal.bodyKinematics(this.action, this.actionTime, this.time, duration, motion,
                                                 art, this.normal, this.privacy) : null
@@ -932,23 +963,6 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
             pressure *= 1 - cover
         }
         var handFront = !jointed && (this.privacyBlend > .25 || !!(form && form.weight > .4))
-        if (jointed && !(target.gripDepth !== undefined && target.gripDepth < 0)) {
-            var aimLocal = Rig.rotate((target.x - shoulder.x) / art.scale,
-                                      (target.y - shoulder.y - liftHand) / art.scale, -pose.plate.angle)
-            var aimDy = aimLocal.y / art.unit
-            var hasCapeSide = (!left && !!art.cape) || (left && !!(art.cape && art.cape.left))
-            var formRaise = form ? Rig.smooth(2, -4, aimDy) * form.weight : 0
-            var raiseFront = Math.max(Rig.smooth(.26, .46, cover), Rig.smooth(.26, .46, cheekLift), formRaise)
-            if (raiseFront > .01) {
-                // 切到衣领前层之前先在衣领后把肩根平滑移到围脖/折起披风下缘（真实腋下位置），避免单段直臂被围脖截断或把肩根顶穿衣领。
-                var rootShift = Rig.smooth(0, .5, raiseFront)
-                var lowX = axis[0] + sign * 3.0 * art.unit
-                var lowY = axis[1] + (hasCapeSide ? 7.5 : 5.5) * art.unit
-                shoulder = Rig.scene(pose, anchorX + (lowX - anchorX) * rootShift,
-                                           anchorY + (lowY - anchorY) * rootShift)
-            }
-            if (raiseFront > .5) handFront = true
-        }
         hand.solve(pose, shoulder, target, liftHand, pressure, dt, motion && !form, handFront, maxReach)
         var palm = pose.hands[hand.part]
         if (target.gripDepth !== undefined) {
@@ -961,7 +975,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
             var palmDy = palm.art.palmY / art.unit
             var palmDx = palm.art.palmX / art.unit
             var inwardOverCollar = sign * palmDx < 4 && palmDy < 10
-            var highOverCollar = palmDy < 4
+            var highOverCollar = sign * palmDx < 8 && palmDy < 4
             if (cover > .14 || cheekLift > .22 || tidy > .25 || (form && (inwardOverCollar || highOverCollar))) {
                 palm.frontPalm = true
             }

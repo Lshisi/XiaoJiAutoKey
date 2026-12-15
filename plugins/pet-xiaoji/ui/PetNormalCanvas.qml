@@ -5,6 +5,7 @@ import QtQuick.Shapes
 Item {
     id: root
     required property var pose
+    property bool frontOnly: false
     readonly property var normal: root.pose ? root.pose.normal : null
     readonly property var scroll: root.normal ? root.normal.scroll : null
     readonly property var strokes: root.normal && root.normal.strokes ? root.normal.strokes : []
@@ -17,7 +18,7 @@ Item {
 
     Item {
         id: scrollGroup
-        visible: root.scrollActive
+        visible: !root.frontOnly && root.scrollActive
         opacity: root.scroll ? root.scroll.opacity : 0
 
         Rectangle {
@@ -127,7 +128,8 @@ Item {
             id: token
             required property int index
             readonly property var item: token.index < root.strokes.length ? root.strokes[token.index] : null
-            readonly property bool active: !!(token.item && token.item.d && token.item.d.length > 0 && token.item.opacity > 0.01)
+            readonly property bool layerMatch: !!token.item && (root.frontOnly ? !!token.item.front : !token.item.front)
+            readonly property bool active: !!(token.layerMatch && token.item.d && token.item.d.length > 0 && token.item.opacity > 0.01)
             visible: token.active
             preferredRendererType: Shape.CurveRenderer
 

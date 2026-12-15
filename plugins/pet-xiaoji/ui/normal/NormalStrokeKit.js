@@ -273,6 +273,10 @@ function crescentArcPts(cx, cy, rx, ry, a0, a1, n) {
     return out
 }
 
+function tagFront(strokes, from) {
+    for (var i = from; i < strokes.length; ++i) strokes[i].front = true
+}
+
 function pushSlashArc(strokes, pts, outerCol, innerCol, outerW, innerW, op) {
     if (!pts || !pts.length) return
     var cpts = []
@@ -391,9 +395,9 @@ function pushSpiralArc(strokes, cx, cy, rx, ry, a0, a1, col, hiCol, w, op) {
 // 用实际末端的短时轨迹画不对称拖尾。笔锋留出飞白，双剑各有颜色，快扫才点亮最前端。
 function traceTip(history, tip, time, strokes, color, light, strength, ink) {
     var prev = history[history.length - 1]
-    if (prev && (time - prev[2] > .1 || Math.hypot(tip.x - prev[0], tip.y - prev[1]) > 108))
+    if (prev && (time - prev[2] > .14 || Math.hypot(tip.x - prev[0], tip.y - prev[1]) > 108))
         history.length = 0
-    while (history.length && (history.length >= 11 || time - history[0][2] > .16)) history.shift()
+    while (history.length && (history.length >= 11 || time - history[0][2] > .18)) history.shift()
     if (!history.length || Math.hypot(tip.x - prev[0], tip.y - prev[1]) > 1.6)
         history.push([tip.x, tip.y, time])
     if (history.length < 2) return

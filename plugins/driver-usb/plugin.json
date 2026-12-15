@@ -4,7 +4,7 @@
   "name": "USB 驱动",
   "version": "1.0.0",
   "apiVersion": 1,
-  "minHostVersion": "1.1.8",
+  "minHostVersion": "1.1.9",
   "author": "小叽官方",
   "icon": "icons/usb.svg",
   "description": "通过 CH552 USB 设备提供键盘与鼠标按键输出。",

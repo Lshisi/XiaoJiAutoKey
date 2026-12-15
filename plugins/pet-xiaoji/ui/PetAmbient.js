@@ -85,7 +85,7 @@ Sequence.prototype.take = function(now, character, displayMode, walkDue, idleSin
     if (!this.remaining.length || character !== this.character || mode !== this.mode) {
         this.character = character
         this.mode = mode
-        this.remaining = Characters.byId[character].ambient.slice()
+        this.remaining = Characters.resolve(character).ambient.slice()
         if (mode === 'normal') {
             for (var i = 0; i < normalExtra.length; ++i) {
                 if (this.remaining.indexOf(normalExtra[i]) < 0) this.remaining.push(normalExtra[i])

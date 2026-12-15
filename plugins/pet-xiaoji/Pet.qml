@@ -5,6 +5,7 @@ import "ui/PetSize.js" as Size
 import "ui/PetDock.js" as Dock
 import "ui/PetCharacters.js" as Characters
 import "ui/KeyboardLayout.js" as Board
+import "ui/PetFrameRate.js" as FrameRate
 
 Item {
     id: root
@@ -222,6 +223,7 @@ Item {
         keyboardFacing: root.keyboardFacing
         inputActivity: root.pluginApi.inputActivity
         showKeyBubbles: root.pluginApi.settings.showKeyBubbles !== false
+        frameRate: FrameRate.normalize(root.pluginApi.settings.frameRate)
         gamePowerSaving: root.pluginApi.settings.gamePowerSaving !== false && root.pluginApi.state.gameForeground === true
         physicalInput: root.pluginApi.settings.observeTyping !== false
         outputInput: root.pluginApi.settings.linkRunning !== false
@@ -258,7 +260,7 @@ Item {
                                  0, 0, 1, 0, 0, 0, 0, 1)
         }
         Accessible.role: Accessible.Button
-        Accessible.name: qsTr("%1，点击摸头，拖动移动").arg(Characters.byId[petScene.characterId].name)
+        Accessible.name: qsTr("%1，点击摸头，拖动移动").arg(Characters.resolve(petScene.characterId).name)
         Accessible.description: petSession.statusText
         TapHandler {
             acceptedButtons: Qt.LeftButton

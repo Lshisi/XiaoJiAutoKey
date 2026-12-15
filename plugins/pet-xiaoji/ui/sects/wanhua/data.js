@@ -12,7 +12,6 @@ var rig = {
         hem: [61, 61, 63, 65, 65, 69, 72, 73, 74, 74, 74, 74, 74, 72, 71, 69, 67, 67, 68, 68, 68, 68, 68],
         center: 83,
         maxLift: 12,
-        cuffStart: [8, 17],
         knotEnd: 66,
         gripStart: 65,
         spreadStart: 78,
@@ -191,7 +190,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '墨韵生花',
     detail: '左臂自紫领带后伸出，右臂自花瓣披肩内探出；双手兼顾敲键与鼠标。',
-    normalDetail: '万花左肩后斜负招牌大紫毫毛笔。平时会自行施展「墨韵生花」，连发或循环时凌空「挥毫泼墨」。',
+    normalDetail: '万花左肩后斜负招牌大紫毫毛笔。平时会轮换施展「墨韵生花」「春泥护花」「玉石俱焚」三式花间绝学，连发或循环时凌空演练「挥毫泼墨」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '叽~ 花簪别弄乱啦',

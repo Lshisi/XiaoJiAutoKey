@@ -13,26 +13,92 @@ function drawJiuxiAura(state, plan, cx, time) {
     var u3 = (p - .50) / .46
     var burst = 1 - Math.pow(1 - u3, 2.6)
     var fade = Rig.smooth(.50, .57, p) * (1 - Rig.smooth(.82, .96, p))
-    var rOut = 58 + 114 * burst, rIn = 34 + 74 * burst
-    Kit.pushRing(out, cx, ground, rOut, rOut * .20, '#f5be38', '#fff5cc', 4.6 - 1.8 * u3, fade * .88, 'rgba(245,190,56,0.16)')
-    Kit.pushRing(out, cx, ground, rIn, rIn * .18, '#ffd86b', '', 2.4, fade * .76)
-    var pOuter = '', pCore = ''
-    for (var i = 0; i < 8; ++i) {
-        var th = (i / 8) * Math.PI * 2 + .22
-        var px = cx + Math.cos(th) * (96 + 52 * burst)
-        var py = ground - 4 + Math.sin(th) * 20
-        var h = (38 + (i % 2) * 22) * Math.sin(Math.PI * Math.min(1, u3 * 1.12))
-        if (h <= 3) continue
-        var w = 4.6 + (i % 2) * 1.6
-        var topY = py - h - 18 * u3
-        pOuter += 'M' + Kit.round1(px) + ' ' + Kit.round1(topY)
-                + 'L' + Kit.round1(px + w) + ' ' + Kit.round1(py - h * .38)
-                + 'L' + Kit.round1(px) + ' ' + Kit.round1(py)
-                + 'L' + Kit.round1(px - w) + ' ' + Kit.round1(py - h * .38) + 'Z'
-        pCore += 'M' + Kit.round1(px) + ' ' + Kit.round1(topY + 4) + 'L' + Kit.round1(px) + ' ' + Kit.round1(py - 4)
+    if (fade <= .02) return
+
+    // 1) 地面弥烟金阵（宽边漫发光 + 锐利内外双环）
+    var rOut = 64 + 120 * burst, rIn = 36 + 78 * burst
+    Kit.pushRing(out, cx, ground, rOut + 8, (rOut + 8) * .21, '#ffaa22', '', 14.0, fade * .34, 'rgba(255,230,138,0.18)')
+    Kit.pushRing(out, cx, ground, rOut, rOut * .20, '#f5be38', '#fff8d6', 4.8 - 1.6 * u3, fade * .90)
+    Kit.pushRing(out, cx, ground, rIn, rIn * .18, '#ffd86b', '', 2.6, fade * .78)
+
+    // 2) 身后升腾弥烟光幕（左右双柱柔和金雾，烘托剑阵氛围）
+    var mistH = (118 + 56 * burst) * Math.sin(Math.PI * Math.min(1, u3 * 1.05))
+    if (mistH > 8) {
+        var spreadX = 64 + 48 * burst
+        var mD = 'M' + Kit.round1(Kit.clX(cx - spreadX)) + ' ' + Kit.round1(ground - 4)
+               + 'L' + Kit.round1(Kit.clX(cx - spreadX - 10 * u3)) + ' ' + Kit.round1(Kit.clY(ground - 4 - mistH))
+               + 'M' + Kit.round1(Kit.clX(cx + spreadX)) + ' ' + Kit.round1(ground - 4)
+               + 'L' + Kit.round1(Kit.clX(cx + spreadX + 10 * u3)) + ' ' + Kit.round1(Kit.clY(ground - 4 - mistH))
+        out.push({ d: mD, color: '#ffcf5c', width: 22.0, opacity: fade * .22 })
+        out.push({ d: mD, color: '#fff4c4', width: 6.5, opacity: fade * .28 })
     }
-    out.push({ d: pOuter, color: '#d98816', width: 1.4, fill: '#ffe27a', fillOpacity: .78, opacity: fade * .90 })
-    out.push({ d: pCore, color: '#ffffff', width: 2.0, opacity: fade * .94 })
+
+    // 3) 十道冲天金杏剑芒：按前后半周分入背景与前景层，前正中适度收低不遮双眼
+    var bOuter = '', bCore = '', fOuter = '', fCore = ''
+    var riseEnv = Math.sin(Math.PI * Math.min(1, u3 * 1.12))
+    for (var i = 0; i < 10; ++i) {
+        var th = (i / 10) * Math.PI * 2 + .18
+        var sn = Math.sin(th), cs = Math.cos(th)
+        var isFront = sn >= 0
+        var rx = 98 + 56 * burst
+        var px = Kit.clX(cx + cs * rx)
+        var py = Kit.clY(ground - 4 + sn * 24)
+        var baseH = isFront ? ((Math.abs(cs) < .38 ? 34 : 50) + (i % 2) * 16) : (52 + (i % 2) * 26)
+        var h = baseH * riseEnv
+        if (h <= 4) continue
+        var w = (isFront ? 4.8 : 5.2) + (i % 2) * 1.6
+        var topY = Kit.clY(py - h - 18 * u3)
+        var segOuter = 'M' + Kit.round1(px) + ' ' + Kit.round1(topY)
+                     + 'L' + Kit.round1(px + w) + ' ' + Kit.round1(py - h * .38)
+                     + 'L' + Kit.round1(px) + ' ' + Kit.round1(py)
+                     + 'L' + Kit.round1(px - w) + ' ' + Kit.round1(py - h * .38) + 'Z'
+        var segCore = 'M' + Kit.round1(px) + ' ' + Kit.round1(topY + 4) + 'L' + Kit.round1(px) + ' ' + Kit.round1(py - 4)
+        if (isFront) { fOuter += segOuter; fCore += segCore }
+        else { bOuter += segOuter; bCore += segCore }
+    }
+    if (bOuter) {
+        out.push({ d: bCore, color: '#ff9d1c', width: 8.0, opacity: fade * .32 })
+        out.push({ d: bOuter, color: '#d98816', width: 1.5, fill: '#ffe27a', fillOpacity: .80, opacity: fade * .90 })
+        out.push({ d: bCore, color: '#ffffff', width: 2.0, opacity: fade * .94 })
+    }
+
+    // 4) 前景层（front: true）：竖剑点地白金冲闪 + 前排剑芒 + 绕足弥烟流风
+    if (p >= .55 && p < .73) {
+        var impU = (p - .55) / .18
+        var impBurst = 1 - Math.pow(1 - impU, 2.6)
+        var flashOp = 1 - impU
+        var impX = cx + 8
+        var hSpan = 64 + 92 * impBurst
+        out.push({
+            d: 'M' + Kit.round1(Kit.clX(impX - hSpan)) + ' ' + Kit.round1(ground - 2)
+             + 'L' + Kit.round1(Kit.clX(impX + hSpan)) + ' ' + Kit.round1(ground - 2),
+            color: '#ffffff', width: 6.4 * flashOp + 2.0, opacity: flashOp * .96, front: true
+        })
+        out.push({
+            d: 'M' + Kit.round1(impX) + ' ' + Kit.round1(ground - 4)
+             + 'L' + Kit.round1(impX) + ' ' + Kit.round1(Kit.clY(ground - 128 - 44 * impBurst)),
+            color: '#ffe680', width: 11.0 * flashOp + 2.0, opacity: flashOp * .58, front: true
+        })
+        var beforeStar = out.length
+        Kit.pushStarburst(out, impX, ground - 6, 22 + 22 * impBurst, 6.5, 6, impU * 1.1, '#ffd862', 1.8, flashOp * .95, '#ffffff')
+        Kit.tagFront(out, beforeStar)
+    }
+    if (fOuter) {
+        out.push({ d: fCore, color: '#ff9d1c', width: 7.4, opacity: fade * .34, front: true })
+        out.push({ d: fOuter, color: '#d97b0c', width: 1.5, fill: '#ffe888', fillOpacity: .82, opacity: fade * .92, front: true })
+        out.push({ d: fCore, color: '#ffffff', width: 2.0, opacity: fade * .96, front: true })
+    }
+    var mistArcPts = Kit.crescentArcPts(cx, ground - 26 - 18 * u3, 108 + 46 * burst, 24 + 8 * burst, .20 + u3 * .45, 2.94 - u3 * .35, 14)
+    for (var m = 0; m < mistArcPts.length; ++m) {
+        mistArcPts[m][0] = Kit.clX(mistArcPts[m][0])
+        mistArcPts[m][1] = Kit.clY(mistArcPts[m][1])
+    }
+    var mistArcD = Kit.pointsToSmoothPath(mistArcPts)
+    if (mistArcD) {
+        out.push({ d: mistArcD, color: '#ffb830', width: 12.0, opacity: fade * .30, front: true })
+        out.push({ d: mistArcD, color: '#fff8d6', width: 3.0, opacity: fade * .84, front: true })
+    }
+
     if (!state.signatureBloomDone && p >= .54) {
         state.signatureBloomDone = true
         state.signatureDustDone = true

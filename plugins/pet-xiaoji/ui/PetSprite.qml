@@ -5,6 +5,7 @@ import "PetAnatomy.js" as Art
 import "PetCharacters.js" as Characters
 import "PetMotion.js" as Motion
 import "PetSize.js" as Size
+import "PetFrameRate.js" as FrameRate
 
 Item {
     id: root
@@ -20,13 +21,14 @@ Item {
     property string keyboardLayout: "full108"
     property string keyboardFacing: "pet"
     property bool showKeyBubbles: true
+    property int frameRate: FrameRate.defaultFps
     property bool gamePowerSaving: false
     property bool expandedCanvas: false
     readonly property bool normalMode: root.displayMode === "normal"
     readonly property var sceneBox: root.normalMode ? Art.normalScene : Art.scene
     readonly property var modelBox: Size.modelBoxFor(root.displayMode)
     readonly property var activeBox: root.expandedCanvas ? Size.canvasBoxFor(root.displayMode) : root.modelBox
-    property var simulation: new Motion.Simulation(Characters.byId[root.characterId].art, root.displayMode,
+    property var simulation: new Motion.Simulation(Characters.resolve(root.characterId).art, root.displayMode,
         root.keyboardLayout, root.keyboardFacing)
     property var pose: root.simulation.step(0, 0, 0, root.motionEnabled)
     property bool completed: false
@@ -106,7 +108,7 @@ Item {
     onInteractionIdChanged: if (root.initialized) Qt.callLater(root.select)
     function resetPose() {
         root.staticInput = ""
-        root.simulation = new Motion.Simulation(Characters.byId[root.characterId].art, root.displayMode,
+        root.simulation = new Motion.Simulation(Characters.resolve(root.characterId).art, root.displayMode,
             root.keyboardLayout, root.keyboardFacing)
         root.simulation.showKeyBubbles = root.showKeyBubbles
         root.select()
@@ -257,6 +259,15 @@ Item {
             sourceComponent: Component { PetNormalCanvas { pose: root.pose } }
         }
         Loader {
+            id: normalFrontCanvasLoader
+            anchors.fill: parent
+            active: root.normalMode
+            visible: (!effects.painted || !!root.pose.normal?.linkedForm)
+                && !!(root.pose.normal && root.pose.normal.hasFrontStrokes)
+            z: 2.2
+            sourceComponent: Component { PetNormalCanvas { pose: root.pose; frontOnly: true } }
+        }
+        Loader {
             id: normalEffectsLoader
             anchors.fill: parent
             active: root.normalMode
@@ -300,7 +311,8 @@ Item {
         }
     }
     FrameAnimation {
-        readonly property real period: 1 / (root.gamePowerSaving ? 30 : 60)
+        readonly property int targetFps: FrameRate.effective(root.frameRate, root.gamePowerSaving, root.action === "sleep")
+        readonly property real period: 1 / targetFps
         property real phase: 0
         property real pendingTime: 0
         running: root.active && root.visible && root.ready && root.motionEnabled

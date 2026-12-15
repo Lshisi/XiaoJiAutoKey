@@ -263,6 +263,10 @@ function step(state, sim, dt, pose, kin, motion) {
     }
 
     var strokes = kin.form ? kin.form.strokes : []
+    var hasFrontStrokes = false
+    for (var si = 0; si < strokes.length; ++si) {
+        if (strokes[si] && strokes[si].front) { hasFrontStrokes = true; break }
+    }
 
     return {
         shadow: shadow,
@@ -273,6 +277,7 @@ function step(state, sim, dt, pose, kin, motion) {
         linkedForm: !!kin.form,
         scroll: kin.form && kin.form.scroll ? kin.form.scroll : null,
         strokes: strokes,
+        hasFrontStrokes: hasFrontStrokes,
         props: props,
         particles: renderParticles,
         bubble: bubble,

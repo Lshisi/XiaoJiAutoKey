@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import XiaoJi.UI
 import "PetCharacters.js" as Characters
 import "KeyboardLayout.js" as Board
+import "PetFrameRate.js" as FrameRate
 
 ColumnLayout {
     id: root
@@ -12,6 +13,7 @@ ColumnLayout {
     readonly property bool normalMode: root.displayMode === "normal"
     readonly property string keyboardLayout: Board.normalizeLayout(root.pluginApi.settings.keyboardLayout)
     readonly property string keyboardFacing: Board.normalizeFacing(root.pluginApi.settings.keyboardFacing)
+    readonly property int frameRate: FrameRate.normalize(root.pluginApi.settings.frameRate)
     spacing: 12
     RowLayout {
         Layout.fillWidth: true
@@ -19,7 +21,7 @@ ColumnLayout {
         QuietCombo {
             Layout.preferredWidth: 140
             model: Characters.characters.map(character => character.name)
-            currentIndex: Characters.characters.findIndex(character => character.id === (root.pluginApi.settings.character || "chunyang"))
+            currentIndex: Characters.characters.findIndex(character => character.id === Characters.resolve(root.pluginApi.settings.character).id)
             Accessible.name: qsTr("当前角色")
             onActivated: index => root.pluginApi.saveSetting("character", Characters.characters[index].id)
         }
@@ -157,16 +159,49 @@ ColumnLayout {
     QuietLabel {
         Layout.fillWidth: true
         text: root.normalMode
-            ? qsTr("运行连发或循环时进入护阵／元气状态（纯阳展开像素太极阵并御使仙灵飞剑），暂停调息、切出等待、停止收工。")
+            ? qsTr("运行连发或循环时进入各门派专属演练状态，暂停调息、切出等待、停止收工。")
             : qsTr("实际输出的键位会亮起，双手跟随敲击；暂停或等待游戏时停止输出反馈。键盘配色跟随主程序当前门派。")
         color: Theme.muted
         wrapMode: Text.WordWrap
     }
     RowLayout {
         Layout.fillWidth: true
-        QuietLabel { text: qsTr("游戏前台自动降帧（60 → 30 帧/秒）"); Layout.fillWidth: true }
+        QuietLabel { text: qsTr("动画帧率"); Layout.fillWidth: true }
+        RowLayout {
+            spacing: 6
+            Repeater {
+                model: FrameRate.presets
+                delegate: ActionButton {
+                    id: fpsOption
+                    required property int modelData
+                    compact: true
+                    accented: root.frameRate === fpsOption.modelData
+                    text: fpsOption.modelData === 15 ? qsTr("15 帧 低功耗")
+                        : fpsOption.modelData === 60 ? qsTr("60 帧 流畅")
+                        : qsTr("30 帧 默认")
+                    Accessible.name: qsTr("动画帧率：%1").arg(text)
+                    onClicked: root.pluginApi.saveSetting("frameRate", fpsOption.modelData)
+                }
+            }
+        }
+    }
+    QuietLabel {
+        Layout.fillWidth: true
+        text: qsTr("默认 30 帧平衡流畅度与占用；挂机可选 15 帧低功耗，追求顺滑动作可开到 60 帧。熟睡时自动降至 15 帧。")
+        color: Theme.muted
+        wrapMode: Text.WordWrap
+    }
+    RowLayout {
+        Layout.fillWidth: true
+        QuietLabel {
+            text: root.frameRate > 15
+                ? qsTr("游戏前台自动降帧（%1 → %2 帧/秒）").arg(root.frameRate).arg(FrameRate.gameTarget(root.frameRate))
+                : qsTr("游戏前台自动降帧（当前已为最低 15 帧/秒）")
+            Layout.fillWidth: true
+        }
         QuietSwitch {
-            checked: root.pluginApi.settings.gamePowerSaving !== false
+            enabled: root.frameRate > 15
+            checked: enabled && root.pluginApi.settings.gamePowerSaving !== false
             Accessible.name: qsTr("游戏时自动降帧")
             onToggled: root.pluginApi.saveSetting("gamePowerSaving", checked)
         }

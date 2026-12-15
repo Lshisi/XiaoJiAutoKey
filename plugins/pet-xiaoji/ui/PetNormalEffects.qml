@@ -12,11 +12,11 @@ Item {
     Accessible.ignored: true
 
     Repeater {
-        model: root.particles.length
+        model: 24
         delegate: Item {
             id: token
             required property int index
-            readonly property var item: root.particles[token.index]
+            readonly property var item: token.index < root.particles.length ? root.particles[token.index] : null
             readonly property string kind: token.item ? token.item.kind : ""
             visible: !!token.item && token.item.opacity > 0.02
             x: token.item ? token.item.x : 0
@@ -31,7 +31,7 @@ Item {
             }
 
             Shape {
-                visible: token.kind !== "mote"
+                visible: token.kind !== "" && token.kind !== "mote"
                 scale: token.item ? token.item.size : 1
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
@@ -43,6 +43,7 @@ Item {
                             : token.kind === "ginkgo" ? Normal.shapes.ginkgo
                             : token.kind === "note" ? Normal.shapes.note
                             : token.kind === "butterfly" ? Normal.shapes.butterfly
+                            : token.kind === "diamond" ? Normal.shapes.diamond
                             : Normal.shapes.star
                     }
                 }

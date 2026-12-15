@@ -13,7 +13,6 @@ var rig = {
         hem: [80, 70, 71, 73, 73, 74, 74, 74, 74, 74, 74, 73, 72, 71, 70, 68, 65, 64],
         center: 76,
         maxLift: 18.5,
-        cuffStart: [7.5, 19.5],
         knotEnd: 65,
         gripStart: 63,
         spreadStart: 78,

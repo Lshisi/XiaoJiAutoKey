@@ -56,7 +56,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: 6
                 QuietLabel {
-                    text: Characters.byId[root.characterId].name
+                    text: Characters.resolve(root.characterId).name
                     font.weight: Theme.headingWeight
                     Layout.fillWidth: true
                 }

@@ -13,7 +13,6 @@ var rig = {
         hem: [71, 72, 73, 74, 75, 76, 76, 77, 78, 78, 79, 79, 79, 79, 79, 78, 78, 77, 77, 76, 76, 78, 78, 78, 77, 76, 75],
         center: 83,
         maxLift: 21,
-        cuffStart: [7, 23],
         knotEnd: 60,
         gripStart: 58,
         spreadStart: 82,
@@ -176,7 +175,7 @@ var meta = {
     skill: '双手敲键',
     signatureLabel: '金钟佛光',
     detail: '左手垂在身侧，右手从披风下落键。左手搭鼠标时，右手仍可敲键。',
-    normalDetail: '少林左肩后斜负木质金箍禅杖。平时会自行施展「金钟佛光」，连发或循环时演练三段「罗汉舞棍」。',
+    normalDetail: '少林左肩后斜负木质金箍禅杖。平时会轮换施展「金钟佛光」「韦陀献杵」「狮子吼」三式佛门绝学，连发或循环时演练「罗汉舞棍」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '阿弥陀佛，戒疤别蹭亮啦叽',

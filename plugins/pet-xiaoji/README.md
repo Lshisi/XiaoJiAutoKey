@@ -15,18 +15,18 @@
     - 开启穿透后，在 Windows 下按住 `Alt` 移到桌宠上，可左键拖动或右键打开菜单解锁。拖动途中松开 Alt 仍可拖到松开鼠标。提示宽度随内容调整，锁定和恢复锁定时显示「按住 Alt 拖动或右键解锁」3 秒，解锁提示显示 2.2 秒，均可点右侧 × 提前关闭。提示正文不拦截桌面点击。
     - 宿主 `showContextMenu` 优先将菜单放在桌宠侧面，失焦或按 Esc 收起。设置页、右键菜单和托盘共用停靠目标，默认位于主屏工作区右下角，距边缘 24 逻辑像素。
     - 可选择跟随主屏或指定显示器，支持四个角。选择后立即移动，桌宠未显示时在下次显示应用。目标屏断开时先使用主屏，并保留原选择。开启「保持停靠」后暂停漫步，重新显示或屏幕布局改变时自动归位。拖动解除保持停靠，保留目标位置与原有漫步偏好。
-  - **托盘快捷操作**。需要支持 `ui.tray` 的宿主。运行时右键小叽托盘图标，在「江湖啾伴」子菜单中可以隐藏或显示、切换穿透、归位、切换模式、气泡、游戏降帧和置顶、恢复默认大小、打开设置或关闭桌宠。临时隐藏保留后台，关闭桌宠会停止后台并撤下菜单。
+  - **托盘快捷操作**。需要支持 `ui.tray` 的宿主。运行时右键小叽托盘图标，在「江湖啾伴」子菜单中可以隐藏或显示、切换穿透、归位、切换模式、气泡、切换动画帧率（15 / 30 / 60 帧）、游戏降帧和置顶、恢复默认大小、打开设置或关闭桌宠。临时隐藏保留后台，关闭桌宠会停止后台并撤下菜单。
 - **键盘模式**：
   - 「显示按键气泡」默认开启，设置页、桌宠右键菜单和托盘都可切换。关闭后清空键鼠气泡并停止生成，保留键帽亮起、双手动作和正常模式的角色对白。
   - 按门派主题绘制桌面键盘与紧凑鼠标，支持 `65% 紧凑`、`98 紧凑` 与 `108 全尺寸` 三种机械键盘配列，并支持在 `面向桌宠`（桌宠第一视角，键盘朝向角色）与 `面向观众`（正向键位与字形，适合直播、录屏与演示）之间实时切换，设置项自动持久化且在预览与桌面窗同步生效；开启「跟随日常打字」与「跟随连发与循环输出」后，真实按键与鼠标动作实时触发原位键帽按压、桌面轻弹、双臂敲键／搭鼠、浮标显示与脸颊热度变化；密码框输入保护时自动隐藏键位并双手捂眼。
 - **正常模式**：
-  - 隐藏键鼠展示全身像素角色与地影，全部 21 个门派均配齐 `skins/<门派>/hd/` 专属 pixel-art 兵器与双套动作：触发招牌动作（点背持兵器或双击身体）与跟随连发／循环的三段式门派演练（24 路矢量特效池＋`flipX` 伪 3D 转身与双臂握持联动）；另有摸头／连摸 3 次彩蛋、拎起晃晕彩蛋、暂停静歇、打盹陪睡、光标视线跟随与「桌面漫步」开关。
+  - 隐藏键鼠展示全身像素角色与地影，全部 21 个门派均配齐 `skins/<门派>/hd/` 专属 pixel-art 兵器与双套动作：三式门派招牌动作（空闲时自动轮换展示，也可通过右键菜单「施展招牌动作」点播）与跟随连发／循环的门派演练（24 路矢量特效池＋骨骼转身与双臂握持联动）；另有摸头／连摸 3 次彩蛋、拎起晃晕彩蛋、暂停静歇、打盹陪睡、光标视线跟随与「桌面漫步」开关。
 
 ## 角色素材与共用框架
 
-- 全部 21 门派统一存放于 `skins/<门派>/hd/`，包含 `1:1` 原生像素无眼躯干 `body.png`、前景遮挡领饰 `collar.png` 以及各门派专属兵器精灵图；全部门派共用 `chubbyArm` 一段式连通像素短臂＋固定圆掌（不拆二段袖口与折肘，披风与围巾翻折直接由真实手臂位置驱动；手臂下垂时臂根藏于衣领后，抬臂越过围脖或折起披风时臂根平滑落至衣领下缘并整臂提至前层，低位持物则仅将兵器与圆掌置于 `frontPalm` 前层）以及 `pixelEyes` 分眼静态烘焙像素眼（支持连续挤扁眨眼、高光视差、空闲张望、摸头笑弧、明教异色虹膜及睡眠闭眼）。
+- 全部 21 门派统一存放于 `skins/<门派>/hd/`，包含 `1:1` 原生像素无眼躯干 `body.png`、前景遮挡领饰 `collar.png` 以及各门派专属兵器精灵图；全部门派共用 `chubbyArm` 一段式连通像素短臂＋固定圆掌（不拆二段袖口与折肘，臂根始终固定在真实肩点并藏于衣领后，持物及抬掌至衣领前方时仅将兵器与圆掌提至 `frontPalm` 前层；双侧披风与围巾由双臂分别驱动翻折，单侧披风门派的左侧围脖/领带同样随左臂抬起轻柔拱起并微幅外展）以及 `pixelEyes` 分眼静态烘焙像素眼（支持连续挤扁眨眼、高光视差、空闲张望、摸头笑弧、明教异色虹膜及睡眠闭眼）。
 - `PetCharacters.js` 聚合 `ui/sects/<门派>/data.js` 登记全部 21 门派设定、外观与状态文案，`PetAnatomy.js` 统一注册躯干框、`keyboardModel`/`normalModel` 等尺寸场景框及 `keyboardCanvas`/`normalCanvas` 外扩缓冲，设置页 `PetOverview.qml`、后台控制器 `PetController.qml` 与桌面窗口 `Pet.qml` 共用同一 `PetSprite.qml` 渲染与状态驱动。
-- 正常模式拆分为公共引擎 `ui/normal/`（状态机、骨骼招式引擎、绘制原语与门派注册表）和按门派分目录的 `ui/sects/<门派>/`：全部 21 个门派均已升级为骨骼招式体系，按技能独立拆分文件（`practice.js` 与三式招牌技能文件，由 `index.js` 装配），并支持球面视差转身、手臂前后分层（`backLayer`）、一段式短臂前景掌心（`frontPalm`）、关键帧像素武器变体／挥砍涂抹帧切换（`propVariants`）与触地顿帧（已先在藏剑全部四式招式落地，配套 `zhongjian_slam.png`、`zhongjian_smear.png`、`qingjian_smear.png`）。键盘模式沿用原敲键姿态。后续门派、配饰和陪伴场景见[桌宠动作与陪伴计划](桌宠动作与陪伴计划.md)。
+- 正常模式拆分为公共引擎 `ui/normal/`（状态机、骨骼招式引擎、绘制原语与门派注册表）和按门派分目录的 `ui/sects/<门派>/`：全部 21 个门派均已升级为骨骼招式体系，按技能独立拆分文件（`practice.js` 与三式招牌技能文件，由 `index.js` 装配），并支持球面视差转身、手臂前后分层（`backLayer`）、一段式短臂前景掌心（`frontPalm`）、前景矢量特效层（`PetNormalCanvas.qml` 的 `frontOnly` 叠层，用于前后包身旋风与剑阵爆发）、关键帧像素武器变体／挥砍涂抹帧切换（`propVariants`）与触地顿帧（已先在藏剑全部四式招式落地，配套 `zhongjian_slam.png`、`zhongjian_smear.png`、`qingjian_smear.png`，且鹤归孤山与官方 `signature.png` 48 帧像素特效对齐融合，风来吴山与九溪弥烟采用前后双层发光矢量特效）。键盘模式沿用原敲键姿态。
 
 ## 动作状态
 
@@ -36,7 +36,7 @@
 | --- | --- | --- |
 | 两种 | 单击脑袋 | 摸头笑脸 `pet`，约 1.3 秒。睡着时第一下只唤醒 |
 | 正常 | 连摸 3 次，每两次间隔不超过 2.2 秒 | 第三下触发 `pamper`，冒爱心、星星和门派对白，约 2.1 秒 |
-| 正常 | 单击背后道具、双击身体，或点桌宠右键菜单、设置页里的招牌动作按钮 | 播放一次本门派的 `signature`，约 2.35 秒 |
+| 正常 | 点击桌宠右键菜单「施展招牌动作」，或空闲时自动轮换触发 | 播放一次本门派三式招牌之一的 `signature`，约 2.35 秒 |
 | 两种 | 左键按住角色或道具拖动。键盘模式也可拖键盘或鼠标 | `drag` 时正常模式拎起扑翅，键盘模式伏低、双手搭住键盘后沿，身体随横移轻晃、视线看向移动方向。一般松手后 `land` 回弹约 0.8 秒 |
 | 正常 | 拎起左右来回晃，至少换向 3 次且累计横移至少 84 逻辑像素，随后松手 | 播放 `dizzy` 转星约 1.55 秒。每 35 毫秒采样一次，单次不足 6 逻辑像素的移动忽略 |
 | 键盘 | 单击画面里的键帽，或开启「跟随日常打字」后操作键鼠 | 点击键帽给出敲击反馈。真实按键、鼠标移动、按下、滚轮分别驱动敲键、搭鼠和鼠标反馈。关闭气泡仍保留按压动作 |
@@ -82,8 +82,8 @@
 
 ## 动画帧率与功耗控制
 
-- 与宿主和预览共用分层动画节拍：眨眼、敲键、点击与短臂活动为 `22 ms`，拖动／连招动作／浮标为 `33 ms`，鼠标余韵与睡眠进入为 `44 ms`，清醒待机为 `66 ms`，熟睡后降至 `100 ms`；窗口隐藏后自动停止动画时钟与命中检测计时器。
-- 「游戏时自动降帧」默认开启。桌宠读取宿主 `state.gameForeground`，剑网3 或自定义游戏进程处于前台时，动画时钟的最小间隔为 34 ms，原先较慢的待机和睡眠档位不变。切出游戏恢复原节拍。此开关不影响引擎输出或输入采样。
+- 与宿主和预览共用可配置帧率调度（`PetFrameRate.js` + `FrameAnimation`）：支持 **15 帧 低功耗**、**30 帧 默认**、**60 帧 流畅**三档，默认使用 `30 帧/秒` 平衡流畅度与占用，可在设置页或托盘子菜单切换；熟睡状态（`sleep`）自动上限 `15 帧/秒`；窗口隐藏后自动停止动画时钟与命中检测计时器。
+- 「游戏前台自动降帧」默认开启。桌宠读取宿主 `state.gameForeground`，剑网3 或自定义游戏进程处于前台时自动降一档（`60 → 30 帧/秒`、`30 → 15 帧/秒`；已选 `15 帧` 时保持最低档）。切出游戏恢复原档位。此开关不影响引擎输出或输入采样。
 - 键盘外壳单独绘制，静态键帽与字形在 QML 中按当前配列与朝向整层缓存，仅动态按下与回弹的键帽绘制叠加层；系统开启减弱动画时仅在可见状态变更时刷新静帧。
 
 ## 输入隐私与生命周期
@@ -95,7 +95,7 @@
 ## 目录结构
 
 - `plugin.json`、`Main.qml`、`Background.qml`、`Pet.qml`、`Menu.qml`、`Toast.qml`：插件清单、设置页、常驻后台、无边框透明桌面窗口、右键状态菜单与穿透提示浮层。
-- `ui/`：`PetSprite.qml`、`PetCaption.qml`、`PetMotion.js`、`PetNormal.js`、`PetAnatomy.js`、`PetSize.js`、`PetRig.js`、`DeskReach.js`、`PetExpression.js`、`PetAmbient.js`、`PetCharacters.js`、`PetOverview.qml`、`PetSettings.qml`、`PetWindowSettings.qml`、`PetDockSettings.qml`、`PetDock.js`、`PetController.qml`、`PetSession.qml`、`PetBodyBack.qml`、`PetBodyFront.qml`、`PetEyes.qml`、`PetHand.qml`、`PetPaint.qml`、`PetLayer.qml`、`PetKeyboard.qml`、`PetMouse.qml`、`PetKeyBubbles.qml`、`PetSleepMarks.qml`、`PetNormalBackdrop.qml`、`PetNormalCanvas.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`、`CapeFold.qml`、`ScarfFold.qml`、`KeyboardLayout.js`、`KeyboardArtwork.js`、`KeyBubbles.js`。
+- `ui/`：`PetSprite.qml`、`PetCaption.qml`、`PetMotion.js`、`PetNormal.js`、`PetAnatomy.js`、`PetSize.js`、`PetFrameRate.js`、`PetRig.js`、`DeskReach.js`、`PetExpression.js`、`PetAmbient.js`、`PetCharacters.js`、`PetOverview.qml`、`PetSettings.qml`、`PetWindowSettings.qml`、`PetDockSettings.qml`、`PetDock.js`、`PetController.qml`、`PetSession.qml`、`PetBodyBack.qml`、`PetBodyFront.qml`、`PetEyes.qml`、`PetHand.qml`、`PetPaint.qml`、`PetLayer.qml`、`PetKeyboard.qml`、`PetMouse.qml`、`PetKeyBubbles.qml`、`PetSleepMarks.qml`、`PetNormalBackdrop.qml`、`PetNormalCanvas.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`、`CapeFold.qml`、`ScarfFold.qml`、`KeyboardLayout.js`、`KeyboardArtwork.js`、`KeyBubbles.js`。
 - `ui/normal/`：正常模式公共引擎（`NormalState.js`、`NormalFormEngine.js`、`NormalStrokeKit.js`、`NormalRegistry.js`）。
 - `ui/sects/<门派>/`：21 门派各自独立目录，含 `data.js`（外观、骨骼、领饰翻折与状态文案）、`index.js` 总装配、`practice.js` 连发演练以及三式招牌技能独立文件。
 - `skins/<门派>/hd/`、`skins/keyboard/kurocat-mouse.svg`、`icons/pet.svg`：21 门派像素皮肤与兵器图、鼠标底图及导航图标。

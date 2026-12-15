@@ -14,8 +14,10 @@ keyboard/mouse scene places the selected layout deck and mouse below the belly
 of the standing character, with runtime colours following the host faction theme.
 
 The 2D frame pacing tiers and static keyboard cache in catEngine.ts also inform
-PetMotion.js, PetSprite.qml and PetKeyboard.qml. The Qt Quick implementation uses
-a slower timer at rest and a cached item layer with live pressed-key overlays.
+PetMotion.js, PetFrameRate.js, PetSprite.qml and PetKeyboard.qml. The Qt Quick
+implementation uses configurable frame pacing (15 / 30 / 60 fps, with automatic
+step-down in foreground games and while sleeping) and a cached item layer with
+live pressed-key overlays.
 
 DeskReach.js, PetMotion.js and PetExpression.js adapt the BigFish-specific branch
 in dafeiyuRenderer.ts: projected-key hand assignment, typing comfort range,

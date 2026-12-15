@@ -336,7 +336,8 @@ void PreviewController::refreshPreviewPlugins() {
         else if (row.value("source").toString() == tr("官方") || row.value("source").toString() == tr("社区")
             || row.value("source").toString() == tr("随程序提供")) row.insert("source", tr("插件中心"));
         if (bundled || row.value("integrityError").toBool()) row.insert("reviewed", false);
-        row.insert("minHostVersion", baixiaosheng || pet || usage || overlay || row.value("hasTheme").toBool() || row.value("hasSound").toBool() ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
+        row.insert("minHostVersion", row.value("official").toBool() || row.value("hasTheme").toBool() || row.value("hasSound").toBool()
+            ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
         if (baixiaosheng) row.insert("latestVersion", almanacVersion);
         const auto latestVersion = row.value("latestVersion").toString();
         const bool updateAvailable = installed && demoData_ && !row.value("pending").toBool() && !latestVersion.isEmpty()
@@ -449,8 +450,7 @@ void PreviewController::refreshPreviewPlugins() {
         }
         const auto pluginId = row.value("id").toString();
         row.insert("icon", previewPluginIcon(pluginId, row.value("hasDriver").toBool(), false));
-        row.insert("minHostVersion", pluginId == baixiaoshengContext_.pluginId() || pluginId == QStringLiteral("xiaoji.page.usage")
-            || pluginId == QStringLiteral("xiaoji.page.overlay") ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
+        row.insert("minHostVersion", row.value("official").toBool() ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
         row.insert("publisherVerified", true);
         row.insert("bundled", false);
         row.insert("source", tr("插件中心"));

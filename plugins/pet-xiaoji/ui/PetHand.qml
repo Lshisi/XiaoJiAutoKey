@@ -20,20 +20,6 @@ Item {
     transformOrigin: Item.TopLeft
     Accessible.ignored: true
 
-    // 抬臂绕到衣领前方时给一段式臂根补齐平齐的圆润像素底缘，留在衣领后时保持开口肩根。
-    Shape {
-        visible: root.showArm && root.hand.front && root.geom.hasArm
-        width: 1
-        height: 1
-        scale: 1.65
-        transformOrigin: Item.TopLeft
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeWidth: -1
-            fillColor: root.colors.ink
-            PathSvg { path: root.blobSprite.edge }
-        }
-    }
     // 先绘制一段式手臂和掌心轮廓，再用内部的色块连接手腕。
     Repeater {
         model: root.showArm ? root.geom.edges.length : 0
@@ -69,7 +55,7 @@ Item {
     Item {
         visible: root.showArm && root.geom.hasArm
         Repeater {
-            model: root.geom.joints.length
+            model: root.showArm ? root.geom.joints.length : 0
             Shape {
                 id: armBaseShape
                 required property int index
@@ -85,7 +71,7 @@ Item {
             }
         }
         Repeater {
-            model: root.geom.joints.length
+            model: root.showArm ? root.geom.joints.length : 0
             Shape {
                 id: armLightShape
                 required property int index
@@ -102,7 +88,7 @@ Item {
             }
         }
         Repeater {
-            model: root.geom.joints.length
+            model: root.showArm ? root.geom.joints.length : 0
             Shape {
                 id: armShadeShape
                 required property int index
@@ -120,9 +106,11 @@ Item {
         }
     }
     // 持物在前臂上方、圆掌下方。以握点为轴保持像素锐度，支持变体图切换、轻微景深缩放与淡出。
+    // 持物期间保持已加载节点，仅通过 visible 切换前后掌层，避免招式越过衣领时反复创建销毁子树。
     readonly property var grasp: root.hand.grasp ?? null
     Loader {
-        active: root.showPalm && !!root.grasp
+        active: !!root.grasp
+        visible: root.showPalm
         x: root.geom.palmX
         y: root.geom.palmY
         transformOrigin: Item.TopLeft
@@ -176,7 +164,8 @@ Item {
     }
     // 拇指贴着握点随道具转动，松手或御剑时不画。
     Loader {
-        active: root.showPalm && !!root.grasp
+        active: !!root.grasp
+        visible: root.showPalm
         x: root.geom.palmX
         y: root.geom.palmY
         scale: root.art.unit

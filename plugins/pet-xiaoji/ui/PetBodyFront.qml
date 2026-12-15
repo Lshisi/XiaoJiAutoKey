@@ -93,22 +93,20 @@ Item {
         }
     }
     // 一段式短翅持物时，臂身留在衣领后不穿围脖，仅将兵器、圆掌与拇指置于衣领前方。
+    // 常驻仅含掌心的轻量节点并通过 visible 切换，避免招式越过衣领高度时反复创建销毁 Loader。
     Repeater {
         model: 2
-        Loader {
+        PetHand {
             id: frontPalmLayer
             required property int index
-            readonly property var hand: frontPalmLayer.index === 0 ? root.pose.hands.leftHand : root.pose.hands.rightHand
-            active: !!(frontPalmLayer.hand.frontPalm && !frontPalmLayer.hand.behind && !frontPalmLayer.hand.front)
+            readonly property var palmHand: frontPalmLayer.index === 0 ? root.pose.hands.leftHand : root.pose.hands.rightHand
+            readonly property bool activeFrontPalm: !!(frontPalmLayer.palmHand.frontPalm && !frontPalmLayer.palmHand.behind && !frontPalmLayer.palmHand.front)
+            hand: frontPalmLayer.palmHand
+            art: root.pose.art
+            showArm: false
+            showPalm: frontPalmLayer.activeFrontPalm
+            visible: frontPalmLayer.activeFrontPalm
             z: 1
-            sourceComponent: Component {
-                PetHand {
-                    hand: frontPalmLayer.hand
-                    art: root.pose.art
-                    showArm: false
-                    showPalm: true
-                }
-            }
         }
     }
     Shape {

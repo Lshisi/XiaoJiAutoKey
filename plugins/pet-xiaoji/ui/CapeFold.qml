@@ -10,9 +10,12 @@ Item {
     readonly property var spec: cloth.art.cape ?? null
     readonly property var leftSpec: cloth.spec?.left ?? null
     readonly property var leftState: cloth.cape?.left ?? null
-    // 第 0 段是固定领扣区（无左披风时覆盖 0..splitCol，有左披风时覆盖 leftEndCol..splitCol）。
+    readonly property bool hasLeftBand: !cloth.leftSpec && !!cloth.leftState
+    readonly property int leftBandStart: 12
+    readonly property int leftBandCount: 12
+    // 第 0 段是固定领扣区（双侧披风覆盖 leftSpec.endCol..splitCol；单侧披风左侧围脖在 12..36 轻柔拱起，固定段覆盖 36..splitCol）。
     readonly property int leftStartCol: cloth.leftSpec?.startCol ?? 0
-    readonly property int leftEndCol: cloth.leftSpec?.endCol ?? 0
+    readonly property int leftEndCol: cloth.leftSpec ? cloth.leftSpec.endCol : (cloth.hasLeftBand ? 36 : 0)
     readonly property int splitCol: cloth.spec?.splitCol ?? 51
     readonly property var topEdge: cloth.spec?.topEdge ?? []
     readonly property var hem: cloth.spec?.hem ?? []
@@ -68,6 +71,7 @@ Item {
     readonly property real leftTail: cloth.leftState?.tail ?? 0
     readonly property real leftCurl: Rig.smooth(2.4, 9.5, cloth.leftSupport)
     readonly property real leftSpread: (.24 * Math.min(cloth.leftTail, cloth.leftMaxRise) + 1.3 * cloth.leftCurl) * cloth.leftSpreadScale
+    readonly property real leftBandSpread: Math.max(0, cloth.leftSupport) * .26
 
     // 只有肩缝之外的布角能向外张开，相邻两段使用同一个边界，转身时不露缝。
     function spreadAt(column: real): real {
@@ -76,6 +80,46 @@ Item {
 
     function leftSpreadAt(column: real): real {
         return cloth.leftSpread * Rig.smooth(cloth.leftSpreadStart, cloth.leftSpreadEnd, column)
+    }
+
+    function leftBandSpreadAt(column: real): real {
+        return cloth.leftBandSpread * Rig.smooth(28, 14, column)
+    }
+
+    // 单侧披风门派的左侧围脖/领带轻柔拱起（x=12..36），在 x=36 处权重归零并无缝衔接固定胸扣段。
+    Repeater {
+        model: cloth.hasLeftBand ? cloth.leftBandCount : 0
+        Item {
+            id: nBand
+            required property int index
+            readonly property real column: cloth.leftBandStart + 2 * nBand.index
+            readonly property real span: 2
+            readonly property real mid: nBand.column + 1
+            readonly property real weight: Rig.smooth(36, 18, nBand.mid)
+            readonly property real lift: Rig.clamp(cloth.leftTail * nBand.weight, -.4, 4.8)
+            readonly property real rise: nBand.lift * .72
+            readonly property real pin: 45 + Math.max(0, nBand.mid - 16) * .44
+            readonly property real stretch: Math.max(.84, Math.min(1, 1 - (nBand.lift - nBand.rise) / 10.5))
+            readonly property real leftOut: cloth.leftBandSpreadAt(nBand.column)
+            readonly property real rightOut: cloth.leftBandSpreadAt(nBand.column + nBand.span)
+            x: nBand.column - nBand.leftOut
+            width: nBand.span + .15
+            height: cloth.hem.length > 0 ? cloth.hem[0] : 98
+            clip: true
+            transform: Scale {
+                xScale: 1 + (nBand.leftOut - nBand.rightOut) / nBand.span
+            }
+
+            PetLayer {
+                art: cloth.art
+                part: "collar"
+                asynchronous: false
+                x: -nBand.column
+                y: nBand.pin * (1 - nBand.stretch) - nBand.rise
+                width: 112
+                height: 98 * nBand.stretch
+            }
+        }
     }
 
     // 左侧可翻折披风翼（仅声明 cape.left 的双侧门派启用）。

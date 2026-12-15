@@ -37,6 +37,10 @@ for (var i = 0; i < sectModules.length; ++i) {
     byId[entry.id] = entry
 }
 
+function resolve(id) {
+    return byId[id] || byId.chunyang || characters[0]
+}
+
 function signatureLabel(id) {
     var item = byId[id]
     return (item && item.signatureLabel) ? item.signatureLabel : '招牌动作'

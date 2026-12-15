@@ -33,10 +33,10 @@ Item {
     readonly property var rightTopEdge: cloth.spec?.rightTopEdge ?? []
     readonly property var rightHem: cloth.spec?.rightHem ?? []
     readonly property int rightEndCol: cloth.rightStartCol + 2 * cloth.rightHem.length
-    readonly property real leftBandMaxLift: cloth.spec?.leftBandMaxLift ?? 2.2
-    readonly property real rightBandMaxLift: cloth.spec?.rightBandMaxLift ?? 2.2
+    readonly property real leftBandMaxLift: cloth.spec?.leftBandMaxLift ?? 3.4
+    readonly property real rightBandMaxLift: cloth.spec?.rightBandMaxLift ?? 3.4
 
-    // 左翼：纯阳细围巾轻柔上拱（<=2.2px），七秀左结下摆轻幅翻折（<=4.4px）。
+    // 左翼：纯阳细围巾轻柔上拱（<=3.4px），七秀左结下摆轻幅翻折（<=4.4px）。
     Repeater {
         model: cloth.leftHem.length
         Item {
@@ -49,7 +49,7 @@ Item {
             readonly property bool bowTail: cloth.leftBowFold && lBand.hemY >= 70
             readonly property real bandHeight: Math.max(6, lBand.hemY - lBand.pin)
             readonly property real weight: Rig.smooth(cloth.centerCol - 2, cloth.leftStartCol + 2, lBand.mid)
-            readonly property real lift: Rig.clamp((lBand.bowTail ? cloth.leftSupport : cloth.leftTail * .55) * lBand.weight,
+            readonly property real lift: Rig.clamp((lBand.bowTail ? cloth.leftSupport : cloth.leftTail * .82) * lBand.weight,
                                                    -.4, lBand.bowTail ? Math.max(4.4, cloth.leftBandMaxLift) : cloth.leftBandMaxLift)
             readonly property real rise: lBand.bowTail ? 0 : lBand.lift * .78
             readonly property real fold: lBand.bowTail
@@ -57,7 +57,7 @@ Item {
                 : 0
             readonly property real stretch: Math.max(.82, 1 - (lBand.lift - lBand.rise - lBand.fold * .5) / lBand.bandHeight)
             x: lBand.column
-            width: 2
+            width: 2.15
             height: Math.max(lBand.pin + 5, lBand.hemY - lBand.lift)
             clip: true
             PetLayer {
@@ -93,7 +93,7 @@ Item {
     // 胸前中段：纯阳固定太极扣并保留穗子摆动，七秀固定中缝。
     Item {
         x: cloth.centerCol
-        width: cloth.centerSpan
+        width: cloth.centerSpan + .15
         height: cloth.hasTassel ? 68 : 98
         clip: true
         PetLayer {
@@ -143,7 +143,7 @@ Item {
         }
     }
 
-    // 右翼：纯阳与七秀右侧细带均只作轻柔拱起（<=2.2px），保持完整轮廓不锯齿。
+    // 右翼：纯阳与七秀右侧细带均只作轻柔拱起（<=3.4px），保持完整轮廓不锯齿。
     Repeater {
         model: cloth.rightHem.length
         Item {
@@ -155,11 +155,11 @@ Item {
             readonly property real hemY: cloth.rightHem[rBand.index]
             readonly property real bandHeight: Math.max(6, rBand.hemY - rBand.pin)
             readonly property real weight: Rig.smooth(cloth.rightStartCol + 2, cloth.rightEndCol - 2, rBand.mid)
-            readonly property real lift: Rig.clamp(cloth.rightTail * .55 * rBand.weight, -.4, cloth.rightBandMaxLift)
+            readonly property real lift: Rig.clamp(cloth.rightTail * .82 * rBand.weight, -.4, cloth.rightBandMaxLift)
             readonly property real rise: rBand.lift * .78
             readonly property real stretch: Math.max(.85, 1 - (rBand.lift - rBand.rise) / rBand.bandHeight)
             x: rBand.column
-            width: 2
+            width: rBand.index < cloth.rightHem.length - 1 ? 2.15 : 2
             height: Math.max(rBand.pin + 5, rBand.hemY - rBand.lift)
             clip: true
             PetLayer {

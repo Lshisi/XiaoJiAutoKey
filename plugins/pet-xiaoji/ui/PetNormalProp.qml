@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
 import "PetNormal.js" as Normal
+import "normal/NormalStrokeKit.js" as Kit
 
 Item {
     id: root
@@ -12,9 +13,15 @@ Item {
         : []
     readonly property var prop: root.propIndex < root.propList.length ? root.propList[root.propIndex] : null
     readonly property bool hasProp: !!(root.prop && root.prop.visible)
-    readonly property bool ready: !root.hasProp || image.status === Image.Ready
-    readonly property bool failed: root.hasProp && image.status === Image.Error
-    visible: root.hasProp
+    readonly property bool sceneVisible: root.hasProp && !root.prop.held
+    readonly property string basePart: {
+        const kit = root.pose && root.pose.art ? root.pose.art.normalKit : null
+        const parts = Kit.kitPropParts(kit)
+        return parts.length ? parts[Math.min(root.propIndex, parts.length - 1)] : "body"
+    }
+    readonly property bool ready: !root.sceneVisible || image.status === Image.Ready
+    readonly property bool failed: root.sceneVisible && image.status === Image.Error
+    visible: root.sceneVisible
     opacity: root.hasProp && root.prop.opacity !== undefined ? root.prop.opacity : 1
     Accessible.ignored: true
 
@@ -32,7 +39,7 @@ Item {
             }
             Item {
                 id: sprite
-                visible: root.hasProp
+                visible: root.sceneVisible
                 x: root.hasProp ? -root.prop.width / 2 : 0
                 y: root.hasProp ? -root.prop.height / 2 : 0
                 width: root.hasProp ? root.prop.width : 0
@@ -40,7 +47,9 @@ Item {
                 PetLayer {
                     id: image
                     art: root.pose.art
-                    part: root.hasProp ? root.prop.part : "body"
+                    // 兵器与挥砍变体贴图极小，使用同步读取避免切换变体帧时拉低 PetSprite.ready 暂停动画时钟。
+                    asynchronous: false
+                    part: root.sceneVisible ? root.prop.part : root.basePart
                     width: sprite.width
                     height: sprite.height
                 }

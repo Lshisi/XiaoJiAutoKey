@@ -2,6 +2,7 @@ import QtQuick
 import "ui" as Pet
 import "ui/PetSize.js" as Size
 import "ui/PetDock.js" as Dock
+import "ui/PetFrameRate.js" as FrameRate
 
 QtObject {
     id: root
@@ -13,6 +14,7 @@ QtObject {
     readonly property bool topmost: root.pet.topmost === true
     readonly property bool normal: root.pluginApi.settings.displayMode === "normal"
     readonly property bool showKeyBubbles: root.pluginApi.settings.showKeyBubbles !== false
+    readonly property int frameRate: FrameRate.normalize(root.pluginApi.settings.frameRate)
     readonly property bool gamePowerSaving: root.pluginApi.settings.gamePowerSaving !== false
     readonly property int petWidth: Size.widthFor(root.pluginApi.settings.size)
     function syncTray() {
@@ -23,7 +25,8 @@ QtObject {
             { id: "position", text: qsTr("归位到停靠位置") },
             { id: "mode", text: root.normal ? qsTr("切换到键盘模式") : qsTr("切换到正常模式") },
             { id: "bubbles", text: qsTr("显示按键气泡"), checked: root.showKeyBubbles, enabled: !root.normal },
-            { id: "power", text: qsTr("游戏时自动降帧"), checked: root.gamePowerSaving },
+            { id: "fps", text: qsTr("动画帧率（当前 %1 帧）").arg(root.frameRate) },
+            { id: "power", text: qsTr("游戏时自动降帧"), checked: root.frameRate > 15 && root.gamePowerSaving, enabled: root.frameRate > 15 },
             { id: "size", text: qsTr("恢复默认大小（当前 %1%）").arg(Size.percent(root.petWidth)), enabled: root.petWidth !== Size.defaultWidth },
             { id: "topmost", text: qsTr("窗口置顶"), checked: root.topmost, enabled: root.petOpen },
             { id: "settings", text: qsTr("打开桌宠设置") },
@@ -31,6 +34,7 @@ QtObject {
         ])
     }
     onShowKeyBubblesChanged: Qt.callLater(root.syncTray)
+    onFrameRateChanged: Qt.callLater(root.syncTray)
     onGamePowerSavingChanged: Qt.callLater(root.syncTray)
     onPetWidthChanged: Qt.callLater(root.syncTray)
     onLockedChanged: Qt.callLater(root.syncTray)
@@ -65,6 +69,7 @@ QtObject {
             } else if (id === "lock") root.pluginApi.configureWindow("pet", { clickThrough: !root.locked, altUnlockClickThrough: true })
             else if (id === "position") Dock.place(root.pluginApi)
             else if (id === "bubbles") root.pluginApi.saveSetting("showKeyBubbles", !root.showKeyBubbles)
+            else if (id === "fps") root.pluginApi.saveSetting("frameRate", FrameRate.next(root.frameRate))
             else if (id === "power") root.pluginApi.saveSetting("gamePowerSaving", !root.gamePowerSaving)
             else if (id === "size") Size.applyPercent(root.pluginApi, 100)
             else if (id === "mode") root.pluginApi.saveSetting("displayMode", root.normal ? "keyboard" : "normal")

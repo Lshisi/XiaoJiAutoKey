@@ -49,7 +49,7 @@ QtObject {
     readonly property string action: root.dragging ? "drag" : root.gesture.length ? root.gesture
         : root.workMode === "waiting" ? "waiting" : root.workMode === "rest" ? "rest"
         : root.workMode !== "idle" ? (root.normalMode ? "practice" : "typing") : root.sleeping ? "sleep" : "idle"
-    readonly property var character: Characters.byId[root.characterId] || null
+    readonly property var character: Characters.resolve(root.characterId)
     readonly property var characterStatus: root.character && root.character.status ? root.character.status : null
     readonly property string statusText: root.dragging ? (root.normalMode ? qsTr("被拎起来啦") : qsTr("抱紧键盘啦"))
         : root.gesture === "pamper" ? (root.characterStatus && root.characterStatus.pamper ? root.characterStatus.pamper : qsTr("摸摸头，好舒服叽"))
@@ -58,7 +58,7 @@ QtObject {
         : (root.gesture === "walk-left" || root.gesture === "walk-right") ? qsTr("出来逛逛")
         : root.gesture === "pet" ? qsTr("摸摸头，开心叽")
         : root.gesture === "waving" ? qsTr("跟你打个招呼")
-        : root.gesture === "dance" ? qsTr("踏两步，扬起粉带")
+        : root.gesture === "dance" ? (root.character.id === "qixiu" ? qsTr("踏两步，扬起粉带") : qsTr("踏两步，翩然轻舞"))
         : root.gesture === "land" ? qsTr("站稳啦")
         : root.gesture === "finish" ? qsTr("今天也辛苦啦，收工！")
         : root.gesture === "look" ? qsTr("看看你在忙什么")

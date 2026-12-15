@@ -4,6 +4,7 @@ import XiaoJi.UI
 import "PetSize.js" as Size
 import "PetCharacters.js" as Characters
 import "KeyboardLayout.js" as Board
+import "PetFrameRate.js" as FrameRate
 
 RowLayout {
     id: root
@@ -33,6 +34,7 @@ RowLayout {
             keyboardFacing: root.keyboardFacing
             inputActivity: character.active ? root.pluginApi.inputActivity : ({})
             showKeyBubbles: root.pluginApi.settings.showKeyBubbles !== false
+            frameRate: FrameRate.normalize(root.pluginApi.settings.frameRate)
             gamePowerSaving: root.pluginApi.settings.gamePowerSaving !== false && root.pluginApi.state.gameForeground === true
             physicalInput: root.pluginApi.settings.observeTyping !== false
             outputInput: root.pluginApi.settings.linkRunning !== false
@@ -46,9 +48,11 @@ RowLayout {
         }
     }
     ColumnLayout {
+        id: infoColumn
         Layout.fillWidth: true
         spacing: 8
-        QuietHeading { text: Characters.byId[character.characterId].name; Layout.fillWidth: true }
+        readonly property var currentCharacter: Characters.resolve(character.characterId)
+        QuietHeading { text: infoColumn.currentCharacter.name; Layout.fillWidth: true }
         QuietLabel {
             Layout.fillWidth: true
             text: !petSession.running ? qsTr("准备好陪你闯江湖了")
@@ -62,10 +66,10 @@ RowLayout {
             color: character.failed ? Theme.accent : Theme.muted
             text: character.failed ? qsTr("桌宠渲染失败，请检查插件和应用版本。")
                 : root.normalMode
-                    ? (Characters.byId[character.characterId].normalDetail
-                        || qsTr("%1站立陪伴在桌面。平时会自行展示招牌动作。").arg(Characters.byId[character.characterId].name))
+                    ? (infoColumn.currentCharacter.normalDetail
+                        || qsTr("%1站立陪伴在桌面。平时会自行展示招牌动作。").arg(infoColumn.currentCharacter.name))
                     : qsTr("%1键盘跟随当前门派配色，可以拖动摆放。")
-                        .arg(Characters.byId[character.characterId].detail)
+                        .arg(infoColumn.currentCharacter.detail)
         }
         RowLayout {
             Layout.fillWidth: true

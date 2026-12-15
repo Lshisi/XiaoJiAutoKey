@@ -59,8 +59,9 @@ function drawChargeGlint(plan, prop, phase, tStart, tEnd) {
     Kit.pushRing(plan.strokes, gx, gy, 18 * (1.25 - .55 * u), 18 * (1.25 - .55 * u), '#66e6ee', '#ffffff', 2.4, pulse * .72)
 }
 
-// 藏剑重剑逆时针过顶大斜劈（左上高举 -> 左侧大弧逆时针爆发涂抹 -> 90° 竖剑垂直插地引爆冲击波与金芒剑气）。
-function drawHeavyCleave(plan, prop, cx, phase, tStart, tPeak, tEnd, withPillars) {
+// 藏剑重剑逆时针过顶大斜劈（左上高举 -> 左侧大弧逆时针爆发涂抹 -> 竖剑插地引爆冲击波与金芒剑气）。
+// skipGroundRings=true 时省略矢量地面环与剑气柱，配合官方 signature.png 48 帧像素冲击波与冲天剑气群避免重影。
+function drawHeavyCleave(plan, prop, cx, phase, tStart, tPeak, tEnd, withPillars, skipGroundRings) {
     if (phase < tStart || phase > tEnd) return
     var out = plan.strokes, ground = Anatomy.normalScene.groundY - 4
     var pivotX = prop && prop.grip ? prop.grip.x : cx - 64
@@ -90,6 +91,7 @@ function drawHeavyCleave(plan, prop, cx, phase, tStart, tPeak, tEnd, withPillars
                        width: 6.4 * flashOp + 1.8, color: '#ffffff', opacity: flashOp * .96 })
             Kit.pushStarburst(out, impX, ground - 6, 26 + 22 * impBurst, 7, 6, impAge * 1.2, '#ffd862', 2.0, flashOp * .94, '#ffffff')
         }
+        if (skipGroundRings) return
         var r = 28 + 114 * impBurst
         Kit.pushRing(out, impX, ground, r, r * .21, '#f5921d', '#fffdf2', 5.4 - 2.6 * impAge, impFade * .92, 'rgba(245,190,56,0.22)')
         Kit.pushRing(out, impX, ground, r * .60, r * .13, '#ffe078', '', 2.6 - 1.2 * impAge, impFade * .80)
@@ -117,16 +119,34 @@ function drawHeavyCleave(plan, prop, cx, phase, tStart, tPeak, tEnd, withPillars
     }
 }
 
-// 轻剑爆发疾斩外缘剑气弧（纤薄锐利贴合 qingjian_smear 外缘，绝不盖脸）。
+// 轻剑爆发疾斩外缘剑气弧（前景外发光 + 月牙刃光 + 锋尖星芒，身后补淡金残影）。
 function drawLightSlash(plan, prop, phase, tStart, tPeak, tEnd, aStart, aEnd) {
     if (phase < tStart || phase > tEnd) return
     var u = Kit.clamp((phase - tStart) / Math.max(.01, tPeak - tStart), 0, 1)
     var fade = Rig.smooth(tStart, tStart + .012, phase) * (1 - Rig.smooth(tPeak + .005, tEnd, phase))
     if (fade <= .02) return
+    var out = plan.strokes
     var px = prop && prop.grip ? prop.grip.x : Anatomy.normalScene.centerX
     var py = prop && prop.grip ? prop.grip.y : Anatomy.normalScene.groundY - 122
     var curEnd = Kit.mix(aStart, aEnd, Math.pow(u, .78))
-    var curStart = aStart < aEnd ? Math.max(aStart, curEnd - 1.65) : Math.min(aStart, curEnd + 1.65)
-    Kit.pushSwordSmear(plan.strokes, px, py, 148, 120, 130, 105, curStart, curEnd,
-                       '#e69e2c', '#ffe888', '#ffffff', fade * .86)
+    var curStart = aStart < aEnd ? Math.max(aStart, curEnd - 1.72) : Math.min(aStart, curEnd + 1.72)
+    var echoPts = Kit.crescentArcPts(px, py, 152, 124, curStart, curEnd, 12)
+    for (var i = 0; i < echoPts.length; ++i) {
+        echoPts[i][0] = Kit.clX(echoPts[i][0])
+        echoPts[i][1] = Kit.clY(echoPts[i][1])
+    }
+    var echoD = Kit.pointsToSmoothPath(echoPts)
+    if (echoD) {
+        out.push({ d: echoD, color: '#ffaa28', width: 14.0, opacity: fade * .24 })
+        out.push({ d: echoD, color: '#ff9d1c', width: 15.0, opacity: fade * .32, front: true })
+    }
+    var before = out.length
+    Kit.pushSwordSmear(out, px, py, 150, 122, 130, 104, curStart, curEnd,
+                       '#e69e2c', '#ffe888', '#ffffff', fade * .92)
+    if (u > .18 && fade > .18) {
+        var tx = px + Math.cos(curEnd) * 140
+        var ty = py + Math.sin(curEnd) * 113
+        Kit.pushStarburst(out, tx, ty, 12 + 12 * fade, 3.6, 4, curEnd * .5, '#ffe078', 1.5, fade * .94, '#ffffff')
+    }
+    Kit.tagFront(out, before)
 }

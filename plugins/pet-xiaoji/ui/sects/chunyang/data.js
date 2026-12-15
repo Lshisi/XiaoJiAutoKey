@@ -3,20 +3,20 @@
 var rig = {
     id: 'chunyang',
     scarf: {
-        leftMaxLift: 3.6,
-        rightMaxLift: 3.6,
+        leftMaxLift: 4.2,
+        rightMaxLift: 4.2,
         leftBowFold: false,
         hasTassel: true,
         leftStartCol: 14,
         leftTopEdge: [45, 45, 45, 45, 48, 49, 50, 51, 52, 53, 54, 54, 55, 56, 56, 56, 56],
-        leftHem: [52, 53, 55, 59, 59, 60, 62, 63, 63, 65, 65, 66, 66, 66, 66, 65, 65],
+        leftHem: [52, 54, 58, 59, 60, 61, 62, 63, 64, 65, 65, 66, 66, 66, 66, 65, 65],
         centerCol: 48,
         centerSpan: 14,
         rightStartCol: 62,
         rightTopEdge: [54, 53, 52, 50, 49, 49, 48, 47, 46, 45, 45, 49, 49],
         rightHem: [60, 60, 60, 60, 60, 60, 59, 58, 58, 58, 57, 56, 56],
-        leftBandMaxLift: 2.2,
-        rightBandMaxLift: 2.2
+        leftBandMaxLift: 3.4,
+        rightBandMaxLift: 3.4
     },
     // 骨长与裁片均以原画像素计。太极扣固定，穗子和背后长巾从各自接缝开始摆动。
     armBones: { upper: 16, lower: 16, maxBend: 148 },
@@ -154,9 +154,9 @@ var meta = {
     id: 'chunyang',
     name: '纯阳',
     skill: '双手敲键',
-    signatureLabel: '踏剑悬空',
+    signatureLabel: '踏剑乘风',
     detail: '双臂从青绿太极围巾后沿两侧探出，背负长剑置于身体底层，双手兼顾敲键与鼠标。',
-    normalDetail: '纯阳背负 130 级大橙武「仙灵」飞剑。平时会自行「踏剑悬空」，连发或循环时则会「御剑护阵」。',
+    normalDetail: '纯阳背负 130 级大橙武「仙灵」飞剑。平时会轮换施展「踏剑乘风」「镇山河」「生太极」三式道法绝学，连发或循环时演练「御剑护阵」。',
     ambient: ['look', 'listen', 'ruffle', 'stretch', 'blink', 'waving'],
     status: {
         pamper: '叽~ 道冠要歪啦',

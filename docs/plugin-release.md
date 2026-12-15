@@ -2,6 +2,8 @@
 
 插件源码、SDK、审核策略和发布工作流保留在主仓库。分发使用 [GitHub 插件仓库](https://github.com/Lshisi/XiaoJiAutoKey-Plugins) 的 `main` 分支和 [Gitee 插件仓库](https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins) 的发行版。主仓库仅发布主程序。重新发布的 1.1.9 RC1 直接读取独立仓库目录，早期 RC1 用户需重新下载。
 
+官方插件同时核对两端同哈希包后，目录将 Gitee 地址列为主下载地址，GitHub 原始文件作为镜像回退。`publisher` 和 `repository` 继续记录绑定来源的官方账号，不代表每次下载使用的线路。`official` 表示官方发布身份，`reviewed` 只按 `reviews.json` 中精确匹配的 ID、版本和 SHA-256 授予，两者互不自动继承。
+
 ## 官方插件独立发行
 
 | 源码 | 独立包目标 | tag | 附件 |

@@ -659,7 +659,8 @@ def collect(bootstrap: bool = False):
                 github = next((u for u in urls if u.startswith("https://raw.githubusercontent.com/Lshisi/XiaoJiAutoKey-Plugins/main/packages/")), None)
                 gitee = next((u for u in urls if u.startswith(OFFICIAL_GITEE + "/releases/download/")), None)
                 if github and gitee:
-                    row["url"], row["mirrors"] = (github, [gitee]) if source["repository"] == OFFICIAL_GITHUB else (gitee, [github])
+                    # 国内优先从 Gitee 下载，GitHub 原始文件保持同哈希回退；发布者身份不随下载线路变化。
+                    row["url"], row["mirrors"] = gitee, [github]
         for version in known.values():
             if version.get("contentsSha256"):
                 continue

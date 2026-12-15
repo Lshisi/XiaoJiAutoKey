@@ -1,4 +1,9 @@
 {
   "format": 1,
-  "reviews": []
+  "reviews": [
+    {"id": "xiaoji.driver.usb", "version": "1.0.0-rc.1", "sha256": "d4271614c7a46c6d984c39922cd4d8feca077c4026b7fa5ccbc3120f46f4fb2b", "status": "approved"},
+    {"id": "xiaoji.page.baixiaosheng", "version": "1.0.0-rc.1", "sha256": "e911e4731f9f2f5723e116bf8fdc2b97402eaa25f0195b7de3984e1e71f81014", "status": "approved"},
+    {"id": "xiaoji.page.usage", "version": "1.0.0-rc.1", "sha256": "b5afb1bedf128cad0c43152b65966a820d3be87ddd638b26b87775f43d6d8c61", "status": "approved"},
+    {"id": "xiaoji.pet.xiaoji", "version": "1.0.0-rc.1", "sha256": "d2e14b40360ea8a5b69966339f6c5558635cb9bed4374142d47f39ac64d2503f", "status": "approved"}
+  ]
 }

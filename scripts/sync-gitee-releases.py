@@ -19,6 +19,7 @@ GITEE_REPOSITORY = "fourteen-fourteen/xiao-ji-auto-key"
 GITHUB_REPOSITORY = "Lshisi/XiaoJiAutoKey"
 USER_AGENT = "XiaoJiAutoKey-release-sync"
 TAG_PATTERN = re.compile(r"v\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?")
+RC_TAG_PATTERN = re.compile(r"v\d+\.\d+\.\d+-rc\.?[1-9][0-9]{0,5}")
 
 
 def request(url, *, token=None, method="GET", data=None, content_type=None):
@@ -169,11 +170,13 @@ def upload_package(release_id, name, package, digest, token):
 def sync_release(source, assets, token):
     tag = source["tag_name"]
     verify_tag(source, token)
+    # 兼容旧客户端公测标签 -rc1 和常规标签 -rc.1。即使源站漏标，GitHub 上也按预发布同步。
+    is_rc = RC_TAG_PATTERN.fullmatch(tag) is not None
     metadata = {
         "tag_name": tag,
         "name": source.get("name") or tag,
         "body": source.get("body") or "",
-        "prerelease": bool(source.get("prerelease")),
+        "prerelease": is_rc or bool(source.get("prerelease")),
     }
     target = find_github_release(tag, token)
     if target is None:

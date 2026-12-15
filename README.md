@@ -139,7 +139,7 @@
 
 ## 软件更新
 
-主程序从 [Gitee Releases](https://gitee.com/fourteen-fourteen/xiao-ji-auto-key/releases) 检查正式版。使用候选版（RC）时，同号正式版发布后也会收到更新提示。
+主程序从 [Gitee Releases](https://gitee.com/fourteen-fourteen/xiao-ji-auto-key/releases) 检查正式版。候选版（RC）在 Gitee 和 GitHub 公开试用。旧版手动检查时可能看到公测包，请留意更新说明首行。安装 RC 后，程序会提示同号正式版更新，不会提示下一轮 RC。
 
 - 关于页 → 软件更新 → 「检查更新」，手动检查新版本
 - 发现新版本后可「下载并安装」，下载完成后「立即重启更新」，程序会自动停止连发/宏、替换文件并重启
@@ -194,7 +194,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-release.ps
 
 打包产物位于 `dist/XiaoJiAutoKey.zip`，包含主程序、离线使用说明、内置提示音，以及小叽驱动、DD 驱动和状态悬浮窗插件的当前版本和许可证；USB、百晓生、使用统计和江湖啾伴按需从插件中心安装，不随应用包预装。打包脚本按清单收集插件文件，排除 `config.json`、用户安装插件、插件数据及缓存。
 
-主程序正式版先发布到 Gitee，完成发行版和 ZIP 上传后，再将同一个 tag 推到 GitHub，触发[双平台同步](docs/repository-sync.md)。主程序候选版仅在 GitHub 试发。插件有独立的发布流程，详见[更新与候选版契约](docs/release-process.md#更新与候选版契约)。
+主程序正式版和 RC 都先发布到 Gitee，完成发行版和 ZIP 上传后，再将同一个 tag 推到 GitHub，触发[双平台同步](docs/repository-sync.md)。RC 在 Gitee 勾选预发布，并在说明首行标明公开测试。插件有独立的发布流程，详见[更新与候选版契约](docs/release-process.md#更新与候选版契约)。
 
 更详细的构建注意事项见 [AGENTS.md](AGENTS.md)。
 

@@ -4,14 +4,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: '只同步指定 tag；留空则同步所有正式发行版'
+        description: '填写主程序标签（含 RC），留空则同步所有已发布的主程序版本'
         required: false
         type: string
   push:
     tags:
       - 'v*'
-      # 主程序 RC 在 GitHub 单独试发，不从 Gitee 拉取。
-      - '!v*-rc.*'
 
 permissions:
   contents: write

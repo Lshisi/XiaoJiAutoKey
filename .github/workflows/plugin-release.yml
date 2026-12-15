@@ -64,7 +64,9 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = $env:GITHUB_REF_NAME
-          gh release view "$tag" *> $null
+          # Windows PowerShell treats redirected native stderr as a terminating
+          # error under Stop. A missing release is expected on first publication.
+          gh release view "$tag" --json tagName > $null
           if ($LASTEXITCODE -ne 0) {
             $flags = @()
             if ($env:PLUGIN_VERSION.Contains('-rc.')) { $flags += '--prerelease' }

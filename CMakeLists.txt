@@ -25,7 +25,7 @@ qt_standard_project_setup(REQUIRES 6.8)
 set(XIAOJI_SIGNED_DRIVER_DIR "" CACHE PATH "Optional trusted signed XiaojiDriver INF/DLL/CAT package")
 set(XIAOJI_PLUGIN_CATALOG_URL "https://github.com/Lshisi/XiaoJiAutoKey/releases/download/catalog/catalog.json" CACHE STRING "Default signed plugin catalog URL")
 set(XIAOJI_PLUGIN_CATALOG_FALLBACK_URL "https://gitee.com/fourteen-fourteen/xiao-ji-auto-key/releases/download/catalog/catalog.json" CACHE STRING "Fallback signed catalog with the same trusted key")
-set(XIAOJI_PLUGIN_CATALOG_PUBLIC_KEY "BG6eHT4Ip1mB6FCeZP19WkIgyu/Cj70w6qX+EiKyeNMM6S38a1eWctlrlE4AOHM/lwMXEjAeYc+TxvqJq5A3+zg=" CACHE STRING "Trusted catalog P-256 public key in Base64 (never a private key)")
+set(XIAOJI_PLUGIN_CATALOG_PUBLIC_KEY "BOqwdspMXDrX0L068wQBqASfgOXxGL1UDJbF+Svs/xTzin8YRnHVzWV2ksd7dDqvMBZwv6J66dIoRgQDSl+8zAE=" CACHE STRING "Trusted catalog P-256 public key in Base64 (never a private key)")
 include(cmake/Plugins.cmake)
 
 set(MOC_HEADERS

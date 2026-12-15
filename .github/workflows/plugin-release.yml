@@ -72,7 +72,14 @@ jobs:
         with:
           name: plugin
           path: packaged
-      - name: Check out plugin distribution
+      - name: Publish immutable Chinese packages to Gitee primary
+        env:
+          XIAOJI_GITEE_TOKEN: ${{ secrets.XIAOJI_GITEE_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${XIAOJI_GITEE_TOKEN:?Missing Gitee token}"
+          python3 registry/scripts/publish_gitee.py --tag "$GITHUB_REF_NAME" --target "$GITHUB_SHA" packaged/*.zip packaged/*.zip.sha256
+      - name: Check out GitHub plugin backup
         uses: actions/checkout@v4
         with:
           repository: Lshisi/XiaoJiAutoKey-Plugins
@@ -80,7 +87,7 @@ jobs:
           path: distribution
           ssh-key: ${{ secrets.XIAOJI_PLUGIN_DEPLOY_KEY }}
           fetch-depth: 1
-      - name: Publish immutable Chinese package names
+      - name: Back up immutable Chinese package names to GitHub
         shell: bash
         run: |
           set -euo pipefail
@@ -103,7 +110,3 @@ jobs:
             git rebase origin/main
           done
           exit 1
-      - name: Mirror original files to Gitee
-        env:
-          XIAOJI_GITEE_TOKEN: ${{ secrets.XIAOJI_GITEE_TOKEN }}
-        run: python3 registry/scripts/publish_gitee.py --tag "$GITHUB_REF_NAME" packaged/*.zip packaged/*.zip.sha256

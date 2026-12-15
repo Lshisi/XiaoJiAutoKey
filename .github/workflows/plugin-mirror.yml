@@ -1,10 +1,10 @@
-name: Retry Gitee plugin mirror
+name: Restore Gitee primary from GitHub backup
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'catalog 或 plugins/driver-dd/vx.y.z 等已发布 tag；复用 GitHub 附件，不重新构建'
+        description: 'catalog 或 plugins/driver-dd/vx.y.z 等已发布 tag；用同哈希 GitHub 备份恢复 Gitee，不重新构建'
         required: true
         default: catalog
         type: string
@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  mirror:
+  restore:
     if: github.repository == 'Lshisi/XiaoJiAutoKey'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -35,7 +35,7 @@ jobs:
           ref: main
           path: distribution
           persist-credentials: false
-      - name: Mirror the published bytes
+      - name: Restore the same published bytes to Gitee
         env:
           XIAOJI_GITEE_TOKEN: ${{ secrets.XIAOJI_GITEE_TOKEN }}
           MIRROR_TAG: ${{ inputs.tag }}

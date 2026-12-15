@@ -1,8 +1,8 @@
 # 插件发布与目录运营
 
-插件源码、SDK、审核策略和发布工作流保留在主仓库。分发使用 [GitHub 插件仓库](https://github.com/Lshisi/XiaoJiAutoKey-Plugins) 的 `main` 分支和 [Gitee 插件仓库](https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins) 的发行版。主仓库仅发布主程序。重新发布的 1.1.9 RC1 直接读取独立仓库目录，早期 RC1 用户需重新下载。
+插件源码、SDK、审核策略和发布工作流保留在主仓库。官方插件的登记来源和发行主仓库是 [Gitee 插件仓库](https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins)，[GitHub 插件仓库](https://github.com/Lshisi/XiaoJiAutoKey-Plugins) 的 `main` 分支保存签名目录元数据和同哈希插件包备份。主仓库仅发布主程序。重新发布的 1.1.9 RC1 读取独立仓库目录，旧构建继续用 GitHub 目录备用地址也能取得同步后的目录。
 
-官方插件同时核对两端同哈希包后，目录将 Gitee 地址列为主下载地址，GitHub 原始文件作为镜像回退。`publisher` 和 `repository` 继续记录绑定来源的官方账号，不代表每次下载使用的线路。`official` 表示官方发布身份，`reviewed` 只按 `reviews.json` 中精确匹配的 ID、版本和 SHA-256 授予，两者互不自动继承。
+官方插件的 `publisher` 和 `repository` 都指向 Gitee 发布身份，目录将 Gitee 地址列为主下载地址，GitHub 原始文件作为备用回退。发布顺序仍是 Gitee 主仓库先成功，再写入 GitHub 备用仓库；备用发布失败不撤销已经完成的 Gitee 发行。`official` 表示官方发布身份，`reviewed` 只按 `reviews.json` 中精确匹配的 ID、版本和 SHA-256 授予，两者互不自动继承。
 
 ## 官方插件独立发行
 
@@ -18,9 +18,9 @@
 
 官方插件首次正式发布使用 `1.0.0`。首次发布后，准备下一次发版时再更新对应清单的 `version`。提交源文件后再发布对应 tag。协议、宿主和固件版本分开管理。已发布的同一 ID + 版本不能替换包内容，重做包应使用新版本。原生官方入口的版本宏由清单生成。
 
-[plugin-release.yml](../.github/workflows/plugin-release.yml) 在推送上述 tag 后独立构建和打包，无需 Qt；百晓生、使用统计、状态悬浮窗和桌宠跳过编译，直接收集源码、声明资源和许可证，正式皮肤必须按清单资源完整提供。不执行驱动、安装助手或输入操作，将 ZIP 和 `.sha256` 写入 GitHub 分发仓库的 `packages/<插件目录名>/`；配置 Gitee 发布凭据后，将同一份文件上传到 Gitee Release。两端不分别重建 ZIP，确保包哈希一致。先同步源提交到两端，再推插件 tag。
+[plugin-release.yml](../.github/workflows/plugin-release.yml) 在推送上述 tag 后独立构建和打包，无需 Qt；百晓生、使用统计、状态悬浮窗和桌宠跳过编译，直接收集源码、声明资源和许可证，正式皮肤必须按清单资源完整提供。不执行驱动、安装助手或输入操作。同一份 ZIP 和 `.sha256` 先上传到 Gitee Release，成功后再备份到 GitHub 分发仓库的 `packages/<插件目录名>/`。两端不分别重建 ZIP，确保包哈希一致。先同步源提交到两端，再推插件 tag。
 
-已发布插件附件不可覆盖。若 GitHub 发布成功、Gitee 失败，用 [Retry Gitee plugin mirror](../.github/workflows/plugin-mirror.yml) 手动填写同一个 tag，直接下载 GitHub 分发仓库的原文件补镜像；不重新构建或重打包。相同内容可幂等补传，不同内容拒绝覆盖。
+已发布插件附件不可覆盖。Gitee 是主仓库，上传失败时不会写入 GitHub 备用包；修复后重跑原发行任务即为主仓库重新发布。若 Gitee 后续缺少某个已有附件，可用 [Restore Gitee primary from GitHub backup](../.github/workflows/plugin-mirror.yml) 填写同一个 tag，核验并以 GitHub 同哈希原文件补回 Gitee；不重新构建或重打包。相同内容可幂等补传，不同内容拒绝覆盖。
 
 也可以自行构建后使用 `scripts/package-plugin.ps1`。例如，显式构建 `XiaoJiPluginDDPackage` 后，从 `build-qt6/plugins/driver-dd/Release/` 打包，默认按清单中文名去掉空格后命名。主程序默认构建依赖小叽与 DD 两种内置驱动，USB 保留按需独立构建和发行目标；内置驱动仍可独立发布版本。脚本只收集清单、原生模块、页面及其图标文件、后台 QML、窗口入口、声明的资源、管理工具和许可证，不重新编译或执行插件。页面图标由 `pages[].icon` 声明；收录时与宿主一致校验内置名称或包内 SVG / PNG 文件，具体规则见 [插件页面](plugin-development.md#qml-页面)。
 
@@ -32,9 +32,9 @@
 
 ## 插件候选版（RC）
 
-GitHub Release 上传会改写中文附件名，因此官方 ZIP 使用 Git 文件路径。Gitee 保留中文发行标题和中文附件名。目录校验文件版本、清单和 SHA-256 后才替换旧地址，单端不可用时保留历史回退。插件 ID 和源码标签不随文件名变化。
+Gitee 是主发行仓库，保留中文发行标题和中文附件名；GitHub 备用仓库通过 Git 文件路径保存同样的中文 ZIP，不创建 GitHub Release。目录校验文件版本、清单和 SHA-256 后才替换旧地址，Gitee 不可用时才回退到 GitHub 备用地址。插件 ID 和源码标签不随文件名变化。
 
-- 在插件清单中填写 `1.0.0-rc.1`，同步源提交后按原流程发布对应标签，例如 `plugins/pet-xiaoji/v1.0.0-rc.1`。GitHub 按完整文件版本收录，Gitee 标记预发布，附件为 `江湖啾伴-v1.0.0-rc.1.zip`。正式版使用独立的 `1.0.0` 清单、标签和附件。正式应用包仍只随附正式插件。
+- 在插件清单中填写 `1.0.0-rc.1`，同步源提交后按原流程发布对应标签，例如 `plugins/pet-xiaoji/v1.0.0-rc.1`。Gitee 标记预发布并保存主附件 `江湖啾伴-v1.0.0-rc.1.zip`，成功后才写入 GitHub 同哈希备用文件。正式版使用独立的 `1.0.0` 清单、标签和附件。正式应用包仍只随附正式插件。
 - 目录跳过草稿和其他预发布。候选版标签末尾的完整版本必须与清单一致，镜像缺少预发布标记时也按 RC 处理。审核、签名、摘要、镜像与禁用规则对每个完整版本分别生效。先部署支持 RC 的目录脚本和客户端，再收录首个 RC，早期只接受三段数字的试用客户端无法读取含 RC 的目录。
 
 ### 渠道选择与已安装版本
@@ -83,7 +83,7 @@ Gitee 的公开搜索和 GitHub topic API 不同，不能假设 `topic:` 查询�
 
 搜索有索引延迟和 API 配额，发布后不保证即时出现。搜索故障或达到分页上限时保留此前有效结果；完整搜索确认撤去标记后，自动来源退出公开展示，已有安装和策略记录保留。单仓库读取最近 30 个 Release，每插件最多保留 128 个版本；本版 GitHub 最多搜索 500 个仓库，Gitee 最多 250 个，达到上限会在 `collection-errors.json` 说明。
 
-“补充插件来源”Issue 只用于搜索漏收录或索引延迟的可选补充，由自动任务处理，不是发布或审核门槛。首次有效收录绑定来源；不同仓库同 ID 不改写发布者，只能把已知版本、哈希一致的包作为备用下载地址。维护者可在 `registry.json` 显式绑定可信镜像，允许镜像独立提供新版本。官方 GitHub / Gitee 插件分发仓库已声明此绑定。
+“补充插件来源”Issue 只用于搜索漏收录或索引延迟的可选补充，由自动任务处理，不是发布或审核门槛。首次有效收录绑定来源；不同仓库同 ID 不改写发布者，只能把已知版本、哈希一致的包作为备用下载地址。维护者可在 `registry.json` 显式绑定可信镜像，允许镜像独立提供新版本。官方插件已把 Gitee 绑定为主来源、GitHub 绑定为同哈希备用仓库。
 
 自动任务不安装、不加载社区插件，不执行包内代码；格式和网络错误写入 `collection-errors.json`。Actions 缓存失效时，任务先验证已发布目录的签名，再恢复来源绑定和包哈希历史。没有有效缓存、两端目录又都不可恢复时，停止本轮收录和发布，保留线上目录。不能把历史读取失败当成空历史继续签名。
 
@@ -91,21 +91,21 @@ Gitee 的公开搜索和 GitHub topic API 不同，不能假设 `topic:` 查询�
 
 此前试用插件及测试目录已撤回，正式运营需要配置工作流凭据并重新发布。沿用已配置的客户端公钥、受保护签名密钥及可信目录历史，不应为恢复发布清空版本历史或复用已试发版本的不同包内容。访问令牌与目录签名密钥分别管理；本机凭据、私钥和缓存不提交 Git。
 
-1. 在 GitHub 插件分发仓库配置专用可写 Deploy Key，私钥存入主仓库 Actions secret `XIAOJI_PLUGIN_DEPLOY_KEY`。它只负责传输文件，目录签名使用单独的密钥。在现有 GitHub 仓库启用 Actions，保护默认分支并限制 `registry/` 和工作流的修改权限；保持源码提交同步到现有 Gitee 仓库。
+1. 在 GitHub 备用插件仓库配置专用可写 Deploy Key，私钥存入主仓库 Actions secret `XIAOJI_PLUGIN_DEPLOY_KEY`。它只负责同步签名目录和同哈希包备份，目录签名使用单独的密钥。在现有 GitHub 仓库启用 Actions，保护默认分支并限制 `registry/` 和工作流的修改权限；保持源码提交同步到现有 Gitee 仓库。
 2. 首次部署时生成 ECDSA P-256 密钥，将 PEM 私钥放入 Actions secret `XIAOJI_REGISTRY_SIGNING_KEY_PEM`；已有可信公钥和签名密钥时沿用原密钥。私钥不得放进源码、客户端、Issue 或插件包。
-3. 配置 `XIAOJI_GITEE_TOKEN` Actions secret，授予现有 Gitee 仓库的 Release 与附件写入权限。任务通过官方 OpenAPI 发布相同目录和官方插件包；该 token 不进入客户端、源码或日志。
+3. 配置 `XIAOJI_GITEE_TOKEN` Actions secret，授予现有 Gitee 插件主仓库的 Release 与附件写入权限。任务先通过官方 OpenAPI 发布目录和官方插件包，成功后才会写入 GitHub 备用仓库；该 token 不进入客户端、源码或日志。
 4. 首次手动运行 `Publish plugin catalog` 时勾选 `bootstrap_catalog`；仅在没有本地缓存且全部历史目录地址明确返回 404 时允许创建首份目录。网络、验签或格式失败不会触发初始化。已有历史时始终沿用已恢复的历史，后续正常运行保持该选项关闭。等效本地命令为 `python registry/scripts/catalog.py --collect --bootstrap-catalog`，由维护者自行执行。任务向独立仓库发布签名元数据；公钥为 `public-key.txt` 中 65 字节非压缩点的 Base64，通过可信渠道核对后再分发客户端。
-5. 发行客户端时将公钥通过 CMake `XIAOJI_PLUGIN_CATALOG_PUBLIC_KEY` 固化，或给打包脚本传 `-PluginCatalogPublicKey '<Base64公钥>'`。主目录由 `XIAOJI_PLUGIN_CATALOG_URL` 指定，备用由 `XIAOJI_PLUGIN_CATALOG_FALLBACK_URL` 指定；默认分别为下表两端。插件中心不提供地址安装或目录设置入口；自建发行在构建配置或本机配置中指定自己的目录和备用源。
+5. 发行客户端时将公钥通过 CMake `XIAOJI_PLUGIN_CATALOG_PUBLIC_KEY` 固化，或给打包脚本传 `-PluginCatalogPublicKey '<Base64公钥>'`。主目录由 `XIAOJI_PLUGIN_CATALOG_URL` 指定为 Gitee，备用由 `XIAOJI_PLUGIN_CATALOG_FALLBACK_URL` 指定为 GitHub；默认分别为下表两端。插件中心不提供地址安装或目录设置入口；自建发行在构建配置或本机配置中指定自己的目录和备用源。
 6. 由维护者实际确认两平台自动发现、收录、包更新、审核、禁用和镜像回退。源码实现完成不代表此链路已经运行通过。
 
 | 目录源 | 默认 HTTPS 地址 |
 | --- | --- |
-| GitHub | `https://raw.githubusercontent.com/Lshisi/XiaoJiAutoKey-Plugins/main/catalog.json` |
-| Gitee | `https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins/releases/download/catalog/catalog.json` |
+| Gitee（主） | `https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins/releases/download/catalog/catalog.json` |
+| GitHub（备用） | `https://raw.githubusercontent.com/Lshisi/XiaoJiAutoKey-Plugins/main/catalog.json` |
 
 主源联网、签名或修订号校验失败时，客户端尝试备用源；两端验证同一把可信公钥，并拒绝回退到已缓存修订号之前。包镜像同样逐个尝试，只有与签名目录 SHA-256 一致的文件才能进入安装流程。全部失败保留本地目录、策略和安装状态。
 
-缺少签名 secret 时，可选补充来源记录仍可保存，工作流跳过线上目录发布。缺少 Gitee token 时明确跳过 Gitee 镜像，GitHub 产物保留；配置后通过镜像补传工作流补齐。未配置可信公钥的客户端不读取未签名目录；已有预装插件和普通本地开发包仍可使用。`xiaoji.` 官方命名空间的独立安装包需要匹配可信目录，不能仅凭包内名称自称官方。
+缺少签名 secret 时，可选补充来源记录仍可保存，工作流跳过线上目录发布。缺少 Gitee token 时主仓库发布失败，不会只写 GitHub 备用仓库；Gitee 后续缺少已有附件时可用恢复工作流从 GitHub 同哈希备份补回。未配置可信公钥的客户端不读取未签名目录；已有预装插件和普通本地开发包仍可使用。`xiaoji.` 官方命名空间的独立安装包需要匹配可信目录，不能仅凭包内名称自称官方。
 
 本地试用产物仅用于临时验证，不向正式宿主加入离线信任清单、按包哈希放行的例外或测试插件 ID 的专用权限。正式插件仍按独立 tag、Release 附件及签名目录的原流程发行；官方命名空间的本地导入同样要求匹配签名目录，不能复用测试构建中的额外认证逻辑。临时包放在 `dist/local-tests/`，不作为正式发行附件；打包参数中的 `LocalId` 仅改变纯 QML 暂存副本，不修改正式源码 ID、名称或版本，正式工作流不传此参数。
 

@@ -24,14 +24,14 @@
 
 ## 发布配置
 
-使用现有 `Lshisi/XiaoJiAutoKey` 主仓库及根目录 `.github/workflows/plugin-registry.yml`，分发仓库写入使用专用 `XIAOJI_PLUGIN_DEPLOY_KEY`。维护者启用 Actions，并提供 ECDSA P-256 私钥作为 `XIAOJI_REGISTRY_SIGNING_KEY_PEM` 仓库 secret。私钥不写入源码。任务生成签名 `catalog.json`，签名格式为 SHA-256 + P-256，签名采用 32 字节 r 与 32 字节 s 拼接；公钥采用 65 字节非压缩点的 Base64。
+使用现有 `Lshisi/XiaoJiAutoKey` 主仓库及根目录 `.github/workflows/plugin-registry.yml`，写入 GitHub 备用目录时使用专用 `XIAOJI_PLUGIN_DEPLOY_KEY`。维护者启用 Actions，并提供 ECDSA P-256 私钥作为 `XIAOJI_REGISTRY_SIGNING_KEY_PEM` 仓库 secret。私钥不写入源码。任务生成签名 `catalog.json`，签名格式为 SHA-256 + P-256，签名采用 32 字节 r 与 32 字节 s 拼接；公钥采用 65 字节非压缩点的 Base64。
 
-目录发布到 GitHub 独立仓库 `Lshisi/XiaoJiAutoKey-Plugins` 的 main 分支和 Gitee 独立仓库 `fourteen-fourteen/xiao-ji-auto-key-plugins` 的 catalog 发行版。主仓库不再提供目录副本。配置 `XIAOJI_GITEE_TOKEN` secret 后，`scripts/publish_gitee.py` 通过官方 OpenAPI 上传相同文件；官方插件包同样复用 GitHub 的原始 ZIP。可信公钥在发行客户端前固化，两端共用一个签名。缺少凭据会明确跳过相应发布。正式配置和补传方式见 [插件发布](../docs/plugin-release.md)。
+目录先发布到 Gitee 主仓库 `fourteen-fourteen/xiao-ji-auto-key-plugins` 的 catalog 发行版，成功后再备份到 GitHub 独立仓库 `Lshisi/XiaoJiAutoKey-Plugins` 的 main 分支。主仓库不再提供目录副本。`scripts/publish_gitee.py` 通过官方 OpenAPI 发布目录和官方插件包；Gitee 缺少 `XIAOJI_GITEE_TOKEN` 时直接失败，不能绕过主仓库只写备用仓库。可信公钥在发行客户端前固化，两端共用一个签名。正式配置和恢复方式见 [插件发布](../docs/plugin-release.md)。
 
 自动发现、可选补充来源、审核及策略通过同一发布队列更新。维护者保护主分支，不能把未审核投稿的任意脚本纳入发布任务。
 
-官方插件两端都有同哈希包时，客户端优先下载 Gitee，GitHub 原始文件作为回退；`publisher` 仍表示来源绑定的官方账号，不随下载线路改变。官方发布身份不会自动把版本标记为已审核，`reviews.json` 必须列出确切版本和 SHA-256。
+官方插件把 Gitee 绑定为主来源，因此目录的 `publisher` 和 `repository` 显示 `gitee:fourteen-fourteen`；客户端优先从 Gitee 下载，失败时才使用 GitHub 同哈希原始文件作为备用。备用仓库不改变发布者身份。官方发布身份不会自动把版本标记为已审核，`reviews.json` 必须列出确切版本和 SHA-256。
 
 无有效缓存且两端历史目录均不可恢复时，任务停止收录及发布，不生成新的签名目录。首次发布需在手动工作流中显式勾选 `bootstrap_catalog`（本地为 `--collect --bootstrap-catalog`），且必须没有缓存、全部目录地址明确返回 404；网络故障、验签失败或损坏缓存均不能触发初始化。已有有效历史时，即使指定初始化也继续沿用历史。
 
-七个官方模块共用独立分发仓库，通过 `tagPrefix` / `assetPrefix` 分开收录；DD 首选 Gitee 来源，USB 首选 GitHub 来源，并保留维护者显式绑定的可信镜像。第三方也可以使用多插件仓库。
+七个官方模块都以 Gitee 独立分发仓库为主来源、GitHub 独立分发仓库为显式可信备用，通过 `tagPrefix` / `assetPrefix` 分开收录。第三方也可以自行选择任意一端作为主来源并使用多插件仓库。

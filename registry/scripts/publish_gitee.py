@@ -1,4 +1,4 @@
-"""Publish the same signed catalog or immutable plugin artifacts to Gitee."""
+"""Publish the signed catalog or immutable plugin artifacts to the Gitee primary repository."""
 
 import argparse
 import hashlib
@@ -70,14 +70,13 @@ class Gitee:
             explanation = "；".join(details)
             raise ValueError(f"Gitee 发布 API {method} {path} 返回 HTTP {error.code}" + ("：" + explanation if explanation else "；未输出认证参数")) from None
         except urllib.error.URLError:
-            raise ValueError("Gitee 发布连接失败，GitHub 附件和本地文件仍保留") from None
+            raise ValueError("Gitee 主仓库发布连接失败，本地构建产物仍保留，可直接重跑发布任务") from None
 
 
 def publish(args):
     token = os.environ.get("XIAOJI_GITEE_TOKEN", "")
     if not token:
-        print("::notice::Gitee mirror skipped: configure XIAOJI_GITEE_TOKEN to enable dual-platform publication.")
-        return
+        raise ValueError("缺少 XIAOJI_GITEE_TOKEN；Gitee 主仓库必须发布成功，不能只写 GitHub 备用仓库")
     if args.tag != "catalog" and not re.fullmatch(r"plugins/(?:driver-(?:dd|xiaoji|usb)|page-baixiaosheng|page-usage|page-overlay|pet-xiaoji)/v\d+\.\d+\.\d+(?:-rc\.[1-9][0-9]{0,5})?", args.tag):
         raise ValueError("不支持的官方插件发行 tag")
     if args.replace_catalog and args.tag != "catalog":
@@ -100,7 +99,7 @@ def publish(args):
             break
     else:
         raise ValueError("Gitee 发行版数量超出发布器处理范围")
-    # 镜像沿用 GitHub 的 RC 标记，不将试用附件提升为正式版。
+    # 保留候选版的预发布标记，不将试用附件提升为正式版。
     if release is None:
         release = api.request("/releases", "POST", {"tag_name": args.tag, "target_commitish": args.target,
             "name": "小叽按键插件目录" if args.tag == "catalog" else files[0].stem.replace("-v", " v"),

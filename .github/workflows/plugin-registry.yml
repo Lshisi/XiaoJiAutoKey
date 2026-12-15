@@ -73,6 +73,10 @@ jobs:
           else
             python scripts/catalog.py --collect
           fi
+      - name: Publish signed catalog to the Gitee primary repository
+        env:
+          XIAOJI_GITEE_TOKEN: ${{ secrets.XIAOJI_GITEE_TOKEN }}
+        run: python scripts/publish_gitee.py --tag catalog --replace-catalog dist/catalog.json dist/public-key.txt dist/collection-errors.json
       - name: Check out plugin distribution
         uses: actions/checkout@v4
         with:
@@ -81,7 +85,7 @@ jobs:
           path: distribution
           ssh-key: ${{ secrets.XIAOJI_PLUGIN_DEPLOY_KEY }}
           fetch-depth: 1
-      - name: Publish signed catalog to the distribution repository
+      - name: Back up signed catalog to the GitHub plugin repository
         run: |
           set -euo pipefail
           diff -Z public-key.txt dist/public-key.txt
@@ -97,7 +101,3 @@ jobs:
             git rebase origin/main
           done
           exit 1
-      - name: Publish signed catalog to the Gitee plugin repository
-        env:
-          XIAOJI_GITEE_TOKEN: ${{ secrets.XIAOJI_GITEE_TOKEN }}
-        run: python scripts/publish_gitee.py --tag catalog --replace-catalog dist/catalog.json dist/public-key.txt dist/collection-errors.json

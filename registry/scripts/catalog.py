@@ -608,7 +608,6 @@ def collect(bootstrap: bool = False):
     for plugin_id, source in sources.items():
         validate_identity(plugin_id)
         known = {row["version"]: row for row in old.get(plugin_id, {}).get("versions", [])}
-        verified_locations = {}
         manifest = None
         newest_icon = {}
         locations = [(source, False)]
@@ -632,11 +631,14 @@ def collect(bootstrap: bool = False):
                     if prior and prior["sha256"] != digest:
                         errors.append({"id": plugin_id, "repository": address, "error": f"版本 {version} 内容已变化，拒绝覆盖"})
                         continue
-                    if address in (OFFICIAL_GITHUB, OFFICIAL_GITEE) and not mirror_only:
-                        verified_locations.setdefault(version, []).append(release["url"])
                     if prior:
                         prior["contentsSha256"] = contents_hash
                         urls = list(dict.fromkeys([prior["url"], *prior.get("mirrors", []), release["url"]]))
+                        if address in (OFFICIAL_GITHUB, OFFICIAL_GITEE) and not mirror_only:
+                            # Prefer the freshly verified URL even if the previous mirror list was full.
+                            urls.remove(release["url"])
+                            urls.insert(0, release["url"])
+                            prior["url"] = urls[0]
                         prior["mirrors"] = [url for url in urls if url != prior["url"]][:4]
                     else:
                         known[version] = {"version": version, "url": release["url"], "sha256": digest, "contentsSha256": contents_hash, "mirrors": [],
@@ -650,13 +652,14 @@ def collect(bootstrap: bool = False):
                 errors.append({"id": plugin_id, "repository": address, "error": str(error)})
         if not known:
             continue
-        # 只迁移与原摘要一致的版本，单端暂不可用时保留已有回退。
-        for number, locations in verified_locations.items():
-            row = known[number]
-            if len(set(locations)) < 2:
-                locations.extend([row["url"], *row.get("mirrors", [])])
-            row["url"], *fallback = dict.fromkeys(locations)
-            row["mirrors"] = fallback[:4]
+        # 同一摘要的两端地址可能在不同轮次验过，沿用已签名历史，双端齐备后移除旧链接。
+        if source["repository"] in (OFFICIAL_GITHUB, OFFICIAL_GITEE):
+            for row in known.values():
+                urls = [row["url"], *row.get("mirrors", [])]
+                github = next((u for u in urls if u.startswith("https://raw.githubusercontent.com/Lshisi/XiaoJiAutoKey-Plugins/main/packages/")), None)
+                gitee = next((u for u in urls if u.startswith(OFFICIAL_GITEE + "/releases/download/")), None)
+                if github and gitee:
+                    row["url"], row["mirrors"] = (github, [gitee]) if source["repository"] == OFFICIAL_GITHUB else (gitee, [github])
         for version in known.values():
             if version.get("contentsSha256"):
                 continue

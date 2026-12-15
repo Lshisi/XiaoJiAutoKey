@@ -38,7 +38,10 @@ if(XIAOJI_PLUGIN_CATALOG_FALLBACK_URL STREQUAL "https://gitee.com/fourteen-fourt
 endif()
 set(XIAOJI_PLUGIN_CATALOG_URL "https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins/releases/download/catalog/catalog.json" CACHE STRING "Default signed plugin catalog URL")
 set(XIAOJI_PLUGIN_CATALOG_FALLBACK_URL "https://raw.githubusercontent.com/Lshisi/XiaoJiAutoKey-Plugins/main/catalog.json" CACHE STRING "Backup signed catalog with the same trusted key")
-set(XIAOJI_PLUGIN_CATALOG_PUBLIC_KEY "BOqwdspMXDrX0L068wQBqASfgOXxGL1UDJbF+Svs/xTzin8YRnHVzWV2ksd7dDqvMBZwv6J66dIoRgQDSl+8zAE=" CACHE STRING "Trusted catalog P-256 public key in Base64 (never a private key)")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/registry/public-key.txt")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/registry/public-key.txt" XIAOJI_RELEASE_PUBLIC_KEY)
+string(STRIP "${XIAOJI_RELEASE_PUBLIC_KEY}" XIAOJI_RELEASE_PUBLIC_KEY)
+set(XIAOJI_PLUGIN_CATALOG_PUBLIC_KEY "${XIAOJI_RELEASE_PUBLIC_KEY}" CACHE STRING "Trusted catalog P-256 public key in Base64 (never a private key)")
 include(cmake/Plugins.cmake)
 
 set(MOC_HEADERS
@@ -109,6 +112,7 @@ set(CORE_SOURCES
     src/core/plugins/NativePluginDriver.cpp
     src/core/plugins/NativePluginModule.cpp
     src/core/plugins/PluginCatalog.cpp
+    src/core/ReleaseSignature.cpp
     src/core/plugins/PluginArchive.cpp
     src/core/plugins/DeviceDiscovery.cpp
     src/core/AppTypes.cpp
@@ -467,6 +471,7 @@ target_compile_definitions(XiaoJiAutoKey PRIVATE
     XIAOJI_PLUGIN_CATALOG_URL="${XIAOJI_PLUGIN_CATALOG_URL}"
     XIAOJI_PLUGIN_CATALOG_FALLBACK_URL="${XIAOJI_PLUGIN_CATALOG_FALLBACK_URL}"
     XIAOJI_PLUGIN_CATALOG_PUBLIC_KEY="${XIAOJI_PLUGIN_CATALOG_PUBLIC_KEY}"
+    XIAOJI_RELEASE_PUBLIC_KEY="${XIAOJI_RELEASE_PUBLIC_KEY}"
 )
 
 target_link_libraries(XiaoJiAutoKey PRIVATE

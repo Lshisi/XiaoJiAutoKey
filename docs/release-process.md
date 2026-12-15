@@ -4,7 +4,7 @@
 
 ## 更新与候选版契约
 
-主程序和插件独立发版。主程序正式版和候选版（RC）都在 Gitee 和 GitHub 发布。从 1.1.9 RC 起，主程序只提示 Gitee 正式版更新。插件中心从签名目录选择版本，是否推荐插件 RC 由用户单独决定。
+主程序和插件独立发版。主程序正式版和候选版（RC）都在 Gitee 和 GitHub 发布。主程序只提示正式版更新，接入新版检查的客户端从官网签名清单选择版本。插件中心从签名目录选择版本，是否推荐插件 RC 由用户单独决定。
 
 | 当前版本 | 可用版本 | 预期提示 |
 | --- | --- | --- |
@@ -88,9 +88,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-release.ps
 4. Gitee 发行版与附件完整后，再向 GitHub 推送同一个 tag，触发 `Sync Gitee releases`，复用相同说明和 zip。不要提前使用 `git push origin --tags` 同时推送到两端。
 5. 自动生成的源码包不能代替应用包。同名历史附件不覆盖，更换内容需发布新版本。
 
-从 1.1.9 RC 起，应用更新只接受正式的 `vx.y.z` tag，跳过草稿和预发布。用户在应用内选择下载时，只接受上述主程序 ZIP 附件名及 `/releases/download/` 发行附件地址。`/archive/refs/tags/` 源码包、`plugins/driver-…/v…` 插件 tag 和插件 ZIP 都不作为框架更新。
+应用更新清单只发布正式的 `vx.y.z`，公测、草稿和插件发行走各自的入口。发版同步工作流核对 Gitee 与 GitHub 的主程序 ZIP 大小和 SHA-256，使用现有项目签名密钥和独立的应用更新签名上下文生成 `stable.json`。首次启用时对当前正式版手动运行一次 `Sync Gitee releases`，之后正常推送正式版标签即可。官网定时同步 GitHub 最新正式发行中的同一份附件。
 
-更新检查分页扫描发行版，每页 100 条、最多 50 页，跨页选择最高的应用版本；每页响应最多 8 MB。翻页失败、格式错误、重复分页或达到上限而未读完时，作为检查失败保留已有版本提示，不将部分插件发行列表误报成“无更新”。分页参数和附件下载查询参数都通过 WinHTTP 请求路径完整传递。
+客户端优先读取 [官网正式版清单](https://helloxiaoji.com/updates/stable.json)，失败或验签不通过时尝试 [GitHub 备用清单](https://github.com/Lshisi/XiaoJiAutoKey/releases/latest/download/stable.json)。两端都失败时保留已有更新提示。已发布的 1.1.8 和 RC1／RC2 使用原 Gitee 接口，旧版遇到接口限流时可从[官网下载页](https://helloxiaoji.com/download)手动更新。
+
+用户确认下载后，先从 Gitee 下载，再按需尝试 GitHub 的同名附件。只有与签名清单中大小、SHA-256 均一致的 ZIP 才进入解包阶段。附件须为对应正式版标签下的主程序 ZIP。
 
 ## 联网与更新交互
 

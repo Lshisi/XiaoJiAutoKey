@@ -2,7 +2,6 @@
 
 #include "dialogs/AppMessageDialog.h"
 #include "dialogs/UpdateDialog.h"
-#include "services/UpdateService.h"
 #include "ui/models/AboutPageModel.h"
 #include "ui/models/KeyPageModel.h"
 
@@ -29,11 +28,7 @@ void UpdateCoordinator::bind(Context context) {
         openUpdateDialog();
     });
 
-    connect(context_.updateService, &UpdateService::checkFinished, this,
-        [this](bool ok, const QString& message, bool hasUpdate,
-            const QString& latestVersion, const QString& assetUrl, const QString& notes) {
-            handleCheckFinished(ok, message, hasUpdate, latestVersion, assetUrl, notes);
-        });
+    connect(context_.updateService, &UpdateService::checkFinished, this, &UpdateCoordinator::handleCheckFinished);
 
     connect(context_.updateService, &UpdateService::downloadProgress, this,
         [this](qint64 received, qint64 total) {
@@ -94,6 +89,7 @@ void UpdateCoordinator::requestCheck(bool manual) {
 
 void UpdateCoordinator::restoreBadgeFromConfig() {
     latestKnownVersion_.clear();
+    pendingRelease_ = {};
     if (!context_.config || !context_.keyPage) {
         return;
     }
@@ -107,21 +103,19 @@ void UpdateCoordinator::restoreBadgeFromConfig() {
     }
 }
 
-void UpdateCoordinator::handleCheckFinished(bool ok, const QString& message, bool hasUpdate,
-    const QString& latestVersion, const QString& assetUrl, const QString& notes) {
+void UpdateCoordinator::handleCheckFinished(bool ok, const QString& message, const AppUpdateRelease& release) {
     const bool manual = manualCheck_;
     checking_ = false;
     manualCheck_ = false;
     if (!ok) {
-        if (!latestKnownVersion_.isEmpty()) context_.aboutPage->setUpdateAvailable(latestKnownVersion_, !pendingAssetUrl_.isEmpty());
+        if (!latestKnownVersion_.isEmpty()) context_.aboutPage->setUpdateAvailable(latestKnownVersion_, !pendingRelease_.assetUrls.isEmpty());
         else context_.aboutPage->setUpdateIdle();
         if (manual) AppMessageDialog::warning(context_.parent, tr("检查更新失败"), message);
         return;
     }
-    if (!hasUpdate) {
+    if (release.version.isEmpty()) {
         latestKnownVersion_.clear();
-        pendingAssetUrl_.clear();
-        pendingNotes_.clear();
+        pendingRelease_ = {};
         if (context_.config && !context_.config->latestKnownVersion.empty()) {
             context_.config->latestKnownVersion.clear();
             if (context_.saveConfig) {
@@ -136,19 +130,18 @@ void UpdateCoordinator::handleCheckFinished(bool ok, const QString& message, boo
         return;
     }
 
-    latestKnownVersion_ = latestVersion;
-    pendingAssetUrl_ = assetUrl;
-    pendingNotes_ = notes;
+    latestKnownVersion_ = release.version;
+    pendingRelease_ = release;
     if (context_.config) {
-        context_.config->latestKnownVersion = latestVersion.toStdString();
+        context_.config->latestKnownVersion = latestKnownVersion_.toStdString();
         if (context_.saveConfig) {
             context_.saveConfig();
         }
     }
     if (context_.keyPage) {
-        context_.keyPage->setUpdateBadge(latestVersion);
+        context_.keyPage->setUpdateBadge(latestKnownVersion_);
     }
-    context_.aboutPage->setUpdateAvailable(latestVersion, !assetUrl.isEmpty());
+    context_.aboutPage->setUpdateAvailable(latestKnownVersion_, !pendingRelease_.assetUrls.isEmpty());
     // Discovery only updates the badge and about page. Opening the update
     // dialog, downloading and restarting require their own user actions.
 }
@@ -163,24 +156,24 @@ void UpdateCoordinator::openUpdateDialog() {
         return;
     }
 
-    auto* dialog = new UpdateDialog(latestKnownVersion_, pendingNotes_,
-        !pendingAssetUrl_.isEmpty(), context_.parent);
+    const auto release = pendingRelease_;
+    auto* dialog = new UpdateDialog(latestKnownVersion_, release.notes,
+        !release.assetUrls.isEmpty(), context_.parent);
     updateDialog_ = dialog;
     if (!stagedDir_.isEmpty()) {
         dialog->setStagedReady();
     }
 
-    connect(dialog, &UpdateDialog::confirmRequested, this, [this, dialog]() {
-        if (pendingAssetUrl_.isEmpty()) {
-            // The release has no attached package; fall back to the
-            // release page so the user can update manually.
+    connect(dialog, &UpdateDialog::confirmRequested, this, [this, dialog, release]() {
+        if (release.assetUrls.isEmpty()) {
+            // 从本地配置恢复版本提示时，还没有经过本次联网验证的附件。
             QDesktopServices::openUrl(QUrl(UpdateService::releasePageUrl()));
             dialog->reject();
             return;
         }
         context_.aboutPage->setUpdateBusy();
         dialog->beginDownload();
-        context_.updateService->downloadAndStageUpdate(pendingAssetUrl_, latestKnownVersion_);
+        context_.updateService->downloadAndStageUpdate(release);
     });
 
     connect(dialog, &UpdateDialog::restartRequested, this, [this]() {
@@ -198,7 +191,7 @@ void UpdateCoordinator::openUpdateDialog() {
         if (stagedDir_.isEmpty()) {
             if (!latestKnownVersion_.isEmpty()) {
                 context_.aboutPage->setUpdateAvailable(latestKnownVersion_,
-                    !pendingAssetUrl_.isEmpty());
+                    !pendingRelease_.assetUrls.isEmpty());
             } else {
                 context_.aboutPage->setUpdateIdle();
             }

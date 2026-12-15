@@ -14,6 +14,8 @@ from urllib.parse import quote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 import zipfile
 
+from app_update_feed import FEED_NAME, STABLE_TAG, signed_manifest
+
 
 GITEE_REPOSITORY = "fourteen-fourteen/xiao-ji-auto-key"
 GITHUB_REPOSITORY = "Lshisi/XiaoJiAutoKey"
@@ -149,22 +151,22 @@ def download_package(url, destination):
         return hashlib.file_digest(package, "sha256").hexdigest()
 
 
-def upload_package(release_id, name, package, digest, token):
+def upload_asset(release_id, name, data, content_type, digest, token):
     query = urlencode({"name": name})
     url = (
         f"https://uploads.github.com/repos/{GITHUB_REPOSITORY}"
         f"/releases/{release_id}/assets?{query}"
     )
     with request(
-        url, token=token, method="POST", data=package.read_bytes(),
-        content_type="application/zip",
+        url, token=token, method="POST", data=data, content_type=content_type,
     ) as response:
         uploaded = json.load(response)
-    if uploaded["size"] != package.stat().st_size:
+    if uploaded["size"] != len(data):
         raise ValueError(f"GitHub reported an unexpected size for {name}.")
     if uploaded.get("digest") and uploaded["digest"] != f"sha256:{digest}":
         raise ValueError(f"GitHub reported an unexpected SHA-256 for {name}.")
     print(f"Uploaded {name} (SHA-256: {digest})")
+    return uploaded
 
 
 def sync_release(source, assets, token):
@@ -178,6 +180,14 @@ def sync_release(source, assets, token):
         "body": source.get("body") or "",
         "prerelease": is_rc or bool(source.get("prerelease")),
     }
+    stable_name = None
+    if not metadata["prerelease"] and STABLE_TAG.fullmatch(tag):
+        gitee_packages = dict(assets)
+        stable_name = next((name for name in (f"XiaoJiAutoKey-{tag}.zip", "XiaoJiAutoKey.zip")
+                            if name in gitee_packages), None)
+        if not stable_name:
+            raise ValueError(f"{tag} has no official Windows package for its stable update manifest.")
+
     target = find_github_release(tag, token)
     if target is None:
         # Keep a new release private until all its packages have been uploaded.
@@ -190,15 +200,34 @@ def sync_release(source, assets, token):
         if len(batch) < 100:
             break
         page += 1
-    asset_names = {asset["name"] for asset in existing_assets if asset.get("state") == "uploaded"}
+    uploaded_assets = {asset["name"]: asset for asset in existing_assets if asset.get("state") == "uploaded"}
+    manifest_needed = stable_name is not None and FEED_NAME not in uploaded_assets
     with tempfile.TemporaryDirectory(prefix="xiaoji-release-sync-") as temporary:
         for name, url in assets:
-            if name in asset_names:
+            signs_stable_package = manifest_needed and name == stable_name
+            if name in uploaded_assets and not signs_stable_package:
                 continue
             package = Path(temporary) / name
             digest = download_package(url, package)
-            upload_package(target["id"], name, package, digest, token)
-            asset_names.add(name)
+            if name not in uploaded_assets:
+                uploaded_assets[name] = upload_asset(target["id"], name, package.read_bytes(), "application/zip", digest, token)
+            if signs_stable_package:
+                gitee_url = f"https://gitee.com/{GITEE_REPOSITORY}/releases/download/{tag}/{name}"
+                if url != gitee_url:
+                    raise ValueError(f"Gitee returned an unexpected download URL for {tag}/{name}.")
+                github_package = uploaded_assets[name]
+                if not github_package.get("digest"):
+                    github_package = github(f"releases/assets/{github_package['id']}", token)
+                size = package.stat().st_size
+                if github_package.get("digest") != f"sha256:{digest}" or github_package.get("size") != size:
+                    raise ValueError(f"Gitee and GitHub package contents disagree for {tag}/{name}.")
+
+                # Draft asset URLs may contain a temporary tag. The signed URL uses the final public tag.
+                github_url = f"https://github.com/{GITHUB_REPOSITORY}/releases/download/{tag}/{name}"
+                manifest = signed_manifest(tag, [gitee_url, github_url], digest, size, metadata["body"],
+                                           os.environ.get("XIAOJI_REGISTRY_SIGNING_KEY_PEM", ""))
+                upload_asset(target["id"], FEED_NAME, manifest, "application/json", hashlib.sha256(manifest).hexdigest(), token)
+                manifest_needed = False
     if target.get("draft") or any(target.get(key) != value for key, value in metadata.items()):
         published_metadata = {**metadata, "draft": False}
         if not metadata["prerelease"]:

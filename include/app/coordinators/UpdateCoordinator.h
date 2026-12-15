@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AppTypes.h"
+#include "services/UpdateService.h"
 
 #include <QPointer>
 #include <QObject>
@@ -11,7 +12,6 @@
 class AboutPageModel;
 class KeyPageModel;
 class UpdateDialog;
-class UpdateService;
 class QWidget;
 
 // Wires the about page update card, the update dialog, the key page update
@@ -43,8 +43,7 @@ public:
     void refreshBackgroundChecks();
 
 private:
-    void handleCheckFinished(bool ok, const QString& message, bool hasUpdate,
-        const QString& latestVersion, const QString& assetUrl, const QString& notes);
+    void handleCheckFinished(bool ok, const QString& message, const AppUpdateRelease& release);
     // 打开更新弹窗；更新包已就绪时直接进入重启提示状态。
     void openUpdateDialog();
     void requestCheck(bool manual);
@@ -53,8 +52,7 @@ private:
     QPointer<UpdateDialog> updateDialog_;
     QString stagedDir_;
     QString latestKnownVersion_;
-    QString pendingAssetUrl_;
-    QString pendingNotes_;
+    AppUpdateRelease pendingRelease_;
     QTimer backgroundTimer_;
     bool checking_ = false;
     bool manualCheck_ = false;

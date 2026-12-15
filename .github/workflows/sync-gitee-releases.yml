@@ -32,8 +32,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Copy release notes and zip attachments
+      - name: Install release signing dependencies
+        run: python -m pip install -r registry/requirements.txt
+      - name: Sync ZIP and publish the signed stable manifest
         run: python scripts/sync-gitee-releases.py
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          XIAOJI_REGISTRY_SIGNING_KEY_PEM: ${{ secrets.XIAOJI_REGISTRY_SIGNING_KEY_PEM }}
           SYNC_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}

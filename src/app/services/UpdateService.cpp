@@ -1,11 +1,13 @@
 #include "services/UpdateService.h"
 
 #include "AppTypes.h"
+#include "core/ReleaseSignature.h"
 #include "core/ReleaseVersion.h"
 #include "services/AppPaths.h"
 
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QDirIterator>
 #include <QFile>
@@ -13,9 +15,8 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QJsonParseError>
+#include <QRegularExpression>
 #include <QSaveFile>
-#include <QSet>
 #include <QThread>
 #include <QTimer>
 
@@ -24,6 +25,7 @@
 
 #include "miniz.h"
 
+#include <utility>
 #include <vector>
 
 #pragma comment(lib, "winhttp.lib")
@@ -34,11 +36,51 @@
 
 namespace {
 
-constexpr char kReleasesApiUrl[] =
-    "https://gitee.com/api/v5/repos/fourteen-fourteen/xiao-ji-auto-key/releases";
-constexpr int kReleasePageSize = 100;
-constexpr int kMaximumReleasePages = 50;
-constexpr qint64 kMaximumReleasePageBytes = 8 * 1024 * 1024;
+constexpr char kUpdateManifestUrl[] = "https://helloxiaoji.com/updates/stable.json";
+constexpr char kUpdateManifestBackupUrl[] =
+    "https://github.com/Lshisi/XiaoJiAutoKey/releases/latest/download/stable.json";
+constexpr qint64 kMaximumUpdateManifestBytes = 64 * 1024;
+
+bool validAppAssetUrls(const QStringList& urls, const QString& version) {
+    if (urls.size() != 2) return false;
+    const auto gitee = QStringLiteral("https://gitee.com/fourteen-fourteen/xiao-ji-auto-key/releases/download/v%1/").arg(version);
+    const auto github = QStringLiteral("https://github.com/Lshisi/XiaoJiAutoKey/releases/download/v%1/").arg(version);
+    const auto versionedName = QStringLiteral("XiaoJiAutoKey-v%1.zip").arg(version);
+    for (const auto& name : {versionedName, QStringLiteral("XiaoJiAutoKey.zip")}) {
+        if (urls[0] == gitee + name && urls[1] == github + name) return true;
+    }
+    return false;
+}
+
+bool decodeAppUpdateManifest(const QByteArray& bytes, AppUpdateRelease* release) {
+    const auto envelope = QJsonDocument::fromJson(bytes).object();
+    if (envelope.value(QStringLiteral("format")).toInt() != 1
+        || envelope.value(QStringLiteral("algorithm")).toString() != QStringLiteral("ecdsa-p256-sha256")) return false;
+    const auto payload = QByteArray::fromBase64Encoding(envelope.value(QStringLiteral("payload")).toString().toLatin1(),
+        QByteArray::AbortOnBase64DecodingErrors);
+    const auto signature = QByteArray::fromBase64Encoding(envelope.value(QStringLiteral("signature")).toString().toLatin1(),
+        QByteArray::AbortOnBase64DecodingErrors);
+    static const auto publicKey = QByteArray::fromBase64(QByteArrayLiteral(XIAOJI_RELEASE_PUBLIC_KEY));
+    if (!payload || !signature || !verifyReleaseSignature(QByteArrayLiteral("XiaoJiAutoKey app update v1\n") + payload.decoded,
+        signature.decoded, publicKey)) return false;
+
+    const auto data = QJsonDocument::fromJson(payload.decoded).object();
+    if (data.value(QStringLiteral("type")).toString() != QStringLiteral("xiaoji-app-stable")) return false;
+
+    AppUpdateRelease parsed;
+    parsed.version = data.value(QStringLiteral("version")).toString();
+    parsed.notes = data.value(QStringLiteral("notes")).toString();
+    parsed.assetBytes = data.value(QStringLiteral("size")).toInteger();
+    for (const auto url : data.value(QStringLiteral("urls")).toArray()) parsed.assetUrls.append(url.toString());
+
+    const auto sha256 = data.value(QStringLiteral("sha256")).toString();
+    static const QRegularExpression digestPattern(QStringLiteral(R"(^[a-f0-9]{64}\z)"));
+    if (!ReleaseVersion::stable(parsed.version) || !digestPattern.match(sha256).hasMatch()
+        || parsed.assetBytes <= 0 || !validAppAssetUrls(parsed.assetUrls, parsed.version)) return false;
+    parsed.sha256 = QByteArray::fromHex(sha256.toLatin1());
+    *release = std::move(parsed);
+    return true;
+}
 
 bool userDataPath(const QString& path) {
     const auto name = QDir::fromNativeSeparators(path).toLower();
@@ -207,7 +249,9 @@ QString extractZipToDir(const QString& zipPath, const QString& destDir) {
 
 }  // namespace
 
-UpdateService::UpdateService(QObject* parent) : QObject(parent) {}
+UpdateService::UpdateService(QObject* parent) : QObject(parent) {
+    qRegisterMetaType<AppUpdateRelease>();
+}
 
 UpdateService::~UpdateService() {
     {
@@ -256,8 +300,7 @@ struct UpdateService::SessionGuard {
 };
 
 bool UpdateService::fetchUrl(const QString& url, const std::function<bool(qint64, qint64)>& onProgress,
-    QByteArray* body, unsigned long* statusCode, QString* error) {
-    *statusCode = 0;
+    QByteArray* body, QString* error) {
     body->clear();
 
     URL_COMPONENTS parts{};
@@ -347,7 +390,6 @@ bool UpdateService::fetchUrl(const QString& url, const std::function<bool(qint64
         if (error) *error = QString::fromWCharArray(L"\u65e0\u6cd5\u8bfb\u53d6\u670d\u52a1\u5668\u54cd\u5e94");
         return false;
     }
-    *statusCode = status;
     if (status != 200) {
         if (error) {
             *error = QString::fromWCharArray(L"\u670d\u52a1\u5668\u8fd4\u56de\u9519\u8bef (HTTP ") +
@@ -362,6 +404,10 @@ bool UpdateService::fetchUrl(const QString& url, const std::function<bool(qint64
     if (::WinHttpQueryHeaders(request, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_HEADER_NAME_BY_INDEX,
             lengthBuffer, &lengthSize, WINHTTP_NO_HEADER_INDEX)) {
         total = QString::fromWCharArray(lengthBuffer).toLongLong();
+    }
+    if (onProgress && !onProgress(0, total)) {
+        if (error) *error = tr("更新文件超过允许的大小。");
+        return false;
     }
 
     std::vector<char> buffer(64 * 1024);
@@ -388,121 +434,77 @@ bool UpdateService::fetchUrl(const QString& url, const std::function<bool(qint64
             }
             return false;
         }
-        body->append(buffer.data(), static_cast<int>(readBytes));
         received += readBytes;
         if (onProgress && !onProgress(received, total)) {
-            if (error) *error = QString::fromWCharArray(L"\u4e0b\u8f7d\u5df2\u53d6\u6d88");
+            if (error) *error = tr("更新文件超过允许的大小。");
             return false;
         }
+        body->append(buffer.data(), static_cast<int>(readBytes));
     }
     return true;
 }
 
 void UpdateService::checkForUpdate() {
     runWorker([this]() {
-        QString bestVersion;
-        QString bestAssetUrl;
-        QString bestNotes;
-        QSet<QString> seenTags;
-        bool complete = false;
-        // 所有主程序只从正式标签接收更新，RC 构建也不订阅其他候选版。
-        for (int page = 1; page <= kMaximumReleasePages; ++page) {
+        QString error;
+        const auto bounded = [](qint64 received, qint64 total) {
+            return received <= kMaximumUpdateManifestBytes && total <= kMaximumUpdateManifestBytes;
+        };
+        for (const auto* url : {kUpdateManifestUrl, kUpdateManifestBackupUrl}) {
             QByteArray body;
-            DWORD status = 0;
-            QString error;
-            const auto address = QString::fromLatin1(kReleasesApiUrl) + QStringLiteral("?per_page=%1&page=%2").arg(kReleasePageSize).arg(page);
-            const auto bounded = [](qint64 received, qint64 total) {
-                return received <= kMaximumReleasePageBytes && (total < 0 || total <= kMaximumReleasePageBytes);
-            };
-            if (!fetchUrl(address, bounded, &body, &status, &error)) {
-                emit checkFinished(false, tr("读取发行版第 %1 页失败：%2").arg(page).arg(error), false, {}, {}, {});
-                return;
-            }
-            QJsonParseError parseError{};
-            const auto document = QJsonDocument::fromJson(body, &parseError);
-            if (parseError.error != QJsonParseError::NoError || !document.isArray() || document.array().size() > kReleasePageSize) {
-                emit checkFinished(false, tr("线上发行版第 %1 页格式无效，已保留已有更新提示。").arg(page), false, {}, {}, {});
-                return;
-            }
-            const auto releases = document.array();
-            int newTags = 0;
-            for (const auto releaseValue : releases) {
-                const auto release = releaseValue.toObject();
-                const auto tag = release.value(QStringLiteral("tag_name")).toString();
-                if (!releaseValue.isObject() || tag.isEmpty()) {
-                    emit checkFinished(false, tr("线上发行版记录无效，未更改已有更新提示。"), false, {}, {}, {}); return;
-                }
-                if (seenTags.contains(tag)) continue;
-                seenTags.insert(tag); ++newTags;
-                if (!tag.startsWith(QLatin1Char('v')) || !ReleaseVersion::stable(tag.mid(1)) || release.value(QStringLiteral("draft")).toBool()
-                    || release.value(QStringLiteral("prerelease")).toBool()) continue;
-                const auto version = tag.mid(1);
-                if (!bestVersion.isEmpty() && !isVersionNewer(version, bestVersion)) continue;
-                bestVersion = version;
-                bestNotes = release.value(QStringLiteral("body")).toString().trimmed();
-                bestAssetUrl.clear();
-                for (const auto assetValue : release.value(QStringLiteral("assets")).toArray()) {
-                    const auto asset = assetValue.toObject();
-                    const auto assetUrl = asset.value(QStringLiteral("browser_download_url")).toString();
-                    const auto name = asset.value(QStringLiteral("name")).toString();
-                    if (name.compare(QStringLiteral("XiaoJiAutoKey.zip"), Qt::CaseInsensitive) != 0
-                        && name.compare(QStringLiteral("XiaoJiAutoKey-v%1.zip").arg(version), Qt::CaseInsensitive) != 0) continue;
-                    if (!assetUrl.endsWith(QStringLiteral(".zip"), Qt::CaseInsensitive)
-                        || !assetUrl.contains(QStringLiteral("/releases/download/"), Qt::CaseInsensitive)) continue;
-                    bestAssetUrl = assetUrl;
-                    break;
-                }
-            }
-            if (!releases.isEmpty() && newTags == 0) {
-                emit checkFinished(false, tr("线上发行版分页重复，未更改已有更新提示。"), false, {}, {}, {}); return;
-            }
-            if (releases.size() < kReleasePageSize) { complete = true; break; }
-        }
-        if (!complete) {
-            emit checkFinished(false, tr("发行版数量超过本次检查范围，已保留已有更新提示，请前往发行页查看。"), false, {}, {}, {}); return;
-        }
+            if (!fetchUrl(QString::fromLatin1(url), bounded, &body, &error)) continue;
 
-        if (bestVersion.isEmpty()) {
-            emit checkFinished(true,
-                QString::fromWCharArray(L"\u7ebf\u4e0a\u6682\u65e0\u53d1\u5e03\u7248\u672c"),
-                false, QString(), QString(), QString());
+            AppUpdateRelease release;
+            if (!decodeAppUpdateManifest(body, &release)) {
+                error = tr("正式版更新清单校验失败。");
+                continue;
+            }
+            if (!isVersionNewer(release.version, QString::fromLatin1(APP_VERSION))) {
+                emit checkFinished(true, tr("已是最新版本"), {});
+            } else {
+                emit checkFinished(true, tr("发现新版本"), release);
+            }
             return;
         }
-        if (!isVersionNewer(bestVersion, QString::fromLatin1(APP_VERSION))) {
-            emit checkFinished(true,
-                QString::fromWCharArray(L"\u5df2\u662f\u6700\u65b0\u7248\u672c"),
-                false, bestVersion, QString(), QString());
-            return;
-        }
-        emit checkFinished(true, QString::fromWCharArray(L"\u53d1\u73b0\u65b0\u7248\u672c"),
-            true, bestVersion, bestAssetUrl, bestNotes);
+        emit checkFinished(false, tr("暂时无法读取更新清单。可前往 helloxiaoji.com/download 手动下载。\n%1").arg(error), {});
     });
 }
 
-void UpdateService::downloadAndStageUpdate(const QString& assetUrl, const QString& version) {
-    runWorker([this, assetUrl, version]() {
+void UpdateService::downloadAndStageUpdate(const AppUpdateRelease& release) {
+    runWorker([this, release]() {
+        if (!isVersionNewer(release.version, QString::fromLatin1(APP_VERSION))
+            || !validAppAssetUrls(release.assetUrls, release.version) || release.sha256.size() != 32 || release.assetBytes <= 0) {
+            emit stageFinished(false, tr("更新信息无效，请重新检查更新。"), {});
+            return;
+        }
+        QByteArray body;
+        QString error;
+        bool verified = false;
+        for (const auto& url : release.assetUrls) {
+            emit downloadProgress(0, release.assetBytes);
+            if (!fetchUrl(url, [this, &release](qint64 received, qint64 total) {
+                    if (received > release.assetBytes || total > release.assetBytes) return false;
+                    emit downloadProgress(received, release.assetBytes);
+                    return true;
+                }, &body, &error)) continue;
+            if (body.size() == release.assetBytes && QCryptographicHash::hash(body, QCryptographicHash::Sha256) == release.sha256) {
+                verified = true;
+                break;
+            }
+            error = tr("下载包与签名清单中的 SHA-256 或文件大小不符。");
+        }
+        if (!verified) {
+            emit stageFinished(false, tr("下载更新失败。%1").arg(error), {});
+            return;
+        }
+
         const QString stagingRoot = updateStagingRoot(QCoreApplication::applicationDirPath());
         if (stagingRoot.isEmpty() || !QDir(stagingRoot).removeRecursively() || !QDir().mkpath(stagingRoot)) {
-            emit stageFinished(false,
-                QString::fromWCharArray(L"\u65e0\u6cd5\u521b\u5efa\u4e0b\u8f7d\u4e34\u65f6\u76ee\u5f55"),
-                QString());
+            emit stageFinished(false, tr("无法创建下载临时目录"), {});
             return;
         }
 
-        emit downloadProgress(0, 0);
-        QByteArray body;
-        DWORD status = 0;
-        QString error;
-        if (!fetchUrl(assetUrl, [this](qint64 received, qint64 total) {
-                emit downloadProgress(received, total);
-                return true;
-            }, &body, &status, &error)) {
-            emit stageFinished(false,
-                QString::fromWCharArray(L"\u4e0b\u8f7d\u5931\u8d25: ") + error, QString());
-            return;
-        }
-
-        const QString zipPath = stagingRoot + QStringLiteral("/update-") + version + QStringLiteral(".zip");
+        const QString zipPath = stagingRoot + QStringLiteral("/update-") + release.version + QStringLiteral(".zip");
         QFile zipFile(zipPath);
         if (!zipFile.open(QIODevice::WriteOnly)) {
             emit stageFinished(false,
@@ -724,5 +726,5 @@ bool UpdateService::isVersionNewer(const QString& candidate, const QString& refe
 }
 
 QString UpdateService::releasePageUrl() {
-    return QStringLiteral("https://gitee.com/fourteen-fourteen/xiao-ji-auto-key/releases");
+    return QStringLiteral("https://helloxiaoji.com/download");
 }

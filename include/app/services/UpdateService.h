@@ -1,13 +1,24 @@
 #pragma once
 
 #include <QByteArray>
+#include <QMetaType>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 #include <atomic>
 #include <functional>
 #include <mutex>
 #include <thread>
+
+struct AppUpdateRelease {
+    QString version;
+    QString notes;
+    QStringList assetUrls;
+    QByteArray sha256;
+    qint64 assetBytes = 0;
+};
+Q_DECLARE_METATYPE(AppUpdateRelease)
 
 // Asynchronous release checks, scheduled by UpdateCoordinator. Downloads and
 // installation still require an explicit user action.
@@ -21,14 +32,14 @@ public:
     UpdateService(const UpdateService&) = delete;
     UpdateService& operator=(const UpdateService&) = delete;
 
-    // Fetches the release list and reports the newest version. Runs on a
+    // Reads the signed stable release manifest. Runs on a
     // worker thread; results are delivered via checkFinished.
     void checkForUpdate();
     bool isBusy() const noexcept { return workerBusy_.load(); }
 
     // Downloads the release asset and unpacks it into a staging directory.
     // Results are delivered via downloadProgress / stageFinished.
-    void downloadAndStageUpdate(const QString& assetUrl, const QString& version);
+    void downloadAndStageUpdate(const AppUpdateRelease& release);
 
     // Replaces the installation next to the running exe with a previously
     // staged package. The caller must stop output first. Locked native DLLs
@@ -48,8 +59,7 @@ public:
     [[nodiscard]] static QString releasePageUrl();
 
 signals:
-    void checkFinished(bool ok, const QString& message, bool hasUpdate,
-        const QString& latestVersion, const QString& assetUrl, const QString& notes);
+    void checkFinished(bool ok, const QString& message, const AppUpdateRelease& release);
     void downloadProgress(qint64 received, qint64 total);
     void stageFinished(bool ok, const QString& message, const QString& stagingDir);
 
@@ -57,7 +67,7 @@ private:
     struct SessionGuard;
 
     bool fetchUrl(const QString& url, const std::function<bool(qint64, qint64)>& onProgress,
-        QByteArray* body, unsigned long* statusCode, QString* error);
+        QByteArray* body, QString* error);
     void runWorker(std::function<void()> job);
 
     std::thread worker_;

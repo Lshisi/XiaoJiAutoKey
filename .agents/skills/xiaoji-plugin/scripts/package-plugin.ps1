@@ -29,8 +29,8 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | Convert
 if ($manifest.id -notmatch '^[a-z0-9][a-z0-9.-]{1,94}[a-z0-9]$' -or $manifest.id.Contains('..')) {
     throw 'Invalid plugin id: use 3-96 lowercase letters, digits, dots or hyphens, starting and ending with a letter or digit.'
 }
-if ($manifest.version -notmatch '^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$') {
-    throw 'Invalid plugin version: use major.minor.patch without prefix or pre-release suffix.'
+if ($manifest.version -cnotmatch '^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})(?:-rc\.[1-9][0-9]{0,5})?$') {
+    throw 'Invalid plugin version: use major.minor.patch or major.minor.patch-rc.N.'
 }
 
 $permissions = @(ListOf $manifest.permissions)

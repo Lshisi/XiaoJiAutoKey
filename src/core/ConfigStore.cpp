@@ -505,6 +505,8 @@ AppConfig ConfigStore::Load() const {
         config.activeDriverId = config.driverMode == DriverMode::Legacy ? "xiaoji.driver.dd/default"
             : config.driverMode == DriverMode::Usb ? "xiaoji.driver.usb/default" : "xiaoji.driver.xiaoji/default";
     }
+    // 旧配置未选择试用时只推荐正式插件。
+    if (const auto enabled = GetBoolField(*object, "pluginReleaseCandidates")) config.pluginReleaseCandidates = *enabled;
     if (const auto enabled = GetBoolField(*object, "automaticUpdateChecks")) config.automaticUpdateChecks = *enabled;
     if (const auto order = object->find("sidebarPageOrder"); order != object->end()) {
         if (const auto* pages = order->second.AsArray()) {
@@ -758,6 +760,8 @@ bool ConfigStore::Save(
     else if (config.driverMode == DriverMode::Usb) driverMode = "usb";
     root.emplace("driverMode", std::string(driverMode));
     root.emplace("activeDriverId", config.activeDriverId);
+    // 渠道与后台定时检查独立保存，手动刷新也沿用渠道选择。
+    root.emplace("pluginReleaseCandidates", config.pluginReleaseCandidates);
     root.emplace("automaticUpdateChecks", config.automaticUpdateChecks);
     jsonlite::Array sidebarPageOrder;
     for (const auto& id : config.sidebarPageOrder) sidebarPageOrder.emplace_back(id);

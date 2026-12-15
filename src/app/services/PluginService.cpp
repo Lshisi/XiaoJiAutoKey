@@ -314,8 +314,9 @@ void PluginService::reload(bool startup) {
                     record.manifest.description = metadata.value(QStringLiteral("description")).toString(tr("插件无法加载，请查看失败原因或重新安装。")).left(2000);
                     const auto minimum = metadata.value(QStringLiteral("minHostVersion")).toString();
                     const auto maximum = metadata.value(QStringLiteral("maxHostVersion")).toString();
-                    if (validVersion(minimum)) record.manifest.minHostVersion = minimum;
-                    if (validVersion(maximum)) record.manifest.maxHostVersion = maximum;
+                    // 异常插件只回显合法的三段宿主兼容范围。
+                    if (ReleaseVersion::stable(minimum)) record.manifest.minHostVersion = minimum;
+                    if (ReleaseVersion::stable(maximum)) record.manifest.maxHostVersion = maximum;
                     record.invalid = true;
                     record.error = error;
                 }
@@ -840,6 +841,15 @@ void PluginService::refreshDialogState() {
     emit dialogStateChanged(open);
 }
 
+// 在已验签的目录上即时重算推荐项，关闭渠道不改变当前或已确认待重启的版本。
+void PluginService::setReleaseCandidates(bool enabled) {
+    if (config_.pluginReleaseCandidates == enabled) return;
+    config_.pluginReleaseCandidates = enabled;
+    emit saveRequested();
+    updateModel();
+}
+
+// 已安装和发现列表共用同一渠道，已装版本的身份与修复检查始终按原版本查询。
 void PluginService::updateModel() {
     if (shuttingDown_) return;
     refreshDialogState();
@@ -850,7 +860,7 @@ void PluginService::updateModel() {
         const auto exact = catalogVersion(catalog_, id, record.manifest.version);
         const bool verifiedPackage = record.contentVerified && !record.integrityError;
         const bool bundledPackage = record.origin == QStringLiteral("bundled") && !record.invalid;
-        const auto latest = catalogVersion(catalog_, id);
+        const auto latest = catalogVersion(catalog_, id, {}, config_.pluginReleaseCandidates);
         row.insert("enabled", record.enabled);
         row.insert("pending", record.pending);
         row.insert("error", record.error);
@@ -882,9 +892,9 @@ void PluginService::updateModel() {
         row.insert("repairRequiresRestart", record.integrityError && NativeModule::isLoadedDirectory(record.manifest.directory));
         row.insert("canRepair", record.origin != QStringLiteral("bundled") && metadata.value(QStringLiteral("listed")).toBool()
             && validSha256(exact.value(QStringLiteral("contentsSha256")).toString())
-            && compareVersions(QString::fromLatin1(APP_VERSION), exact.value(QStringLiteral("minHostVersion")).toString()) >= 0
+            && compareVersions(hostVersion(), exact.value(QStringLiteral("minHostVersion")).toString()) >= 0
             && (exact.value(QStringLiteral("maxHostVersion")).toString().isEmpty()
-                || compareVersions(QString::fromLatin1(APP_VERSION), exact.value(QStringLiteral("maxHostVersion")).toString()) <= 0)
+                || compareVersions(hostVersion(), exact.value(QStringLiteral("maxHostVersion")).toString()) <= 0)
             && blockedReason(catalog_, id, record.manifest.version, exact.value(QStringLiteral("sha256")).toString()).isEmpty());
         row.insert("installationSource", record.source);
         row.insert("latestVersion", latest.value(QStringLiteral("version")).toString());
@@ -920,7 +930,7 @@ void PluginService::updateModel() {
         const auto record = value.toObject();
         if (!record.value(QStringLiteral("listed")).toBool()) continue;
         const auto id = record.value(QStringLiteral("id")).toString();
-        const auto latest = catalogVersion(catalog_, id);
+        const auto latest = catalogVersion(catalog_, id, {}, config_.pluginReleaseCandidates);
         if (latest.isEmpty() || !validSha256(latest.value(QStringLiteral("contentsSha256")).toString())) continue;
         auto row = record.toVariantMap();
         row.remove(QStringLiteral("iconFormat"));
@@ -1534,6 +1544,7 @@ QString PluginService::reviewPackage(PackageRequest& request, const QString& exp
     details = tr("%1\n版本：%2\n发布者：%3\n作者自述：%4\n安装来源：%5\n审核：%6")
         .arg(package.manifest.name, package.manifest.version, publisher, package.manifest.author, source,
             reviewed ? tr("该版本审核通过") : tr("未审核"));
+    if (!ReleaseVersion::stable(package.manifest.version)) details += tr("\n这是插件候选版（RC），部分功能可能不稳定。");
     if (verified && !listed.value(QStringLiteral("repository")).toString().isEmpty())
         details += tr("\n发布仓库：%1").arg(listed.value(QStringLiteral("repository")).toString());
     const auto previous = records_.find(package.manifest.id);
@@ -1867,7 +1878,8 @@ void PluginService::dispatch(const QString& action, const QString& id, const QVa
         const auto plugin = catalogPlugin(catalog_, id);
         const auto installed = records_.find(id);
         if (repair && installed == records_.end()) return;
-        const auto version = catalogVersion(catalog_, id, repair ? installed->second.manifest.version : QString());
+        // 下载前按当前渠道重新选择，原版修复仍使用已安装的精确版本。
+        const auto version = catalogVersion(catalog_, id, repair ? installed->second.manifest.version : QString(), config_.pluginReleaseCandidates);
         if (!plugin.value(QStringLiteral("listed")).toBool() || version.isEmpty()) { fail(tr("没有兼容且允许安装的版本。")); return; }
         if (!validSha256(version.value(QStringLiteral("contentsSha256")).toString())) {
             fail(tr("此版本缺少可信文件校验信息，请刷新插件目录后重试。")); return;
@@ -1875,7 +1887,8 @@ void PluginService::dispatch(const QString& action, const QString& id, const QVa
         const auto number = version.value(QStringLiteral("version")).toString();
         const auto reason = blockedReason(catalog_, id, number, version.value(QStringLiteral("sha256")).toString());
         if (!reason.isEmpty()) { fail(reason); return; }
-        if (!confirm(repair ? tr("重新下载插件") : tr("下载插件"), tr("%1 v%2\n发布者：%3\n作者自述：%4\n审核：%5\n发布仓库：%6\n下载地址：%7\n\n下载完成后，你可以确认是否安装。")
+        const auto title = repair ? tr("重新下载插件") : ReleaseVersion::stable(number) ? tr("下载插件") : tr("下载插件候选版（RC）");
+        if (!confirm(title, tr("%1 v%2\n发布者：%3\n作者自述：%4\n审核：%5\n发布仓库：%6\n下载地址：%7\n\n下载完成后，你可以确认是否安装。")
             .arg(plugin.value(QStringLiteral("name")).toString(), number, plugin.value(QStringLiteral("publisher")).toString(),
                 plugin.value(QStringLiteral("author")).toString(),
                 version.value(QStringLiteral("reviewed")).toBool() ? tr("此版本审核通过") : tr("未审核，可由你选择安装"),

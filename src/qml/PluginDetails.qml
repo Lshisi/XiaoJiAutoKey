@@ -76,6 +76,12 @@ Popup {
                 color: Theme.accent
                 Layout.fillWidth: true
             }
+            QuietLabel {
+                Layout.fillWidth: true
+                visible: (popup.record.updateAvailable ? popup.record.latestVersion || "" : popup.record.version || "").includes("-rc.")
+                text: qsTr("候选版（RC）供提前试用，部分功能可能不稳定。")
+                color: Theme.warning
+            }
             QuietLabel { visible: !!popup.record.notes; text: popup.record.notes || ""; color: Theme.muted; Layout.fillWidth: true }
             Flow {
                 Layout.fillWidth: true

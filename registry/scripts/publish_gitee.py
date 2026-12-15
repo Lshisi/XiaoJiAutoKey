@@ -78,7 +78,7 @@ def publish(args):
     if not token:
         print("::notice::Gitee mirror skipped: configure XIAOJI_GITEE_TOKEN to enable dual-platform publication.")
         return
-    if args.tag != "catalog" and not re.fullmatch(r"plugins/(?:driver-(?:dd|xiaoji|usb)|page-baixiaosheng|page-usage|page-overlay|pet-xiaoji)/v\d+\.\d+\.\d+", args.tag):
+    if args.tag != "catalog" and not re.fullmatch(r"plugins/(?:driver-(?:dd|xiaoji|usb)|page-baixiaosheng|page-usage|page-overlay|pet-xiaoji)/v\d+\.\d+\.\d+(?:-rc\.[1-9][0-9]{0,5})?", args.tag):
         raise ValueError("不支持的官方插件发行 tag")
     if args.replace_catalog and args.tag != "catalog":
         raise ValueError("仅目录元数据允许替换，插件附件不可覆盖")
@@ -100,9 +100,10 @@ def publish(args):
             break
     else:
         raise ValueError("Gitee 发行版数量超出发布器处理范围")
+    # 镜像沿用 GitHub 的 RC 标记，不将试用附件提升为正式版。
     if release is None:
         release = api.request("/releases", "POST", {"tag_name": args.tag, "target_commitish": args.target,
-            "name": args.tag, "body": "XiaoJi plugin artifacts. Review status is supplied by the signed catalog.", "prerelease": "false"})
+            "name": args.tag, "body": "XiaoJi plugin artifacts. Review status is supplied by the signed catalog.", "prerelease": "true" if "-rc." in args.tag else "false"})
     if not isinstance(release, dict) or release.get("tag_name") != args.tag or not isinstance(release.get("id"), int):
         raise ValueError("Gitee 未返回匹配的发行版")
     target = release.get("target_commitish", "")

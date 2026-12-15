@@ -4,7 +4,8 @@ param(
     [string]$CMakePath = "D:\software\cmake-3.31.6\bin\cmake.exe",
     [string]$XiaojiSignedDriverDir = "",
     [string]$BuildDirectory = "build-qt6",
-    [string]$PluginCatalogPublicKey = ""
+    [string]$PluginCatalogPublicKey = "",
+    [ValidateRange(0, 999999)][int]$RcNumber = 0
 )
 
 $ErrorActionPreference = "Stop"
@@ -43,7 +44,9 @@ $buildDir = [System.IO.Path]::GetFullPath((Join-Path $repoRoot $BuildDirectory))
 if (-not $buildDir.StartsWith($repoRoot + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
     throw "The build directory must be inside the repository: $buildDir"
 }
-$distDir = Join-Path $repoRoot "dist"
+# RC 试用包与正式包分目录，正式打包时显式清除上次的 RC 缓存值。
+$distRelative = if ($RcNumber) { "dist\local-tests\rc.$RcNumber" } else { "dist" }
+$distDir = Join-Path $repoRoot $distRelative
 $packageName = "XiaoJiAutoKey"
 $packageDir = Join-Path $distDir $packageName
 $zipPath = Join-Path $distDir "XiaoJiAutoKey.zip"
@@ -93,7 +96,7 @@ if ($PSBoundParameters.ContainsKey('PluginCatalogPublicKey')) {
     }
     $catalogArguments += "-DXIAOJI_PLUGIN_CATALOG_PUBLIC_KEY=$PluginCatalogPublicKey"
 }
-& $cmake -S $repoRoot -B $buildDir -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$qtPrefixPath" -DQt6_DIR="$qt6ConfigDir" -DXIAOJI_SIGNED_DRIVER_DIR="$resolvedXiaojiPackage" @catalogArguments
+& $cmake -S $repoRoot -B $buildDir -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="$qtPrefixPath" -DQt6_DIR="$qt6ConfigDir" "-DXIAOJI_RC_NUMBER=$RcNumber" -DXIAOJI_SIGNED_DRIVER_DIR="$resolvedXiaojiPackage" @catalogArguments
 if ($LASTEXITCODE -ne 0) {
     throw "cmake configure failed"
 }
@@ -118,7 +121,7 @@ while ($packageAncestor -and $packageAncestor.Length -ge $repoRoot.Length) {
 }
 if (Test-Path $packageDir) {
     $resolvedPackageDir = [System.IO.Path]::GetFullPath($packageDir)
-    $expectedPackageDir = [System.IO.Path]::GetFullPath((Join-Path $repoRoot "dist\XiaoJiAutoKey"))
+    $expectedPackageDir = [System.IO.Path]::GetFullPath((Join-Path $repoRoot "$distRelative\XiaoJiAutoKey"))
     if ($resolvedPackageDir -ne $expectedPackageDir -or
         ((Get-Item -LiteralPath $packageDir).Attributes -band [System.IO.FileAttributes]::ReparsePoint)) {
         throw "Refusing to clean an unexpected package directory: $packageDir"
@@ -151,6 +154,10 @@ Get-ChildItem -LiteralPath $audioSrcDir -Filter "*.wav" -File | ForEach-Object {
 # Package only the declared current bundled versions, never user installations or caches.
 foreach ($pluginName in @('driver-xiaoji', 'driver-dd', 'page-overlay')) {
     $sourceManifest = Read-XiaojiPluginManifest (Join-Path $repoRoot "plugins\$pluginName")
+    # 正式包沿用原有的三段版本限制，独立试发的插件不能混入正式应用。
+    if (-not $RcNumber -and $sourceManifest.version.Contains('-rc.')) {
+        throw "A stable application package requires a stable bundled plugin: $pluginName"
+    }
     $pluginRelative = 'plugins\builtin\' + $sourceManifest.id + '\' + $sourceManifest.version
     $pluginOutput = Join-Path (Split-Path -Parent $exePath) $pluginRelative
     $outputManifest = Read-XiaojiPluginManifest $pluginOutput

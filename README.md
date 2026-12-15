@@ -96,7 +96,7 @@
 
 - 启动后异步、后台低频检查框架及插件更新，可在全局设置关闭后台检查；关于页和插件中心仍保留手动检查
 - 发现新版本可在程序内直接下载更新包，主动重启完成更新；失败时保留原因并尝试恢复旧程序
-- 按键连发页显示"有新版本"小标签，点击跳转关于页
+- 主程序有更新时，点击按键连发页的「有新版本」标签可跳转到关于页。插件有更新时，左侧「插件中心」会显示红点，进入后可查看数量和更新说明
 - 无强制弹窗、无强制更新逻辑
 
 ### 插件中心
@@ -137,12 +137,14 @@
 
 ## 软件更新
 
-版本发布基于 [Gitee Releases](https://gitee.com/fourteen-fourteen/xiao-ji-auto-key/releases)（对应仓库 tag `vx.y.z`）：
+主程序从 [Gitee Releases](https://gitee.com/fourteen-fourteen/xiao-ji-auto-key/releases) 检查正式版。使用候选版（RC）时，同号正式版发布后也会收到更新提示。
 
 - 关于页 → 软件更新 → 「检查更新」，手动检查新版本
 - 发现新版本后可「下载并安装」，下载完成后「立即重启更新」，程序会自动停止连发/宏、替换文件并重启
 - 也可以点击「前往下载」在浏览器打开发布页手动下载
 - 后台检查只更新提示，不自动下载或应用更新；退出时不发起新检查，断网不影响已有插件和本地配置
+
+插件默认只推荐正式版。想提前试用，可在「全局设置 → 软件与插件更新」开启「接收插件候选版（RC）」。关闭后保留已安装的候选版，等同号或更高的正式版发布后再提示更新。这个开关不影响主程序。
 
 ## 从源码构建
 
@@ -190,7 +192,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-release.ps
 
 打包产物位于 `dist/XiaoJiAutoKey.zip`，包含主程序、离线使用说明、内置提示音，以及小叽驱动插件的当前版本和许可证；DD、USB 不随应用包预装。打包脚本按清单收集插件文件，排除 `config.json`、用户安装插件、插件数据及缓存。
 
-代码可一次推送到 Gitee 和 GitHub；发版时先将 tag 推到 Gitee，完成发行版和 zip 上传后，再将同一个 tag 推到 GitHub，触发工作流同步发布说明与同一份 zip。也支持手动补同步，配置与操作见 [双平台同步](docs/repository-sync.md)。
+主程序正式版先发布到 Gitee，完成发行版和 ZIP 上传后，再将同一个 tag 推到 GitHub，触发[双平台同步](docs/repository-sync.md)。主程序候选版仅在 GitHub 试发。插件有独立的发布流程，详见[更新与候选版契约](docs/release-process.md#更新与候选版契约)。
 
 更详细的构建注意事项见 [AGENTS.md](AGENTS.md)。
 
@@ -234,11 +236,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-release.ps
 | `activeDriverId` | 实际使用的稳定提供方 ID，格式为 `插件ID/提供方ID`；旧配置按 `driverMode` 迁移 |
 | `plugins` | 各插件的启用、安装版本、待激活、回退、独立设置、后台恢复选择和窗口位置，不随按键方案分享 |
 | `pluginNavigationExpanded` | 插件中心子页面菜单的展开状态 |
-| `automaticUpdateChecks` | 是否允许启动后异步及后台低频检查框架与插件更新 |
+| `automaticUpdateChecks` | 是否在启动后及后台定期检查主程序与插件更新，默认开启 |
+| `pluginReleaseCandidates` | 是否在插件发现和更新推荐中包含候选版，默认关闭 |
 | `pluginRegistryUrl` / `pluginRegistryPublicKey` | 签名插件目录的 HTTPS 地址和可信 P-256 公钥 |
 | `pluginRegistryFallbackUrl` | 同一可信公钥下的备用目录；默认 Gitee，主源不可用时尝试，全部失败保留缓存 |
 | `faction` | 门派主题 ID |
-| `latestKnownVersion` | 最近一次检查发现的版本号；界面读取缓存显示标签，联网由更新服务调度 |
+| `latestKnownVersion` | 缓存主程序可更新的正式版本号，用于恢复更新标签。插件红点由插件中心单独计算 |
 | `dailyUsageMs` | 本机每日连发运行时长，键为 `YYYY-MM-DD`，值为毫秒数；不随按键方案分享 |
 | `onboarding` | 本机新手引导的版本、状态、步骤及已读提示；完成或跳过后不再自动展示，不随按键方案分享 |
 | `sounds` | 按事件 ID 保存 `enabled`、`path` 和 `volume`（0–100）；空路径使用该事件的默认音频，详见 [提示音配置](docs/sound-cues.md) |

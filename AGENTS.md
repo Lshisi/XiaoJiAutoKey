@@ -28,6 +28,7 @@ Windows / C++ / Qt QML 项目。宿主提供框架和输入引擎，插件扩展
 | CMake、Qt、构建问题与本机路径 | [构建环境](docs/build-environment.md) |
 | 重建静态 Qt、工具链和中间目录 | [Qt 静态构建](docs/build-qt6-static.md) |
 | 应用包、版本、框架更新与发行 | [应用发布与更新](docs/release-process.md) |
+| 主程序与插件的候选版（RC）、更新渠道和提示 | [更新与候选版契约](docs/release-process.md#更新与候选版契约) |
 | Git 远端、tag、Gitee / GitHub 同步 | [仓库同步](docs/repository-sync.md) |
 | 插件协议、驱动、页面 API 与生命周期 | [插件开发](docs/plugin-development.md)；让 AI 按插件能力开发时读取技能 [xiaoji-plugin](.agents/skills/xiaoji-plugin/SKILL.md) |
 | 插件常驻后台、独立窗口、页面与后台通信 | [插件运行时](docs/plugin-runtime.md) |

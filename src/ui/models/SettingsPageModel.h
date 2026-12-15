@@ -21,6 +21,8 @@ public:
     void setGameGateProcessCount(int count) { setValue("gameGateProcessCount", count); }
     void setAutoStartState(const AutoStartState& state);
     void setAutoStartBusy(bool value) { setValue("autoStartBusy", value); }
+    // 正式页与预览共用同一个开关状态，持久化由宿主负责。
+    void setPluginReleaseCandidates(bool value) { setValue("pluginReleaseCandidates", value); }
     void setAutomaticUpdateChecks(bool value) { setValue("automaticUpdateChecks", value); }
     // System toast state: `notificationEnabled`, `notificationReason` (empty when enabled),
     // `notificationRegistered` (shortcut + activator present) and `notificationNotice` (last test result).
@@ -43,6 +45,7 @@ signals:
     void autoStartToggled(bool enabled);
     void autoStartRefreshRequested();
     void automaticUpdateChecksToggled(bool enabled);
+    void pluginReleaseCandidatesToggled(bool enabled);
     void notificationTestRequested();
     void notificationRegistrationRemoveRequested();
     void crispyThemeUnlockRequested();

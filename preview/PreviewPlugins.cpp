@@ -290,6 +290,9 @@ void PreviewController::refreshPreviewPetInput() {
 
 // 根据示例插件启停状态同步页面、资源包与驱动，不执行系统操作。
 void PreviewController::refreshPreviewPlugins() {
+    // 百晓生提供一个仅供预览的 RC，开关变化同时反映到已安装、发现列表和角标。
+    const bool includeRc = demoData_ && settingsPage_.state().value("pluginReleaseCandidates").toBool();
+    const auto almanacVersion = includeRc ? QStringLiteral("1.0.1-rc.1") : QStringLiteral("1.0.0");
     QVariantList pages, panels, providers, installedPlugins, builtinPlugins;
     const QStringList ids{QStringLiteral("xiaoji.driver.xiaoji"), QStringLiteral("xiaoji.driver.dd"), QStringLiteral("xiaoji.driver.usb")};
     bool selectedAvailable = false;
@@ -334,12 +337,13 @@ void PreviewController::refreshPreviewPlugins() {
             || row.value("source").toString() == tr("随程序提供")) row.insert("source", tr("插件中心"));
         if (bundled || row.value("integrityError").toBool()) row.insert("reviewed", false);
         row.insert("minHostVersion", baixiaosheng || pet || usage || overlay || row.value("hasTheme").toBool() || row.value("hasSound").toBool() ? QStringLiteral("1.1.9") : QStringLiteral("1.1.8"));
+        if (baixiaosheng) row.insert("latestVersion", almanacVersion);
         const auto latestVersion = row.value("latestVersion").toString();
         const bool updateAvailable = installed && demoData_ && !row.value("pending").toBool() && !latestVersion.isEmpty()
             && Plugins::compareVersions(latestVersion, row.value("version").toString()) > 0;
         row.insert("latestReviewed", false);
         row.insert("updateAvailable", updateAvailable);
-        row.insert("notes", updateAvailable ? tr("SDK 示例更新，优化运行状态显示。") : QString());
+        row.insert("notes", !updateAvailable ? QString() : baixiaosheng ? tr("试用新版活动日历。") : tr("SDK 示例更新，优化运行状态显示。"));
         row.insert("currentDriver", row.value("id").toString() == ids[static_cast<int>(driverMode_)]);
         const bool lastBuiltin = row.value("builtin").toBool() && row.value("hasDriver").toBool() && !hasPreviewBuiltin(previewPlugins_, row.value("id").toString());
         row.insert("canDisable", installed && !lastBuiltin);
@@ -427,6 +431,7 @@ void PreviewController::refreshPreviewPlugins() {
         {"official", false}, {"source", tr("社区")}, {"minHostVersion", "1.1.8"}, {"hasPage", true}, {"hasDriver", false}, {"reviewed", false}, {"compatible", true}}};
     for (auto& item : discover) {
         auto row = item.toMap();
+        if (row.value("id").toString() == baixiaoshengContext_.pluginId()) row.insert("version", almanacVersion);
         bool installed = false;
         for (const auto& plugin : previewPlugins_)
             if (plugin.toMap().value("id") == row.value("id") && plugin.toMap().value("installed", true).toBool()) installed = true;
@@ -536,6 +541,9 @@ void PreviewController::handlePluginAction(const QString& action, const QString&
                     refreshPreviewPlugins(); return;
                 }
                 row.insert("enabled", value.toBool());
+            } else if (id == baixiaoshengContext_.pluginId()) {
+                // 纯 QML 候选版即时生效，不要求预览模拟重启。
+                row.insert("version", row.value("latestVersion"));
             } else { row.insert("pending", true); row.insert("pendingVersion", row.value("latestVersion")); row.insert("updateAvailable", false); }
             item = row;
         }

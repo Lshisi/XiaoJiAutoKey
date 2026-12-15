@@ -44,6 +44,11 @@ PreviewController::PreviewController(QObject* parent)
         settingsPage_.setAutoStartState({enabled});
     });
     connect(&settingsPage_, &SettingsPageModel::automaticUpdateChecksToggled, &settingsPage_, &SettingsPageModel::setAutomaticUpdateChecks);
+    // 切换试用渠道只更新内存中的目录和侧栏角标。
+    connect(&settingsPage_, &SettingsPageModel::pluginReleaseCandidatesToggled, this, [this](bool enabled) {
+        settingsPage_.setPluginReleaseCandidates(enabled);
+        refreshPreviewPlugins();
+    });
     // The preview never touches Windows toasts; it only shows the states the real page can reach.
     connect(&settingsPage_, &SettingsPageModel::notificationTestRequested, this, [this] {
         settingsPage_.setNotificationNotice(tr("预览不发送通知。正式程序会在这里弹出一条 Windows 通知。"));
@@ -217,6 +222,8 @@ void PreviewController::setDemoData(bool enabled) {
     processes_ = enabled ? QStringList{QStringLiteral("mumu*")} : QStringList{};
     for (const auto& process : processes_) settings.gameGateProcesses.push_back(process.toStdString());
     settings.faction = FactionTheme::instance().current().id.toStdString();
+    // 切换示例数据时保持插件渠道与刚生成的示例列表一致。
+    settings.pluginReleaseCandidates = settingsPage_.state().value("pluginReleaseCandidates").toBool();
     settings.crispyThemeUnlocked = settingsPage_.state().value("crispyThemeUnlocked").toBool();
     settings.crispyThemeEnabled = FactionTheme::instance().crispyThemeEnabled();
     settingsPage_.setConfig(settings);

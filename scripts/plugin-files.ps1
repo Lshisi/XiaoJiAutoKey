@@ -1,8 +1,9 @@
 function Read-XiaojiPluginManifest([string]$SourceDirectory) {
     $pluginManifest = Get-Content -LiteralPath (Join-Path $SourceDirectory 'plugin.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-    $versionPattern = '^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$'
+    # 允许清单中的正式版和带数字序号的候选版。
+    $versionPattern = '^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})(?:-rc\.[1-9][0-9]{0,5})?$'
     if ($pluginManifest.id -notmatch '^[a-z0-9][a-z0-9.-]{1,94}[a-z0-9]$' -or
-        $pluginManifest.id.Contains('..') -or $pluginManifest.version -notmatch $versionPattern) {
+        $pluginManifest.id.Contains('..') -or $pluginManifest.version -cnotmatch $versionPattern) {
         throw 'Invalid plugin identity or version.'
     }
     return $pluginManifest

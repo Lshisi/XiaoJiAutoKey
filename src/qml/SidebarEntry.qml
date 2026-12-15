@@ -9,6 +9,7 @@ ActionButton {
     property string iconName: ""
     property bool selected: appView.currentPage === pageId
     property bool dragging: false
+    readonly property int updateCount: pageId === "plugins" ? pluginCenterModel.state.updates : 0
     quiet: true
     leftPadding: 8
     rightPadding: 2
@@ -22,6 +23,19 @@ ActionButton {
             pixelSize: Theme.navGlyphSize
             Layout.preferredWidth: 20
             Layout.preferredHeight: 20
+            // 角标跟随图标，不占用导航标题和拖动排序的空间。
+            Rectangle {
+                visible: control.updateCount > 0
+                anchors.top: parent.top
+                anchors.right: parent.right
+                anchors.topMargin: -2
+                anchors.rightMargin: -3
+                width: 7
+                height: 7
+                radius: 3.5
+                color: Theme.danger
+                Accessible.ignored: true
+            }
         }
         QuietLabel {
             Layout.fillWidth: true
@@ -48,5 +62,6 @@ ActionButton {
             color: Theme.accent
         }
     }
-    Accessible.description: qsTr("拖动排序，或按 Alt+↑/↓ 调整位置")
+    Accessible.description: (updateCount > 0 ? qsTr("%1 个插件可更新。").arg(updateCount) : "")
+        + qsTr("拖动排序，或按 Alt+↑/↓ 调整位置")
 }

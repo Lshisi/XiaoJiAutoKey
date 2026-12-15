@@ -4,11 +4,12 @@
 #include <QGuiApplication>
 
 SettingsPageModel::SettingsPageModel(QObject* parent) : PageModel(parent) {
+    // 首次加载配置前不预选插件测试渠道。
     state_ = {{"hotkey", tr("未设置")}, {"startupAction", 1}, {"closeAction", 0},
         {"gameGateEnabled", false}, {"gameGateProcessCount", 0},
         {"autoStartEnabled", false}, {"autoStartKnown", false}, {"autoStartBusy", false},
         {"autoStartRemovable", false}, {"autoStartNotice", QString()}, {"autoStartError", QString()},
-        {"automaticUpdateChecks", true}, {"faction", QStringLiteral("cangjian")},
+        {"automaticUpdateChecks", true}, {"pluginReleaseCandidates", false}, {"faction", QStringLiteral("cangjian")},
         {"notificationEnabled", true}, {"notificationReason", QString()}, {"notificationRegistered", false}, {"notificationNotice", QString()},
         {"crispyThemeUnlocked", false}, {"crispyThemeEnabled", false}, {"crispyThemeReceiptVisible", false}};
     calendarTimer_.setSingleShot(true);
@@ -24,6 +25,8 @@ void SettingsPageModel::setConfig(const AppConfig& config) {
     state_.insert("closeAction", static_cast<int>(config.closeAction));
     state_.insert("gameGateEnabled", config.gameGateEnabled);
     state_.insert("gameGateProcessCount", static_cast<int>(config.gameGateProcesses.size()));
+    // 后台检查关闭时也要恢复手动刷新使用的插件渠道。
+    state_.insert("pluginReleaseCandidates", config.pluginReleaseCandidates);
     state_.insert("automaticUpdateChecks", config.automaticUpdateChecks);
     state_.insert("crispyThemeUnlocked", config.crispyThemeUnlocked);
     state_.insert("crispyThemeEnabled", config.crispyThemeEnabled);

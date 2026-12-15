@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/ReleaseVersion.h"
 #include <QJsonObject>
 #include <QString>
 #include <QStringList>
@@ -110,8 +111,10 @@ struct Manifest {
 
 bool isSharedIconName(const QString& icon);
 bool validPluginId(const QString& id);
-bool validVersion(const QString& version);
-int compareVersions(const QString& left, const QString& right);
+using ReleaseVersion::validVersion;
+using ReleaseVersion::compareVersions;
+// RC 主程序提供目标正式版的插件接口，兼容范围仍按三段宿主版本判断。
+inline QString hostVersion() { return QStringLiteral(APP_VERSION).section('-', 0, 0); }
 QString containedFile(const QString& directory, const QString& relative, bool mustExist = true);
 bool parseManifest(const QJsonObject& object, const QString& directory, Manifest* result, QString* error);
 bool readManifest(const QString& path, Manifest* result, QString* error);

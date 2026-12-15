@@ -10,6 +10,8 @@ on:
   push:
     tags:
       - 'v*'
+      # 主程序 RC 在 GitHub 单独试发，不从 Gitee 拉取。
+      - '!v*-rc.*'
 
 permissions:
   contents: write

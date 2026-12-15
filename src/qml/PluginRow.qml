@@ -74,7 +74,7 @@ Item {
             Layout.fillWidth: false
             spacing: 6
             QuietLabel { visible: root.record.pending === true; text: qsTr("待重启"); color: Theme.warning }
-            ActionButton { visible: root.record.updateAvailable === true; text: qsTr("更新"); enabled: !root.busy; quiet: true; accented: true; onClicked: root.action("update", root.record.id, null) }
+            ActionButton { visible: root.record.updateAvailable === true; text: (root.record.latestVersion || "").includes("-rc.") ? qsTr("试用 RC") : qsTr("更新"); enabled: !root.busy; quiet: true; accented: true; onClicked: root.action("update", root.record.id, null) }
             ActionButton { text: qsTr("详情"); quiet: true; onClicked: root.action("details", root.record.id, root.record) }
             QuietSwitch {
                 visible: !root.discovery && root.record.installed !== false

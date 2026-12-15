@@ -8,7 +8,6 @@
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSet>
-#include <QVersionNumber>
 
 namespace Plugins {
 namespace {
@@ -67,15 +66,6 @@ bool validPluginId(const QString& id) {
     return pattern.match(id).hasMatch() && !id.contains(QStringLiteral(".."));
 }
 
-bool validVersion(const QString& version) {
-    static const QRegularExpression pattern(QStringLiteral("^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$"));
-    return pattern.match(version).hasMatch();
-}
-
-int compareVersions(const QString& left, const QString& right) {
-    return QVersionNumber::compare(QVersionNumber::fromString(left), QVersionNumber::fromString(right));
-}
-
 QString containedFile(const QString& directory, const QString& relative, bool mustExist) {
     QString name = QDir::fromNativeSeparators(relative);
     if (name.isEmpty() || name.contains(QLatin1Char(':')) || QDir::isAbsolutePath(name)
@@ -107,6 +97,7 @@ QString containedFile(const QString& directory, const QString& relative, bool mu
 }
 
 // 读取包内声明并核对资源与权限，不在解析过程中激活任何插件。
+// 插件可带 RC 序号，宿主上下限仍使用正式三段版本。
 bool parseManifest(const QJsonObject& object, const QString& directory, Manifest* result, QString* error) {
     if (!result) return fail(error, QStringLiteral("插件清单输出无效。"));
     if (object.value(QStringLiteral("schemaVersion")).toInt(-1) != 1
@@ -138,17 +129,17 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     }
     if (!validPluginId(manifest.id) || !validVersion(manifest.version)
         || manifest.name.isEmpty() || manifest.name.size() > 80 || manifest.author.isEmpty() || manifest.author.size() > 120
-        || manifest.description.isEmpty() || manifest.description.size() > 2000 || !validVersion(manifest.minHostVersion))
+        || manifest.description.isEmpty() || manifest.description.size() > 2000 || !ReleaseVersion::stable(manifest.minHostVersion))
         return fail(error, QStringLiteral("插件标识、名称或版本格式无效。"));
     for (const auto& text : {object.value(QStringLiteral("name")).toString(), object.value(QStringLiteral("author")).toString()})
         for (const auto character : text)
             if (character.category() == QChar::Other_Control || character.category() == QChar::Other_Format
                 || character.category() == QChar::Separator_Line || character.category() == QChar::Separator_Paragraph)
                 return fail(error, QStringLiteral("插件名称和作者自述不能包含换行或隐藏控制字符。"));
-    if (!manifest.maxHostVersion.isEmpty() && (!validVersion(manifest.maxHostVersion) || compareVersions(manifest.maxHostVersion, manifest.minHostVersion) < 0))
+    if (!manifest.maxHostVersion.isEmpty() && (!ReleaseVersion::stable(manifest.maxHostVersion) || compareVersions(manifest.maxHostVersion, manifest.minHostVersion) < 0))
         return fail(error, QStringLiteral("插件最高宿主版本格式无效。"));
-    if (compareVersions(QString::fromLatin1(APP_VERSION), manifest.minHostVersion) < 0
-        || (!manifest.maxHostVersion.isEmpty() && compareVersions(QString::fromLatin1(APP_VERSION), manifest.maxHostVersion) > 0))
+    if (compareVersions(hostVersion(), manifest.minHostVersion) < 0
+        || (!manifest.maxHostVersion.isEmpty() && compareVersions(hostVersion(), manifest.maxHostVersion) > 0))
         return fail(error, QStringLiteral("插件与当前小叽版本不兼容。"));
     if (!strings(object.value(QStringLiteral("platforms")), &manifest.platforms, 8, true)
         || !manifest.platforms.contains(QStringLiteral("windows-x64")))

@@ -37,6 +37,7 @@ public:
     void reload(bool startup = false);
     void refreshCatalog(bool manual = false);
     void refreshBackgroundChecks();
+    void setReleaseCandidates(bool enabled);
     // 主窗口拖放和文件选择器共用本地导入，路径不由插件页面传入。
     void importPackages(QStringList paths);
     NativePluginDriver* openDriver(const QString& providerId, QString* error);

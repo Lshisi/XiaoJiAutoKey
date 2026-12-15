@@ -38,6 +38,8 @@ git config --local push.followTags false
 
 ## 发布新版本
 
+以下步骤只适用于主程序正式版。主程序 RC 仅在 GitHub 试发，插件 RC 按独立插件流程发布。选择发布路径前见[更新与候选版契约](release-process.md#更新与候选版契约)。
+
 1. 更新 `CMakeLists.txt` 的项目版本，按现有流程构建和打包，产出 `dist/XiaoJiAutoKey.zip`。发布包禁止包含 `config.json`。
 2. 将发布代码提交到 `master`，把分支推送到两个平台，在对应提交上创建 `vx.y.z` 标签，先只推到 Gitee。以下命令中的 `vx.y.z` 替换为实际版本标签：
 
@@ -54,7 +56,7 @@ git config --local push.followTags false
    git push github vx.y.z
    ```
 
-   GitHub 收到新的 `v*` 标签后自动运行 [Sync Gitee releases](https://github.com/Lshisi/XiaoJiAutoKey/actions/workflows/sync-gitee-releases.yml)，只同步该标签对应的 Gitee 发行版。标签所指的发布提交需包含本工作流与同步脚本。
+   GitHub 收到新的 `v*` 标签后（[主程序候选版](release-process.md#主程序候选版rc) `v*-rc.*` 除外）自动运行 [Sync Gitee releases](https://github.com/Lshisi/XiaoJiAutoKey/actions/workflows/sync-gitee-releases.yml)，只同步该标签对应的 Gitee 发行版。标签所指的发布提交需包含本工作流与同步脚本。
 
 5. 在 [GitHub Releases](https://github.com/Lshisi/XiaoJiAutoKey/releases) 查看相同版本的说明和下载附件。
 

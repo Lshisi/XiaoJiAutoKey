@@ -191,6 +191,21 @@ QuietScrollView {
                     QuietSwitch { checked: root.page.state.automaticUpdateChecks; onClicked: root.page.automaticUpdateChecksToggled(checked); Accessible.name: qsTr("后台检查更新") }
                 }
                 QuietLabel { Layout.fillWidth: true; text: qsTr("有更新时提示，由你选择下载、安装和重启。"); color: Theme.muted }
+                RowLayout {
+                    Layout.fillWidth: true
+                    QuietLabel { text: qsTr("接收插件候选版（RC）"); Layout.fillWidth: true }
+                    QuietSwitch {
+                        checked: root.page.state.pluginReleaseCandidates
+                        onClicked: root.page.pluginReleaseCandidatesToggled(checked)
+                        Accessible.name: qsTr("接收插件候选版（RC）")
+                    }
+                }
+                QuietLabel {
+                    Layout.fillWidth: true
+                    text: qsTr("候选版可能不稳定。关闭后保留已安装的版本，只提示正式版更新。")
+                    color: Theme.muted
+                    wrapMode: Text.Wrap
+                }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }
                 QuietHeading { text: qsTr("启动时") }
                 QuietRadio { text: qsTr("进入系统托盘"); ButtonGroup.group: startupGroup; checked: root.page.state.startupAction === 0; onClicked: root.page.selectStartupAction(0) }

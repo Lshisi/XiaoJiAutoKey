@@ -1,6 +1,7 @@
 #include "services/UpdateService.h"
 
 #include "AppTypes.h"
+#include "core/ReleaseVersion.h"
 #include "services/AppPaths.h"
 
 #include <QByteArray>
@@ -14,7 +15,6 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QSaveFile>
-#include <QRegularExpression>
 #include <QSet>
 #include <QThread>
 #include <QTimer>
@@ -405,7 +405,7 @@ void UpdateService::checkForUpdate() {
         QString bestNotes;
         QSet<QString> seenTags;
         bool complete = false;
-        static const QRegularExpression frameworkTag(QStringLiteral("^v(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$"));
+        // 所有主程序只从正式标签接收更新，RC 构建也不订阅其他候选版。
         for (int page = 1; page <= kMaximumReleasePages; ++page) {
             QByteArray body;
             DWORD status = 0;
@@ -434,7 +434,7 @@ void UpdateService::checkForUpdate() {
                 }
                 if (seenTags.contains(tag)) continue;
                 seenTags.insert(tag); ++newTags;
-                if (!frameworkTag.match(tag).hasMatch() || release.value(QStringLiteral("draft")).toBool()
+                if (!tag.startsWith(QLatin1Char('v')) || !ReleaseVersion::stable(tag.mid(1)) || release.value(QStringLiteral("draft")).toBool()
                     || release.value(QStringLiteral("prerelease")).toBool()) continue;
                 const auto version = tag.mid(1);
                 if (!bestVersion.isEmpty() && !isVersionNewer(version, bestVersion)) continue;
@@ -708,46 +708,19 @@ void UpdateService::retryOldExeCleanupInBackground(QObject* context) {
     timer->start();
 }
 
+// 保留候选版序号，防止本机 RC 与同号正式版被视为相同版本。
 QString UpdateService::normalizedVersion(const QString& version) {
     QString text = version.trimmed();
-    if (text.startsWith(QLatin1Char('v'), Qt::CaseInsensitive)) {
-        text.remove(0, 1);
-    }
-    const QStringList rawParts = text.split(QLatin1Char('.'), Qt::SkipEmptyParts);
-    if (rawParts.isEmpty()) {
-        return {};
-    }
-    QStringList numericParts;
-    for (const QString& rawPart : rawParts) {
-        // Drop pre-release suffixes such as "1.2.0-beta".
-        const QString numeric = rawPart.section(QLatin1Char('-'), 0, 0);
-        bool ok = false;
-        const int value = numeric.toInt(&ok);
-        if (!ok || value < 0) {
-            return {};
-        }
-        numericParts.push_back(QString::number(value));
-    }
-    return numericParts.join(QLatin1Char('.'));
+    if (text.startsWith(QLatin1Char('v'), Qt::CaseInsensitive)) text.remove(0, 1);
+    return ReleaseVersion::validVersion(text) ? text : QString();
 }
 
+// 联网结果与本地角标只接受正式版，RC 主程序也只提示升级至正式版。
 bool UpdateService::isVersionNewer(const QString& candidate, const QString& reference) {
-    const QString candidateNormalized = normalizedVersion(candidate);
-    const QString referenceNormalized = normalizedVersion(reference);
-    if (candidateNormalized.isEmpty() || referenceNormalized.isEmpty()) {
-        return false;
-    }
-    const QStringList candidateParts = candidateNormalized.split(QLatin1Char('.'));
-    const QStringList referenceParts = referenceNormalized.split(QLatin1Char('.'));
-    const int count = qMax(candidateParts.size(), referenceParts.size());
-    for (int i = 0; i < count; ++i) {
-        const int candidateValue = i < candidateParts.size() ? candidateParts.at(i).toInt() : 0;
-        const int referenceValue = i < referenceParts.size() ? referenceParts.at(i).toInt() : 0;
-        if (candidateValue != referenceValue) {
-            return candidateValue > referenceValue;
-        }
-    }
-    return false;
+    const auto target = normalizedVersion(candidate);
+    const auto local = normalizedVersion(reference);
+    return ReleaseVersion::stable(target) && !local.isEmpty()
+        && ReleaseVersion::compareVersions(target, local) > 0;
 }
 
 QString UpdateService::releasePageUrl() {

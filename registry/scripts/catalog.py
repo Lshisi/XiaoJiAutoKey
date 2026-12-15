@@ -15,7 +15,7 @@ import time
 import unicodedata
 import zipfile
 
-from sources import SourceHTTPError, VERSION, descriptor, discover, download, repository, validate_identity
+from sources import HOST_VERSION, SourceHTTPError, VERSION, descriptor, discover, download, repository, validate_identity
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_PACKAGE_BYTES = 64 * 1024 * 1024
@@ -85,12 +85,13 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str, dict]:
         validate_identity(manifest["id"])
         if manifest.get("schemaVersion") != 1 or manifest.get("apiVersion") != 1:
             raise ValueError("不支持的清单或 API 版本")
+        # RC 只影响插件版本，宿主上下限沿用正式版数字范围。
         if not isinstance(manifest.get("version"), str) or not VERSION.fullmatch(manifest["version"]):
-            raise ValueError("需要正式的三段版本号")
-        if not isinstance(manifest.get("minHostVersion"), str) or not VERSION.fullmatch(manifest["minHostVersion"]):
+            raise ValueError("插件版本应为 x.y.z 或 x.y.z-rc.N")
+        if not isinstance(manifest.get("minHostVersion"), str) or not HOST_VERSION.fullmatch(manifest["minHostVersion"]):
             raise ValueError("需要最低宿主版本")
         maximum = manifest.get("maxHostVersion", "")
-        if not isinstance(maximum, str) or maximum and (not VERSION.fullmatch(maximum) or tuple(map(int, maximum.split("."))) < tuple(map(int, manifest["minHostVersion"].split(".")))):
+        if not isinstance(maximum, str) or maximum and (not HOST_VERSION.fullmatch(maximum) or tuple(map(int, maximum.split("."))) < tuple(map(int, manifest["minHostVersion"].split(".")))):
             raise ValueError("最高宿主版本无效")
         for field, maximum in (("name", 80), ("author", 120), ("description", 2000)):
             if not isinstance(manifest.get(field), str) or not manifest[field].strip() or len(manifest[field]) > maximum:
@@ -313,6 +314,18 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str, dict]:
         return manifest, contents.hexdigest(), icon_meta
 
 
+# 对已通过格式校验的版本按数字排序，同号正式版高于所有候选版。
+def version_key(version: str) -> tuple:
+    base, _, rc = version.partition("-rc.")
+    return (*map(int, base.split(".")), not rc, int(rc or 0))
+
+
+# 两个渠道共享插件介绍，有正式版时优先保留它的名称和权限。
+def metadata_key(version: str) -> tuple:
+    return "-rc." not in version, version_key(version)
+
+
+# 预发布记录只接收明确的 RC，避免其他试用包进入正式渠道。
 def releases(source: dict) -> list[dict]:
     host, owner, name = repository(source["repository"])
     if host == "github":
@@ -326,9 +339,13 @@ def releases(source: dict) -> list[dict]:
     for row in rows:
         if not isinstance(row, dict):
             continue
-        if row.get("draft") or row.get("prerelease"):
+        if row.get("draft"):
             continue
-        if source.get("tagPrefix") and not str(row.get("tag_name", "")).startswith(source["tagPrefix"]):
+        tag = str(row.get("tag_name", ""))
+        rc_tag = re.search(r"([0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]{0,5})$", tag)
+        if row.get("prerelease") and not rc_tag:
+            continue
+        if source.get("tagPrefix") and not tag.startswith(source["tagPrefix"]):
             continue
         assets = row.get("assets", [])
         if isinstance(assets, dict):
@@ -350,7 +367,7 @@ def releases(source: dict) -> list[dict]:
                 continue
             if "/releases/download/" not in url and "api.github.com/repos/" not in url:
                 continue
-            result.append({"url": url, "notes": str(row.get("body", ""))[:8000], "publishedAt": row.get("published_at", row.get("created_at", ""))})
+            result.append({"url": url, "rcVersion": rc_tag.group(1) if rc_tag else "", "notes": str(row.get("body", ""))[:8000], "publishedAt": row.get("published_at", row.get("created_at", ""))})
             if len(result) >= 128:
                 return result
     return result
@@ -387,13 +404,14 @@ def register_issue(path: Path):
     existing = next((item for item in registry["sources"] if item["id"] == source["id"]), None)
     if existing and any(existing.get(key, "") != source.get(key, "") for key in ("id", "repository", "publisher", "tagPrefix", "assetPrefix")):
         raise ValueError("已登记插件不能通过普通登记修改来源")
+    # 补录来源与周期收录对候选版采用同一匹配规则。
     candidates = releases(source)
     if not candidates:
         raise ValueError("尚未找到插件 zip 发行附件")
     checked = None
     for candidate in candidates:
         try:
-            checked, _, _ = check_package(download(candidate["url"], MAX_PACKAGE_BYTES), source["id"])
+            checked, _, _, _ = check_release(candidate, source["id"])
             break
         except (ValueError, zipfile.BadZipFile):
             continue
@@ -469,6 +487,7 @@ def validate_history(catalog: dict) -> dict:
         if row["id"] in identities or not isinstance(row.get("versions"), list) or not row["versions"]:
             raise ValueError("历史插件版本记录无效")
         identities.add(row["id"])
+        # 已签名的 RC 与正式版都参与历史版本防覆盖检查。
         for version in row["versions"]:
             if (not isinstance(version, dict) or not isinstance(version.get("version"), str)
                     or not VERSION.fullmatch(version["version"]) or not isinstance(version.get("sha256"), str)
@@ -528,6 +547,17 @@ def previous_catalog(registry: dict, errors: list[dict], bootstrap: bool = False
     return previous
 
 
+# 发布标记和清单必须指向同一候选版，即使镜像未提供 prerelease 字段也能隔离渠道。
+def check_release(release: dict, plugin_id: str):
+    package = download(release["url"], MAX_PACKAGE_BYTES)
+    manifest, contents_hash, icon_meta = check_package(package, plugin_id)
+    expected = manifest["version"] if "-rc." in manifest["version"] else ""
+    if release["rcVersion"] != expected:
+        raise ValueError("RC 发行标签与插件清单版本不一致")
+    return manifest, contents_hash, icon_meta, package
+
+
+# 发布目录保留两个渠道的版本、原有审核及镜像约束，公共介绍优先取正式版。
 def collect(bootstrap: bool = False):
     registry = read_json(ROOT / "registry.json")
     if len(registry["sources"]) > 2048:
@@ -551,9 +581,8 @@ def collect(bootstrap: bool = False):
             address = location["repository"]
             try:
                 for release in releases(location):
-                    package = download(release["url"], MAX_PACKAGE_BYTES)
                     try:
-                        candidate, contents_hash, icon_meta = check_package(package, plugin_id)
+                        candidate, contents_hash, icon_meta, package = check_release(release, plugin_id)
                     except (ValueError, zipfile.BadZipFile) as error:
                         errors.append({"id": plugin_id, "error": str(error)})
                         continue
@@ -575,7 +604,7 @@ def collect(bootstrap: bool = False):
                             "size": len(package), "minHostVersion": candidate["minHostVersion"],
                             "maxHostVersion": candidate.get("maxHostVersion", ""), "reviewed": False,
                             "notes": release["notes"], "publishedAt": release["publishedAt"]}
-                    if manifest is None or tuple(map(int, version.split("."))) > tuple(map(int, manifest["version"].split("."))):
+                    if manifest is None or metadata_key(version) > metadata_key(manifest["version"]):
                         manifest = candidate
                         newest_icon = icon_meta
             except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as error:
@@ -598,7 +627,7 @@ def collect(bootstrap: bool = False):
                 except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile) as error:
                     errors.append({"id": plugin_id, "version": version["version"], "error": str(error)})
         row = dict(old.get(plugin_id, {}))
-        newest = max(known, key=lambda number: tuple(map(int, number.split("."))))
+        newest = max(known, key=metadata_key)
         if manifest and manifest["version"] == newest:
             row.update({key: manifest.get(key) for key in ("id", "name", "author", "description", "permissions")})
             row["hasDriver"] = bool(manifest.get("drivers"))
@@ -614,11 +643,15 @@ def collect(bootstrap: bool = False):
         for version in known.values():
             version["reviewed"] = any(item.get("id") == plugin_id and item.get("version") == version["version"]
                 and item.get("sha256", "").lower() == version["sha256"] and item.get("status") == "approved" for item in reviews)
+        # 频繁试发也不能把仍可推荐的最新正式版挤出目录。
+        versions = sorted(known.values(), key=lambda item: version_key(item["version"]), reverse=True)[:128]
+        if known[newest] not in versions:
+            versions[-1] = known[newest]
         row.update({"id": plugin_id, "publisher": source["publisher"], "repository": source["repository"],
             "official": source["publisher"] in registry.get("officialPublishers", []),
             "distribution": source, "repositories": [source["repository"], *source.get("mirrors", [])],
             "listed": plugin_id in active and plugin_id not in policy["delisted"],
-            "versions": sorted(known.values(), key=lambda item: tuple(map(int, item["version"].split("."))), reverse=True)[:128]})
+            "versions": versions})
         result.append(row)
     catalog = {"format": 1, "revision": max(int(time.time()), int(previous.get("revision", 0)) + 1),
         "plugins": result, "blocked": policy["blocked"]}

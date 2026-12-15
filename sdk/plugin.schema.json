@@ -8,7 +8,7 @@
     "apiVersion": {"const": 1},
     "id": {"type": "string", "minLength": 3, "maxLength": 96, "pattern": "^[a-z0-9][a-z0-9.-]{1,94}[a-z0-9]$", "not": {"pattern": "\\.\\."}},
     "name": {"type": "string", "minLength": 1, "maxLength": 80},
-    "version": {"$ref": "#/$defs/version"},
+    "version": {"$ref": "#/$defs/pluginVersion"},
     "minHostVersion": {"$ref": "#/$defs/version"},
     "maxHostVersion": {"$ref": "#/$defs/version"},
     "author": {"type": "string", "minLength": 1, "maxLength": 120, "description": "作者自述，不作为发布者身份、官方或审核认证。"},
@@ -193,6 +193,7 @@
     }
   ],
   "$defs": {
+    "pluginVersion": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})(?:-rc\\.[1-9][0-9]{0,5})?$"},
     "version": {"type": "string", "pattern": "^(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})\\.(0|[1-9][0-9]{0,8})$"},
     "icon": {
       "oneOf": [

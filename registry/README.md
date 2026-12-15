@@ -6,6 +6,8 @@
 
 ## 自由发布
 
+收录候选版前，先核对[插件候选版发布规则](../docs/plugin-release.md#插件候选版rc)中的客户端兼容性和标签要求。正式版和 RC 共用签名目录，审核和禁用按完整版本号区分。
+
 采用公开标记自动发现：GitHub 添加 `xiaoji-plugin` topic；Gitee 在仓库简介中放置 `xiaoji-plugin`。默认分支公开根 `plugin.json` 或多插件索引 `xiaoji-plugins.json`，Release 上传固定版本 ZIP，目录任务自动收录为未审核状态；不需要首次登记或等待人工审批。
 
 第三方 ID 使用 `仓库所有者小写名称.插件名`。`xiaoji.` 命名空间保留给 `registry.json` 中的官方发布者；首次有效收录后不通过普通声明转移所有权。搜索漏收录时可选用补充来源 Issue。不同仓库同 ID 仅可提供已知版本同哈希包的备用下载地址。

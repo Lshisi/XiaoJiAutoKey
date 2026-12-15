@@ -56,6 +56,7 @@ bool validPublisher(const QJsonObject& plugin) {
 }
 }
 
+// 目录可同时包含正式版与 RC，宿主兼容范围不允许预发布后缀。
 bool decodeCatalog(const QByteArray& envelope, const QByteArray& publicKey, qint64 minimumRevision,
     QJsonObject* catalog, QString* error) {
     if (!catalog || envelope.size() > 8 * 1024 * 1024) return fail(error, QStringLiteral("插件目录超过大小限制。"));
@@ -112,7 +113,7 @@ bool decodeCatalog(const QByteArray& envelope, const QByteArray& publicKey, qint
             const auto contents = version.value(QStringLiteral("contentsSha256"));
             if (!versionValue.isObject() || !validVersion(number) || versions.contains(number) || !validSha256(hash)
                 || (!contents.isUndefined() && (!contents.isString() || !validSha256(contents.toString()))) || !safeDownload(version.value(QStringLiteral("url")).toString())
-                || !validVersion(version.value(QStringLiteral("minHostVersion")).toString()) || (!maximum.isEmpty() && !validVersion(maximum)))
+                || !ReleaseVersion::stable(version.value(QStringLiteral("minHostVersion")).toString()) || (!maximum.isEmpty() && !ReleaseVersion::stable(maximum)))
                 return fail(error, QStringLiteral("目录中存在无效的插件版本或下载来源。"));
             const auto mirrors = version.value(QStringLiteral("mirrors"));
             if (!mirrors.isUndefined() && (!mirrors.isArray() || mirrors.toArray().size() > 4))
@@ -157,15 +158,17 @@ QJsonObject catalogPlugin(const QJsonObject& catalog, const QString& id) {
     return {};
 }
 
-QJsonObject catalogVersion(const QJsonObject& catalog, const QString& id, const QString& requested) {
+// 指定版本用于核验、修复已安装的包，不随渠道开关改变。推荐版本只在用户选择的范围内比较。
+QJsonObject catalogVersion(const QJsonObject& catalog, const QString& id, const QString& requested, bool includeRc) {
     QJsonObject best;
     for (const auto value : catalogPlugin(catalog, id).value(QStringLiteral("versions")).toArray()) {
         const auto version = value.toObject();
         const auto number = version.value(QStringLiteral("version")).toString();
         if (!requested.isEmpty()) { if (number == requested) return version; continue; }
-        if (compareVersions(QString::fromLatin1(APP_VERSION), version.value(QStringLiteral("minHostVersion")).toString()) < 0) continue;
+        if (!includeRc && !ReleaseVersion::stable(number)) continue;
+        if (compareVersions(hostVersion(), version.value(QStringLiteral("minHostVersion")).toString()) < 0) continue;
         const auto maximum = version.value(QStringLiteral("maxHostVersion")).toString();
-        if (!maximum.isEmpty() && compareVersions(QString::fromLatin1(APP_VERSION), maximum) > 0) continue;
+        if (!maximum.isEmpty() && compareVersions(hostVersion(), maximum) > 0) continue;
         if (!blockedReason(catalog, id, number, version.value(QStringLiteral("sha256")).toString()).isEmpty()) continue;
         if (best.isEmpty() || compareVersions(number, best.value(QStringLiteral("version")).toString()) > 0) best = version;
     }

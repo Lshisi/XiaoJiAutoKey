@@ -13,7 +13,10 @@ import urllib.parse
 import urllib.request
 
 IDENTITY = re.compile(r"^[a-z0-9][a-z0-9.-]{1,94}[a-z0-9]$")
-VERSION = re.compile(r"^(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$")
+# 宿主兼容范围保持三段数字，插件版本与审核、禁用操作接受相同的 RC 格式。
+BASE_VERSION = r"(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})\.(?:0|[1-9][0-9]{0,8})"
+HOST_VERSION = re.compile(BASE_VERSION)
+VERSION = re.compile(BASE_VERSION + r"(?:-rc\.[1-9][0-9]{0,5})?")
 DOCUMENT_LIMIT = 4 * 1024 * 1024
 
 

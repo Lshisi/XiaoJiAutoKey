@@ -3,10 +3,12 @@
 #include "AppTypes.h"
 #include "core/plugins/NativePluginDriver.h"
 #include "core/plugins/PluginManifest.h"
+#include <QHash>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QPointer>
+#include <QQueue>
 #include <QTimer>
 #include <QStringList>
 #include <QSet>
@@ -65,8 +67,8 @@ public:
     bool available(const QString& providerId, QString* error = nullptr) const;
     void confirmDriverActivation(const QString& providerId);
     bool rollbackDriverActivation(const QString& providerId);
-    // True while a package download, install, management step, native dialog or host driver
-    // operation is running. Fetching the plugin catalog never makes the service busy.
+    // True while an install, management step, native dialog or host driver
+    // operation is running. Fetching the catalog or a package never makes the service busy.
     bool busy() const;
     void setHostBusy(bool busy);
     void notifyDeviceChange() { deviceChangePending_ = true; }
@@ -118,17 +120,26 @@ private:
     bool rollbackActivation(const QString& id, const QString& operation);
     void cancelActivations(const QString& id, bool runtimeOnly = false);
     void waitForHealthCheck();
-    enum class Download { Package, Catalog };
-    void download(Download kind, const QString& url, qsizetype maximum, std::function<void(const QByteArray&)> completed,
-        std::function<void(const QString&)> failed = {});
+    void downloadCatalog(const QString& url, qsizetype maximum, std::function<void(const QByteArray&)> completed,
+        std::function<void(const QString&)> failed);
     void tryCatalogSources(QStringList sources, const QByteArray& key, const QString& primary, const QString& lastError = {});
     void refreshPendingCatalog();
     void finishCatalogRefresh(const QString& error = {});
     void deferCatalogRefresh();
-    void downloadPackage(QStringList sources, const QString& id, const QString& hash, bool repair = false, const QString& lastError = {});
+    QString packagePath(const QString& hash, const QString& source) const;
+    QString cachedSource(const QJsonObject& version) const;
+    struct InstallIntent {
+        QString id, hash, publisher, repository, previousVersion;
+        bool repair, downloadOnly;
+    };
+    void downloadPackage(QStringList sources, const InstallIntent& intent, qint64 size);
+    void packageReady(const InstallIntent& intent);
+    void installNext();
+    QQueue<InstallIntent> pendingInstalls_;
+    void stopDownloads();
     struct PackageRequest;
     // 本地文件逐个读取，目录下载仍须匹配指定插件和包摘要。
-    void stage(const QStringList& sources, const QByteArray& download = {}, const QString& expectedId = {}, const QString& expectedHash = {}, bool repair = false);
+    void stage(const QStringList& sources, const QString& cachedFile = {}, const QString& expectedId = {}, const QString& expectedHash = {}, bool repair = false);
     // 生成逐包确认信息，失败时返回原因。
     QString reviewPackage(PackageRequest& request, const QString& expectedId, const QString& expectedHash) const;
     // 安装单个已确认的包，累计本批是否需要重启。
@@ -160,7 +171,7 @@ private:
     QJsonObject catalog_;
     QByteArray catalogEnvelope_;
     QNetworkAccessManager network_;
-    QPointer<QNetworkReply> reply_;
+    QHash<QString, QPointer<QNetworkReply>> downloads_;
     QPointer<QNetworkReply> catalogReply_;
     QPointer<QThread> worker_;
     QTimer refreshTimer_;

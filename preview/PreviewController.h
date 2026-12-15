@@ -8,6 +8,7 @@
 #include "ui/models/SettingsPageModel.h"
 #include "ui/models/ShareImportBannerModel.h"
 #include "ui/models/PluginCenterModel.h"
+#include <QHash>
 #include "ui/models/SidebarModel.h"
 #include "ui/components/PluginPageContext.h"
 #include "ui/components/PluginRuntime.h"
@@ -101,6 +102,8 @@ private:
     ShareImportBannerModel shareBanner_;
     PreviewOnboardingModel onboarding_;
     PluginCenterModel pluginCenter_;
+    QHash<QString, QTimer*> previewDownloads_;
+    QHash<QString, QString> previewPackages_;
     SidebarModel sidebar_;
     PluginPageContext pluginContext_{QStringLiteral("example.status-page"), {QStringLiteral("ui.page"), QStringLiteral("engine.read"), QStringLiteral("settings.own")}};
     PluginPageContext baixiaoshengContext_{QStringLiteral("xiaoji.page.baixiaosheng"), {QStringLiteral("ui.page"), QStringLiteral("ui.notify"),

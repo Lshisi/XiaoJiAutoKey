@@ -325,12 +325,10 @@ void PreviewController::refreshPreviewPlugins() {
         const bool publisherVerified = !bundled && !row.value("integrityError").toBool()
             && (row.value("official").toBool() || row.value("publisherVerified").toBool());
         row.insert("publisherVerified", publisherVerified);
-        const bool dd = row.value("id").toString() == QStringLiteral("xiaoji.driver.dd");
         const auto publisher = row.value("publisher").toString();
         const auto repository = row.value("repository").toString();
-        row.insert("publisher", publisherVerified ? publisher.isEmpty() ? dd ? QStringLiteral("gitee:fourteen-fourteen") : QStringLiteral("github:lshisi") : publisher : QString());
-        row.insert("repository", publisherVerified ? repository.isEmpty() ? dd ? QStringLiteral("https://gitee.com/fourteen-fourteen/xiao-ji-auto-key")
-            : QStringLiteral("https://github.com/Lshisi/XiaoJiAutoKey") : repository : QString());
+        row.insert("publisher", publisherVerified ? publisher.isEmpty() ? QStringLiteral("gitee:fourteen-fourteen") : publisher : QString());
+        row.insert("repository", publisherVerified ? repository.isEmpty() ? QStringLiteral("https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins") : repository : QString());
         if (bundled) row.insert("source", tr("随程序提供"));
         else if (row.value("source").toString() == tr("本地")) row.insert("source", tr("本地导入"));
         else if (row.value("source").toString() == tr("官方") || row.value("source").toString() == tr("社区")
@@ -376,6 +374,9 @@ void PreviewController::refreshPreviewPlugins() {
             row.insert("runtimeStatus", status);
             row.insert("backgroundRunning", running);
         }
+        const auto cached = previewPackages_.value(row.value("id").toString());
+        row.insert("downloaded", !cached.isEmpty() && cached == latestVersion);
+        row.insert("repairDownloaded", !cached.isEmpty() && cached == row.value("version").toString());
         value = row;
         if (row.value("builtin").toBool()) builtinPlugins.append(row);
         if (installed) installedPlugins.append(row);
@@ -439,6 +440,7 @@ void PreviewController::refreshPreviewPlugins() {
         row.insert("installed", installed);
         row.insert("updateAvailable", false);
         row.insert("latestVersion", row.value("version"));
+        row.insert("downloaded", previewPackages_.value(row.value("id").toString()) == row.value("version").toString());
         for (const auto& plugin : previewPlugins_) {
             const auto current = plugin.toMap();
             if (current.value("id") != row.value("id") || !installed) continue;
@@ -454,10 +456,8 @@ void PreviewController::refreshPreviewPlugins() {
         row.insert("publisherVerified", true);
         row.insert("bundled", false);
         row.insert("source", tr("插件中心"));
-        const bool dd = row.value("id").toString() == QStringLiteral("xiaoji.driver.dd");
-        row.insert("publisher", row.value("official").toBool() ? dd ? QStringLiteral("gitee:fourteen-fourteen") : QStringLiteral("github:lshisi") : QStringLiteral("github:example"));
-        row.insert("repository", row.value("official").toBool() ? dd ? QStringLiteral("https://gitee.com/fourteen-fourteen/xiao-ji-auto-key")
-            : QStringLiteral("https://github.com/Lshisi/XiaoJiAutoKey") : QStringLiteral("https://github.com/example/xiaoji-usb-tool"));
+        row.insert("publisher", row.value("official").toBool() ? QStringLiteral("gitee:fourteen-fourteen") : QStringLiteral("github:example"));
+        row.insert("repository", row.value("official").toBool() ? QStringLiteral("https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins") : QStringLiteral("https://github.com/example/xiaoji-usb-tool"));
         item = row;
     }
     if (FactionTheme::instance().setPacks(themes, previewThemeId_)) emit themeChanged();
@@ -472,6 +472,34 @@ void PreviewController::refreshPreviewPlugins() {
 
 // 插件操作只修改预览数据，导入和更换来源均等待用户确认。
 void PreviewController::handlePluginAction(const QString& action, const QString& id, const QVariant& value) {
+    if (action == QStringLiteral("cancel-download")) {
+        if (auto* timer = previewDownloads_.take(id)) { timer->stop(); timer->deleteLater(); }
+        pluginCenter_.setDownload(id, -1);
+        return;
+    }
+    if (action == "install" || action == "update" || action == "repair-plugin" || action == "download-only") {
+        const auto version = value.toString();
+        if (version.isEmpty() || previewDownloads_.contains(id)) return;
+        if (previewPackages_.value(id) != version) {
+            auto* timer = new QTimer(this);
+            previewDownloads_.insert(id, timer);
+            pluginCenter_.setDownload(id, 0);
+            connect(timer, &QTimer::timeout, this, [this, timer, id, version, action, progress = 0]() mutable {
+                progress += 4;
+                if (progress < 100) { pluginCenter_.setDownload(id, progress); return; }
+                timer->stop(); timer->deleteLater();
+                previewDownloads_.remove(id);
+                previewPackages_.insert(id, version);
+                pluginCenter_.setDownload(id, -1);
+                refreshPreviewPlugins();
+                if (action != "download-only") handlePluginAction(action, id, version);
+            });
+            timer->start(120);
+            return;
+        }
+        if (action == "download-only") return;
+        previewPackages_.remove(id);
+    }
     if (action == QStringLiteral("dialog")) return;
     if (action == QStringLiteral("repository")) {
         pluginCenter_.setStatus(tr("预览只展示发布仓库，不打开外部网页。")); return;

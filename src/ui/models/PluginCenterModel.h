@@ -7,8 +7,29 @@ class PluginPageContext;
 
 class PluginCenterModel final : public PageModel {
     Q_OBJECT
+    Q_PROPERTY(QVariantMap downloadErrors READ downloadErrors NOTIFY downloadsChanged)
+    Q_PROPERTY(QVariantMap downloads READ downloads NOTIFY downloadsChanged)
     Q_PROPERTY(QVariantList panelContributions READ panelContributions NOTIFY panelContributionsChanged)
 public:
+    QVariantMap downloadErrors() const { return downloadErrors_; }
+    QVariantMap downloads() const { return downloads_; }
+    void setDownloadPhase(const QString& id, const QString& phase) {
+        downloadErrors_.remove(id);
+        downloads_.insert(id, phase);
+        emit downloadsChanged();
+    }
+    // 进度独立通知，避免每次网络回调都重建列表和打断滚动。
+    void setDownload(const QString& id, int percent, const QString& error = {}) {
+        const bool changed = downloadErrors_.remove(id) > 0 || !error.isEmpty();
+        if (!error.isEmpty()) downloadErrors_.insert(id, error);
+        if (percent < 0) {
+            if (!downloads_.remove(id) && !changed) return;
+        } else {
+            if (downloads_.contains(id) && downloads_.value(id).toInt() == percent) return;
+            downloads_.insert(id, percent);
+        }
+        emit downloadsChanged();
+    }
     using VerificationResult = std::function<void(const QString&)>;
     using PageVerifier = std::function<void(const QString&, QObject*, VerificationResult)>;
     explicit PluginCenterModel(QObject* parent = nullptr);
@@ -35,6 +56,7 @@ public:
     Q_INVOKABLE QObject* contextForPanel(const QString& id) const;
 
 signals:
+    void downloadsChanged();
     // 本地安装完成后在当前页面提示结果，不改变用户所在页面。
     void localImportFinished(const QString& message);
     void pageContributionsChanged();
@@ -42,6 +64,8 @@ signals:
     void actionRequested(const QString& action, const QString& id, const QVariant& value);
 
 private:
+    QVariantMap downloads_;
+    QVariantMap downloadErrors_;
     TrayContextProvider trayContextProvider_;
     PageVerifier pageVerifier_;
     std::function<QObject*(const QString&)> contextProvider_;

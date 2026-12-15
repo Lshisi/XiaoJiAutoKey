@@ -320,6 +320,9 @@ set(QML_FILES
     src/qml/PluginCenterPage.qml
     src/qml/PluginDetails.qml
     src/qml/PluginRow.qml
+    src/qml/PluginCard.qml
+    src/qml/PluginTransfer.qml
+    src/qml/PluginIdentity.qml
     src/qml/PluginPage.qml
     src/qml/PluginPanelSlot.qml
     src/qml/Main.qml

@@ -8,10 +8,10 @@ Item {
     readonly property QtObject page: pluginCenterModel
     readonly property bool busy: page.state.busy
     readonly property bool refreshing: page.state.catalogRefreshing
-    property int tab: 0
-    readonly property bool installedTab: tab === 0
-    readonly property bool builtinTab: tab === 1
-    readonly property bool discoveryTab: tab === 2
+    property int tab: 2
+    readonly property bool installedTab: tab === 2
+    readonly property bool builtinTab: tab === 0
+    readonly property bool discoveryTab: tab === 1
     property var detail: null
     readonly property var rows: {
         if (builtinTab) return page.state.builtin
@@ -29,6 +29,8 @@ Item {
         // 搜索和筛选变化后回到列表开头，并同步保存的位置。
         savedListPosition = 0
         list.positionViewAtBeginning()
+        grid.savedPosition = 0
+        grid.positionViewAtBeginning()
     }
     // 切换标签或筛选条件时先清除旧位置，等列表更新后再回到开头。
     function scheduleScrollReset() {
@@ -37,6 +39,15 @@ Item {
     }
     onTabChanged: root.scheduleScrollReset()
     onRowsChanged: {
+        if (root.discoveryTab) {
+            const offset = grid.savedPosition
+            grid.restoring = true
+            Qt.callLater(() => {
+                grid.contentY = Math.min(offset, Math.max(0, grid.contentHeight - grid.height))
+                grid.restoring = false
+            })
+            return
+        }
         const position = root.savedListPosition
         list.restorePending = true
         Qt.callLater(() => {
@@ -57,46 +68,122 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
-                QuietHeading { text: qsTr("插件中心"); pageTitle: true; Layout.rightMargin: 10; Layout.alignment: Qt.AlignTop }
-                Repeater {
-                    model: [qsTr("已安装"), qsTr("内置"), qsTr("发现")]
-                    delegate: ActionButton {
-                        required property string modelData
-                        required property int index
-                        text: modelData
-                        quiet: true
-                        accented: root.tab === index
-                        onClicked: root.tab = index
+                Rectangle {
+                    implicitWidth: tabs.implicitWidth + 6
+                    implicitHeight: tabs.implicitHeight + 6
+                    radius: Theme.buttonRadius
+                    color: Theme.hover
+                    Row {
+                        id: tabs
+                        anchors.centerIn: parent
+                        spacing: 2
+                        Repeater {
+                            model: [qsTr("内置"), qsTr("发现"), qsTr("已安装 · %1").arg(root.page.state.installed.length)]
+                            delegate: ActionButton {
+                                id: segment
+                                required property string modelData
+                                required property int index
+                                readonly property bool selected: root.tab === index
+                                text: modelData
+                                compact: true
+                                leftPadding: 11
+                                rightPadding: 11
+                                Accessible.role: Accessible.PageTab
+                                Accessible.selected: selected
+                                background: Rectangle {
+                                    radius: Theme.buttonRadius - 2
+                                    color: segment.selected ? Theme.surface : segment.hovered ? Theme.accentSoft : "transparent"
+                                    border.width: segment.visualFocus || segment.selected ? 1 : 0
+                                    border.color: segment.visualFocus ? Theme.accent : Theme.border
+                                }
+                                onClicked: root.tab = index
+                            }
+                        }
                     }
                 }
-                Item { Layout.fillWidth: true }
-                QuietLabel { visible: root.page.state.updates > 0; text: qsTr("%1 个更新").arg(root.page.state.updates); color: Theme.accent }
-                ActionButton {
-                    text: qsTr("导入")
-                    leadingIcon: "import"
-                    hint: qsTr("可多选 ZIP 插件包，也可直接拖到主窗口任意页面")
-                    enabled: !root.busy
-                    onClicked: root.page.dispatch("import")
-                }
+                Item { Layout.fillWidth: true; Layout.minimumWidth: 0 }
+                IconButton { iconName: "import"; hint: qsTr("导入插件包（可多选 ZIP 或拖到主窗口）"); enabled: !root.busy; onClicked: root.page.dispatch("import") }
                 IconButton { iconName: "refresh"; hint: qsTr("刷新插件列表与更新信息"); enabled: !root.busy && !root.refreshing; onClicked: root.page.dispatch("refresh") }
+                QuietTextField {
+                    id: search
+                    visible: !root.builtinTab
+                    Layout.preferredWidth: 238
+                    Layout.minimumWidth: 96
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 260
+                    leftPadding: 31
+                    rightPadding: text.length ? 32 : 10
+                    placeholderText: qsTr("搜索插件、发布者或作者")
+                    Accessible.name: qsTr("搜索插件")
+                    onTextChanged: root.scheduleScrollReset()
+                    QuietIcon { x: 10; anchors.verticalCenter: parent.verticalCenter; name: "search"; color: Theme.muted; pixelSize: 14 }
+                    IconButton {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: search.text.length > 0
+                        iconName: "close"
+                        hint: qsTr("清空搜索")
+                        onClicked: { search.clear(); search.forceActiveFocus() }
+                    }
+                }
             }
             RowLayout {
                 Layout.fillWidth: true
                 visible: !root.builtinTab
                 spacing: 8
-                QuietTextField { id: search; onTextChanged: root.scheduleScrollReset(); Layout.fillWidth: true; Layout.minimumWidth: 80; placeholderText: qsTr("搜索名称、发布者或作者"); Accessible.name: qsTr("搜索插件") }
+                QuietHeading { text: root.discoveryTab ? qsTr("发现") : qsTr("已安装") }
+                QuietLabel { text: root.rows.length; color: Theme.muted }
+                QuietLabel { visible: root.page.state.updates > 0; text: qsTr("%1 个更新").arg(root.page.state.updates); color: Theme.accent }
+                Item { Layout.fillWidth: true }
                 QuietCombo { id: publisher; onCurrentIndexChanged: root.scheduleScrollReset(); Layout.preferredWidth: 100; model: [qsTr("全部发布者"), qsTr("官方"), qsTr("社区"), qsTr("未验证")]; Accessible.name: qsTr("插件发布者") }
                 QuietCombo { id: kind; onCurrentIndexChanged: root.scheduleScrollReset(); Layout.preferredWidth: 88; model: [qsTr("全部类型"), qsTr("驱动"), qsTr("页面"), qsTr("后台"), qsTr("窗口"), qsTr("主题包"), qsTr("提示音包")]; Accessible.name: qsTr("插件类型") }
                 QuietCombo { id: review; onCurrentIndexChanged: root.scheduleScrollReset(); Layout.preferredWidth: 100; model: [qsTr("全部审核"), qsTr("已审核"), qsTr("未审核"), qsTr("随程序提供")]; Accessible.name: qsTr("审核状态") }
             }
+            GridView {
+                id: grid
+                visible: root.discoveryTab
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.minimumHeight: 0
+                Layout.rightMargin: -10
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                cellWidth: width / Math.max(1, Math.floor(width / 294))
+                cellHeight: Math.max(150, 6 * Theme.bodyFontSize + 78)
+                model: root.discoveryTab ? root.rows : []
+                property real savedPosition: 0
+                property bool restoring: false
+                onContentYChanged: if (!restoring) savedPosition = contentY
+                delegate: Item {
+                    id: tile
+                    required property var modelData
+                    width: grid.cellWidth
+                    height: grid.cellHeight
+                    PluginCard {
+                        anchors.fill: parent
+                        anchors.rightMargin: 10
+                        anchors.bottomMargin: 10
+                        page: root.page
+                        record: tile.modelData
+                        onDetails: root.detail = tile.modelData
+                    }
+                }
+                QuietLabel {
+                    anchors.centerIn: parent
+                    visible: !grid.count && !root.refreshing && root.page.state.discover.length > 0
+                    text: qsTr("没有符合条件的插件。")
+                    color: Theme.muted
+                }
+            }
             ListView {
+                visible: !root.discoveryTab
                 id: list
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: 0
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
-                model: root.rows
+                model: root.discoveryTab ? [] : root.rows
                 property bool restorePending: false
                 onContentYChanged: if (!restorePending) root.savedListPosition = contentY
                 ScrollBar.vertical: QuietScrollBar { policy: ScrollBar.AlwaysOff }
@@ -105,7 +192,7 @@ Item {
                     required property var modelData
                     width: list.width
                     record: modelData
-                    discovery: root.discoveryTab
+                    page: root.page
                     sectionTitle: !root.installedTab ? ""
                         : index === 0 && root.builtinCount > 0 ? qsTr("内置插件 · %1").arg(root.builtinCount)
                         : index === root.builtinCount ? qsTr("扩展插件 · %1").arg(root.rows.length - root.builtinCount) : ""
@@ -135,7 +222,7 @@ Item {
                 const installed = root.page.state.installed.find(row => row.id === root.detail.id)
                 const builtin = root.page.state.builtin.find(row => row.id === root.detail.id)
                 const discovered = root.page.state.discover.find(row => row.id === root.detail.id)
-                return installed || builtin || discovered || root.detail
+                return installed || discovered || builtin || root.detail
             }
             page: root.page
             Component.onCompleted: open()

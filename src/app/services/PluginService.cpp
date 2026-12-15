@@ -32,6 +32,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QSaveFile>
+#include <QScopeGuard>
 #include <QProcess>
 #include <QPromise>
 #include <QThread>
@@ -129,6 +130,8 @@ PluginService::PluginService(AppConfig& config, QString hostDirectory, PluginCen
     network_.setTransferTimeout(30000);
     network_.setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
     connect(&model_, &PluginCenterModel::actionRequested, this, &PluginService::dispatch);
+    connect(&model_, &PluginCenterModel::stateChanged, this, &PluginService::installNext, Qt::QueuedConnection);
+    connect(this, &PluginService::dialogStateChanged, this, &PluginService::installNext, Qt::QueuedConnection);
     connect(&model_, &PluginCenterModel::stateChanged, this, &PluginService::refreshPendingCatalog, Qt::QueuedConnection);
     connect(this, &PluginService::dialogStateChanged, this, &PluginService::refreshPendingCatalog, Qt::QueuedConnection);
     connect(this, &PluginService::beforePluginDisabled, &model_, &PluginCenterModel::withdrawPluginUi);
@@ -152,7 +155,7 @@ PluginService::~PluginService() {
     model_.setTrayContextProvider({});
     model_.setPageContextProvider({});
     model_.setPanelContextProvider({});
-    if (reply_) { reply_->disconnect(this); reply_->abort(); }
+    stopDownloads();
     if (catalogReply_) { catalogReply_->disconnect(this); catalogReply_->abort(); }
     if (worker_) worker_->wait();
     if (healthWorker_.joinable()) healthWorker_.join();
@@ -175,7 +178,7 @@ void PluginService::beginShutdown() {
     model_.setPageContextProvider({});
     model_.setPanelContextProvider({});
     for (auto& [id, runtime] : runtimes_) runtime->beginShutdown();
-    if (reply_) { reply_->disconnect(this); reply_->abort(); }
+    stopDownloads();
     if (catalogReply_) { catalogReply_->disconnect(this); catalogReply_->abort(); }
     model_.withdrawAllPluginUi();
     for (auto& [id, context] : contexts_) context->deactivate();
@@ -261,12 +264,12 @@ QString PluginService::catalogCachePath() const {
     return QDir(cacheDirectory_).filePath(QStringLiteral("catalog-") + identity + QStringLiteral(".json"));
 }
 
-bool PluginService::busy() const { return reply_ || worker_ || nativeDialogDepth_ > 0 || hostBusy_ || pluginModalOpen_; }
+bool PluginService::busy() const { return worker_ || nativeDialogDepth_ > 0 || hostBusy_ || pluginModalOpen_; }
 
 void PluginService::setHostBusy(bool busy) {
     if (hostBusy_ == busy) return;
     hostBusy_ = busy;
-    model_.setBusy(hostBusy_ || reply_ || worker_);
+    model_.setBusy(hostBusy_ || worker_);
 }
 
 void PluginService::reload(bool startup) {
@@ -890,6 +893,7 @@ void PluginService::updateModel() {
         row.insert("repository", verifiedPackage ? metadata.value(QStringLiteral("repository")).toString() : QString());
         row.insert("integrityError", record.integrityError);
         row.insert("repairRequiresRestart", record.integrityError && NativeModule::isLoadedDirectory(record.manifest.directory));
+        row.insert("repairDownloaded", !cachedSource(exact).isEmpty());
         row.insert("canRepair", record.origin != QStringLiteral("bundled") && metadata.value(QStringLiteral("listed")).toBool()
             && validSha256(exact.value(QStringLiteral("contentsSha256")).toString())
             && compareVersions(hostVersion(), exact.value(QStringLiteral("minHostVersion")).toString()) >= 0
@@ -897,6 +901,7 @@ void PluginService::updateModel() {
                 || compareVersions(hostVersion(), exact.value(QStringLiteral("maxHostVersion")).toString()) <= 0)
             && blockedReason(catalog_, id, record.manifest.version, exact.value(QStringLiteral("sha256")).toString()).isEmpty());
         row.insert("installationSource", record.source);
+        row.insert("downloaded", !cachedSource(latest).isEmpty());
         row.insert("latestVersion", latest.value(QStringLiteral("version")).toString());
         row.insert("latestReviewed", latest.value(QStringLiteral("reviewed")).toBool());
         row.insert("notes", latest.value(QStringLiteral("notes")).toString());
@@ -947,6 +952,7 @@ void PluginService::updateModel() {
             : catalogIconName(record, row.value("hasDriver").toBool()));
         row.insert("installed", present);
         row.insert("installedVersion", present ? current->second.manifest.version : QString());
+        row.insert("downloaded", !cachedSource(latest).isEmpty());
         row.insert("latestVersion", latest.value(QStringLiteral("version")));
         row.insert("latestReviewed", latest.value(QStringLiteral("reviewed")));
         row.insert("pending", present && current->second.pending);
@@ -1237,31 +1243,28 @@ void PluginService::setBackgroundRunning(const QString& id, bool running) {
     updateModel();
 }
 
-void PluginService::fail(const QString& message) { model_.setStatus(message, hostBusy_ || reply_ || worker_); }
+void PluginService::fail(const QString& message) { model_.setStatus(message, hostBusy_ || worker_); }
 
-void PluginService::download(Download kind, const QString& url, qsizetype maximum, std::function<void(const QByteArray&)> completed,
+void PluginService::downloadCatalog(const QString& url, qsizetype maximum, std::function<void(const QByteArray&)> completed,
     std::function<void(const QString&)> failed) {
     if (shuttingDown_) return;
-    if (kind == Download::Package && (reply_ || worker_)) { fail(tr("已有插件操作正在进行，请稍后重试。")); return; }
     if (!safeUrl(url)) {
         const auto message = tr("插件下载需要无认证信息的 HTTPS 地址。");
-        if (failed) failed(message); else fail(message);
+        failed(message);
         return;
     }
     QNetworkRequest request{QUrl(url)};
     request.setRawHeader("User-Agent", "XiaoJiAutoKey/" APP_VERSION);
     auto* reply = network_.get(request);
-    auto& slot = kind == Download::Catalog ? catalogReply_ : reply_;
-    slot = reply;
+    catalogReply_ = reply;
     // A catalog fetch may overlap a package download, so each request owns its buffer.
     const auto transfer = std::make_shared<QByteArray>();
-    if (kind == Download::Package) model_.setStatus(tr("正在下载插件…"), true);
     connect(reply, &QIODevice::readyRead, this, [reply, maximum, transfer] {
         const auto bytes = reply->readAll();
         if (bytes.size() > maximum - transfer->size()) { reply->setProperty("sizeExceeded", true); reply->abort(); return; }
         transfer->append(bytes);
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, kind, maximum, transfer, completed = std::move(completed), failed = std::move(failed)] {
+    connect(reply, &QNetworkReply::finished, this, [this, reply, maximum, transfer, completed = std::move(completed), failed = std::move(failed)] {
         if (shuttingDown_) { reply->deleteLater(); return; }
         const auto final = reply->readAll();
         if (final.size() <= maximum - transfer->size()) transfer->append(final);
@@ -1270,19 +1273,10 @@ void PluginService::download(Download kind, const QString& url, qsizetype maximu
         const bool ok = !reply->property("sizeExceeded").toBool() && reply->error() == QNetworkReply::NoError
             && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200 && safeUrl(reply->url().toString());
         const QString message = reply->property("sizeExceeded").toBool() ? tr("插件下载超过大小限制。") : reply->errorString();
-        auto& slot = kind == Download::Catalog ? catalogReply_ : reply_;
-        if (slot == reply) slot = nullptr;
+        if (catalogReply_ == reply) catalogReply_ = nullptr;
         reply->deleteLater();
         if (shuttingDown_) return;
-        if (!ok) {
-            if (failed) failed(message);
-            else {
-                DiagLog::Write("plugin download: " + message.toStdString());
-                fail(tr("插件下载失败，请稍后重试。"));
-            }
-            return;
-        }
-        if (kind == Download::Package) model_.setStatus({}, false);
+        if (!ok) { failed(message); return; }
         completed(bytes);
     });
     QTimer::singleShot(120000, reply, [reply] { if (!reply->isFinished()) reply->abort(); });
@@ -1341,7 +1335,7 @@ void PluginService::tryCatalogSources(QStringList sources, const QByteArray& key
         return;
     }
     const auto source = sources.takeFirst();
-    download(Download::Catalog, source, 8 * 1024 * 1024, [this, key, primary, sources](const QByteArray& bytes) {
+    downloadCatalog(source, 8 * 1024 * 1024, [this, key, primary, sources](const QByteArray& bytes) {
         if (primary != QString::fromStdString(config_.pluginRegistryUrl)) { finishCatalogRefresh(); return; }
         if (busy()) { deferCatalogRefresh(); return; }
         QJsonObject catalog;
@@ -1365,21 +1359,118 @@ void PluginService::tryCatalogSources(QStringList sources, const QByteArray& key
     }, [this, sources, key, primary](const QString& error) { tryCatalogSources(sources, key, primary, error); });
 }
 
-void PluginService::downloadPackage(QStringList sources, const QString& id, const QString& hash, bool repair, const QString& lastError) {
+QString PluginService::packagePath(const QString& hash, const QString& source) const {
+    const auto key = QCryptographicHash::hash(hash.toLower().toUtf8() + source.toUtf8(), QCryptographicHash::Sha256).toHex();
+    return QDir(cacheDirectory_).filePath(QStringLiteral("downloads/") + QString::fromLatin1(key) + QStringLiteral(".zip"));
+}
+
+QString PluginService::cachedSource(const QJsonObject& version) const {
+    const auto hash = version.value("sha256").toString();
+    if (!validSha256(hash)) return {};
+    auto urls = version.value("mirrors").toArray();
+    urls.prepend(version.value("url"));
+    for (const auto& url : urls) {
+        const auto source = url.toString();
+        if (safeUrl(source) && QFileInfo(packagePath(hash, source)).isFile()) return source;
+    }
+    return {};
+}
+
+void PluginService::stopDownloads() {
+    for (auto reply : std::as_const(downloads_)) {
+        if (reply) { reply->disconnect(this); reply->abort(); reply->deleteLater(); }
+    }
+    downloads_.clear();
+    pendingInstalls_.clear();
+}
+
+void PluginService::packageReady(const InstallIntent& intent) {
+    if (intent.downloadOnly) {
+        model_.setDownload(intent.id, -1);
+        updateModel();
+        return;
+    }
+    pendingInstalls_.enqueue(intent);
+    model_.setDownloadPhase(intent.id, QStringLiteral("queued"));
+    QTimer::singleShot(0, this, &PluginService::installNext);
+}
+
+// 排队期间可能切换了渠道、撤回发行或卸载了原插件。只安装用户点击时选中的包。
+void PluginService::installNext() {
+    while (!pendingInstalls_.isEmpty() && !shuttingDown_ && !busy() && !pageDialogOpen_) {
+        const auto intent = pendingInstalls_.dequeue();
+        const auto& id = intent.id;
+        const auto plugin = catalogPlugin(catalog_, id);
+        const auto version = catalogVersion(catalog_, id, intent.repair ? intent.previousVersion : QString(), config_.pluginReleaseCandidates);
+        const auto current = records_.find(id);
+        const auto pref = config_.plugins.find(id.toStdString());
+        const bool present = current != records_.end() && pref != config_.plugins.end() && !pref->second.removed;
+        const auto source = cachedSource(version);
+        if (source.isEmpty() || !plugin.value("listed").toBool() || version.value("sha256").toString() != intent.hash
+            || plugin.value("publisher").toString() != intent.publisher || plugin.value("repository").toString() != intent.repository
+            || (present ? current->second.manifest.version : QString()) != intent.previousVersion
+            || (present && (current->second.pending || pref->second.removalPendingRestart))
+            || !blockedReason(catalog_, id, version.value("version").toString(), intent.hash).isEmpty()) {
+            model_.setDownload(id, -1, tr("插件来源、版本或安装状态已变化，请重新选择。"));
+            continue;
+        }
+        model_.setDownloadPhase(id, QStringLiteral("installing"));
+        stage({source}, packagePath(intent.hash, source), id, intent.hash, intent.repair);
+        return;
+    }
+}
+
+void PluginService::downloadPackage(QStringList sources, const InstallIntent& intent, qint64 size) {
+    const auto& id = intent.id;
+    const auto& hash = intent.hash;
+    if (shuttingDown_) return;
+    while (!sources.isEmpty() && !safeUrl(sources.first())) sources.removeFirst();
     if (sources.isEmpty()) {
-        DiagLog::Write("plugin download: " + lastError.toStdString());
-        fail(tr("插件下载失败，请稍后重试。"));
+        model_.setDownload(id, -1, tr("下载失败，请重试。"));
         return;
     }
     const auto source = sources.takeFirst();
-    download(Download::Package, source, 64 * 1024 * 1024, [this, sources, source, id, hash, repair](const QByteArray& bytes) {
-        const auto actual = QString::fromLatin1(QCryptographicHash::hash(bytes, QCryptographicHash::Sha256).toHex());
-        if (actual.compare(hash, Qt::CaseInsensitive) != 0) {
-            downloadPackage(sources, id, hash, repair, tr("来源内容与签名目录中的包哈希不一致。")); return;
+    const auto path = packagePath(hash, source);
+    auto file = std::make_shared<QSaveFile>(path);
+    if (!QDir().mkpath(QFileInfo(path).absolutePath()) || !file->open(QIODevice::WriteOnly)) {
+        model_.setDownload(id, -1, tr("无法保存插件包，请检查磁盘空间和写入权限。"));
+        return;
+    }
+    QNetworkRequest request{QUrl(source)};
+    request.setRawHeader("User-Agent", "XiaoJiAutoKey/" APP_VERSION);
+    request.setTransferTimeout(120000);
+    auto* reply = network_.get(request);
+    downloads_.insert(id, reply);
+    model_.setDownload(id, 0);
+    reply->setReadBufferSize(256 * 1024);
+    auto digest = std::make_shared<QCryptographicHash>(QCryptographicHash::Sha256);
+    const auto drain = [reply, file, digest] {
+        while (reply->bytesAvailable() > 0) {
+            const auto chunk = reply->read(128 * 1024);
+            if (chunk.isEmpty() || file->pos() + chunk.size() > 64 * 1024 * 1024
+                || file->write(chunk) != chunk.size()) return false;
+            digest->addData(chunk);
         }
-        stage({source}, bytes, id, hash, repair);
-    }, [this, sources, id, hash, repair](const QString& error) {
-        downloadPackage(sources, id, hash, repair, error);
+        return true;
+    };
+    connect(reply, &QIODevice::readyRead, this, [reply, drain] { if (!drain()) reply->abort(); });
+    connect(reply, &QNetworkReply::downloadProgress, this, [this, reply, id, size](qint64 received, qint64 total) {
+        if (downloads_.value(id) != reply) return;
+        if (total <= 0) total = size;
+        model_.setDownload(id, total > 0 ? int(std::clamp<qint64>(received * 100 / total, 0, 99)) : 0);
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, id, hash, intent, size, sources, file, digest, drain] {
+        reply->deleteLater();
+        if (shuttingDown_ || downloads_.value(id) != reply) return;
+        downloads_.remove(id);
+        if (reply->error() != QNetworkReply::NoError || reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() != 200
+            || !safeUrl(reply->url().toString()) || !drain() || digest->result().toHex() != hash.toLower().toLatin1()) {
+            file->cancelWriting();
+            downloadPackage(sources, intent, size);
+            return;
+        }
+        if (file->commit()) packageReady(intent);
+        else model_.setDownload(id, -1, tr("无法保存插件包，请检查磁盘空间。"));
     });
 }
 
@@ -1411,21 +1502,21 @@ void PluginService::importPackages(QStringList paths) {
 }
 
 // 后台逐包读取、解压，内存中只保留当前 ZIP。下载包沿用下载时绑定的来源和身份。
-void PluginService::stage(const QStringList& sources, const QByteArray& download, const QString& expectedId, const QString& expectedHash, bool repair) {
-    if (worker_ || reply_) { fail(tr("已有插件操作正在进行。")); return; }
+void PluginService::stage(const QStringList& sources, const QString& cachedFile, const QString& expectedId, const QString& expectedHash, bool repair) {
+    if (worker_) { fail(tr("已有插件操作正在进行。")); return; }
     const auto requests = std::make_shared<std::vector<PackageRequest>>(sources.size());
     const auto cache = cacheDirectory_;
     const bool local = expectedId.isEmpty();
-    auto* thread = QThread::create([sources, download, local, cache, requests] {
+    auto* thread = QThread::create([sources, cachedFile, expectedHash, local, cache, requests] {
         for (qsizetype i = 0; i < sources.size(); ++i) {
             if (QThread::currentThread()->isInterruptionRequested()) return;
             auto& request = (*requests)[i];
             request.source = sources[i];
             try {
-                QByteArray zip = download;
-                if (local) {
+                QByteArray zip;
+                {
                     constexpr qint64 limit = 64 * 1024 * 1024;
-                    QFile file(request.source);
+                    QFile file(local ? request.source : cachedFile);
                     if (!QFileInfo(file).isFile() || !file.open(QIODevice::ReadOnly) || file.size() > limit) {
                         request.error = tr("无法读取插件包或文件超过 64 MB。");
                         continue;
@@ -1435,6 +1526,10 @@ void PluginService::stage(const QStringList& sources, const QByteArray& download
                         request.error = tr("读取插件包失败。");
                         continue;
                     }
+                }
+                if (!local && QCryptographicHash::hash(zip, QCryptographicHash::Sha256).toHex() != expectedHash.toLower().toLatin1()) {
+                    request.error = tr("缓存的插件包已损坏，请重新下载。");
+                    continue;
                 }
                 if (!stagePackage(zip, cache, &request.package, &request.error) && request.error.isEmpty())
                     request.error = tr("插件包处理失败。");
@@ -1450,20 +1545,31 @@ void PluginService::stage(const QStringList& sources, const QByteArray& download
     model_.setStatus(tr("正在校验插件包…"), true);
     connect(thread, &QThread::finished, thread, &QObject::deleteLater);
     // 回到主线程核对发布信息。整批只确认一次，每个包仍独立检查和安装。
-    connect(thread, &QThread::finished, this, [this, requests, local, expectedId, expectedHash, repair] {
+    connect(thread, &QThread::finished, this, [this, requests, local, expectedId, expectedHash, repair, cachedFile] {
         worker_ = nullptr;
         if (shuttingDown_) return;
+        QString installError;
+        const auto finish = qScopeGuard([&] {
+            if (!local) {
+                model_.setDownload(expectedId, -1, installError);
+                if (!shuttingDown_) updateModel();
+            }
+            if (!shuttingDown_) QTimer::singleShot(0, this, &PluginService::installNext);
+        });
         const bool batch = requests->size() > 1;
         QStringList details, skipped;
         QSet<QString> ids;
         bool sourceChanged = false;
         for (auto& request : *requests) {
+            if (!local && !request.error.isEmpty()) {
+                QFile::remove(cachedFile);
+            }
             if (request.error.isEmpty()) request.error = reviewPackage(request, expectedId, expectedHash);
             const auto& id = request.package.manifest.id;
             if (request.error.isEmpty() && ids.contains(id))
                 request.error = tr("同一插件已在本次安装列表中，仅安装第一个通过校验的包。");
             if (!request.error.isEmpty()) {
-                if (!local) { fail(request.error); return; }
+                if (!local) { installError = request.error; fail(request.error); return; }
                 skipped.append(tr("%1：%2").arg(QFileInfo(request.source).fileName(), request.error));
                 continue;
             }
@@ -1491,7 +1597,9 @@ void PluginService::stage(const QStringList& sources, const QByteArray& download
             : batch ? tr("批量安装插件") : tr("安装插件");
         const auto accept = sourceChanged ? tr("更换来源并安装") : repair ? tr("重新安装")
             : batch ? tr("安装 %1 个插件").arg(details.size()) : tr("安装");
-        if (!confirm(title, message, accept) || shuttingDown_) return;
+        const bool needsConfirmation = local || sourceChanged || !catalogVersion(catalog_, expectedId,
+            requests->front().package.manifest.version).value("reviewed").toBool();
+        if ((needsConfirmation && !confirm(title, message, accept)) || shuttingDown_) return;
 
         QStringList failures;
         int installed = 0;
@@ -1502,8 +1610,9 @@ void PluginService::stage(const QStringList& sources, const QByteArray& download
             if (error.isEmpty()) ++installed;
             else failures.append(local ? tr("%1：%2").arg(QFileInfo(request.source).fileName(), error) : error);
         }
+        if (installed && !local) QFile::remove(cachedFile);
         if (installed) reload();
-        if (!local && !failures.isEmpty()) { fail(failures.first()); return; }
+        if (!local && !failures.isEmpty()) { installError = failures.first(); fail(installError); return; }
         QString result = batch ? tr("已安装 %1 个插件，跳过 %2 个，失败 %3 个。").arg(installed).arg(skipped.size()).arg(failures.size())
             : installed ? tr("插件已安装。") : tr("插件安装失败。");
         if (needsRestart) result += installed > 1 ? tr("部分插件需重启小叽后生效。") : tr("重启小叽后生效。");
@@ -1543,7 +1652,7 @@ QString PluginService::reviewPackage(PackageRequest& request, const QString& exp
     auto& details = request.details;
     details = tr("%1\n版本：%2\n发布者：%3\n作者自述：%4\n安装来源：%5\n审核：%6")
         .arg(package.manifest.name, package.manifest.version, publisher, package.manifest.author, source,
-            reviewed ? tr("该版本审核通过") : tr("未审核"));
+            reviewed ? tr("已审核") : tr("未审核"));
     if (!ReleaseVersion::stable(package.manifest.version)) details += tr("\n这是插件候选版（RC），部分功能可能不稳定。");
     if (verified && !listed.value(QStringLiteral("repository")).toString().isEmpty())
         details += tr("\n发布仓库：%1").arg(listed.value(QStringLiteral("repository")).toString());
@@ -1813,7 +1922,19 @@ void PluginService::dispatch(const QString& action, const QString& id, const QVa
     if (shuttingDown_) return;
     if (action == QStringLiteral("dialog")) { pageDialogOpen_ = value.toBool(); refreshDialogState(); return; }
     if (action == QStringLiteral("refresh")) { refreshCatalog(true); return; }
-    if (action != QStringLiteral("open") && busy()) { fail(tr("已有插件操作正在进行，请稍后重试。")); return; }
+    if (action == QStringLiteral("cancel-download")) {
+        if (pendingInstalls_.removeIf([&](const InstallIntent& intent) { return intent.id == id; })) {
+            model_.setDownload(id, -1);
+            updateModel();
+        }
+        if (auto reply = downloads_.take(id)) {
+            reply->abort();
+            model_.setDownload(id, -1);
+        }
+        return;
+    }
+    const bool packageAction = action == "download-only" || action == "install" || action == "update" || action == "repair-plugin";
+    if (!packageAction && action != QStringLiteral("open") && busy()) { fail(tr("已有插件操作正在进行，请稍后重试。")); return; }
     if (action == QStringLiteral("repository")) {
         const auto plugin = catalogPlugin(catalog_, id);
         const auto repository = plugin.value(QStringLiteral("repository")).toString();
@@ -1873,7 +1994,7 @@ void PluginService::dispatch(const QString& action, const QString& id, const QVa
         importPackages(paths);
         return;
     }
-    if (action == QStringLiteral("install") || action == QStringLiteral("update") || action == QStringLiteral("repair-plugin")) {
+    if (packageAction) {
         const bool repair = action == QStringLiteral("repair-plugin");
         const auto plugin = catalogPlugin(catalog_, id);
         const auto installed = records_.find(id);
@@ -1887,17 +2008,21 @@ void PluginService::dispatch(const QString& action, const QString& id, const QVa
         const auto number = version.value(QStringLiteral("version")).toString();
         const auto reason = blockedReason(catalog_, id, number, version.value(QStringLiteral("sha256")).toString());
         if (!reason.isEmpty()) { fail(reason); return; }
-        const auto title = repair ? tr("重新下载插件") : ReleaseVersion::stable(number) ? tr("下载插件") : tr("下载插件候选版（RC）");
-        if (!confirm(title, tr("%1 v%2\n发布者：%3\n作者自述：%4\n审核：%5\n发布仓库：%6\n下载地址：%7\n\n下载完成后，你可以确认是否安装。")
-            .arg(plugin.value(QStringLiteral("name")).toString(), number, plugin.value(QStringLiteral("publisher")).toString(),
-                plugin.value(QStringLiteral("author")).toString(),
-                version.value(QStringLiteral("reviewed")).toBool() ? tr("此版本审核通过") : tr("未审核，可由你选择安装"),
-                plugin.value(QStringLiteral("repository")).toString(), version.value(QStringLiteral("url")).toString()), tr("下载"))) return;
-        const auto hash = version.value(QStringLiteral("sha256")).toString();
+        if (model_.downloads().contains(id)) return;
+        const auto hash = version.value("sha256").toString();
+        if (!validSha256(hash) || value.toString() != number) {
+            fail(tr("插件版本已变化，请重新选择。")); return;
+        }
+        const auto pref = config_.plugins.find(id.toStdString());
+        const bool present = installed != records_.end() && pref != config_.plugins.end() && !pref->second.removed;
+        if ((action == "install" && present) || ((repair || action == "update") && !present)) return;
+        const InstallIntent intent{id, hash, plugin.value("publisher").toString(), plugin.value("repository").toString(),
+            present ? installed->second.manifest.version : QString(), repair, action == "download-only"};
+        if (!cachedSource(version).isEmpty()) { packageReady(intent); return; }
         QStringList sources{version.value(QStringLiteral("url")).toString()};
         for (const auto mirror : version.value(QStringLiteral("mirrors")).toArray()) sources.append(mirror.toString());
         sources.removeDuplicates();
-        downloadPackage(sources, id, hash, repair);
+        downloadPackage(sources, intent, version.value("size").toInteger());
     }
 }
 

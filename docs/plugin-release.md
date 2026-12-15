@@ -1,6 +1,6 @@
 # 插件发布与目录运营
 
-插件源码、SDK、审核策略和发布工作流保留在主仓库。分发使用 [GitHub 插件仓库](https://github.com/Lshisi/XiaoJiAutoKey-Plugins) 的 `main` 分支和 [Gitee 插件仓库](https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins) 的发行版。主仓库仅保留主程序发行版和兼容 1.1.9 RC1 的 `catalog` 入口。
+插件源码、SDK、审核策略和发布工作流保留在主仓库。分发使用 [GitHub 插件仓库](https://github.com/Lshisi/XiaoJiAutoKey-Plugins) 的 `main` 分支和 [Gitee 插件仓库](https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins) 的发行版。主仓库仅发布主程序。重新发布的 1.1.9 RC1 直接读取独立仓库目录，早期 RC1 用户需重新下载。
 
 ## 官方插件独立发行
 
@@ -92,7 +92,7 @@ Gitee 的公开搜索和 GitHub topic API 不同，不能假设 `topic:` 查询�
 1. 在 GitHub 插件分发仓库配置专用可写 Deploy Key，私钥存入主仓库 Actions secret `XIAOJI_PLUGIN_DEPLOY_KEY`。它只负责传输文件，目录签名使用单独的密钥。在现有 GitHub 仓库启用 Actions，保护默认分支并限制 `registry/` 和工作流的修改权限；保持源码提交同步到现有 Gitee 仓库。
 2. 首次部署时生成 ECDSA P-256 密钥，将 PEM 私钥放入 Actions secret `XIAOJI_REGISTRY_SIGNING_KEY_PEM`；已有可信公钥和签名密钥时沿用原密钥。私钥不得放进源码、客户端、Issue 或插件包。
 3. 配置 `XIAOJI_GITEE_TOKEN` Actions secret，授予现有 Gitee 仓库的 Release 与附件写入权限。任务通过官方 OpenAPI 发布相同目录和官方插件包；该 token 不进入客户端、源码或日志。
-4. 首次手动运行 `Publish plugin catalog` 时勾选 `bootstrap_catalog`；仅在没有本地缓存且全部历史目录地址明确返回 404 时允许创建首份目录。网络、验签或格式失败不会触发初始化。已有历史时始终沿用已恢复的历史，后续正常运行保持该选项关闭。等效本地命令为 `python registry/scripts/catalog.py --collect --bootstrap-catalog`，由维护者自行执行。任务向独立仓库发布签名元数据，并同步主仓库旧 `catalog` 兼容入口；公钥为 `public-key.txt` 中 65 字节非压缩点的 Base64，通过可信渠道核对后再分发客户端。
+4. 首次手动运行 `Publish plugin catalog` 时勾选 `bootstrap_catalog`；仅在没有本地缓存且全部历史目录地址明确返回 404 时允许创建首份目录。网络、验签或格式失败不会触发初始化。已有历史时始终沿用已恢复的历史，后续正常运行保持该选项关闭。等效本地命令为 `python registry/scripts/catalog.py --collect --bootstrap-catalog`，由维护者自行执行。任务向独立仓库发布签名元数据；公钥为 `public-key.txt` 中 65 字节非压缩点的 Base64，通过可信渠道核对后再分发客户端。
 5. 发行客户端时将公钥通过 CMake `XIAOJI_PLUGIN_CATALOG_PUBLIC_KEY` 固化，或给打包脚本传 `-PluginCatalogPublicKey '<Base64公钥>'`。主目录由 `XIAOJI_PLUGIN_CATALOG_URL` 指定，备用由 `XIAOJI_PLUGIN_CATALOG_FALLBACK_URL` 指定；默认分别为下表两端。插件中心不提供地址安装或目录设置入口；自建发行在构建配置或本机配置中指定自己的目录和备用源。
 6. 由维护者实际确认两平台自动发现、收录、包更新、审核、禁用和镜像回退。源码实现完成不代表此链路已经运行通过。
 

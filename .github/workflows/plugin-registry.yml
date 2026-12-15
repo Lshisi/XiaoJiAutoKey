@@ -97,14 +97,7 @@ jobs:
             git rebase origin/main
           done
           exit 1
-      - name: Keep the original RC1 catalog endpoint current
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload catalog dist/catalog.json dist/public-key.txt dist/collection-errors.json --clobber
-      - name: Publish catalog and RC1 compatibility copy to Gitee
+      - name: Publish signed catalog to the Gitee plugin repository
         env:
           XIAOJI_GITEE_TOKEN: ${{ secrets.XIAOJI_GITEE_TOKEN }}
-        run: |
-          files=(dist/catalog.json dist/public-key.txt dist/collection-errors.json)
-          python scripts/publish_gitee.py --tag catalog --replace-catalog "${files[@]}"
-          python scripts/publish_gitee.py --repository https://gitee.com/fourteen-fourteen/xiao-ji-auto-key --tag catalog --replace-catalog "${files[@]}"
+        run: python scripts/publish_gitee.py --tag catalog --replace-catalog dist/catalog.json dist/public-key.txt dist/collection-errors.json

@@ -26,7 +26,7 @@
 
 使用现有 `Lshisi/XiaoJiAutoKey` 主仓库及根目录 `.github/workflows/plugin-registry.yml`，分发仓库写入使用专用 `XIAOJI_PLUGIN_DEPLOY_KEY`。维护者启用 Actions，并提供 ECDSA P-256 私钥作为 `XIAOJI_REGISTRY_SIGNING_KEY_PEM` 仓库 secret。私钥不写入源码。任务生成签名 `catalog.json`，签名格式为 SHA-256 + P-256，签名采用 32 字节 r 与 32 字节 s 拼接；公钥采用 65 字节非压缩点的 Base64。
 
-目录发布到 GitHub 独立仓库 `Lshisi/XiaoJiAutoKey-Plugins` 的 main 分支和 Gitee 独立仓库 `fourteen-fourteen/xiao-ji-auto-key-plugins` 的 catalog 发行版。主仓库旧目录保留同步副本供 RC1 使用。配置 `XIAOJI_GITEE_TOKEN` secret 后，`scripts/publish_gitee.py` 通过官方 OpenAPI 上传相同文件；官方插件包同样复用 GitHub 的原始 ZIP。可信公钥在发行客户端前固化，两端共用一个签名。缺少凭据会明确跳过相应发布。正式配置和补传方式见 [插件发布](../docs/plugin-release.md)。
+目录发布到 GitHub 独立仓库 `Lshisi/XiaoJiAutoKey-Plugins` 的 main 分支和 Gitee 独立仓库 `fourteen-fourteen/xiao-ji-auto-key-plugins` 的 catalog 发行版。主仓库不再提供目录副本。配置 `XIAOJI_GITEE_TOKEN` secret 后，`scripts/publish_gitee.py` 通过官方 OpenAPI 上传相同文件；官方插件包同样复用 GitHub 的原始 ZIP。可信公钥在发行客户端前固化，两端共用一个签名。缺少凭据会明确跳过相应发布。正式配置和补传方式见 [插件发布](../docs/plugin-release.md)。
 
 自动发现、可选补充来源、审核及策略通过同一发布队列更新。维护者保护主分支，不能把未审核投稿的任意脚本纳入发布任务。
 

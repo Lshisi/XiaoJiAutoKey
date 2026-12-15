@@ -45,7 +45,6 @@ jobs:
           if [[ "$MIRROR_TAG" == catalog ]]; then
             files=(distribution/catalog.json distribution/public-key.txt distribution/collection-errors.json)
             python registry/scripts/publish_gitee.py --tag catalog --replace-catalog "${files[@]}"
-            python registry/scripts/publish_gitee.py --repository https://gitee.com/fourteen-fourteen/xiao-ji-auto-key --tag catalog --replace-catalog "${files[@]}"
             exit 0
           fi
           [[ "$MIRROR_TAG" =~ ^plugins/(driver-(dd|xiaoji|usb)|page-baixiaosheng|page-usage|page-overlay|pet-xiaoji)/v([0-9]+[.][0-9]+[.][0-9]+(-rc[.][1-9][0-9]{0,5})?)$ ]] || exit 1

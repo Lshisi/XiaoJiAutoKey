@@ -3,9 +3,7 @@
   "discovery": {"topic": "xiaoji-plugin", "maxPages": 5, "giteeWidget": "wong1slagnlmzwvsu5ya"},
   "catalogUrls": [
     "https://raw.githubusercontent.com/Lshisi/XiaoJiAutoKey-Plugins/main/catalog.json",
-    "https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins/releases/download/catalog/catalog.json",
-    "https://github.com/Lshisi/XiaoJiAutoKey/releases/download/catalog/catalog.json",
-    "https://gitee.com/fourteen-fourteen/xiao-ji-auto-key/releases/download/catalog/catalog.json"
+    "https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins/releases/download/catalog/catalog.json"
   ],
   "sources": [
     {"id": "xiaoji.driver.xiaoji", "publisher": "github:lshisi", "repository": "https://github.com/Lshisi/XiaoJiAutoKey-Plugins", "mirrors": ["https://gitee.com/fourteen-fourteen/xiao-ji-auto-key-plugins"], "tagPrefix": "plugins/driver-xiaoji/v", "assetPrefix": "小叽驱动-"},

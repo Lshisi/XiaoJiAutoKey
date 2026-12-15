@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "xiaoji.pet.xiaoji",
   "name": "江湖啾伴",
-  "version": "1.0.0",
+  "version": "1.0.0-rc.1",
   "apiVersion": 1,
   "minHostVersion": "1.1.9",
   "author": "小叽官方",

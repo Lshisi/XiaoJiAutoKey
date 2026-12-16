@@ -70,8 +70,7 @@ public:
     bool available(const QString& providerId, QString* error = nullptr) const;
     void confirmDriverActivation(const QString& providerId);
     bool rollbackDriverActivation(const QString& providerId);
-    // True while an install, management step, native dialog or host driver
-    // operation is running. Fetching the catalog or a package never makes the service busy.
+    // 目录包的下载和暂存不占用本地导入、驱动管理使用的全局忙碌状态。
     bool busy() const;
     void setHostBusy(bool busy);
     void notifyDeviceChange() { deviceChangePending_ = true; }
@@ -144,11 +143,15 @@ private:
     void downloadPackage(QStringList sources, const InstallIntent& intent, qint64 size);
     void packageReady(const InstallIntent& intent);
     void installNext();
+    QString installSource(const InstallIntent& intent) const;
+    void reloadInventory(bool startup, const QSet<QString>& changedIds);
+    QPointer<QThread> catalogStage_;
+    std::function<void()> stagedInstall_;
     QQueue<InstallIntent> pendingInstalls_;
     void stopDownloads();
     struct PackageRequest;
     // 本地文件逐个读取，目录下载仍须匹配指定插件和包摘要。
-    void stage(const QStringList& sources, const QString& cachedFile = {}, const QString& expectedId = {}, const QString& expectedHash = {}, bool repair = false);
+    void stage(const QStringList& sources, const QString& cachedFile, const InstallIntent& intent);
     // 生成逐包确认信息，失败时返回原因。
     QString reviewPackage(PackageRequest& request, const QString& expectedId, const QString& expectedHash) const;
     // 安装单个已确认的包，累计本批是否需要重启。

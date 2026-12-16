@@ -37,8 +37,26 @@ Item {
         savedListPosition = 0
         Qt.callLater(root.resetScroll)
     }
+    // 只在插件 ID 增删或排序变化时调整委托，安装状态变化不打断其他按钮的按压。
+    ListModel { id: rowsModel }
+    readonly property var rowsById: {
+        const result = Object.create(null)
+        for (const row of root.rows) result[row.id] = row
+        return result
+    }
+    function syncRows() {
+        for (let index = 0; index < root.rows.length; ++index) {
+            const row = root.rows[index]
+            let found = index
+            while (found < rowsModel.count && rowsModel.get(found).pluginId !== row.id) ++found
+            if (found === rowsModel.count) rowsModel.insert(index, { pluginId: row.id })
+            else if (found !== index) rowsModel.move(found, index, 1)
+        }
+        if (rowsModel.count > root.rows.length) rowsModel.remove(root.rows.length, rowsModel.count - root.rows.length)
+    }
     onTabChanged: root.scheduleScrollReset()
     onRowsChanged: {
+        root.syncRows()
         if (root.discoveryTab) {
             const offset = grid.savedPosition
             grid.restoring = true
@@ -55,7 +73,10 @@ Item {
             list.restorePending = false
         })
     }
-    Component.onCompleted: root.page.dispatch("refresh")
+    Component.onCompleted: {
+        root.syncRows()
+        root.page.dispatch("refresh")
+    }
     QuietCard {
         anchors.fill: parent
         anchors.leftMargin: Theme.pageMargin
@@ -78,13 +99,13 @@ Item {
                         anchors.centerIn: parent
                         spacing: 2
                         Repeater {
-                            model: [qsTr("内置"), qsTr("发现"), qsTr("已安装 · %1").arg(root.page.installedPlugins.length)]
+                            model: 3
                             delegate: ActionButton {
                                 id: segment
-                                required property string modelData
                                 required property int index
                                 readonly property bool selected: root.tab === index
-                                text: modelData
+                                text: index === 0 ? qsTr("内置") : index === 1 ? qsTr("发现")
+                                    : qsTr("已安装 · %1").arg(root.page.installedPlugins.length)
                                 compact: true
                                 leftPadding: 11
                                 rightPadding: 11
@@ -150,13 +171,13 @@ Item {
                 boundsBehavior: Flickable.StopAtBounds
                 cellWidth: width / Math.max(1, Math.floor(width / 294))
                 cellHeight: Math.max(150, 6 * Theme.bodyFontSize + 78)
-                model: root.discoveryTab ? root.rows : []
+                model: root.discoveryTab ? rowsModel : null
                 property real savedPosition: 0
                 property bool restoring: false
                 onContentYChanged: if (!restoring) savedPosition = contentY
                 delegate: Item {
                     id: tile
-                    required property var modelData
+                    required property string pluginId
                     width: grid.cellWidth
                     height: grid.cellHeight
                     PluginCard {
@@ -164,8 +185,8 @@ Item {
                         anchors.rightMargin: 10
                         anchors.bottomMargin: 10
                         page: root.page
-                        record: tile.modelData
-                        onDetails: root.detail = tile.modelData
+                        record: root.rowsById[tile.pluginId] || ({})
+                        onDetails: root.detail = record
                     }
                 }
                 QuietLabel {
@@ -183,15 +204,15 @@ Item {
                 Layout.minimumHeight: 0
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
-                model: root.discoveryTab ? [] : root.rows
+                model: root.discoveryTab ? null : rowsModel
                 property bool restorePending: false
                 onContentYChanged: if (!restorePending) root.savedListPosition = contentY
                 ScrollBar.vertical: QuietScrollBar { policy: ScrollBar.AlwaysOff }
                 delegate: PluginRow {
                     required property int index
-                    required property var modelData
+                    required property string pluginId
                     width: list.width
-                    record: modelData
+                    record: root.rowsById[pluginId] || ({})
                     page: root.page
                     sectionTitle: !root.installedTab ? ""
                         : index === 0 && root.builtinCount > 0 ? qsTr("内置插件 · %1").arg(root.builtinCount)

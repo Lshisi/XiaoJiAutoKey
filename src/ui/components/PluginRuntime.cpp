@@ -3,6 +3,7 @@
 #include "PluginQml.h"
 #include "PluginWindows.h"
 #include <QJsonDocument>
+#include <QQmlComponent>
 #include <QRegularExpression>
 #include <algorithm>
 #include <utility>
@@ -11,9 +12,8 @@
 
 namespace Plugins {
 PluginRuntime::PluginRuntime(Manifest manifest, PluginPageContext* api, const QVariantMap& windowState, QObject* parent)
-    : QObject(parent), manifest_(std::move(manifest)), api_(api), engine_(new QQmlEngine(this)),
-      windows_(new PluginWindows(manifest_, api, engine_, windowState, this)) {
-    configureQmlEngine(engine_, api_);
+    : QObject(parent), manifest_(std::move(manifest)), api_(api),
+      windows_(new PluginWindows(manifest_, api, windowState, this)) {
     connect(windows_, &PluginWindows::changed, this, &PluginRuntime::update);
     connect(windows_, &PluginWindows::stateSaved, this, &PluginRuntime::windowStateSaved);
     connect(api_, &PluginPageContext::requestIssued, this, &PluginRuntime::request, Qt::QueuedConnection);
@@ -50,7 +50,6 @@ PluginRuntime::PluginRuntime(Manifest manifest, PluginPageContext* api, const QV
 PluginRuntime::~PluginRuntime() {
     shutdown(QStringLiteral("exit"));
     delete windows_;
-    delete engine_;
 }
 
 QVariantMap PluginRuntime::presentation() const {
@@ -64,7 +63,22 @@ QVariantMap PluginRuntime::presentation() const {
 
 void PluginRuntime::update() {
     api_->setRuntime(presentation());
-    emit changed();
+    const bool modal = windows_->hasVisibleModalWindow();
+    if (!summaryInitialized_ || status_ != lastReportedStatus_ || error_ != lastReportedError_ || modal != lastReportedModal_) {
+        summaryInitialized_ = true;
+        lastReportedStatus_ = status_;
+        lastReportedError_ = error_;
+        lastReportedModal_ = modal;
+        emit changed();
+    }
+}
+
+void PluginRuntime::hideWindows() {
+    if (windows_) windows_->hideAll();
+}
+
+bool PluginRuntime::hasVisibleModalWindow() const {
+    return windows_ && windows_->hasVisibleModalWindow();
 }
 
 void PluginRuntime::startBackground(const QString& reason) {
@@ -81,13 +95,30 @@ void PluginRuntime::startBackground(const QString& reason) {
 void PluginRuntime::startQml() {
     if (!manifest_.backgroundFile.isEmpty()) {
         QString error;
-        background_ = createQml(engine_, qmlSource(manifest_, manifest_.backgroundFile), {{"pluginApi", QVariant::fromValue(api_)}}, &error);
-        if (!background_) { failStart(error.isEmpty() ? tr("无法创建插件后台。"): error); return; }
-        if (qobject_cast<QQuickItem*>(background_) || qobject_cast<QWindow*>(background_)) {
-            failStart(tr("插件后台根对象应为非可视 QtObject；窗口请使用 windows 声明。")); return;
+        if (!api_->verifyFiles(&error)) {
+            failStart(error.isEmpty() ? tr("无法创建插件后台。") : error);
+            return;
         }
-        background_->setParent(engine_);
-        QQmlEngine::setObjectOwnership(background_, QQmlEngine::CppOwnership);
+        const QUrl source = qmlSource(manifest_, manifest_.backgroundFile);
+        if (source.isEmpty()) {
+            failStart(tr("插件 QML 入口缺失。"));
+            return;
+        }
+        if (backgroundComponent_) {
+            backgroundComponent_->disconnect(this);
+            backgroundComponent_->deleteLater();
+            backgroundComponent_.clear();
+        }
+        auto* engine = api_->ensureQmlEngine();
+        backgroundComponent_ = new QQmlComponent(engine, this);
+        connect(backgroundComponent_, &QQmlComponent::statusChanged, this, [this](QQmlComponent::Status status) {
+            if (status == QQmlComponent::Ready || status == QQmlComponent::Error) finishBackgroundQml();
+        });
+        backgroundComponent_->loadUrl(source, QQmlComponent::Asynchronous);
+        if (backgroundComponent_ && (backgroundComponent_->isReady() || backgroundComponent_->isError())) {
+            finishBackgroundQml();
+        }
+        return;
     }
     emit api_->lifecycleEvent(QStringLiteral("starting"), reason_);
     status_ = QStringLiteral("running");
@@ -96,7 +127,55 @@ void PluginRuntime::startQml() {
     emit backgroundStarted();
 }
 
+void PluginRuntime::finishBackgroundQml() {
+    auto* component = backgroundComponent_.data();
+    backgroundComponent_.clear();
+    if (!component) return;
+    component->disconnect(this);
+    component->deleteLater();
+    if (!active_ || status_ != QStringLiteral("starting")) return;
+    if (component->isError()) {
+        QStringList messages;
+        for (const auto& item : component->errors()) messages.append(item.toString());
+        const QString error = messages.join(QLatin1Char('\n')).left(4000);
+        failStart(error.isEmpty() ? tr("无法创建插件后台。") : error);
+        return;
+    }
+    auto* engine = api_->qmlEngine();
+    if (!engine) {
+        failStart(tr("无法创建插件后台。"));
+        return;
+    }
+    QObject* object = component->createWithInitialProperties(
+        {{QStringLiteral("pluginApi"), QVariant::fromValue(api_)}}, engine->rootContext());
+    if (!object) {
+        QStringList messages;
+        for (const auto& item : component->errors()) messages.append(item.toString());
+        const QString error = messages.join(QLatin1Char('\n')).left(4000);
+        failStart(error.isEmpty() ? tr("无法创建插件后台。") : error);
+        return;
+    }
+    if (qobject_cast<QQuickItem*>(object) || qobject_cast<QWindow*>(object)) {
+        delete object;
+        failStart(tr("插件后台根对象应为非可视 QtObject；窗口请使用 windows 声明。"));
+        return;
+    }
+    background_ = object;
+    background_->setParent(this);
+    QQmlEngine::setObjectOwnership(background_, QQmlEngine::CppOwnership);
+    emit api_->lifecycleEvent(QStringLiteral("starting"), reason_);
+    status_ = QStringLiteral("running");
+    update();
+    emit api_->lifecycleEvent(QStringLiteral("started"), reason_);
+    emit backgroundStarted();
+}
+
 void PluginRuntime::failStart(const QString& error) {
+    if (backgroundComponent_) {
+        backgroundComponent_->disconnect(this);
+        backgroundComponent_->deleteLater();
+        backgroundComponent_.clear();
+    }
     windows_->closeAll();
     delete background_; background_ = nullptr;
     if (manifest_.backgroundNative) emit nativeStopRequested();
@@ -115,6 +194,11 @@ void PluginRuntime::nativeStarted(bool ok, const QString& error) {
 void PluginRuntime::stopBackground(const QString& reason) {
     if (status_ == QStringLiteral("stopping")) return;
     const bool wasActive = status_ == QStringLiteral("running") || status_ == QStringLiteral("starting");
+    if (backgroundComponent_) {
+        backgroundComponent_->disconnect(this);
+        backgroundComponent_->deleteLater();
+        backgroundComponent_.clear();
+    }
     status_ = QStringLiteral("stopping");
     update();
     api_->notifyBackgroundStopping(reason);

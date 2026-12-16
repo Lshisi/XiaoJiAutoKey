@@ -6,7 +6,11 @@
 #include <QElapsedTimer>
 #include <QMap>
 #include <functional>
+#include <memory>
 #include <utility>
+
+class QQmlEngine;
+class QQmlIncubationController;
 
 class PluginPageContext final : public QObject {
     Q_OBJECT
@@ -20,8 +24,14 @@ class PluginPageContext final : public QObject {
     Q_PROPERTY(QVariantMap inputActivity READ inputActivity NOTIFY inputActivityChanged)
 public:
     PluginPageContext(QString id, QStringList permissions, QObject* parent = nullptr);
+    ~PluginPageContext() override;
     QString pluginId() const { return id_; }
     bool active() const { return active_; }
+    bool hasPermission(const QString& permission) const { return permissions_.contains(permission); }
+    QQmlEngine* ensureQmlEngine();
+    QQmlEngine* qmlEngine() const;
+    void releaseQmlEngine();
+    void setIncubationForeground(bool foreground);
     QVariantMap theme() const;
     QVariantMap state() const { return state_; }
     QVariantMap engineDetails() const { return engineDetails_; }
@@ -40,7 +50,7 @@ public:
     void setMemoryData(const QString& name, const QVariantMap& data);
     void setSystemSuspended(bool suspended);
     void notifyBackgroundStopping(const QString& reason);
-    void refreshTheme() { emit themeChanged(); }
+    void refreshTheme();
     void setContentsVerifier(std::function<bool(QString*)> verifier) { contentsVerifier_ = std::move(verifier); }
     bool verifyFiles(QString* error) const;
     void deactivate();
@@ -129,4 +139,7 @@ private:
     int messageCount_ = 0;
     std::function<bool(QString*)> contentsVerifier_;
     std::function<QString()> notificationBlocker_;
+    QVariantMap theme_;
+    std::unique_ptr<QQmlEngine> qmlEngine_;
+    std::unique_ptr<QQmlIncubationController> incubationController_;
 };

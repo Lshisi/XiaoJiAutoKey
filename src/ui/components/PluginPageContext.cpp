@@ -1,21 +1,72 @@
 #include "PluginPageContext.h"
+#include "PluginQml.h"
 #include "core/plugins/PluginDataStore.h"
 #include "ui/styles/QmlTheme.h"
 #include <QDateTime>
 #include <QJSValue>
 #include <QJsonDocument>
+#include <QQmlEngine>
+#include <QQmlIncubationController>
 #include <QRegularExpression>
 #include <QScopedValueRollback>
 #include <QSet>
+#include <QTimer>
 #include <QUuid>
 
 namespace {
+class ContextIncubationController final : public QQmlIncubationController {
+public:
+    ContextIncubationController() {
+        timer_.setInterval(8);
+        QObject::connect(&timer_, &QTimer::timeout, &timer_, [this] { incubateFor(foreground_ ? 12 : 2); });
+    }
+    void setForeground(bool foreground) {
+        if (foreground_ == foreground) return;
+        foreground_ = foreground;
+        timer_.setInterval(foreground_ ? 1 : 8);
+    }
+protected:
+    void incubatingObjectCountChanged(int count) override {
+        if (count == 0) timer_.stop();
+        else if (!timer_.isActive()) timer_.start();
+    }
+private:
+    QTimer timer_;
+    bool foreground_ = false;
+};
+
 bool validMessageName(const QString& name) {
     static const QRegularExpression pattern(QStringLiteral("^[a-z0-9][a-z0-9_.-]{0,79}$"));
     return pattern.match(name).hasMatch();
 }
 bool validPayload(const QVariantMap& payload) {
     return QJsonDocument::fromVariant(payload).toJson(QJsonDocument::Compact).size() <= 65536;
+}
+bool lightweightWindowOptions(const QVariantMap& map) {
+    if (map.size() == 1 && map.contains(QStringLiteral("hitRegions"))) {
+        const auto& value = map.constBegin().value();
+        return value.metaType().id() == QMetaType::QVariantList && value.toList().size() <= 32;
+    }
+    if (map.size() > 8) return false;
+    for (auto it = map.cbegin(); it != map.cend(); ++it) {
+        if (it.key().size() > 64) return false;
+        const int type = it.value().metaType().id();
+        switch (type) {
+        case QMetaType::Bool:
+        case QMetaType::Int:
+        case QMetaType::UInt:
+        case QMetaType::LongLong:
+        case QMetaType::ULongLong:
+        case QMetaType::Double:
+            break;
+        case QMetaType::QString:
+            if (it.value().toString().size() > 128) return false;
+            break;
+        default:
+            return false;
+        }
+    }
+    return true;
 }
 // QML passes JS arrays/objects to QVariant parameters wrapped as QJSValue, which
 // QJsonDocument::fromVariant turns into null unless unwrapped first.
@@ -41,9 +92,50 @@ QVariant normalizeSettingValue(const QVariant& value) {
 }
 
 PluginPageContext::PluginPageContext(QString id, QStringList permissions, QObject* parent)
-    : QObject(parent), id_(std::move(id)), permissions_(std::move(permissions)) { runtimeClock_.start(); }
+    : QObject(parent), id_(std::move(id)), permissions_(std::move(permissions)), theme_(Fluent::qmlTheme()) {
+    runtimeClock_.start();
+}
 
-QVariantMap PluginPageContext::theme() const { return Fluent::qmlTheme(); }
+PluginPageContext::~PluginPageContext() {
+    releaseQmlEngine();
+}
+
+QQmlEngine* PluginPageContext::ensureQmlEngine() {
+    if (!qmlEngine_) {
+        qmlEngine_ = std::make_unique<QQmlEngine>();
+        Plugins::configureQmlEngine(qmlEngine_.get(), this);
+        incubationController_ = std::make_unique<ContextIncubationController>();
+        qmlEngine_->setIncubationController(incubationController_.get());
+    }
+    return qmlEngine_.get();
+}
+
+QQmlEngine* PluginPageContext::qmlEngine() const {
+    return qmlEngine_.get();
+}
+
+void PluginPageContext::releaseQmlEngine() {
+    if (qmlEngine_) {
+        qmlEngine_->setIncubationController(nullptr);
+        qmlEngine_.reset();
+    }
+    incubationController_.reset();
+}
+
+void PluginPageContext::setIncubationForeground(bool foreground) {
+    if (incubationController_) {
+        static_cast<ContextIncubationController*>(incubationController_.get())->setForeground(foreground);
+    }
+}
+
+QVariantMap PluginPageContext::theme() const { return theme_; }
+
+void PluginPageContext::refreshTheme() {
+    const auto next = Fluent::qmlTheme();
+    if (theme_ == next) return;
+    theme_ = next;
+    emit themeChanged();
+}
 
 bool PluginPageContext::verifyFiles(QString* error) const {
     if (!active_) { if (error) *error = tr("插件已停用，无法加载文件。"); return false; }
@@ -372,8 +464,9 @@ bool PluginPageContext::closeWindow(const QString& id) {
     emit windowRequested(QStringLiteral("close"), id, {}); return true;
 }
 bool PluginPageContext::configureWindow(const QString& id, const QVariantMap& options) {
+    if (!active_ || !permissions_.contains(QStringLiteral("ui.window")) || !validMessageName(id)) return false;
     const auto normalized = normalizeSettingValue(options).toMap();
-    if (!active_ || !permissions_.contains(QStringLiteral("ui.window")) || !validMessageName(id) || !validPayload(normalized)) return false;
+    if (!lightweightWindowOptions(normalized) && !validPayload(normalized)) return false;
     emit windowRequested(QStringLiteral("configure"), id, normalized); return true;
 }
 bool PluginPageContext::startWindowMove(const QString& id) {

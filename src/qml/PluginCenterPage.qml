@@ -14,8 +14,8 @@ Item {
     readonly property bool discoveryTab: tab === 1
     property var detail: null
     readonly property var rows: {
-        if (builtinTab) return page.state.builtin
-        const input = discoveryTab ? page.state.discover : page.state.installed
+        if (builtinTab) return page.builtinPlugins
+        const input = discoveryTab ? page.discoverPlugins : page.installedPlugins
         const query = search.text.trim().toLowerCase()
         return input.filter(row => (!query.length || (row.name + " " + row.author + " " + (row.publisher || "") + " " + row.id).toLowerCase().indexOf(query) >= 0)
             && (kind.currentIndex === 0 || (kind.currentIndex === 1 ? row.hasDriver : kind.currentIndex === 2 ? row.hasPage : kind.currentIndex === 3 ? row.hasBackground
@@ -78,7 +78,7 @@ Item {
                         anchors.centerIn: parent
                         spacing: 2
                         Repeater {
-                            model: [qsTr("内置"), qsTr("发现"), qsTr("已安装 · %1").arg(root.page.state.installed.length)]
+                            model: [qsTr("内置"), qsTr("发现"), qsTr("已安装 · %1").arg(root.page.installedPlugins.length)]
                             delegate: ActionButton {
                                 id: segment
                                 required property string modelData
@@ -170,7 +170,7 @@ Item {
                 }
                 QuietLabel {
                     anchors.centerIn: parent
-                    visible: !grid.count && !root.refreshing && root.page.state.discover.length > 0
+                    visible: !grid.count && !root.refreshing && root.page.discoverPlugins.length > 0
                     text: qsTr("没有符合条件的插件。")
                     color: Theme.muted
                 }
@@ -206,7 +206,7 @@ Item {
                     anchors.centerIn: parent
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    visible: list.count === 0 && (!root.discoveryTab || (!root.refreshing && root.page.state.discover.length > 0))
+                    visible: list.count === 0 && (!root.discoveryTab || (!root.refreshing && root.page.discoverPlugins.length > 0))
                     text: qsTr("没有符合条件的插件。")
                     color: Theme.muted
                 }
@@ -219,9 +219,9 @@ Item {
             parent: Overlay.overlay
             record: {
                 if (!root.detail) return ({})
-                const installed = root.page.state.installed.find(row => row.id === root.detail.id)
-                const builtin = root.page.state.builtin.find(row => row.id === root.detail.id)
-                const discovered = root.page.state.discover.find(row => row.id === root.detail.id)
+                const installed = root.page.installedPlugins.find(row => row.id === root.detail.id)
+                const builtin = root.page.builtinPlugins.find(row => row.id === root.detail.id)
+                const discovered = root.page.discoverPlugins.find(row => row.id === root.detail.id)
                 return installed || discovered || builtin || root.detail
             }
             page: root.page

@@ -49,13 +49,10 @@ QString previewPluginIcon(const QString& pluginId, bool hasDriver, bool invalid)
 }
 
 PreviewController::~PreviewController() {
+    pluginCenter_.withdrawAllPluginUi();
     pluginCenter_.setTrayContextProvider({});
     pluginCenter_.setPageContextProvider({});
     pluginCenter_.setPanelContextProvider({});
-    petContext_.deactivate();
-    baixiaoshengContext_.deactivate();
-    usageContext_.deactivate();
-    overlayContext_.deactivate();
     if (overlayRuntime_) {
         disconnect(overlayRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);
         overlayRuntime_->shutdown(QStringLiteral("exit")); overlayRuntime_.reset();
@@ -68,12 +65,19 @@ PreviewController::~PreviewController() {
         disconnect(petRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);
         petRuntime_->shutdown(QStringLiteral("exit")); petRuntime_.reset();
     }
+    petContext_.deactivate(); petContext_.releaseQmlEngine();
+    baixiaoshengContext_.deactivate(); baixiaoshengContext_.releaseQmlEngine();
+    usageContext_.deactivate(); usageContext_.releaseQmlEngine();
+    overlayContext_.deactivate(); overlayContext_.releaseQmlEngine();
+    pluginContext_.deactivate(); pluginContext_.releaseQmlEngine();
 }
 
 void PreviewController::initializePreviewPlugins(bool enabled) {
     if (usageRuntime_) {
+        pluginCenter_.withdrawPluginUi(usageContext_.pluginId());
         disconnect(usageRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);
         usageRuntime_->shutdown(QStringLiteral("updated")); usageRuntime_.reset();
+        usageContext_.releaseQmlEngine();
     }
     previewPlugins_ = {
         QVariantMap{{"id", "xiaoji.driver.xiaoji"}, {"name", tr("小叽驱动")}, {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("默认输入驱动，支持键盘、鼠标与滚轮。")}, {"builtin", true}, {"bundled", true}, {"official", true}, {"enabled", true}, {"hasDriver", true}, {"hasPage", false}, {"source", tr("内置")}, {"installationSource", tr("随程序提供（示例）")}, {"permissions", QStringList{"driver.provide", "device.identify"}}},
@@ -141,11 +145,13 @@ void PreviewController::syncPreviewUsage() {
         }
     }
     if (!enabled) {
+        pluginCenter_.withdrawPluginUi(usageContext_.pluginId());
         if (usageRuntime_) {
             disconnect(usageRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);
             usageRuntime_->shutdown(QStringLiteral("disabled")); usageRuntime_.reset();
         }
         usageContext_.deactivate();
+        usageContext_.releaseQmlEngine();
         return;
     }
     if (usageRuntime_) return;
@@ -178,11 +184,13 @@ void PreviewController::syncPreviewPet() {
         enabled = row.toMap().value("enabled").toBool(); resume = row.toMap().value("backgroundEnabled").toBool();
     }
     if (!enabled) {
+        pluginCenter_.withdrawPluginUi(petContext_.pluginId());
         if (petRuntime_) {
             disconnect(petRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);
             petRuntime_->shutdown(QStringLiteral("disabled")); petRuntime_.reset();
         }
         petContext_.deactivate();
+        petContext_.releaseQmlEngine();
         return;
     }
     if (petRuntime_) return;

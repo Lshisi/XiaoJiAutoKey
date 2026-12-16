@@ -25,6 +25,12 @@ void MainWindow::prepareForApplicationExit() {
     exitRequested_ = true;
     QElapsedTimer timer;
     timer.start();
+    // Hide host/plugin UI and stop polling timers first so shutdown feels instantaneous.
+    hide();
+    view_.hideTrayIcon();
+    usbHeartbeatTimer_.stop();
+    usbDeviceRefreshTimer_.stop();
+    if (pluginService_) pluginService_->hideAllWindows();
     // Let the last in-flight UI Automation call finish during plugin cleanup.
     if (inputActivityMonitor_) inputActivityMonitor_->requestStop();
     if (pluginService_) pluginService_->beginShutdown();
@@ -238,6 +244,7 @@ void MainWindow::syncPluginInventory() {
     view_.driverPage()->setPluginManagement(ui.value("repair").toBool(), ui.value("uninstall").toBool());
     view_.driverPage()->setDiagnosticsActions(ui.value("diagnostics").toBool(), ui.value("selfCheck").toBool());
     if (selectionChanged || previous.value("providers").toList() != providers) refreshDriverStatusUi();
+    refreshPluginState(true);
 }
 
 bool MainWindow::activeDriverUninstalledByUser() const {

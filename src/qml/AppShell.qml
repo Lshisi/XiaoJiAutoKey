@@ -12,6 +12,13 @@ Rectangle {
         y: shell.height - Theme.statusBarHeight - height - 8
     }
     Connections {
+        target: appView
+        function onCurrentPageChanged() {
+            if (appView.currentPage === "keys") keyPageLoader.everOpened = true
+            else if (appView.currentPage === "macro") macroPageLoader.everOpened = true
+        }
+    }
+    Connections {
         target: pluginCenterModel
         // 插件中心已有结果栏，其他页面用短提示避免再点一次确认。
         function onLocalImportFinished(message) {
@@ -20,8 +27,13 @@ Rectangle {
     }
     color: Theme.surfaceTint
     radius: 10
+    readonly property Item activeHostPage: {
+        if (appView.currentPage === "keys") return keyPageLoader.status === Loader.Ready ? keyPageLoader.item : null
+        if (appView.currentPage === "macro") return macroPageLoader.status === Loader.Ready ? macroPageLoader.item : null
+        return pageLoader.status === Loader.Ready ? pageLoader.item : null
+    }
     readonly property Item workspaceDialogAnchor: {
-        const page = pageLoader.status === Loader.Ready ? pageLoader.item : null
+        const page = shell.activeHostPage
         return page && page.dialogAnchor !== undefined ? page.dialogAnchor : null
     }
     ColumnLayout {
@@ -56,12 +68,26 @@ Rectangle {
                 Layout.fillHeight: true
                 color: Theme.surfaceTint
                 Loader {
+                    id: keyPageLoader
+                    property bool everOpened: appView.currentPage === "keys"
+                    anchors.fill: parent
+                    active: everOpened
+                    visible: appView.currentPage === "keys"
+                    source: "KeyPage.qml"
+                }
+                Loader {
+                    id: macroPageLoader
+                    property bool everOpened: appView.currentPage === "macro"
+                    anchors.fill: parent
+                    active: everOpened
+                    visible: appView.currentPage === "macro"
+                    source: "MacroPage.qml"
+                }
+                Loader {
                     id: pageLoader
                     anchors.fill: parent
                     source: {
                         switch (appView.currentPage) {
-                        case "keys": return "KeyPage.qml"
-                        case "macro": return "MacroPage.qml"
                         case "driver": return "DriverPage.qml"
                         case "plugins": return "PluginCenterPage.qml"
                         case "settings": return "SettingsPage.qml"
@@ -128,7 +154,7 @@ Rectangle {
         active: onboardingModel.state.active
         visible: onboardingModel.state.visible
         sourceComponent: OnboardingOverlay {
-            pageRoot: pageLoader.status === Loader.Ready ? pageLoader.item : null
+            pageRoot: shell.activeHostPage
         }
     }
 }

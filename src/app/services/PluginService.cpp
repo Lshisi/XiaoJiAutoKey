@@ -129,6 +129,8 @@ PluginService::PluginService(AppConfig& config, QString hostDirectory, PluginCen
     QNetworkProxyFactory::setUseSystemConfiguration(true);
     network_.setTransferTimeout(30000);
     network_.setRedirectPolicy(QNetworkRequest::NoLessSafeRedirectPolicy);
+    pageVerificationPool_.setMaxThreadCount(qBound(1, QThread::idealThreadCount() / 2, 4));
+    refreshCachedDownloads();
     connect(&model_, &PluginCenterModel::actionRequested, this, &PluginService::dispatch);
     connect(&model_, &PluginCenterModel::stateChanged, this, &PluginService::installNext, Qt::QueuedConnection);
     connect(this, &PluginService::dialogStateChanged, this, &PluginService::installNext, Qt::QueuedConnection);
@@ -166,17 +168,27 @@ PluginService::~PluginService() {
     for (const auto& id : canceled) cancelActivations(id);
 }
 
+void PluginService::hideAllWindows() {
+    for (auto& [id, runtime] : runtimes_) {
+        Q_UNUSED(id)
+        runtime->hideWindows();
+    }
+}
+
 void PluginService::beginShutdown() {
     if (shuttingDown_) return;
     shuttingDown_ = true;
+    if (verificationCanceled_) verificationCanceled_->store(true);
     // 正在解压的包收尾后停止读取其余文件，退出时不再弹出安装确认。
     if (worker_) worker_->requestInterruption();
     refreshTimer_.stop();
     catalogRefreshPending_ = false;
+    modelUpdatePending_ = false;
     model_.setPageVerifier({});
     model_.setTrayContextProvider({});
     model_.setPageContextProvider({});
     model_.setPanelContextProvider({});
+    hideAllWindows();
     for (auto& [id, runtime] : runtimes_) runtime->beginShutdown();
     stopDownloads();
     if (catalogReply_) { catalogReply_->disconnect(this); catalogReply_->abort(); }
@@ -191,7 +203,7 @@ void PluginService::shutdownRuntimes(const QString& reason) {
     QElapsedTimer timer;
     for (auto& [id, runtime] : runtimes_) {
         canceled.append(id);
-        disconnect(runtime.get(), &PluginRuntime::changed, this, &PluginService::updateModel);
+        disconnect(runtime.get(), &PluginRuntime::changed, this, &PluginService::scheduleUpdateModel);
         timer.start();
         runtime->shutdown(reason);
         if (timer.elapsed() >= 75)
@@ -205,20 +217,34 @@ void PluginService::shutdownRuntimes(const QString& reason) {
         if (timer.elapsed() >= 75)
             DiagLog::Write(QStringLiteral("exit plugin[%1] destroy=%2ms").arg(instance.key()).arg(timer.elapsed()).toStdString());
     }
+    for (auto& [id, context] : contexts_) context->releaseQmlEngine();
     if (std::exchange(shutdownWindowStateDirty_, false)) emit saveRequested();
     for (const auto& id : canceled) cancelActivations(id, true);
+    waitForHealthCheck();
     pageVerificationPool_.waitForDone();
 }
 
 void PluginService::initialize() {
     QString migrationError;
+    const auto overlayIt = config_.plugins.find("xiaoji.page.overlay");
+    const std::string prevOverlaySettings = overlayIt != config_.plugins.end() ? overlayIt->second.settingsJson : std::string{};
+    const std::string prevOverlayWindow = overlayIt != config_.plugins.end() ? overlayIt->second.windowStateJson : std::string{};
     if (!migrateLegacyOverlay(config_, &migrationError)) DiagLog::Write("overlay settings migration: " + migrationError.toStdString());
+    const auto overlayAfter = config_.plugins.find("xiaoji.page.overlay");
+    if (overlayAfter != config_.plugins.end()
+        && (overlayAfter->second.settingsJson != prevOverlaySettings || overlayAfter->second.windowStateJson != prevOverlayWindow)) {
+        startupConfigDirty_ = true;
+    }
     if (!migrateLegacyUsage(config_, hostDirectory_, &migrationError))
         DiagLog::Write("usage history migration: " + migrationError.toStdString());
     recoveryMode_ = QCoreApplication::arguments().contains(QStringLiteral("--disable-third-party-plugins"));
     for (auto& [id, preference] : config_.plugins) {
-        if (recoveryMode_ && !supportedBuiltin(QString::fromStdString(id))) preference.enabled = false;
+        if (recoveryMode_ && !supportedBuiltin(QString::fromStdString(id))) {
+            if (preference.enabled) startupConfigDirty_ = true;
+            preference.enabled = false;
+        }
         if (!preference.activationInProgress) continue;
+        startupConfigDirty_ = true;
         preference.activeVersion = preference.rollbackVersion;
         if (preference.activeVersion.empty() && !supportedBuiltin(QString::fromStdString(id))) preference.enabled = false;
         preference.activationInProgress = false;
@@ -227,6 +253,7 @@ void PluginService::initialize() {
         model_.setStatus(tr("上次插件激活未完成，已恢复旧版本或停用异常插件。"));
     }
     if (recoveryMode_) {
+        startupConfigDirty_ = true;
         auto& defaultBuiltin = config_.plugins["xiaoji.driver.xiaoji"];
         defaultBuiltin.enabled = true;
         defaultBuiltin.removed = false;
@@ -274,6 +301,9 @@ void PluginService::setHostBusy(bool busy) {
 
 void PluginService::reload(bool startup) {
     if (shuttingDown_) return;
+    ++reloadGeneration_;
+    if (verificationCanceled_) verificationCanceled_->store(true);
+    bool configDirty = startup && std::exchange(startupConfigDirty_, false);
     QSet<QString> previouslyAvailable;
     for (const auto& [id, record] : records_)
         if (record.enabled && record.error.isEmpty()) previouslyAvailable.insert(id);
@@ -284,9 +314,11 @@ void PluginService::reload(bool startup) {
             const QString id = pluginFolder.fileName();
             if (!validPluginId(id) || (kind == QStringLiteral("builtin") && !bundledPlugin(id))) continue;
             if (recoveryMode_ && kind == QStringLiteral("installed") && supportedBuiltin(id)) continue;
+            const bool hadPreference = config_.plugins.contains(id.toStdString());
+            if (!hadPreference) configDirty = true;
             auto& preference = config_.plugins[id.toStdString()];
-            if (preference.removalPendingRestart) preference.enabled = false;
-            if (recoveryMode_ && !supportedBuiltin(id)) preference.enabled = false;
+            if (preference.removalPendingRestart && preference.enabled) { preference.enabled = false; configDirty = true; }
+            if (recoveryMode_ && !supportedBuiltin(id) && preference.enabled) { preference.enabled = false; configDirty = true; }
             if (preference.removed && kind != QStringLiteral("builtin")) {
                 if (startup && kind == QStringLiteral("installed")) {
                     const auto path = pluginFolder.canonicalFilePath();
@@ -348,12 +380,11 @@ void PluginService::reload(bool startup) {
                             || (!info.value(QStringLiteral("repository")).toString().isEmpty()
                                 && info.value(QStringLiteral("repository")).toString().compare(plugin.value(QStringLiteral("repository")).toString(), Qt::CaseInsensitive) != 0))
                             record.error = tr("插件发布来源已变化，请重新安装并确认新来源。");
-                        else record.contentVerified = verifyManifestContents(record.manifest, &record.error);
+                        else record.catalogMatched = true;
                     } else if (record.origin == QStringLiteral("catalog") || id.startsWith(QStringLiteral("xiaoji."))) {
                         record.error = tr("无法验证此版本的发布来源，请刷新目录或重新安装。");
                     } else {
                         record.manifest.contentsSha256 = info.value(QStringLiteral("contentsSha256")).toString();
-                        (void)verifyManifestContents(record.manifest, &record.error);
                     }
                     if (!record.error.isEmpty()) { record.integrityError = true; record.invalid = true; }
                 }
@@ -412,6 +443,7 @@ void PluginService::reload(bool startup) {
                 preference.activationInProgress = false;
             }
             preference.pendingVersion.clear();
+            configDirty = true;
         }
         std::stable_sort(versions.begin(), versions.end(), [](const Record& left, const Record& right) {
             if (left.invalid != right.invalid) return !left.invalid;
@@ -425,13 +457,22 @@ void PluginService::reload(bool startup) {
             else if (!recoveryMode_) {
                 chosen->enabled = supportedBuiltin(id);
                 chosen->error = tr("已选择的插件版本缺失，请重新安装该版本或准备更新后重启。");
-                preference.enabled = supportedBuiltin(id);
+                if (preference.enabled != supportedBuiltin(id)) {
+                    preference.enabled = supportedBuiltin(id);
+                    configDirty = true;
+                }
             }
         }
-        if (startup && !preference.removed && !chosen->invalid && (preference.activeVersion.empty() || (recoveryMode_ && chosen->origin == QStringLiteral("bundled"))))
-            preference.activeVersion = chosen->manifest.version.toStdString();
+        if (startup && !preference.removed && !chosen->invalid && (preference.activeVersion.empty() || (recoveryMode_ && chosen->origin == QStringLiteral("bundled")))) {
+            const auto chosenVersion = chosen->manifest.version.toStdString();
+            if (preference.activeVersion != chosenVersion) {
+                preference.activeVersion = chosenVersion;
+                configDirty = true;
+            }
+        }
         if (preference.trialVersion == chosen->manifest.version.toStdString() && activationSteps(chosen->manifest).isEmpty()) {
             preference.trialVersion.clear(); preference.verifiedActivations.clear(); preference.activationInProgress = false;
+            configDirty = true;
         }
         chosen->pending = !preference.pendingVersion.empty();
         records_.emplace(id, *chosen);
@@ -447,7 +488,32 @@ void PluginService::reload(bool startup) {
             preference.removed = false;
             if (preference.activeVersion.empty()) preference.activeVersion = found->second.manifest.version.toStdString();
             found->second.enabled = true;
+            configDirty = true;
             if (hasAvailableBuiltin()) break;
+        }
+    }
+    const auto activeDriverPlugin = preferenceId(QString::fromStdString(config_.activeDriverId));
+    const auto activeThemePlugin = QString::fromStdString(config_.themePackId);
+    bool hasPendingVerification = false;
+    for (auto& [id, record] : records_) {
+        if (!record.error.isEmpty() || record.origin == QStringLiteral("bundled") || record.manifest.contentsSha256.isEmpty()) continue;
+        const bool soundUsed = std::any_of(std::begin(config_.sounds), std::end(config_.sounds), [&](const auto& option) {
+            return !option.packId.empty() && option.packId == id.toStdString();
+        });
+        const bool urgent = !startup || id == activeDriverPlugin
+            || (!activeThemePlugin.isEmpty() && id == activeThemePlugin) || soundUsed || supportedBuiltin(id);
+        if (urgent) {
+            QString failure;
+            if (verifyManifestContents(record.manifest, &failure)) {
+                record.contentVerified = record.catalogMatched;
+            } else {
+                record.error = failure;
+                record.integrityError = true;
+                record.invalid = true;
+            }
+        } else {
+            record.verificationPending = true;
+            hasPendingVerification = true;
         }
     }
     for (const auto& id : previouslyAvailable) {
@@ -475,9 +541,10 @@ void PluginService::reload(bool startup) {
     for (auto iterator = runtimes_.begin(); iterator != runtimes_.end();) {
         const auto found = records_.find(iterator->first);
         if (found == records_.end() || !found->second.enabled || !found->second.error.isEmpty()
+            || found->second.verificationPending
             || iterator->second->version() != found->second.manifest.version || iterator->second->directory() != found->second.manifest.directory) {
             emit beforePluginDisabled(iterator->first);
-            disconnect(iterator->second.get(), &PluginRuntime::changed, this, &PluginService::updateModel);
+            disconnect(iterator->second.get(), &PluginRuntime::changed, this, &PluginService::scheduleUpdateModel);
             iterator->second->shutdown(found == records_.end() ? QStringLiteral("removed") : !found->second.error.isEmpty()
                 ? QStringLiteral("blocked") : !found->second.enabled ? QStringLiteral("disabled") : QStringLiteral("updated"));
             const auto id = iterator->first;
@@ -488,15 +555,20 @@ void PluginService::reload(bool startup) {
     for (auto iterator = contexts_.begin(); iterator != contexts_.end();) {
         const auto found = records_.find(iterator->first);
         if (found == records_.end() || !found->second.enabled || !found->second.error.isEmpty()
+            || found->second.verificationPending
             || iterator->second->property("pluginVersion").toString() != found->second.manifest.version
             || iterator->second->property("pluginDirectory").toString() != found->second.manifest.directory) {
-            iterator->second->deactivate(); iterator->second->deleteLater(); iterator = contexts_.erase(iterator);
+            iterator->second->deactivate();
+            iterator->second->releaseQmlEngine();
+            iterator->second->deleteLater();
+            iterator = contexts_.erase(iterator);
         } else ++iterator;
     }
-    syncRuntimes();
+    syncRuntimes({}, startup);
     updateModel();
     emit inventoryChanged();
-    if (startup || selectionRecovered) emit saveRequested();
+    if (configDirty || selectionRecovered) emit saveRequested();
+    if (hasPendingVerification) startAsyncStartupVerification(reloadGeneration_);
 }
 
 QVariantList PluginService::drivers() const {
@@ -570,6 +642,7 @@ bool PluginService::available(const QString& providerId, QString* error) const {
 
 NativePluginDriver* PluginService::openDriver(const QString& providerId, QString* error) {
     if (!available(providerId, error)) return nullptr;
+    if (!ensureRecordVerified(preferenceId(providerId), error)) return nullptr;
     waitForHealthCheck();
     healthFailure_.clear();
     const auto& manifest = records_.at(preferenceId(providerId)).manifest;
@@ -743,7 +816,12 @@ void PluginService::stopPlugin(const QString& id, const QString& reason) {
     }
     cancelActivations(id);
     const auto context = contexts_.find(id);
-    if (context != contexts_.end()) { context->second->deactivate(); context->second->deleteLater(); contexts_.erase(context); }
+    if (context != contexts_.end()) {
+        context->second->deactivate();
+        context->second->releaseQmlEngine();
+        context->second->deleteLater();
+        contexts_.erase(context);
+    }
     waitForHealthCheck();
     for (auto& [provider, driver] : drivers_) if (provider.startsWith(id + QLatin1Char('/'))) {
         driver->ReleaseAll(); driver->setEnabled(false); driver->disconnect();
@@ -832,16 +910,30 @@ void PluginService::executeManagement(const QString& providerId, const QString& 
 
 void PluginService::refreshDialogState() {
     bool modal = false;
-    for (const auto& [id, runtime] : runtimes_)
-        for (const auto& item : runtime->presentation().value("windows").toList()) {
-            const auto window = item.toMap();
-            modal = modal || (window.value("modal").toBool() && window.value("visible").toBool());
+    for (const auto& [id, runtime] : runtimes_) {
+        Q_UNUSED(id)
+        if (runtime->hasVisibleModalWindow()) {
+            modal = true;
+            break;
         }
+    }
     pluginModalOpen_ = modal;
     const bool open = pageDialogOpen_ || nativeDialogDepth_ > 0 || modal;
     if (open == lastDialogOpen_) return;
     lastDialogOpen_ = open;
     emit dialogStateChanged(open);
+}
+
+void PluginService::scheduleUpdateModel() {
+    if (shuttingDown_ || modelUpdatePending_) return;
+    modelUpdatePending_ = true;
+    QTimer::singleShot(0, this, [this] {
+        if (shuttingDown_) {
+            modelUpdatePending_ = false;
+            return;
+        }
+        if (modelUpdatePending_) updateModel();
+    });
 }
 
 // 在已验签的目录上即时重算推荐项，关闭渠道不改变当前或已确认待重启的版本。
@@ -855,6 +947,7 @@ void PluginService::setReleaseCandidates(bool enabled) {
 
 // 已安装和发现列表共用同一渠道，已装版本的身份与修复检查始终按原版本查询。
 void PluginService::updateModel() {
+    modelUpdatePending_ = false;
     if (shuttingDown_) return;
     refreshDialogState();
     QVariantList installed, discover, pages, panels, builtin;
@@ -917,12 +1010,10 @@ void PluginService::updateModel() {
             row.insert("runtimeStatus", state.value("status"));
             row.insert("backgroundRunning", state.value("backgroundRunning"));
             row.insert("runtimeError", state.value("error"));
-            row.insert("windows", state.value("windows"));
-            row.insert("commands", state.value("commands"));
         }
         if (record.manifest.builtin) builtin.append(row);
         if (!preference.removed) installed.append(row);
-        if (!shuttingDown_ && record.enabled && record.error.isEmpty() && !suspendedRuntimes_.contains(id)
+        if (!shuttingDown_ && record.enabled && record.error.isEmpty() && !record.verificationPending && !suspendedRuntimes_.contains(id)
             && (!record.pending || !preference.activeVersion.empty()) && (record.manifest.native.isEmpty() || !preference.activeVersion.empty())) {
             for (const auto& page : record.manifest.pages) pages.append(QVariantMap{{"id", record.manifest.pageId(page.id)},
                 {"pluginId", id}, {"version", record.manifest.version}, {"title", page.title}, {"icon", page.iconFile.isEmpty() ? page.icon : QmlIconProvider::pageIconName(page.iconFile)},
@@ -991,6 +1082,15 @@ void PluginService::setEngineDetails(const QVariantMap& details) {
     for (auto& [id, context] : contexts_) context->setEngineDetails(details);
 }
 
+bool PluginService::hasEngineInspectors() const {
+    if (shuttingDown_) return false;
+    for (const auto& [id, context] : contexts_) {
+        Q_UNUSED(id)
+        if (context->active() && context->hasPermission(QStringLiteral("engine.inspect"))) return true;
+    }
+    return false;
+}
+
 bool PluginService::hasInputObservers() const {
     if (shuttingDown_ || systemSuspended_) return false;
     for (const auto& [id, context] : contexts_)
@@ -1004,6 +1104,24 @@ void PluginService::setInputActivity(const QVariantMap& activity) {
 }
 void PluginService::refreshTheme() { for (auto& [id, context] : contexts_) context->refreshTheme(); }
 
+bool PluginService::ensureRecordVerified(const QString& id, QString* error) {
+    const auto found = records_.find(id);
+    if (found == records_.end() || !found->second.error.isEmpty()) {
+        if (error) *error = found == records_.end() ? tr("插件不可用。") : found->second.error;
+        return false;
+    }
+    if (!found->second.verificationPending) return true;
+    QString failure;
+    if (verifyManifestContents(found->second.manifest, &failure)) {
+        found->second.verificationPending = false;
+        found->second.contentVerified = found->second.catalogMatched;
+        return true;
+    }
+    if (error) *error = failure;
+    rejectRecordContents(id, failure);
+    return false;
+}
+
 bool PluginService::verifyRecordContents(const QString& id, QString* error) {
     const auto found = records_.find(id);
     if (found == records_.end() || !found->second.error.isEmpty()) {
@@ -1011,10 +1129,80 @@ bool PluginService::verifyRecordContents(const QString& id, QString* error) {
         return false;
     }
     QString failure;
-    if (verifyManifestContents(found->second.manifest, &failure)) return true;
+    if (verifyManifestContents(found->second.manifest, &failure)) {
+        if (found->second.verificationPending) {
+            found->second.verificationPending = false;
+            found->second.contentVerified = found->second.catalogMatched;
+        }
+        return true;
+    }
     if (error) *error = failure;
     rejectRecordContents(id, failure);
     return false;
+}
+
+void PluginService::startAsyncStartupVerification(quint64 generation) {
+    struct PendingCheck {
+        QString id;
+        Manifest manifest;
+    };
+    QVector<PendingCheck> pending;
+    for (const auto& [id, record] : records_) {
+        if (record.verificationPending && record.error.isEmpty()) pending.push_back({id, record.manifest});
+    }
+    if (pending.isEmpty()) return;
+    if (verificationCanceled_) verificationCanceled_->store(true);
+    auto canceled = std::make_shared<std::atomic<bool>>(false);
+    verificationCanceled_ = canceled;
+    struct CheckOutcome {
+        QString id;
+        QString version;
+        QString directory;
+        QString contentsSha256;
+        bool ok = false;
+        QString failure;
+    };
+    auto* watcher = new QFutureWatcher<QVector<CheckOutcome>>(this);
+    connect(watcher, &QFutureWatcher<QVector<CheckOutcome>>::finished, this, [this, watcher, generation] {
+        watcher->deleteLater();
+        if (shuttingDown_ || generation != reloadGeneration_ || watcher->isCanceled()) return;
+        const auto outcomes = watcher->result();
+        bool changed = false;
+        for (const auto& outcome : outcomes) {
+            const auto found = records_.find(outcome.id);
+            if (found == records_.end() || !found->second.verificationPending
+                || found->second.manifest.version != outcome.version
+                || found->second.manifest.directory != outcome.directory
+                || found->second.manifest.contentsSha256 != outcome.contentsSha256) {
+                continue;
+            }
+            found->second.verificationPending = false;
+            if (outcome.ok) {
+                found->second.contentVerified = found->second.catalogMatched;
+            } else {
+                found->second.error = outcome.failure;
+                found->second.integrityError = true;
+                found->second.invalid = true;
+            }
+            changed = true;
+        }
+        if (!changed) return;
+        syncRuntimes({}, true);
+        updateModel();
+        emit inventoryChanged();
+    });
+    watcher->setFuture(QtConcurrent::run(&pageVerificationPool_, [pending, canceled]() -> QVector<CheckOutcome> {
+        QVector<CheckOutcome> results;
+        results.reserve(pending.size());
+        for (const auto& item : pending) {
+            if (canceled->load()) break;
+            QString failure;
+            const bool ok = verifyManifestContents(item.manifest, &failure, [canceled] { return canceled->load(); });
+            if (canceled->load()) break;
+            results.push_back({item.id, item.manifest.version, item.manifest.directory, item.manifest.contentsSha256, ok, failure});
+        }
+        return results;
+    }));
 }
 
 void PluginService::verifyPageContents(const QString& id, QObject* receiver, std::function<void(const QString&)> finished) {
@@ -1055,6 +1243,8 @@ void PluginService::verifyPageContents(const QString& id, QObject* receiver, std
 
 void PluginService::rejectRecordContents(const QString& id, const QString& failure) {
     auto& record = records_.at(id);
+    invalidateManifestContentsCache(record.manifest.directory);
+    record.verificationPending = false;
     record.error = failure;
     record.invalid = true;
     record.integrityError = true;
@@ -1070,12 +1260,8 @@ void PluginService::rejectRecordContents(const QString& id, const QString& failu
 PluginPageContext* PluginService::contextForPage(const QString& id) {
     const auto descriptor = model_.page(id);
     const auto pluginId = descriptor.value("pluginId").toString();
-    // syncRuntimes creates the shared API before publishing the inventory.
-    const auto found = contexts_.find(pluginId);
-    const auto record = records_.find(pluginId);
-    if (shuttingDown_ || suspendedRuntimes_.contains(pluginId) || record == records_.end() || !record->second.enabled
-        || !record->second.error.isEmpty() || found == contexts_.end() || !found->second->active()) return nullptr;
-    return found->second;
+    if (pluginId.isEmpty()) return nullptr;
+    return contextForPlugin(pluginId);
 }
 
 PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {
@@ -1152,21 +1338,24 @@ PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {
 }
 
 // 空 ID 时补齐全部可用运行时，开关操作只处理指定插件。
-void PluginService::syncRuntimes(const QString& onlyId) {
+void PluginService::syncRuntimes(const QString& onlyId, bool staggerStartup) {
     if (shuttingDown_) return;
     QStringList resume;
     for (const auto& [id, record] : records_) {
         if (!onlyId.isEmpty() && id != onlyId) continue;
         const auto& preference = config_.plugins.at(id.toStdString());
-        if (!record.enabled || !record.error.isEmpty() || suspendedRuntimes_.contains(id) || runtimes_.contains(id)
+        if (!record.enabled || !record.error.isEmpty() || record.verificationPending || suspendedRuntimes_.contains(id) || runtimes_.contains(id)
             || (record.pending && preference.activeVersion.empty())
             || (!record.manifest.native.isEmpty() && preference.activeVersion.empty())) continue;
+        const bool needsRuntime = record.manifest.hasBackground() || !record.manifest.windows.isEmpty()
+            || !record.manifest.commands.isEmpty();
+        if (!needsRuntime) continue;
         auto* context = contextForPlugin(id);
         if (!context) continue;
         auto instance = std::make_unique<PluginRuntime>(record.manifest, context,
             QJsonDocument::fromJson(QByteArray::fromStdString(preference.windowStateJson)).object().toVariantMap(), this);
         auto* runtime = instance.get();
-        connect(runtime, &PluginRuntime::changed, this, &PluginService::updateModel);
+        connect(runtime, &PluginRuntime::changed, this, &PluginService::scheduleUpdateModel);
         connect(runtime, &PluginRuntime::windowStateSaved, this, [this, id](const QVariantMap& state) {
             auto& preference = config_.plugins[id.toStdString()];
             const auto json = QJsonDocument::fromVariant(state).toJson(QJsonDocument::Compact).toStdString();
@@ -1220,14 +1409,19 @@ void PluginService::syncRuntimes(const QString& onlyId) {
         if ((record.manifest.backgroundFollowsEnabled || preference.backgroundEnabled) && record.manifest.hasBackground()) resume.append(id);
     }
     // Start after the inventory is complete; startup code can use its own context and windows.
-    for (const auto& id : resume) QTimer::singleShot(0, this, [this, id] {
-        if (shuttingDown_) return;
-        const auto runtime = runtimes_.find(id);
-        const auto record = records_.find(id);
-        if (runtime != runtimes_.end() && record != records_.end() && record->second.enabled && record->second.error.isEmpty()
-            && (record->second.manifest.backgroundFollowsEnabled || config_.plugins[id.toStdString()].backgroundEnabled))
-            runtime->second->startBackground(record->second.manifest.backgroundFollowsEnabled ? QStringLiteral("enabled") : QStringLiteral("restore"));
-    });
+    for (qsizetype index = 0; index < resume.size(); ++index) {
+        const auto& id = resume[index];
+        const int delayMs = staggerStartup ? static_cast<int>(30 + index * 40) : 0;
+        QTimer::singleShot(delayMs, this, [this, id] {
+            if (shuttingDown_) return;
+            const auto runtime = runtimes_.find(id);
+            const auto record = records_.find(id);
+            if (runtime != runtimes_.end() && record != records_.end() && record->second.enabled && record->second.error.isEmpty()
+                && !record->second.verificationPending
+                && (record->second.manifest.backgroundFollowsEnabled || config_.plugins[id.toStdString()].backgroundEnabled))
+                runtime->second->startBackground(record->second.manifest.backgroundFollowsEnabled ? QStringLiteral("enabled") : QStringLiteral("restore"));
+        });
+    }
 }
 
 void PluginService::setBackgroundRunning(const QString& id, bool running) {
@@ -1339,10 +1533,22 @@ void PluginService::tryCatalogSources(QStringList sources, const QByteArray& key
     downloadCatalog(source, 8 * 1024 * 1024, [this, key, primary, sources](const QByteArray& bytes) {
         if (primary != QString::fromStdString(config_.pluginRegistryUrl)) { finishCatalogRefresh(); return; }
         if (busy()) { deferCatalogRefresh(); return; }
+        const bool hasIntegrityError = std::any_of(records_.cbegin(), records_.cend(), [](const auto& pair) {
+            return pair.second.integrityError;
+        });
+        if (!catalog_.isEmpty() && bytes == catalogEnvelope_ && !hasIntegrityError) {
+            finishCatalogRefresh();
+            return;
+        }
         QJsonObject catalog;
         QString error;
         if (!decodeCatalog(bytes, key, catalog_.value(QStringLiteral("revision")).toVariant().toLongLong(), &catalog, &error)) {
             tryCatalogSources(sources, key, primary, error); return;
+        }
+        if (!catalog_.isEmpty() && catalog == catalog_ && !hasIntegrityError) {
+            catalogEnvelope_ = bytes;
+            finishCatalogRefresh();
+            return;
         }
         if (!writeBytes(catalogCachePath(), bytes)) { finishCatalogRefresh(tr("无法保存插件目录缓存。")); return; }
         catalog_ = catalog;
@@ -1360,6 +1566,15 @@ void PluginService::tryCatalogSources(QStringList sources, const QByteArray& key
     }, [this, sources, key, primary](const QString& error) { tryCatalogSources(sources, key, primary, error); });
 }
 
+void PluginService::refreshCachedDownloads() {
+    cachedDownloads_.clear();
+    const QDir dir(QDir(cacheDirectory_).filePath(QStringLiteral("downloads")));
+    if (!dir.exists()) return;
+    for (const auto& name : dir.entryList({QStringLiteral("*.zip")}, QDir::Files | QDir::NoSymLinks)) {
+        cachedDownloads_.insert(name);
+    }
+}
+
 QString PluginService::packagePath(const QString& hash, const QString& source) const {
     const auto key = QCryptographicHash::hash(hash.toLower().toUtf8() + source.toUtf8(), QCryptographicHash::Sha256).toHex();
     return QDir(cacheDirectory_).filePath(QStringLiteral("downloads/") + QString::fromLatin1(key) + QStringLiteral(".zip"));
@@ -1372,7 +1587,9 @@ QString PluginService::cachedSource(const QJsonObject& version) const {
     urls.prepend(version.value("url"));
     for (const auto& url : urls) {
         const auto source = url.toString();
-        if (safeUrl(source) && QFileInfo(packagePath(hash, source)).isFile()) return source;
+        if (!safeUrl(source)) continue;
+        const auto key = QCryptographicHash::hash(hash.toLower().toUtf8() + source.toUtf8(), QCryptographicHash::Sha256).toHex();
+        if (cachedDownloads_.contains(QString::fromLatin1(key) + QStringLiteral(".zip"))) return source;
     }
     return {};
 }
@@ -1470,7 +1687,10 @@ void PluginService::downloadPackage(QStringList sources, const InstallIntent& in
             downloadPackage(sources, intent, size);
             return;
         }
-        if (file->commit()) packageReady(intent);
+        if (file->commit()) {
+            cachedDownloads_.insert(QFileInfo(path).fileName());
+            packageReady(intent);
+        }
         else model_.setDownload(id, -1, tr("无法保存插件包，请检查磁盘空间。"));
     });
 }
@@ -1564,6 +1784,7 @@ void PluginService::stage(const QStringList& sources, const QString& cachedFile,
         for (auto& request : *requests) {
             if (!local && !request.error.isEmpty()) {
                 QFile::remove(cachedFile);
+                cachedDownloads_.remove(QFileInfo(cachedFile).fileName());
             }
             if (request.error.isEmpty()) request.error = reviewPackage(request, expectedId, expectedHash);
             const auto& id = request.package.manifest.id;
@@ -1611,7 +1832,10 @@ void PluginService::stage(const QStringList& sources, const QString& cachedFile,
             if (error.isEmpty()) ++installed;
             else failures.append(local ? tr("%1：%2").arg(QFileInfo(request.source).fileName(), error) : error);
         }
-        if (installed && !local) QFile::remove(cachedFile);
+        if (installed && !local) {
+            QFile::remove(cachedFile);
+            cachedDownloads_.remove(QFileInfo(cachedFile).fileName());
+        }
         if (installed) reload();
         if (!local && !failures.isEmpty()) { installError = failures.first(); fail(installError); return; }
         QString result = batch ? tr("已安装 %1 个插件，跳过 %2 个，失败 %3 个。").arg(installed).arg(skipped.size()).arg(failures.size())
@@ -1740,6 +1964,7 @@ QString PluginService::installStaged(PackageRequest& request, bool fromCatalog, 
                 return tr("此版本的原生模块仍在使用，请重启小叽后再重新安装。");
             }
             stopPlugin(manifest.id, QStringLiteral("repair"));
+            invalidateManifestContentsCache(target);
             const auto backup = QDir(parent).filePath(QStringLiteral(".replaced-") + QUuid::createUuid().toString(QUuid::WithoutBraces));
             if (!QDir().rename(target, backup)) {
                 reload(); return tr("无法保留现有插件文件，未执行替换。");
@@ -1753,6 +1978,7 @@ QString PluginService::installStaged(PackageRequest& request, bool fromCatalog, 
             if (!QDir(backup).removeRecursively()) DiagLog::Write("plugin repair: old files kept at " + backup.toStdString());
         }
     } else {
+        invalidateManifestContentsCache(target);
         if (!QDir().rename(directory, target)) return tr("无法原子安装插件文件。");
         request.package.directory.clear();
     }
@@ -1793,6 +2019,14 @@ void PluginService::setEnabled(const QString& id, bool enabled, bool ask) {
     const auto found = records_.find(id);
     if (found == records_.end()) return;
     if (found->second.enabled == enabled) return;
+    if (enabled) {
+        QString verifyError;
+        if (!ensureRecordVerified(id, &verifyError)) {
+            fail(verifyError);
+            updateModel();
+            return;
+        }
+    }
     if (enabled && !found->second.error.isEmpty()) { fail(found->second.error); updateModel(); return; }
     if (enabled && config_.plugins[id.toStdString()].removalPendingRestart) {
         fail(tr("请先重启电脑并继续完成系统驱动卸载，再启用或重新安装此插件。")); updateModel(); return;
@@ -1884,6 +2118,7 @@ bool PluginService::cleanupRemovedFiles(const QString& id, QString* error) {
         }
         if (!manifest.value(QStringLiteral("native")).toString().isEmpty()) return false;
     }
+    invalidateManifestContentsCache(path);
     if (!QDir(path).removeRecursively()) {
         if (error) *error = tr("旧插件文件未能清理，请关闭占用这些文件的程序后重新安装。");
         return false;

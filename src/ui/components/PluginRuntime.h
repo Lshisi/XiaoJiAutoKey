@@ -2,12 +2,13 @@
 
 #include "core/plugins/PluginManifest.h"
 #include <QObject>
+#include <QPointer>
 #include <QTimer>
 #include <QElapsedTimer>
 #include <map>
 
 class PluginPageContext;
-class QQmlEngine;
+class QQmlComponent;
 
 namespace Plugins {
 class PluginWindows;
@@ -21,6 +22,8 @@ public:
     QVariantMap presentation() const;
     void startBackground(const QString& reason = QStringLiteral("user"));
     void stopBackground(const QString& reason = QStringLiteral("user"));
+    void hideWindows();
+    bool hasVisibleModalWindow() const;
     void beginShutdown();
     void shutdown(const QString& reason);
     void windowAction(const QString& operation, const QString& id, const QVariantMap& options = {});
@@ -44,6 +47,7 @@ signals:
 private:
     struct Pending { QString target; qint64 deadline; };
     void startQml();
+    void finishBackgroundQml();
     void update();
     void failStart(const QString& error);
     void request(const QString& id, const QString& command, const QVariantMap& payload);
@@ -51,8 +55,8 @@ private:
     void cancelRequests(const QString& reason, const QString& target = {});
     Manifest manifest_;
     PluginPageContext* api_;
-    QQmlEngine* engine_;
     PluginWindows* windows_;
+    QPointer<QQmlComponent> backgroundComponent_;
     QObject* background_ = nullptr;
     QTimer requestTimer_;
     QElapsedTimer requestClock_;
@@ -60,6 +64,10 @@ private:
     QString status_ = QStringLiteral("stopped");
     QString reason_;
     QString error_;
+    QString lastReportedStatus_;
+    QString lastReportedError_;
+    bool lastReportedModal_ = false;
+    bool summaryInitialized_ = false;
     bool active_ = true;
     bool shuttingDown_ = false;
 };

@@ -1,8 +1,11 @@
 #include "QmlIconProvider.h"
 
 #include <QBuffer>
+#include <QCache>
 #include <QColor>
 #include <QImageReader>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QPainter>
 #include <QSvgRenderer>
 #include <QDebug>
@@ -11,8 +14,26 @@
 #include <Windows.h>
 #include <objbase.h>
 #include <shellapi.h>
+#endif
 
 namespace {
+
+struct CachedIcon {
+    QImage image;
+    QSize intrinsicSize;
+};
+
+QMutex& iconCacheMutex() {
+    static QMutex mutex;
+    return mutex;
+}
+
+QCache<QString, CachedIcon>& iconCache() {
+    static QCache<QString, CachedIcon> cache(512);
+    return cache;
+}
+
+#ifdef Q_OS_WIN
 
 QImage CopyWindowIcon(HICON icon) {
     if (!icon) return {};
@@ -64,8 +85,8 @@ QImage NativeWindowIcon(const QString& id) {
     return image;
 }
 
-}  // namespace
 #endif
+}  // namespace
 
 QmlIconProvider::QmlIconProvider() : QQuickImageProvider(QQuickImageProvider::Image) {}
 
@@ -90,6 +111,15 @@ QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize
         if (size) *size = image.size();
         return !image.isNull() && requestedSize.isValid()
             ? image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation) : image;
+    }
+    const QString cacheKey = id + QLatin1Char('@')
+        + QString::number(requestedSize.width()) + QLatin1Char('x') + QString::number(requestedSize.height());
+    {
+        QMutexLocker locker(&iconCacheMutex());
+        if (const auto* cached = iconCache().object(cacheKey)) {
+            if (size) *size = cached->intrinsicSize;
+            return cached->image;
+        }
     }
     QString path = id.section('/', 0, -2);
     const bool preserveColors = id.section('/', -1) == QStringLiteral("original");
@@ -181,5 +211,10 @@ QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize
             painter.fillRect(image.rect(), color);
         }
     }
-    return image.scaled(imageSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    QImage result = image.scaled(imageSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    if (!result.isNull()) {
+        QMutexLocker locker(&iconCacheMutex());
+        iconCache().insert(cacheKey, new CachedIcon{result, intrinsicSize}, 1);
+    }
+    return result;
 }

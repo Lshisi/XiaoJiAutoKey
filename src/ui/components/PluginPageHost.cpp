@@ -11,8 +11,8 @@ PluginPageHost::~PluginPageHost() { clear(); }
 void PluginPageHost::clear() {
     delete content_;
     content_ = nullptr;
-    delete engine_;
-    engine_ = nullptr;
+    delete ownedEngine_;
+    ownedEngine_ = nullptr;
     setImplicitSize(0, 0);
 }
 void PluginPageHost::setSource(const QUrl& source) {
@@ -72,15 +72,21 @@ void PluginPageHost::reload() {
     if (!source_.isLocalFile() && source_.scheme() != QStringLiteral("qrc")) {
         error_ = tr("插件页面必须来自已安装的本地文件。"); emit errorChanged(); return;
     }
-    if (auto* context = qobject_cast<PluginPageContext*>(api_.data()); context && !context->verifyFiles(&error_)) {
-        emit errorChanged(); return;
+    QQmlEngine* engine = nullptr;
+    if (auto* context = qobject_cast<PluginPageContext*>(api_.data())) {
+        if (!context->verifyFiles(&error_)) {
+            emit errorChanged(); return;
+        }
+        engine = context->ensureQmlEngine();
+    } else {
+        ownedEngine_ = new QQmlEngine(this);
+        Plugins::configureQmlEngine(ownedEngine_, api_);
+        engine = ownedEngine_;
     }
-    engine_ = new QQmlEngine(this);
-    Plugins::configureQmlEngine(engine_, api_);
-    QQmlComponent component(engine_, source_, QQmlComponent::PreferSynchronous);
+    QQmlComponent component(engine, source_, QQmlComponent::PreferSynchronous);
     QVariantMap properties{{QStringLiteral("pluginApi"), QVariant::fromValue(api_.data())}};
     if (contentSized_) properties.insert(QStringLiteral("panelContext"), panelContext_);
-    QObject* object = component.createWithInitialProperties(properties, engine_->rootContext());
+    QObject* object = component.createWithInitialProperties(properties, engine->rootContext());
     content_ = qobject_cast<QQuickItem*>(object);
     if (!content_) {
         delete object;
@@ -88,7 +94,7 @@ void PluginPageHost::reload() {
         for (const auto& error : component.errors()) errors.append(error.toString());
         error_ = errors.isEmpty() ? tr("插件页面根对象必须是可显示的 Item。") : errors.join(QLatin1Char('\n'));
         qWarning().noquote() << "plugin UI:" << error_;
-        delete engine_; engine_ = nullptr;
+        delete ownedEngine_; ownedEngine_ = nullptr;
     } else {
         content_->setParent(this);
         content_->setParentItem(this);

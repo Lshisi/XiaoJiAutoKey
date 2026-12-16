@@ -17,6 +17,7 @@ Item {
         source: "image://app-icons/" + icon.imagePath + "/"
             + (icon.preserveColors ? "original" : icon.color.toString().substring(1))
         sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
+        asynchronous: icon.imagePath.startsWith("plugin-")
         fillMode: Image.PreserveAspectFit
         smooth: true
         onStatusChanged: { if (status === Image.Error) console.error("Icon failed:", source) }

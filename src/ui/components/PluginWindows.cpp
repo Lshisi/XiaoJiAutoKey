@@ -27,15 +27,16 @@ QMargins contentInsetsFor(const QQuickWindow* window) {
 }
 
 namespace Plugins {
-PluginWindows::PluginWindows(Manifest manifest, PluginPageContext* api, QQmlEngine* engine, QVariantMap saved, QObject* parent)
-    : QObject(parent), manifest_(std::move(manifest)), api_(api), engine_(engine), saved_(std::move(saved)) {
+PluginWindows::PluginWindows(Manifest manifest, PluginPageContext* api, QVariantMap saved, QObject* parent)
+    : QObject(parent), manifest_(std::move(manifest)), api_(api), saved_(std::move(saved)) {
     QVariantMap retained;
     for (const auto& declaration : manifest_.windows) if (saved_.contains(declaration.id)) retained.insert(declaration.id, saved_.value(declaration.id));
     saved_ = retained;
     saveTimer_.setSingleShot(true);
-    saveTimer_.setInterval(300);
+    saveTimer_.setInterval(1000);
     connect(&saveTimer_, &QTimer::timeout, this, [this] {
         for (const auto& [id, window] : windows_) { constrain(window); remember(id); }
+        stateDirty_ = false;
         emit stateSaved(saved_); emit changed();
     });
     for (auto* screen : QGuiApplication::screens()) watchScreen(screen);
@@ -146,6 +147,7 @@ void PluginWindows::remember(const QString& id) {
         state.insert("contentInsets", window->property("pluginContentInsets"));
     if (saved_.value(id).toMap() == state) return;
     saved_.insert(id, state);
+    stateDirty_ = true;
     if (!closing_) saveTimer_.start();
 }
 
@@ -168,7 +170,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
     }
     if ((menu || operation == QStringLiteral("show")) && found == windows_.end()) {
         QString error;
-        auto* object = createQml(engine_, qmlSource(manifest_, declaration->file),
+        auto* object = createQml(api_->ensureQmlEngine(), qmlSource(manifest_, declaration->file),
             {{"pluginApi", QVariant::fromValue(api_)}, {"windowId", id}}, &error);
         auto* item = qobject_cast<QQuickItem*>(object);
         if (!item) { delete object; error_ = error.isEmpty() ? tr("插件窗口内容根对象必须是 Item。"): error; return false; }
@@ -487,14 +489,32 @@ void PluginWindows::close(const QString& id) {
     if (!closing_) emit changed();
 }
 
+void PluginWindows::hideAll() {
+    for (const auto& [id, window] : windows_) {
+        Q_UNUSED(id)
+        if (window && window->isVisible()) window->hide();
+    }
+}
+
 void PluginWindows::closeAll() {
-    if (closing_ || (windows_.empty() && !saveTimer_.isActive())) return;
+    if (closing_ || (windows_.empty() && !saveTimer_.isActive() && !stateDirty_)) return;
     closing_ = true;
     while (!windows_.empty()) close(windows_.begin()->first);
+    const bool dirty = stateDirty_ || saveTimer_.isActive();
     saveTimer_.stop();
-    emit stateSaved(saved_);
+    stateDirty_ = false;
+    if (dirty) emit stateSaved(saved_);
     closing_ = false;
     emit changed();
+}
+
+bool PluginWindows::hasVisibleModalWindow() const {
+    for (const auto& declaration : manifest_.windows) {
+        if (!declaration.modal) continue;
+        const auto found = windows_.find(declaration.id);
+        if (found != windows_.end() && found->second->isVisible()) return true;
+    }
+    return false;
 }
 
 QVariantList PluginWindows::presentation() const {

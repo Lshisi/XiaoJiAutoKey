@@ -36,8 +36,13 @@ QRect dialogBounds(const QDialog* dialog) {
 QPoint dialogCenter(const QDialog* dialog, const QRect& bounds) {
     QWidget* window = dialogAnchorWindow(dialog);
     auto* view = window ? window->findChild<QQuickWidget*>(QStringLiteral("mainQuickView")) : nullptr;
-    auto* anchor = view && view->isVisible() && view->rootObject()
-        ? view->rootObject()->findChild<QQuickItem*>(QStringLiteral("workspaceDialogAnchor")) : nullptr;
+    auto* rootObject = view && view->isVisible() ? view->rootObject() : nullptr;
+    auto* anchor = rootObject
+        ? rootObject->property("workspaceDialogAnchor").value<QQuickItem*>()
+        : nullptr;
+    if (!anchor && rootObject) {
+        anchor = rootObject->findChild<QQuickItem*>(QStringLiteral("workspaceDialogAnchor"));
+    }
     if (!anchor || !anchor->isVisible() || anchor->width() <= 0 || anchor->height() <= 0) {
         if (window && window->isVisible()) return window->frameGeometry().intersected(bounds).center();
         return bounds.center();

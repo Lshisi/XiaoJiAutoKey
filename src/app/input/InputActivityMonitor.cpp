@@ -47,6 +47,7 @@ void InputActivityMonitor::refreshInterest() {
         if (observing_.exchange(interested) == interested) return;
         privacyAvailable_.store(false);
         cursorKnown_ = false;
+        cursorPublishClock_.invalidate();
         heldKeys_.clear();
         activity_.SetPrivacy(true);
         activity_.SetEnabled(interested);
@@ -83,8 +84,8 @@ void InputActivityMonitor::publishFrame() {
         lastAvailable_ = available;
     }
     const auto cursor = QCursor::pos();
-    const bool cursorChanged = !cursorKnown_ || lastCursor_ != cursor;
-    const bool cursorMoved = cursorKnown_ && (cursor - lastCursor_).manhattanLength() > 3;
+    const bool wasCursorKnown = cursorKnown_;
+    const bool cursorMoved = wasCursorKnown && (cursor - lastCursor_).manhattanLength() > 3;
     lastCursor_ = cursor;
     cursorKnown_ = true;
     const bool privacy = !available || activity_.Privacy();
@@ -95,8 +96,12 @@ void InputActivityMonitor::publishFrame() {
     const bool outputActivity = activity_.TakeOutputActivity() || outputHits;
     const bool pointerMoved = activity_.TakePointerMoved();
     const bool pulse = physicalActivity || outputActivity || physicalWheel || outputWheel;
-    if (!publishNext_ && !keysChanged && !cursorChanged && !pulse && !pointerMoved) return;
+    const bool pureCursorReady = !wasCursorKnown || !cursorPublishClock_.isValid()
+        || ((cursor - lastPublishedCursor_).manhattanLength() >= 4 && cursorPublishClock_.elapsed() >= 32);
+    if (!publishNext_ && !keysChanged && !pulse && !pointerMoved && !pureCursorReady) return;
     publishNext_ = pulse || pointerMoved; // Clear transient flags and hits on the following frame.
+    lastPublishedCursor_ = cursor;
+    cursorPublishClock_.restart();
     plugins_.setInputActivity({{"keys", keys}, {"privacy", privacy},
         {"available", available}, {"cursorX", cursor.x()}, {"cursorY", cursor.y()},
         {"physicalWheel", physicalWheel}, {"outputWheel", outputWheel},
@@ -119,8 +124,8 @@ void InputActivityMonitor::watchPrivacy() {
         const bool ready = SUCCEEDED(initialized) && SUCCEEDED(CoCreateInstance(__uuidof(CUIAutomation8), nullptr,
             CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation)));
         if (ready) {
-            automation->put_ConnectionTimeout(500);
-            automation->put_TransactionTimeout(300);
+            automation->put_ConnectionTimeout(120);
+            automation->put_TransactionTimeout(100);
             if (SUCCEEDED(automation->CreateCacheRequest(&passwordRequest))
                 && FAILED(passwordRequest->AddProperty(UIA_IsPasswordPropertyId))) passwordRequest.Reset();
         }

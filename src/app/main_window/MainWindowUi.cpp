@@ -353,7 +353,7 @@ bool MainWindow::setupUi() {
     auto* macroStateTimer = new QTimer(this);
     connect(macroStateTimer, &QTimer::timeout, this, [this]() {
         macroCoordinator_.pollRunningState();
-        refreshPluginState();
+        refreshPluginState(false);
     });
     macroStateTimer->start(100);
     onboardingCoordinator_.bind(OnboardingCoordinator::Context{

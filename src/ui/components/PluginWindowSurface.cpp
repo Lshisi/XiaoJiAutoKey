@@ -46,7 +46,7 @@ QCursor dragHand(const QColor& color, qreal dpr, bool closed) {
 
 namespace Plugins {
 PluginWindowSurface::PluginWindowSurface() {
-    hitTimer_.setInterval(25);
+    hitTimer_.setInterval(40);
     connect(&hitTimer_, &QTimer::timeout, this, [this] { updateHitPassThrough(); });
 }
 
@@ -88,6 +88,7 @@ void PluginWindowSurface::setGlobalClickThrough(bool enabled) {
     globalClickThrough_ = enabled;
     if (enabled) regionPassThrough_ = false;
     else setAltUnlockedState(false);
+    hasLastHitCheck_ = false;
     updateHitWatch();
     updateHitPassThrough();
 }
@@ -96,6 +97,7 @@ void PluginWindowSurface::setAltUnlockClickThrough(bool enabled) {
     if (altUnlockClickThrough_ == enabled) return;
     altUnlockClickThrough_ = enabled;
     if (!enabled) setAltUnlockedState(false);
+    hasLastHitCheck_ = false;
     updateHitWatch();
     updateHitPassThrough();
 }
@@ -110,6 +112,7 @@ void PluginWindowSurface::setHitRegions(const QList<QRectF>& regions) {
     if (hitRegions_ == regions) return;
     hitRegions_ = regions;
     if (hitRegions_.isEmpty()) regionPassThrough_ = false;
+    hasLastHitCheck_ = false;
     updateHitWatch();
     updateHitPassThrough();
 }
@@ -131,13 +134,18 @@ bool PluginWindowSurface::containsLogicalPoint(const QPointF& point) const {
 
 void PluginWindowSurface::applyNativeClickThrough(bool passThrough) {
 #ifdef _WIN32
-    if (!handle()) return;
+    if (!handle()) {
+        lastNativeClickThrough_.reset();
+        return;
+    }
+    if (lastNativeClickThrough_.has_value() && *lastNativeClickThrough_ == passThrough) return;
     const auto hwnd = reinterpret_cast<HWND>(winId());
     const LONG_PTR exStyle = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
     const LONG_PTR nextStyle = passThrough
         ? (exStyle | WS_EX_LAYERED | WS_EX_TRANSPARENT)
         : (exStyle & ~WS_EX_TRANSPARENT);
     if (nextStyle != exStyle) SetWindowLongPtrW(hwnd, GWL_EXSTYLE, nextStyle);
+    lastNativeClickThrough_ = passThrough;
 #else
     (void)passThrough;
 #endif
@@ -192,6 +200,12 @@ void PluginWindowSurface::updateHitPassThrough() {
     RECT rect{};
     const auto hwnd = reinterpret_cast<HWND>(winId());
     if (!GetCursorPos(&pt) || !GetWindowRect(hwnd, &rect)) return;
+    const QPoint cursorPoint(pt.x, pt.y);
+    const QRect windowRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
+    if (hasLastHitCheck_ && lastHitCursor_ == cursorPoint && lastHitRect_ == windowRect) return;
+    lastHitCursor_ = cursorPoint;
+    lastHitRect_ = windowRect;
+    hasLastHitCheck_ = true;
     const double dpr = std::max(0.5, static_cast<double>(devicePixelRatio()));
     const QPointF local((pt.x - rect.left) / dpr, (pt.y - rect.top) / dpr);
     regionPassThrough_ = !containsLogicalPoint(local);
@@ -205,39 +219,52 @@ void PluginWindowSurface::updateHitPassThrough() {
 void PluginWindowSurface::applySurface() {
     bool active = false;
 #ifdef _WIN32
-    if (!handle()) return;
+    if (!handle()) {
+        surfaceCache_.valid = false;
+        return;
+    }
     const auto window = reinterpret_cast<HWND>(winId());
     RECT rect{};
-    if (GetWindowRect(window, &rect)) {
-        const int width = rect.right - rect.left;
-        const int height = rect.bottom - rect.top;
-        const int radius = std::clamp(qRound(radius_ * devicePixelRatio()), 0, std::min(width, height) / 2);
-        if (radius > 0) {
-            HRGN region = CreateRectRgn(0, radius, width, height - radius);
-            HRGN strip = CreateRectRgn(0, 0, 0, 0);
-            if (region && strip) {
-                for (int y = 0; y < radius; ++y) {
-                    const double distance = (radius - y - 0.5) / radius;
-                    const int inset = qRound(radius * (1.0 - std::pow(1.0 - std::pow(distance, 4.0), 0.25)));
-                    SetRectRgn(strip, inset, y, width - inset, y + 1);
-                    CombineRgn(region, region, strip, RGN_OR);
-                    SetRectRgn(strip, inset, height - y - 1, width - inset, height - y);
-                    CombineRgn(region, region, strip, RGN_OR);
-                }
-                if (!SetWindowRgn(window, region, TRUE)) DeleteObject(region);
-            } else if (region) DeleteObject(region);
-            if (strip) DeleteObject(strip);
-        } else SetWindowRgn(window, nullptr, TRUE);
+    const bool hasRect = GetWindowRect(window, &rect) != FALSE;
+    const int width = hasRect ? (rect.right - rect.left) : -1;
+    const int height = hasRect ? (rect.bottom - rect.top) : -1;
+    const qreal dpr = devicePixelRatio();
+    const bool visible = isVisible();
+    if (surfaceCache_.valid && surfaceCache_.width == width && surfaceCache_.height == height
+        && qFuzzyCompare(surfaceCache_.dpr, dpr) && surfaceCache_.radius == radius_
+        && surfaceCache_.blur == blur_ && surfaceCache_.visible == visible) {
+        active = surfaceCache_.active;
+    } else {
+        if (hasRect) {
+            const int radius = std::clamp(qRound(radius_ * dpr), 0, std::min(width, height) / 2);
+            if (radius > 0) {
+                HRGN region = CreateRectRgn(0, radius, width, height - radius);
+                HRGN strip = CreateRectRgn(0, 0, 0, 0);
+                if (region && strip) {
+                    for (int y = 0; y < radius; ++y) {
+                        const double distance = (radius - y - 0.5) / radius;
+                        const int inset = qRound(radius * (1.0 - std::pow(1.0 - std::pow(distance, 4.0), 0.25)));
+                        SetRectRgn(strip, inset, y, width - inset, y + 1);
+                        CombineRgn(region, region, strip, RGN_OR);
+                        SetRectRgn(strip, inset, height - y - 1, width - inset, height - y);
+                        CombineRgn(region, region, strip, RGN_OR);
+                    }
+                    if (!SetWindowRgn(window, region, TRUE)) DeleteObject(region);
+                } else if (region) DeleteObject(region);
+                if (strip) DeleteObject(strip);
+            } else SetWindowRgn(window, nullptr, TRUE);
+        }
+        struct AccentPolicy { int state; DWORD flags; DWORD color; DWORD animation; };
+        struct CompositionData { int attribute; void* data; SIZE_T size; };
+        using SetCompositionAttribute = BOOL(WINAPI*)(HWND, CompositionData*);
+        static const auto setAttribute = reinterpret_cast<SetCompositionAttribute>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
+        BOOL composition = FALSE;
+        const bool enabled = blur_ && visible && SUCCEEDED(DwmIsCompositionEnabled(&composition)) && composition;
+        AccentPolicy policy{enabled ? 3 : 0, 0, 0, 0};
+        CompositionData data{19, &policy, sizeof(policy)};
+        active = setAttribute && setAttribute(window, &data) && enabled;
+        surfaceCache_ = {width, height, dpr, radius_, blur_, visible, active, hasRect};
     }
-    struct AccentPolicy { int state; DWORD flags; DWORD color; DWORD animation; };
-    struct CompositionData { int attribute; void* data; SIZE_T size; };
-    using SetCompositionAttribute = BOOL(WINAPI*)(HWND, CompositionData*);
-    static const auto setAttribute = reinterpret_cast<SetCompositionAttribute>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
-    BOOL composition = FALSE;
-    const bool enabled = blur_ && isVisible() && SUCCEEDED(DwmIsCompositionEnabled(&composition)) && composition;
-    AccentPolicy policy{enabled ? 3 : 0, 0, 0, 0};
-    CompositionData data{19, &policy, sizeof(policy)};
-    active = setAttribute && setAttribute(window, &data) && enabled;
 #endif
     updateHitWatch();
     updateHitPassThrough();
@@ -264,16 +291,22 @@ bool PluginWindowSurface::event(QEvent* event) {
             if (cursor() != hand) setCursor(hand);
         }
     }
-    if (type == QEvent::Show || type == QEvent::Hide || type == QEvent::Resize || type == QEvent::DevicePixelRatioChange)
+    if (type == QEvent::Show || type == QEvent::Hide || type == QEvent::Resize || type == QEvent::DevicePixelRatioChange) {
+        hasLastHitCheck_ = false;
+        if (type == QEvent::Show) lastNativeClickThrough_.reset();
         QTimer::singleShot(0, this, [this] { applySurface(); });
+    }
     return result;
 }
 
 bool PluginWindowSurface::nativeEvent(const QByteArray& type, void* message, qintptr* result) {
 #ifdef _WIN32
     const auto* native = static_cast<MSG*>(message);
-    if (native && (native->message == WM_DPICHANGED || native->message == WM_DWMCOMPOSITIONCHANGED || native->message == WM_DISPLAYCHANGE))
+    if (native && (native->message == WM_DPICHANGED || native->message == WM_DWMCOMPOSITIONCHANGED || native->message == WM_DISPLAYCHANGE)) {
+        surfaceCache_.valid = false;
+        hasLastHitCheck_ = false;
         QTimer::singleShot(0, this, [this] { applySurface(); });
+    }
     if (native && native->message == WM_NCHITTEST && result && (!globalClickThrough_ || altUnlocked_) && !hitRegions_.isEmpty()) {
         const bool buttonDown = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0
             || (GetAsyncKeyState(VK_RBUTTON) & 0x8000) != 0;

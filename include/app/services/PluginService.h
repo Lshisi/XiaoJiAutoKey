@@ -13,6 +13,7 @@
 #include <QStringList>
 #include <QSet>
 #include <QThreadPool>
+#include <atomic>
 #include <functional>
 #include <map>
 #include <memory>
@@ -35,6 +36,7 @@ public:
     ~PluginService() override;
     void initialize();
     void beginShutdown();
+    void hideAllWindows();
     void shutdownRuntimes(const QString& reason = QStringLiteral("exit"));
     void reload(bool startup = false);
     void refreshCatalog(bool manual = false);
@@ -53,6 +55,7 @@ public:
     QStringList deviceTokensFor(const QString& pluginId) const;
     void setRuntimeState(const QVariantMap& state);
     void setEngineDetails(const QVariantMap& details);
+    bool hasEngineInspectors() const;
     bool hasInputObservers() const;
     bool systemSuspended() const { return systemSuspended_; }
     void setInputActivity(const QVariantMap& activity);
@@ -103,17 +106,22 @@ private:
         bool invalid = false;
         bool enabled = true;
         bool pending = false;
+        bool verificationPending = false;
+        bool catalogMatched = false;
     };
     void dispatch(const QString& action, const QString& id, const QVariant& value);
     void updateModel();
+    void scheduleUpdateModel();
     void refreshDialogState();
+    bool ensureRecordVerified(const QString& id, QString* error);
     bool verifyRecordContents(const QString& id, QString* error);
     void rejectRecordContents(const QString& id, const QString& failure);
     void verifyPageContents(const QString& id, QObject* receiver, std::function<void(const QString&)> finished);
+    void startAsyncStartupVerification(quint64 generation);
     PluginPageContext* contextForPage(const QString& id);
     PluginPageContext* contextForPlugin(const QString& id);
     // 空 ID 同步全部插件，指定 ID 时只同步该插件的运行时。
-    void syncRuntimes(const QString& onlyId = {});
+    void syncRuntimes(const QString& onlyId = {}, bool staggerStartup = false);
     void setBackgroundRunning(const QString& id, bool running);
     bool prepareActivation(const QString& id, const QString& operation, QString* error);
     void confirmActivation(const QString& id, const QString& operation);
@@ -126,6 +134,7 @@ private:
     void refreshPendingCatalog();
     void finishCatalogRefresh(const QString& error = {});
     void deferCatalogRefresh();
+    void refreshCachedDownloads();
     QString packagePath(const QString& hash, const QString& source) const;
     QString cachedSource(const QJsonObject& version) const;
     struct InstallIntent {
@@ -172,10 +181,13 @@ private:
     QByteArray catalogEnvelope_;
     QNetworkAccessManager network_;
     QHash<QString, QPointer<QNetworkReply>> downloads_;
+    QSet<QString> cachedDownloads_;
     QPointer<QNetworkReply> catalogReply_;
     QPointer<QThread> worker_;
     QTimer refreshTimer_;
     QThreadPool pageVerificationPool_;
+    std::shared_ptr<std::atomic<bool>> verificationCanceled_;
+    quint64 reloadGeneration_ = 0;
     QVariantMap runtimeState_;
     QVariantMap engineDetails_;
     std::thread healthWorker_;
@@ -185,6 +197,8 @@ private:
     bool shuttingDown_ = false;
     bool runtimeShutdownStarted_ = false;
     bool shutdownWindowStateDirty_ = false;
+    bool startupConfigDirty_ = false;
+    bool modelUpdatePending_ = false;
     bool systemSuspended_ = false;
     bool pageDialogOpen_ = false;
     bool lastDialogOpen_ = false;

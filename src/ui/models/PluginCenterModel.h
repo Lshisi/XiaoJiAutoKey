@@ -9,8 +9,14 @@ class PluginCenterModel final : public PageModel {
     Q_OBJECT
     Q_PROPERTY(QVariantMap downloadErrors READ downloadErrors NOTIFY downloadsChanged)
     Q_PROPERTY(QVariantMap downloads READ downloads NOTIFY downloadsChanged)
+    Q_PROPERTY(QVariantList installedPlugins READ installedPlugins NOTIFY installedPluginsChanged)
+    Q_PROPERTY(QVariantList discoverPlugins READ discoverPlugins NOTIFY discoverPluginsChanged)
+    Q_PROPERTY(QVariantList builtinPlugins READ builtinPlugins NOTIFY builtinPluginsChanged)
     Q_PROPERTY(QVariantList panelContributions READ panelContributions NOTIFY panelContributionsChanged)
 public:
+    QVariantList installedPlugins() const { return state_.value("installed").toList(); }
+    QVariantList discoverPlugins() const { return state_.value("discover").toList(); }
+    QVariantList builtinPlugins() const { return state_.value("builtin").toList(); }
     QVariantMap downloadErrors() const { return downloadErrors_; }
     QVariantMap downloads() const { return downloads_; }
     void setDownloadPhase(const QString& id, const QString& phase) {
@@ -42,8 +48,8 @@ public:
     void verifyPage(const QString& id, QObject* receiver, VerificationResult finished) const;
     void setStatus(const QString& message, bool busy = false);
     void setCatalogRefreshState(bool refreshing, const QString& error = {});
-    void setBusy(bool busy) { setValue("busy", busy); }
-    void setRegistryConfigured(bool configured) { setValue("registryConfigured", configured); }
+    void setBusy(bool busy) { if (state_.value("busy").toBool() != busy) setValue("busy", busy); }
+    void setRegistryConfigured(bool configured) { if (state_.value("registryConfigured").toBool() != configured) setValue("registryConfigured", configured); }
     using TrayContextProvider = std::function<PluginPageContext*(const QString&)>;
     void setTrayContextProvider(TrayContextProvider provider) { trayContextProvider_ = std::move(provider); }
     PluginPageContext* trayContext(const QString& id) const { return trayContextProvider_ ? trayContextProvider_(id) : nullptr; }
@@ -57,6 +63,9 @@ public:
 
 signals:
     void downloadsChanged();
+    void installedPluginsChanged();
+    void discoverPluginsChanged();
+    void builtinPluginsChanged();
     // 本地安装完成后在当前页面提示结果，不改变用户所在页面。
     void localImportFinished(const QString& message);
     void pageContributionsChanged();

@@ -39,6 +39,9 @@
 #include <QStringList>
 #include <QTimer>
 #include <cstdint>
+#include <optional>
+#include <string>
+#include <vector>
 
 class QMimeData;
 
@@ -66,7 +69,7 @@ protected:
 private:
     bool setupUi();
     void setupHooks();
-    void refreshPluginState();
+    void refreshPluginState(bool force = true);
     bool loadConfiguredDriver();
     void initializePlugins();
     void syncPluginInventory();
@@ -201,5 +204,28 @@ private:
     bool systemShutdownSaveAttempted_ = false;
     // 剪贴板导入提示抑制记录（新内容在前，超出上限淘汰最旧的）。
     QStringList suppressedShareTexts_;
+    struct PluginStatePollCache {
+        std::string activeDriverId;
+        std::uint64_t profileId = 0;
+        bool profileEnabled = false;
+        std::uint64_t macroId = 0;
+        bool macroEnabled = false;
+        bool repeatRunning = false;
+        bool repeatPaused = false;
+        bool holdPriorityActive = false;
+        std::optional<std::uint64_t> sequenceTaskId;
+        std::optional<KeyDescriptor> independentKey;
+        std::vector<KeyDescriptor> holdKeys;
+        bool macroRunning = false;
+        bool macroPaused = false;
+        int macroCurrentStep = -1;
+        bool anyMacroRunning = false;
+        bool anyMacroActive = false;
+        bool gameForeground = false;
+        bool gameGatePaused = false;
+        bool hasEngineInspectors = false;
+        bool operator==(const PluginStatePollCache&) const = default;
+    };
+    std::optional<PluginStatePollCache> lastPluginStatePoll_;
 
 };

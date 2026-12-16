@@ -16,6 +16,7 @@ void PreviewController::syncPreviewOverlay() {
             overlayRuntime_->shutdown(QStringLiteral("disabled")); overlayRuntime_.reset();
         }
         overlayContext_.deactivate();
+        overlayContext_.releaseQmlEngine();
         return;
     }
     if (overlayRuntime_) return;

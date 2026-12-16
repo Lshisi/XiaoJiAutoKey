@@ -34,7 +34,7 @@ RowLayout {
             keyboardFacing: root.keyboardFacing
             inputActivity: character.active ? root.pluginApi.inputActivity : ({})
             showKeyBubbles: root.pluginApi.settings.showKeyBubbles !== false
-            frameRate: FrameRate.normalize(root.pluginApi.settings.frameRate)
+            frameRate: Math.min(FrameRate.normalize(root.pluginApi.settings.frameRate), 30)
             gamePowerSaving: root.pluginApi.settings.gamePowerSaving !== false && root.pluginApi.state.gameForeground === true
             physicalInput: root.pluginApi.settings.observeTyping !== false
             outputInput: root.pluginApi.settings.linkRunning !== false

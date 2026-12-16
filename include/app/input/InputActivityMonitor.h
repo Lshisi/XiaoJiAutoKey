@@ -1,6 +1,7 @@
 #pragma once
 
 #include "InputActivity.h"
+#include <QElapsedTimer>
 #include <QObject>
 #include <QTimer>
 #include <QPoint>
@@ -28,6 +29,8 @@ private:
     Plugins::PluginService& plugins_;
     QTimer timer_;
     QPoint lastCursor_;
+    QPoint lastPublishedCursor_;
+    QElapsedTimer cursorPublishClock_;
     bool cursorKnown_ = false;
     std::uint64_t lastKeyRevision_ = 0;
     QVariantList heldKeys_;

@@ -893,8 +893,9 @@ bool MainWindow::restartApplication(const QString& reasonMessage) {
 }
 
 void MainWindow::quitApplication() {
-    prepareForApplicationExit();
+    hide();
     view_.hideTrayIcon();
+    prepareForApplicationExit();
     QCoreApplication::exit(0);
 }
 
@@ -1367,7 +1368,7 @@ void MainWindow::syncQtGeometryWithNativeWindow() {
     }
 }
 
-void MainWindow::refreshPluginState() {
+void MainWindow::refreshPluginState(bool force) {
     auto* profile = profileController_.activeProfile();
     auto* macro = macroController_.activeMacro();
     const auto repeatStatus = engine_.GetStatus();
@@ -1377,14 +1378,42 @@ void MainWindow::refreshPluginState() {
     const bool gameForeground = gameWatcher_.IsGameForeground();
     const bool gameGatePaused = config_.gameGateEnabled && !gameForeground;
     const bool repeatActive = repeatRunning && (!repeatStatus.paused || !repeatStatus.holdKeys.empty());
+    bool anyMacroRunning = false;
+    bool anyMacroActive = false;
     if (pluginService_) {
-        bool anyMacroRunning = false;
-        bool anyMacroActive = false;
         for (const auto& entry : config_.macros) {
             const auto status = macro && entry.id == macro->id ? macroStatus : macroEngine_.GetStatus(entry.id);
             anyMacroRunning = anyMacroRunning || status.running;
             anyMacroActive = anyMacroActive || (status.running && !status.paused);
         }
+    }
+    const bool engineInspectors = pluginService_ && pluginService_->hasEngineInspectors();
+    PluginStatePollCache snapshot{
+        config_.activeDriverId,
+        profile ? profile->id : 0,
+        profile && profile->enabled,
+        macro ? macro->id : 0,
+        macro && macro->enabled,
+        repeatRunning,
+        repeatStatus.paused,
+        repeatStatus.holdPriorityActive,
+        repeatStatus.sequenceTaskId,
+        repeatStatus.independentKey,
+        repeatStatus.holdKeys,
+        macroRunning,
+        macroStatus.paused,
+        macroStatus.currentStep,
+        anyMacroRunning,
+        anyMacroActive,
+        gameForeground,
+        gameGatePaused,
+        engineInspectors,
+    };
+    if (!force && lastPluginStatePoll_.has_value() && *lastPluginStatePoll_ == snapshot) {
+        return;
+    }
+    lastPluginStatePoll_ = std::move(snapshot);
+    if (pluginService_) {
         pluginService_->setRuntimeState({{"version", QStringLiteral(APP_VERSION)},
             {"driver", pluginService_->driverName(QString::fromStdString(config_.activeDriverId))},
             {"repeatRunning", repeatRunning}, {"macroRunning", anyMacroRunning},
@@ -1392,8 +1421,10 @@ void MainWindow::refreshPluginState() {
             {"repeatPaused", repeatRunning && (repeatStatus.paused || gameGatePaused)},
             {"macroPaused", anyMacroRunning && (!anyMacroActive || gameGatePaused)},
             {"gameForeground", gameForeground}, {"gameGatePaused", gameGatePaused && (repeatRunning || anyMacroRunning)}});
+        if (engineInspectors) {
+            pluginService_->setEngineDetails(pluginEngineDetails(profile, repeatStatus, macro, macroStatus));
+        }
     }
-    if (pluginService_) pluginService_->setEngineDetails(pluginEngineDetails(profile, repeatStatus, macro, macroStatus));
     if (auto* keyPage = view_.keyPage()) {
         keyPage->setSequenceSelection(repeatStatus.sequenceTaskId);
         keyPage->setOverviewRuntime(repeatStatus, gameGatePaused);

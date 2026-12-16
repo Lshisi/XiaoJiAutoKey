@@ -29,7 +29,6 @@ signals:
     void currentPageChanged();
     void statusChanged();
 protected:
-    bool event(QEvent* event) override;
     void geometryChange(const QRectF& now, const QRectF& before) override;
 private:
     class Page;
@@ -37,12 +36,7 @@ private:
     void showCurrent();
     void prepare(const QVariantMap& descriptor, bool open);
     void pageChanged(const QString& id);
-    void warmNext();
-    void scheduleWarmup();
     QPointer<PluginCenterModel> model_;
     QHash<QString, Page*> pages_;
     QString currentPage_;
-    QMetaObject::Connection firstFrame_;
-    bool rendered_ = false;
-    bool warmupPosted_ = false;
 };

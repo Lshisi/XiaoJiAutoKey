@@ -2,9 +2,12 @@
 
 #include <QCursor>
 #include <QList>
+#include <QPoint>
 #include <QQuickWindow>
+#include <QRect>
 #include <QRectF>
 #include <QTimer>
+#include <optional>
 
 namespace Plugins {
 class PluginWindowSurface final : public QQuickWindow {
@@ -44,5 +47,19 @@ private:
     bool altUnlockClickThrough_ = false;
     bool altUnlocked_ = false;
     bool regionPassThrough_ = false;
+    std::optional<bool> lastNativeClickThrough_;
+    bool hasLastHitCheck_ = false;
+    QPoint lastHitCursor_;
+    QRect lastHitRect_;
+    struct SurfaceCache {
+        int width = -1;
+        int height = -1;
+        qreal dpr = 0.0;
+        int radius = -1;
+        bool blur = false;
+        bool visible = false;
+        bool active = false;
+        bool valid = false;
+    } surfaceCache_;
 };
 }

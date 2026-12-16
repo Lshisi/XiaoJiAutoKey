@@ -1,39 +1,10 @@
 #include "PluginPageStack.h"
 #include "PluginQml.h"
 #include "ui/models/PluginCenterModel.h"
-#include <QCoreApplication>
 #include <QDebug>
 #include <QQmlIncubator>
-#include <QQuickWindow>
 #include <QTimer>
-#include <memory>
 #include <utility>
-
-namespace {
-const auto warmupEvent = static_cast<QEvent::Type>(QEvent::registerEventType());
-
-// Each isolated engine needs its own controller, including for nested async Loaders.
-class PageIncubationController : public QQmlIncubationController {
-public:
-    PageIncubationController() {
-        timer_.setInterval(8);
-        QObject::connect(&timer_, &QTimer::timeout, &timer_, [this] { incubateFor(foreground_ ? 12 : 2); });
-    }
-    void setForeground(bool foreground) {
-        if (foreground_ == foreground) return;
-        foreground_ = foreground;
-        timer_.setInterval(foreground_ ? 1 : 8);
-    }
-protected:
-    void incubatingObjectCountChanged(int count) override {
-        if (count == 0) timer_.stop();
-        else if (!timer_.isActive()) timer_.start();
-    }
-private:
-    QTimer timer_;
-    bool foreground_ = false;
-};
-}
 
 class PluginPageStack::Page final : public QQuickItem, private QQmlIncubator {
 public:
@@ -49,7 +20,7 @@ public:
     ~Page() override { releaseContent(); }
 
     void setSelected(bool selected) {
-        controller_.setForeground(selected);
+        if (api) api->setIncubationForeground(selected);
         if (selected) setSize(stack_->size());
         setVisible(selected);
         setEnabled(selected && stage == Displayable);
@@ -57,7 +28,7 @@ public:
     void request(bool open) {
         if (open) {
             requested_ = true;
-            controller_.setForeground(true);
+            if (api) api->setIncubationForeground(true);
         }
         if (stage != Fresh && !(open && stage == Prepared)) return;
         changeStage(Checking);
@@ -70,7 +41,7 @@ public:
             }
             stack_->model_->verifyPage(id, this, [this](const QString& result) {
                 if (!result.isEmpty()) { fail(result); return; }
-                if (component_) createPage(); // Rechecked the warmed package at its first opening.
+                if (component_) createPage();
                 else compile();
             });
         });
@@ -121,53 +92,43 @@ private:
     void releaseContent() {
         clear();
         delete root_.data();
-        component_ = nullptr;
-        engine_.reset();
+        if (component_) {
+            component_->disconnect(this);
+            delete component_;
+            component_ = nullptr;
+        }
     }
     void compile() {
         changeStage(Compiling);
-        engine_ = std::make_unique<QQmlEngine>();
-        Plugins::configureQmlEngine(engine_.get(), api);
-        engine_->setIncubationController(&controller_);
-        component_ = new QQmlComponent(engine_.get(), engine_.get());
-        connect(component_, &QQmlComponent::statusChanged, this, [this, opening = requested_](QQmlComponent::Status status) {
+        if (!api || !api->active()) { fail(tr("插件页面已不可用。")); return; }
+        auto* engine = api->ensureQmlEngine();
+        api->setIncubationForeground(id == stack_->currentPage());
+        component_ = new QQmlComponent(engine, this);
+        connect(component_, &QQmlComponent::statusChanged, this, [this](QQmlComponent::Status status) {
             if (status == QQmlComponent::Error) fail(component_->errorString());
             else if (status == QQmlComponent::Ready) {
-                if (opening) createPage();
-                else {
-                    changeStage(Prepared);
-                    if (requested_) request(true);
-                }
+                if (requested_) createPage();
+                else changeStage(Prepared);
             }
         });
         component_->loadUrl(source, QQmlComponent::Asynchronous);
     }
     void createPage() {
+        if (!api || !api->qmlEngine() || !component_) {
+            fail(tr("插件页面已不可用。"));
+            return;
+        }
         changeStage(Creating);
         setInitialProperties({{QStringLiteral("pluginApi"), QVariant::fromValue<QObject*>(api.data())}});
-        component_->create(*this, engine_->rootContext());
+        component_->create(*this, api->qmlEngine()->rootContext());
     }
     PluginPageStack* stack_;
-    PageIncubationController controller_;
-    std::unique_ptr<QQmlEngine> engine_;
     QQmlComponent* component_ = nullptr;
     QPointer<QObject> root_;
     bool requested_ = false;
 };
 
-PluginPageStack::PluginPageStack(QQuickItem* parent) : QQuickItem(parent) {
-    const auto awaitFirstFrame = [this](QQuickWindow* window) {
-        disconnect(firstFrame_);
-        if (!window || rendered_) return;
-        // QQuickWidget renders offscreen. afterRendering works there as well as in the preview window.
-        firstFrame_ = connect(window, &QQuickWindow::afterRendering, this, [this] {
-            rendered_ = true;
-            scheduleWarmup();
-        }, Qt::ConnectionType(Qt::QueuedConnection | Qt::SingleShotConnection));
-    };
-    connect(this, &QQuickItem::windowChanged, this, awaitFirstFrame);
-    awaitFirstFrame(window());
-}
+PluginPageStack::PluginPageStack(QQuickItem* parent) : QQuickItem(parent) {}
 
 PluginPageStack::~PluginPageStack() {
     if (model_) disconnect(model_, nullptr, this, nullptr);
@@ -202,7 +163,6 @@ void PluginPageStack::syncPages() {
         delete pages_.take(id);
     }
     showCurrent();
-    scheduleWarmup();
 }
 
 void PluginPageStack::setCurrentPage(const QString& id) {
@@ -242,37 +202,8 @@ void PluginPageStack::prepare(const QVariantMap& descriptor, bool open) {
     page->request(open);
 }
 
-void PluginPageStack::scheduleWarmup() {
-    if (!rendered_ || !model_ || warmupPosted_) return;
-    warmupPosted_ = true;
-    QCoreApplication::postEvent(this, new QEvent(warmupEvent), Qt::LowEventPriority);
-}
-
-bool PluginPageStack::event(QEvent* event) {
-    if (event->type() != warmupEvent) return QQuickItem::event(event);
-    warmupPosted_ = false;
-    warmNext();
-    return true;
-}
-
-void PluginPageStack::warmNext() {
-    if (!model_) return;
-    for (const auto* page : std::as_const(pages_)) {
-        if (page->stage == Page::Checking || page->stage == Page::Compiling || page->stage == Page::Creating) return;
-    }
-    for (const auto& value : model_->pageContributions()) {
-        const auto descriptor = value.toMap();
-        const auto id = descriptor.value("id").toString();
-        if (!pages_.contains(id)) {
-            prepare(descriptor, id == currentPage_);
-            return;
-        }
-    }
-}
-
 void PluginPageStack::pageChanged(const QString& id) {
     if (currentPage_ == id) emit statusChanged();
-    scheduleWarmup();
 }
 
 bool PluginPageStack::loading() const {

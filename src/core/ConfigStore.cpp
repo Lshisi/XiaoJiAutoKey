@@ -853,8 +853,20 @@ bool ConfigStore::Save(
     root.emplace("profiles", std::move(profilesArr));
 
     const std::string content = jsonlite::Stringify(root) + "\n";
+    if (hasSavedContent_ && content == lastSavedContent_) {
+        std::error_code ec;
+        if (std::filesystem::exists(configPath_, ec) && !ec) {
+            error.clear();
+            return true;
+        }
+    }
 
-    return WriteAtomically(content, error, lockTimeoutMs);
+    if (!WriteAtomically(content, error, lockTimeoutMs)) {
+        return false;
+    }
+    lastSavedContent_ = content;
+    hasSavedContent_ = true;
+    return true;
 }
 
 bool ConfigStore::RestoreFrom(const std::filesystem::path& sourcePath, std::wstring& error) const {
@@ -864,7 +876,13 @@ bool ConfigStore::RestoreFrom(const std::filesystem::path& sourcePath, std::wstr
         return false;
     }
     if (content.empty() || content.back() != '\n') content.push_back('\n');
-    return WriteAtomically(content, error);
+    if (!WriteAtomically(content, error)) {
+        hasSavedContent_ = false;
+        return false;
+    }
+    lastSavedContent_ = content;
+    hasSavedContent_ = true;
+    return true;
 }
 
 bool ConfigStore::IsValidConfigText(const std::string& content) {
@@ -952,4 +970,6 @@ const std::filesystem::path& ConfigStore::GetPath() const noexcept {
 
 void ConfigStore::SetPath(std::filesystem::path newPath) {
     configPath_ = std::move(newPath);
+    lastSavedContent_.clear();
+    hasSavedContent_ = false;
 }

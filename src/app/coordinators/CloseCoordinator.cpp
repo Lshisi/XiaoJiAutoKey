@@ -20,8 +20,8 @@ void CloseCoordinator::handleClose(QCloseEvent* event) {
         return;
     }
 
-    if (context_.saveConfig) context_.saveConfig();
     if (context_.config->closeAction == CloseAction::Minimize) {
+        if (context_.saveConfig) context_.saveConfig();
         if (auto* window = qobject_cast<QMainWindow*>(context_.parent)) {
             context_.view->initializeTray(window);
         }
@@ -30,6 +30,7 @@ void CloseCoordinator::handleClose(QCloseEvent* event) {
         return;
     }
     if (context_.config->closeAction == CloseAction::Exit) {
+        if (context_.saveConfig) context_.saveConfig();
         context_.view->hideTrayIcon();
         event->accept();
         return;
@@ -47,8 +48,8 @@ void CloseCoordinator::handleClose(QCloseEvent* event) {
     const auto decision = dialog.decision();
     if (decision.remember) {
         context_.config->closeAction = decision.exit ? CloseAction::Exit : CloseAction::Minimize;
-        if (context_.saveConfig) context_.saveConfig();
     }
+    if (context_.saveConfig) context_.saveConfig();
 
     if (decision.exit) {
         context_.view->hideTrayIcon();

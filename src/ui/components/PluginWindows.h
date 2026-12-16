@@ -8,7 +8,6 @@
 #include <map>
 
 class PluginPageContext;
-class QQmlEngine;
 class QQuickWindow;
 class QScreen;
 
@@ -16,10 +15,12 @@ namespace Plugins {
 class PluginWindows final : public QObject {
     Q_OBJECT
 public:
-    PluginWindows(Manifest manifest, PluginPageContext* api, QQmlEngine* engine, QVariantMap saved, QObject* parent);
+    PluginWindows(Manifest manifest, PluginPageContext* api, QVariantMap saved, QObject* parent);
     ~PluginWindows() override;
     bool dispatch(const QString& operation, const QString& id, const QVariantMap& options = {});
+    void hideAll();
     void closeAll();
+    bool hasVisibleModalWindow() const;
     QVariantList presentation() const;
     QVariantList screens() const;
     QString error() const { return error_; }
@@ -41,11 +42,11 @@ private:
     void hideMenusFor(const QString& ownerId);
     Manifest manifest_;
     PluginPageContext* api_;
-    QQmlEngine* engine_;
     QVariantMap saved_;
     std::map<QString, QQuickWindow*> windows_;
     QTimer saveTimer_;
     QString error_;
+    bool stateDirty_ = false;
     bool closing_ = false;
     bool constraining_ = false;
     bool movingAnchors_ = false;

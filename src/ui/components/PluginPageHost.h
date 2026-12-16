@@ -44,7 +44,7 @@ private:
     void updateContentSize();
     QUrl source_;
     QPointer<QObject> api_;
-    QQmlEngine* engine_ = nullptr;
+    QQmlEngine* ownedEngine_ = nullptr;
     QQuickItem* content_ = nullptr;
     QString error_;
     QVariantMap panelContext_;

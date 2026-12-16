@@ -216,6 +216,7 @@ void PluginWindowSurface::updateHitPassThrough() {
 #endif
 }
 
+// 按窗口实际尺寸同步原生裁剪和模糊，未创建窗口时留待显示后处理。
 void PluginWindowSurface::applySurface() {
     bool active = false;
 #ifdef _WIN32
@@ -236,17 +237,19 @@ void PluginWindowSurface::applySurface() {
         active = surfaceCache_.active;
     } else {
         if (hasRect) {
-            const int radius = std::clamp(qRound(radius_ * dpr), 0, std::min(width, height) / 2);
-            if (radius > 0) {
-                HRGN region = CreateRectRgn(0, radius, width, height - radius);
+            const double radius = std::clamp(radius_ * dpr, 0.0, std::min(width, height) / 2.0);
+            const int cornerRows = std::min(qRound(radius), height / 2);
+            if (cornerRows > 0) {
+                HRGN region = CreateRectRgn(0, cornerRows, width, height - cornerRows);
                 HRGN strip = CreateRectRgn(0, 0, 0, 0);
                 if (region && strip) {
-                    for (int y = 0; y < radius; ++y) {
-                        const double distance = (radius - y - 0.5) / radius;
-                        const int inset = qRound(radius * (1.0 - std::pow(1.0 - std::pow(distance, 4.0), 0.25)));
-                        SetRectRgn(strip, inset, y, width - inset, y + 1);
+                    // 与 QML Rectangle 的圆弧对齐，按像素中心采样，保留缩放后的小数半径。
+                    for (int row = 0; row < cornerRows; ++row) {
+                        const double distance = radius - row - 0.5;
+                        const int inset = qRound(radius - std::sqrt(radius * radius - distance * distance));
+                        SetRectRgn(strip, inset, row, width - inset, row + 1);
                         CombineRgn(region, region, strip, RGN_OR);
-                        SetRectRgn(strip, inset, height - y - 1, width - inset, height - y);
+                        SetRectRgn(strip, inset, height - row - 1, width - inset, height - row);
                         CombineRgn(region, region, strip, RGN_OR);
                     }
                     if (!SetWindowRgn(window, region, TRUE)) DeleteObject(region);

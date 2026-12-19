@@ -11,6 +11,13 @@
     {"id": "xiaoji.page.baixiaosheng", "version": "1.0.0-rc.2", "sha256": "b66c3174350f060e6f61dbcb6d061cf0df3ebdaef7da7a790a333f89c94c4f06", "status": "approved"},
     {"id": "xiaoji.page.usage", "version": "1.0.0-rc.2", "sha256": "60a757aa74361442cf6f420d420f4a85dd3ba7e256235b519f0e7c52141323f1", "status": "approved"},
     {"id": "xiaoji.page.overlay", "version": "1.0.0-rc.2", "sha256": "8b614990541db9af6f55cf315cb6ffd0d1436cebe11d3433dd308756a4806621", "status": "approved"},
-    {"id": "xiaoji.pet.xiaoji", "version": "1.0.0-rc.2", "sha256": "529d5f20580cd2505a65422a2580f51887bd4a22dd1c714c2783baff566d9660", "status": "approved"}
+    {"id": "xiaoji.pet.xiaoji", "version": "1.0.0-rc.2", "sha256": "529d5f20580cd2505a65422a2580f51887bd4a22dd1c714c2783baff566d9660", "status": "approved"},
+    {"id": "xiaoji.driver.dd", "version": "1.0.0", "sha256": "ee578e4da7e3f83d6eeb4c365aee2842cc59152bc53672db3f5d953fba5c00d6", "status": "approved"},
+    {"id": "xiaoji.driver.usb", "version": "1.0.0", "sha256": "82c1011b593a5718f57270594c6b8aee6465ebe64b13ff45ddc9883ccccaa2ff", "status": "approved"},
+    {"id": "xiaoji.driver.xiaoji", "version": "1.0.0", "sha256": "e907b7e78859cb6d39e4d138e6a152c46cfa5155ebf7b88f735847fedf532845", "status": "approved"},
+    {"id": "xiaoji.page.baixiaosheng", "version": "1.0.0", "sha256": "0ce094cf7d875193925404c43c7a3486603be1d10ea2a55ccfcc77ff6d905d5b", "status": "approved"},
+    {"id": "xiaoji.page.overlay", "version": "1.0.0", "sha256": "38b547eae0f9f951ce55a5db43375d7b0d1cdd02f51a84c550f9401547c35e56", "status": "approved"},
+    {"id": "xiaoji.page.usage", "version": "1.0.0", "sha256": "59748c722034be7793d0808a297759787a077383b0be66b5dfd1b2e29b4e5355", "status": "approved"},
+    {"id": "xiaoji.pet.xiaoji", "version": "1.0.0", "sha256": "9ef62192de079dd2493e9e22a3e409933e4c3bc83ec3510c913a13e98ab1d08a", "status": "approved"}
   ]
 }

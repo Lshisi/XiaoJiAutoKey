@@ -54,6 +54,45 @@ QuietScrollView {
                     }
                     ActionButton { visible: root.page.state.pluginManagement; text: qsTr("安装 / 修复"); enabled: !root.busy; onClicked: root.page.managePlugin("repair") }
                 }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    visible: root.page.state.touchpadVisible
+                    spacing: 4
+                    RowLayout {
+                        Layout.fillWidth: true
+                        QuietLabel { Layout.fillWidth: true; text: qsTr("笔记本键鼠兼容模式") }
+                        ActionButton {
+                            text: qsTr("触摸板设置")
+                            enabled: !root.busy
+                            onClicked: root.page.touchpadSettingsRequested()
+                        }
+                        QuietSwitch {
+                            visible: root.page.state.touchpadAdjustable || root.page.state.touchpadCompatibility
+                            enabled: !root.busy
+                            checked: root.page.state.touchpadCompatibility
+                            Accessible.name: qsTr("笔记本键鼠兼容模式")
+                            // 点击和拖动只提交用户选择，是否生效以宿主保存后的状态为准。
+                            onToggled: {
+                                const requested = checked
+                                checked = Qt.binding(() => root.page.state.touchpadCompatibility)
+                                root.page.touchpadCompatibilityToggled(requested)
+                            }
+                        }
+                    }
+                    QuietLabel {
+                        Layout.fillWidth: true
+                        color: Theme.muted
+                        text: root.page.state.touchpadAdjustable
+                            ? qsTr("键盘连发时鼠标点击失效，可开启此项。按键连发期间会将系统触摸板灵敏度临时调至最高，打字时可能误触。")
+                            : qsTr("当前系统无法自动调整。若键盘连发时鼠标点击失效，请在触摸板设置中将灵敏度调至最高。")
+                    }
+                    QuietLabel {
+                        Layout.fillWidth: true
+                        text: root.page.state.touchpadNotice
+                        visible: text.length > 0
+                        color: Theme.warning
+                    }
+                }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }
                 RowLayout {
                     Layout.fillWidth: true
@@ -77,7 +116,7 @@ QuietScrollView {
                 QuietTextArea {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.minimumHeight: 210
+                    Layout.minimumHeight: root.page.state.touchpadVisible ? 140 : 210
                     autoHideScrollBar: true
                     text: root.page.state.details
                     readOnly: true

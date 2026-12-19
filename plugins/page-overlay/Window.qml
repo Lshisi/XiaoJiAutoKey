@@ -27,12 +27,11 @@ Item {
     }
     implicitWidth: 178
     implicitHeight: body.implicitHeight + body.anchors.topMargin + body.anchors.margins
-    // 背景只绘制一次，不透明度不影响文字、状态点和锁按钮。
+    // 底板不描边，和原生模糊共用圆角大小。没有系统模糊时仍保留圆角。
     Rectangle {
         anchors.fill: parent
-        radius: 10
+        radius: Theme.cardRadius
         color: Qt.alpha(overlay.appearance.panelColor, overlay.appearance.opacity / 100)
-        border.color: Qt.alpha(overlay.appearance.text, 0.12 * overlay.appearance.opacity / 100)
         Accessible.ignored: true
     }
     Column {

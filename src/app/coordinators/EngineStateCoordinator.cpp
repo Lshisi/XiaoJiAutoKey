@@ -35,13 +35,16 @@ void EngineStateCoordinator::setRepeatRunning(bool running) {
     handleRepeatStateChanged(running);
 }
 
+// 在校验通过后、首轮输出前调整触摸板，停机先释放按键再归还系统设置。
 bool EngineStateCoordinator::setRepeatRunningFast(bool running) {
     if (!context_.repeaterEngine) return false;
     if (context_.repeaterEngine->IsToolRunning() == running) return false;
     if (running && context_.validateDriverOutputs && !context_.validateDriverOutputs()) return false;
 
+    if (running && context_.setTouchpadActive) context_.setTouchpadActive(true);
     context_.repeaterEngine->SetToolRunning(running);
     if (context_.inputHook) context_.inputHook->setRepeatRunning(running);
+    if (!running && context_.setTouchpadActive) context_.setTouchpadActive(false);
     return true;
 }
 

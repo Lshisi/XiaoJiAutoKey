@@ -611,8 +611,34 @@ bool MainWindow::prepareXiaojiDriverForSwitch() {
     return false;
 }
 
+// 遵循按键连发的前台限制，离开指定游戏时也归还灵敏度，避免干扰其他窗口打字。
+void MainWindow::syncTouchpadCompatibility(bool running) {
+    const bool active = running && config_.touchpadCompatibility
+        && TouchpadCompatibility::supportsDriver(config_.activeDriverId)
+        && (!config_.gameGateEnabled || gameWatcher_.IsGameForeground());
+    const auto previous = touchpadCompatibility_.notice();
+    touchpadCompatibility_.setActive(active);
+    if (previous != touchpadCompatibility_.notice()) refreshTouchpadOptions();
+}
+
+// 仅在内置虚拟驱动下展示兼容设置。系统不支持自动调整时仍允许手动打开设置或关闭原有选项。
+void MainWindow::refreshTouchpadOptions() {
+    auto* page = view_.driverPage();
+    if (!TouchpadCompatibility::supportsDriver(config_.activeDriverId)) {
+        page->setTouchpadOptions(false, false, false);
+        return;
+    }
+    using State = TouchpadCompatibility::State;
+    const auto state = TouchpadCompatibility::inspect();
+    const bool adjustable = state == State::Adjustable || state == State::Maximum;
+    const bool visible = state != State::Absent || config_.touchpadCompatibility || !touchpadCompatibility_.notice().isEmpty();
+    page->setTouchpadOptions(visible, adjustable, config_.touchpadCompatibility, touchpadCompatibility_.notice());
+}
+
+// 触摸板只读本机当前状态，驱动安装和安全检查仍在原后台任务中完成。
 void MainWindow::refreshDriverStatusUi() {
     if (!view_.driverPage()) return;
+    refreshTouchpadOptions();
     if (driverStatusRefreshRunning_) {
         driverStatusRefreshPending_ = true;
         return;
@@ -1446,10 +1472,13 @@ void MainWindow::applyGameGateSettings() {
     onGameForegroundChanged(gameWatcher_.IsGameForeground());
 }
 
+// 恢复输出前应用兼容设置，挂起则先释放按键，再恢复用户的触摸板设置。
 void MainWindow::onGameForegroundChanged(bool gameForeground) {
     const bool suspended = config_.gameGateEnabled && !gameForeground;
+    if (!suspended && engine_.IsToolRunning()) syncTouchpadCompatibility(true);
     engine_.SetSuspended(suspended);
     macroEngine_.SetSuspended(suspended);
+    if (suspended && engine_.IsToolRunning()) syncTouchpadCompatibility(false);
     refreshPluginState();
 }
 

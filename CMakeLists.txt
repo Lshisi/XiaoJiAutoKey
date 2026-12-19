@@ -206,6 +206,7 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     include/app/controllers/ProfileController.h
     include/app/services/AppPaths.h
     include/app/services/AutoStartService.h
+    include/app/services/TouchpadCompatibility.h
     include/app/services/CodeIntegrityInspector.h
     include/app/services/DdRuntimeService.h
     include/app/services/XiaojiRuntimeService.h
@@ -274,6 +275,7 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     src/app/services/AppPaths.cpp
     src/app/services/AutoStartLocation.cpp
     src/app/services/AutoStartService.cpp
+    src/app/services/TouchpadCompatibility.cpp
     src/app/services/CodeIntegrityInspector.cpp
     src/app/services/DdRuntimeService.cpp
     src/app/services/XiaojiRuntimeService.cpp

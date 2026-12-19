@@ -97,7 +97,7 @@ target_link_libraries(XiaoJiPreview PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Network
 )
 if(WIN32)
-    target_link_libraries(XiaoJiPreview PRIVATE shell32 ole32 dwmapi gdi32 user32)
+    target_link_libraries(XiaoJiPreview PRIVATE shell32 ole32 dwmapi gdi32 user32 runtimeobject)
 endif()
 file(STRINGS "${PROJECT_ROOT}/CMakeLists.txt" APP_PROJECT_LINE REGEX "^project\\(XiaoJiAutoKey VERSION")
 string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" PREVIEW_APP_VERSION "${APP_PROJECT_LINE}")

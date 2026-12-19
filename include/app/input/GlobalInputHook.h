@@ -20,8 +20,9 @@ public:
     explicit GlobalInputHook(QObject* parent = nullptr);
     ~GlobalInputHook() override;
 
-    void setRecordingActive(bool active);
-    [[nodiscard]] bool isRecordingActive() const { return recordingActive_.load(); }
+    // 只在倒计时结束后登记录制弹窗，清空句柄即停止接收输入。
+    void setRecordingWindow(HWND window);
+    [[nodiscard]] bool isRecordingActive() const { return recordingWindow_.load() != nullptr; }
     bool start();
     void stop();
 
@@ -62,7 +63,7 @@ private:
     static LRESULT CALLBACK KeyboardHookProc(int code, WPARAM wParam, LPARAM lParam);
     static LRESULT CALLBACK MouseHookProc(int code, WPARAM wParam, LPARAM lParam);
 
-    std::atomic<bool> recordingActive_{false};
+    std::atomic<HWND> recordingWindow_{nullptr};
     bool recordingStopKeyDown_ = false;
     HHOOK keyboardHook_ = nullptr;
     HHOOK mouseHook_ = nullptr;

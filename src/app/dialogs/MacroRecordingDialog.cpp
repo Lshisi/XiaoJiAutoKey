@@ -2,11 +2,14 @@
 #include "input/GlobalInputHook.h"
 #include "MacroActions.h"
 #include "MacroTiming.h"
+#include <QEvent>
+#include <QWindow>
 #include <Windows.h>
+// 倒计时结束后才接入全局钩子，弹窗与外部窗口共用同一份录制顺序。
 MacroRecordingDialog::MacroRecordingDialog(GlobalInputHook& hook, bool supportsPosition, std::size_t stepLimit, QWidget* parent)
     : QmlDialog(parent), hook_(hook), recording_(stepLimit) {
     setWindowTitle(tr("录制一轮"));
-    present("DialogMacroRecording.qml", {{"stage", "ready"}, {"seconds", 3},
+    present("DialogMacroRecording.qml", {{"stage", "ready"}, {"seconds", 3}, {"globalInput", true},
         {"count", 0}, {"positions", false}, {"supportsPosition", supportsPosition}, {"summary", QString()},
         {"steps", QStringList{}}, {"actions", QVariantList{button("start", tr("开始录制")), button("cancel", tr("取消"), false)}}}, QSize(420, 320), true);
     countdown_.setInterval(1000);
@@ -14,7 +17,9 @@ MacroRecordingDialog::MacroRecordingDialog(GlobalInputHook& hook, bool supportsP
         if (--seconds_ > 0) { setValue("seconds", seconds_); return; }
         countdown_.stop();
         recordingActive_ = true;
-        hook_.setRecordingActive(true);
+        const auto dialog = reinterpret_cast<HWND>(winId());
+        if (auto* window = windowHandle()) window->installEventFilter(this);
+        hook_.setRecordingWindow(dialog);
         emit recordingStateChanged(true);
         setValue("stage", "recording");
         setValue("actions", QVariantList{button("stop", tr("停止录制 F10")), button("cancel", tr("取消"), false)});
@@ -27,22 +32,36 @@ MacroRecordingDialog::MacroRecordingDialog(GlobalInputHook& hook, bool supportsP
     });
     connect(&hook_, &GlobalInputHook::recordingStopRequested, this, &MacroRecordingDialog::stopRecording);
 }
-MacroRecordingDialog::~MacroRecordingDialog() { hook_.setRecordingActive(false); }
+// 异常关闭也不能让钩子继续使用已销毁的窗口句柄。
+MacroRecordingDialog::~MacroRecordingDialog() { hook_.setRecordingWindow(nullptr); }
+
+// 钩子已记录按键，阻止 Esc、回车等再次触发本弹窗的取消或停止操作。
+bool MacroRecordingDialog::eventFilter(QObject* watched, QEvent* event) {
+    if (recordingActive_ && watched == windowHandle()
+        && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease)) {
+        event->accept();
+        return true;
+    }
+    return QmlDialog::eventFilter(watched, event);
+}
+
+// 取消可发生在倒计时或录制中，不生成待追加的步骤。
 void MacroRecordingDialog::reject() {
     countdown_.stop();
     const bool wasRecording = recordingActive_;
     recordingActive_ = false;
-    hook_.setRecordingActive(false);
+    hook_.setRecordingWindow(nullptr);
     if (wasRecording) emit recordingStateChanged(false);
     QmlDialog::reject();
 }
 void MacroRecordingDialog::editField(const QString& field, const QVariant& value) {
     if (field == "positions") setValue(field, value.toBool());
 }
+// 按钮、F10 和容量上限共用收尾，停止接收输入后再生成结果。
 void MacroRecordingDialog::stopRecording() {
     if (!recordingActive_) return;
     recordingActive_ = false;
-    hook_.setRecordingActive(false);
+    hook_.setRecordingWindow(nullptr);
     emit recordingStateChanged(false);
     steps_ = recording_.finish(GetTickCount64());
     QStringList descriptions;

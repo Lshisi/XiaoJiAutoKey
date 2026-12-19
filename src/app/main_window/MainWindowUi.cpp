@@ -14,9 +14,11 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QDesktopServices>
 #include <QTimer>
+#include <QUrl>
 
-// 绑定界面与各协调器，自检在用户打开时才读取当前插件的规则。
+// 绑定界面与各协调器。触摸板调整须由用户开启，驱动自检只读当前状态。
 bool MainWindow::setupUi() {
     if (!view_.setup(this, &onboardingCoordinator_)) return false;
     const auto showOverview = [this](bool macroMode) {
@@ -66,7 +68,9 @@ bool MainWindow::setupUi() {
                 }
             }
             return true;
-        }
+        },
+        // 界面、热键、插件和快速停止共用同一条调整与恢复路径。
+        [this](bool running) { syncTouchpadCompatibility(running); }
     });
 
     configCoordinator_.bind(ConfigCoordinator::Context{
@@ -241,6 +245,7 @@ bool MainWindow::setupUi() {
         }
     });
     connect(&view_, &MainWindowView::currentPageChanged, this, [this] {
+        if (view_.currentPage() == "driver") refreshTouchpadOptions();
         if (view_.currentPage() == "settings") settingsCoordinator_.refreshAutoStart();
         if (view_.currentPage() == "settings") settingsCoordinator_.refreshNotification();
     });
@@ -255,6 +260,25 @@ bool MainWindow::setupUi() {
         });
     connect(view_.settingsPage(), &SettingsPageModel::automaticUpdateChecksToggled,
         this, [this](bool) { updateCoordinator_.refreshBackgroundChecks(); });
+    // 保存失败回退开关；已在连发时，用户的明确选择立即生效。
+    connect(view_.driverPage(), &DriverPageModel::touchpadCompatibilityToggled, this, [this](bool enabled) {
+        if (!TouchpadCompatibility::supportsDriver(config_.activeDriverId) || enabled == config_.touchpadCompatibility) return;
+        if (enabled && !view_.driverPage()->state().value("touchpadAdjustable").toBool()) return;
+        const bool previous = config_.touchpadCompatibility;
+        config_.touchpadCompatibility = enabled;
+        if (!configCoordinator_.save()) {
+            config_.touchpadCompatibility = previous;
+        } else {
+            syncTouchpadCompatibility(engine_.IsToolRunning());
+        }
+        refreshTouchpadOptions();
+    });
+    // 旧版系统或自动调整失败时由用户自行设置，不在后台写注册表。
+    connect(view_.driverPage(), &DriverPageModel::touchpadSettingsRequested, this, [this] {
+        if (!QDesktopServices::openUrl(QUrl(QStringLiteral("ms-settings:devices-touchpad"))))
+            AppMessageDialog::warning(this, tr("无法打开触摸板设置"),
+                tr("请在 Windows 设置中搜索“触摸板”，展开“点击”，将触摸板灵敏度调到最高。"));
+    });
     driverCoordinator_.bind(DriverCoordinator::Context{
         view_.driverPage(),
         &config_,

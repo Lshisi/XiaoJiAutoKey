@@ -13,9 +13,112 @@
 #ifdef _WIN32
 #include <Windows.h>
 #include <dwmapi.h>
+#include <DispatcherQueue.h>
+#include <roapi.h>
+#include <windows.graphics.effects.interop.h>
+#include <windows.ui.composition.desktop.h>
+#include <windows.ui.composition.interop.h>
+#include <wrl/implements.h>
+#include <wrl/wrappers/corewrappers.h>
+#include <initguid.h>
+#include <d2d1effects.h>
 #endif
 
 namespace {
+#ifdef _WIN32
+namespace composition = ABI::Windows::UI::Composition;
+namespace effects = ABI::Windows::Graphics::Effects;
+namespace foundation = ABI::Windows::Foundation;
+using Microsoft::WRL::ComPtr;
+using Microsoft::WRL::Wrappers::HStringReference;
+
+// 直角窗口可直接启用整窗模糊，圆角背景只允许合成器取样，不在窗口上铺满模糊。
+bool setWindowAccent(HWND window, int state) {
+    struct AccentPolicy { int state; DWORD flags; DWORD color; DWORD animation; };
+    struct CompositionData { int attribute; void* data; SIZE_T size; };
+    using SetCompositionAttribute = BOOL(WINAPI*)(HWND, CompositionData*);
+    static const auto setAttribute = reinterpret_cast<SetCompositionAttribute>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
+    AccentPolicy policy{state, 0, 0, 0};
+    CompositionData data{19, &policy, sizeof(policy)};
+    return setAttribute && setAttribute(window, &data);
+}
+
+// Windows 合成器用 Direct2D 的效果描述创建画刷。只提供一个背景输入，不采集或保存桌面图像。
+class GaussianBlur final : public Microsoft::WRL::RuntimeClass<
+    Microsoft::WRL::RuntimeClassFlags<Microsoft::WRL::WinRtClassicComMix>,
+    effects::IGraphicsEffect, effects::IGraphicsEffectSource, effects::IGraphicsEffectD2D1Interop> {
+    InspectableClass(L"XiaoJi.GaussianBlur", BaseTrust);
+public:
+    // 初始化固定的效果参数和唯一的背景采样源。
+    HRESULT initialize() {
+        ComPtr<composition::ICompositionEffectSourceParameterFactory> factory;
+        ComPtr<composition::ICompositionEffectSourceParameter> parameter;
+        HRESULT hr = RoGetActivationFactory(
+            HStringReference(RuntimeClass_Windows_UI_Composition_CompositionEffectSourceParameter).Get(), IID_PPV_ARGS(&factory));
+        if (SUCCEEDED(hr)) hr = factory->Create(HStringReference(L"background").Get(), &parameter);
+        if (SUCCEEDED(hr)) hr = parameter.As(&source_);
+        if (SUCCEEDED(hr)) hr = RoGetActivationFactory(
+            HStringReference(RuntimeClass_Windows_Foundation_PropertyValue).Get(), IID_PPV_ARGS(&values_));
+        return hr;
+    }
+    // 效果无动画参数，只保留系统需要的名称读写。
+    HRESULT STDMETHODCALLTYPE get_Name(HSTRING* name) override { return name_.CopyTo(name); }
+    HRESULT STDMETHODCALLTYPE put_Name(HSTRING name) override { return name_.Set(name); }
+    // 使用系统高斯模糊效果，属性按 Direct2D 固定顺序提供。
+    HRESULT STDMETHODCALLTYPE GetEffectId(GUID* id) override {
+        *id = CLSID_D2D1GaussianBlur;
+        return S_OK;
+    }
+    // 不对外公开可动态修改的命名属性。
+    HRESULT STDMETHODCALLTYPE GetNamedPropertyMapping(LPCWSTR, UINT*, effects::GRAPHICS_EFFECT_PROPERTY_MAPPING*) override {
+        return E_INVALIDARG;
+    }
+    // 依次为模糊半径、优化模式及边缘处理方式。
+    HRESULT STDMETHODCALLTYPE GetPropertyCount(UINT* count) override { *count = 3; return S_OK; }
+    // 边缘延展相邻像素，避免窗口边缘混入透明黑。
+    HRESULT STDMETHODCALLTYPE GetProperty(UINT index, foundation::IPropertyValue** value) override {
+        ComPtr<IInspectable> property;
+        HRESULT hr;
+        switch (index) {
+        case D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION: hr = values_->CreateSingle(5.0f, &property); break;
+        case D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION: hr = values_->CreateUInt32(D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED, &property); break;
+        case D2D1_GAUSSIANBLUR_PROP_BORDER_MODE: hr = values_->CreateUInt32(D2D1_BORDER_MODE_HARD, &property); break;
+        default: return E_INVALIDARG;
+        }
+        return FAILED(hr) ? hr : property.CopyTo(value);
+    }
+    // 只接受索引 0 对应的背景，文字和图标不参与模糊。
+    HRESULT STDMETHODCALLTYPE GetSource(UINT index, effects::IGraphicsEffectSource** source) override {
+        return index == 0 ? source_.CopyTo(source) : E_INVALIDARG;
+    }
+    // 高斯模糊只使用一个输入。
+    HRESULT STDMETHODCALLTYPE GetSourceCount(UINT* count) override { *count = 1; return S_OK; }
+private:
+    Microsoft::WRL::Wrappers::HString name_;
+    ComPtr<effects::IGraphicsEffectSource> source_;
+    ComPtr<foundation::IPropertyValueStatics> values_;
+};
+
+// 复用界面线程的消息队列，旧系统不支持桌面合成时保留插件自身的透明底板。
+bool ensureCompositionQueue() {
+    static thread_local Microsoft::WRL::Wrappers::RoInitializeWrapper runtime(RO_INIT_SINGLETHREADED);
+    static thread_local ComPtr<ABI::Windows::System::IDispatcherQueueController> controller;
+    if (FAILED(runtime) && runtime != RPC_E_CHANGED_MODE) return false;
+    if (controller) return true;
+    ComPtr<ABI::Windows::System::IDispatcherQueueStatics> statics;
+    ComPtr<ABI::Windows::System::IDispatcherQueue> queue;
+    if (FAILED(RoGetActivationFactory(HStringReference(RuntimeClass_Windows_System_DispatcherQueue).Get(),
+            IID_PPV_ARGS(&statics))) || FAILED(statics->GetForCurrentThread(&queue))) return false;
+    if (queue) return true;
+    static const auto messaging = LoadLibraryExW(L"CoreMessaging.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!messaging) return false;
+    static const auto createQueue = reinterpret_cast<decltype(&CreateDispatcherQueueController)>(
+        GetProcAddress(messaging, "CreateDispatcherQueueController"));
+    const DispatcherQueueOptions options{sizeof(DispatcherQueueOptions), DQTYPE_THREAD_CURRENT, DQTAT_COM_NONE};
+    return createQueue && SUCCEEDED(createQueue(options, &controller));
+}
+#endif
+
 QCursor dragHand(const QColor& color, qreal dpr, bool closed) {
     QPixmap image(qRound(28 * dpr), qRound(28 * dpr));
     image.setDevicePixelRatio(dpr);
@@ -45,10 +148,99 @@ QCursor dragHand(const QColor& color, qreal dpr, bool closed) {
 }
 
 namespace Plugins {
+#ifdef _WIN32
+// 模糊和圆角在同一棵合成树中生效，避免整窗模糊越过 Qt 透明角。
+class PluginWindowSurface::RoundedBlur {
+public:
+    // Qt 自己的窗口含有前景内容。用无重定向位图的透明窗口只承载背景，避免采到文字。
+    bool initialize(HWND window) {
+        if (!ensureCompositionQueue()) return false;
+        const DWORD topmost = GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOPMOST;
+        background_ = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT
+            | WS_EX_TOOLWINDOW | topmost, L"STATIC", L"", WS_POPUP | WS_DISABLED,
+            0, 0, 1, 1, nullptr, nullptr, GetModuleHandleW(nullptr), nullptr);
+        if (!background_) return false;
+        // Win11 的公开属性为 DWMWA_USE_HOSTBACKDROPBRUSH；旧版系统沿用状态 5。
+        const BOOL enable = TRUE;
+        if (FAILED(DwmSetWindowAttribute(background_, 17, &enable, sizeof(enable))))
+            setWindowAccent(background_, 5);
+        ComPtr<IInspectable> instance;
+        ComPtr<composition::ICompositor2> compositor2;
+        ComPtr<composition::ICompositor5> compositor5;
+        ComPtr<composition::ICompositor6> compositor6;
+        ComPtr<composition::Desktop::ICompositorDesktopInterop> interop;
+        if (FAILED(RoActivateInstance(HStringReference(RuntimeClass_Windows_UI_Composition_Compositor).Get(), &instance))
+            || FAILED(instance.As(&compositor_)) || FAILED(instance.As(&compositor2))
+            || FAILED(instance.As(&compositor5)) || FAILED(instance.As(&compositor6))
+            || FAILED(instance.As(&interop))) return false;
+
+        auto blur = Microsoft::WRL::Make<GaussianBlur>();
+        ComPtr<composition::ICompositionEffectFactory> factory;
+        ComPtr<composition::ICompositionEffectBrush> effect;
+        ComPtr<composition::ICompositionBackdropBrush> backdrop;
+        ComPtr<composition::ICompositionBrush> source, brush;
+        if (!blur || FAILED(blur->initialize()) || FAILED(compositor_->CreateEffectFactory(blur.Get(), &factory))
+            || FAILED(factory->CreateBrush(&effect)) || FAILED(compositor2->CreateBackdropBrush(&backdrop))
+            || FAILED(backdrop.As(&source)) || FAILED(effect->SetSourceParameter(HStringReference(L"background").Get(), source.Get()))
+            || FAILED(effect.As(&brush))) return false;
+
+        ComPtr<composition::ISpriteVisual> sprite;
+        ComPtr<composition::ICompositionGeometry> geometry;
+        ComPtr<composition::ICompositionGeometricClip> geometricClip;
+        ComPtr<composition::ICompositionClip> clip;
+        ComPtr<composition::Desktop::IDesktopWindowTarget> desktop;
+        return SUCCEEDED(compositor_->CreateSpriteVisual(&sprite)) && SUCCEEDED(sprite->put_Brush(brush.Get()))
+            && SUCCEEDED(sprite.As(&visual_)) && SUCCEEDED(compositor5->CreateRoundedRectangleGeometry(&roundRect_))
+            && SUCCEEDED(roundRect_.As(&geometry)) && SUCCEEDED(compositor6->CreateGeometricClipWithGeometry(geometry.Get(), &geometricClip))
+            && SUCCEEDED(geometricClip.As(&clip)) && SUCCEEDED(visual_->put_Clip(clip.Get()))
+            && SUCCEEDED(interop->CreateDesktopWindowTarget(background_, FALSE, &desktop))
+            && SUCCEEDED(desktop.As(&target_)) && SUCCEEDED(target_->put_Root(visual_.Get()));
+    }
+
+    // 统一使用物理像素，保留 125% 等缩放下的小数半径。
+    bool resize(int width, int height, float radius) {
+        const foundation::Numerics::Vector2 size{static_cast<float>(width), static_cast<float>(height)};
+        return SUCCEEDED(roundRect_->put_Size(size)) && SUCCEEDED(roundRect_->put_CornerRadius({radius, radius}))
+            && SUCCEEDED(visual_->put_Size(size));
+    }
+
+    // 原生拖动和置顶变化时同步层级，背景始终紧贴浮窗下方且不激活。
+    bool follow(HWND host) {
+        RECT rect{};
+        if (!GetWindowRect(host, &rect)) return false;
+        return SetWindowPos(background_, host, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
+            SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING) != FALSE;
+    }
+
+    // 先解除合成目标，再释放只属于当前插件窗口的背景。
+    ~RoundedBlur() {
+        if (target_) target_->put_Root(nullptr);
+        ComPtr<foundation::IClosable> closable;
+        if (target_ && SUCCEEDED(target_.As(&closable))) closable->Close();
+        if (background_) DestroyWindow(background_);
+    }
+
+private:
+    HWND background_ = nullptr;
+    ComPtr<composition::ICompositor> compositor_;
+    ComPtr<composition::ICompositionTarget> target_;
+    ComPtr<composition::IVisual> visual_;
+    ComPtr<composition::ICompositionRoundedRectangleGeometry> roundRect_;
+};
+#endif
+
+// 显示状态和不透明度改变时同步原生背景，取色临时隐藏期间不保留模糊。
 PluginWindowSurface::PluginWindowSurface() {
+    connect(this, &QWindow::opacityChanged, this, [this] {
+        surfaceCache_.valid = false;
+        applySurface();
+    });
     hitTimer_.setInterval(40);
     connect(&hitTimer_, &QTimer::timeout, this, [this] { updateHitPassThrough(); });
 }
+
+// 在 Qt 释放窗口句柄之前解除合成目标。
+PluginWindowSurface::~PluginWindowSurface() = default;
 
 void PluginWindowSurface::setDragHandColor(const QColor& color) {
     if (handColor_ == color) return;
@@ -216,11 +408,12 @@ void PluginWindowSurface::updateHitPassThrough() {
 #endif
 }
 
-// 按窗口实际尺寸同步原生裁剪和模糊，未创建窗口时留待显示后处理。
+// 直角窗口沿用整窗模糊，圆角窗口必须单独裁剪合成结果，失败时只保留插件底板。
 void PluginWindowSurface::applySurface() {
     bool active = false;
 #ifdef _WIN32
     if (!handle()) {
+        roundedBlur_.reset();
         surfaceCache_.valid = false;
         return;
     }
@@ -236,8 +429,9 @@ void PluginWindowSurface::applySurface() {
         && surfaceCache_.blur == blur_ && surfaceCache_.visible == visible) {
         active = surfaceCache_.active;
     } else {
-        if (hasRect) {
-            const double radius = std::clamp(radius_ * dpr, 0.0, std::min(width, height) / 2.0);
+        const double radius = std::clamp(radius_ * dpr, 0.0, std::max(0, std::min(width, height)) / 2.0);
+        bool regionReady = false;
+        if (hasRect && width > 0 && height > 0) {
             const int cornerRows = std::min(qRound(radius), height / 2);
             if (cornerRows > 0) {
                 HRGN region = CreateRectRgn(0, cornerRows, width, height - cornerRows);
@@ -252,21 +446,28 @@ void PluginWindowSurface::applySurface() {
                         SetRectRgn(strip, inset, height - row - 1, width - inset, height - row);
                         CombineRgn(region, region, strip, RGN_OR);
                     }
-                    if (!SetWindowRgn(window, region, TRUE)) DeleteObject(region);
+                    regionReady = SetWindowRgn(window, region, TRUE) != FALSE;
+                    if (!regionReady) DeleteObject(region);
                 } else if (region) DeleteObject(region);
                 if (strip) DeleteObject(strip);
-            } else SetWindowRgn(window, nullptr, TRUE);
+            } else regionReady = SetWindowRgn(window, nullptr, TRUE) != FALSE;
         }
-        struct AccentPolicy { int state; DWORD flags; DWORD color; DWORD animation; };
-        struct CompositionData { int attribute; void* data; SIZE_T size; };
-        using SetCompositionAttribute = BOOL(WINAPI*)(HWND, CompositionData*);
-        static const auto setAttribute = reinterpret_cast<SetCompositionAttribute>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "SetWindowCompositionAttribute"));
         BOOL composition = FALSE;
-        const bool enabled = blur_ && visible && SUCCEEDED(DwmIsCompositionEnabled(&composition)) && composition;
-        AccentPolicy policy{enabled ? 3 : 0, 0, 0, 0};
-        CompositionData data{19, &policy, sizeof(policy)};
-        active = setAttribute && setAttribute(window, &data) && enabled;
-        surfaceCache_ = {width, height, dpr, radius_, blur_, visible, active, hasRect};
+        // 圆角窗口将模糊结果放到独立合成背景，并用同一半径裁剪，避免角外漏出矩形。
+        const bool enabled = regionReady && blur_ && visible && opacity() > 0
+            && SUCCEEDED(DwmIsCompositionEnabled(&composition)) && composition;
+        const bool wholeWindow = enabled && radius_ == 0;
+        active = setWindowAccent(window, wholeWindow ? 3 : 0) && wholeWindow;
+        if (enabled && radius_ > 0) {
+            if (!roundedBlur_) {
+                auto blur = std::make_unique<RoundedBlur>();
+                if (blur->initialize(window)) roundedBlur_ = std::move(blur);
+            }
+            active = roundedBlur_ && roundedBlur_->resize(width, height, static_cast<float>(radius))
+                && roundedBlur_->follow(window);
+        }
+        if (!active || wholeWindow) roundedBlur_.reset();
+        surfaceCache_ = {width, height, dpr, radius_, blur_, visible, active, regionReady};
     }
 #endif
     updateHitWatch();
@@ -274,8 +475,15 @@ void PluginWindowSurface::applySurface() {
     if (property("pluginSurfaceBlurActive").toBool() != active) setProperty("pluginSurfaceBlurActive", active);
 }
 
+// 隐藏或重建窗口必须解绑旧合成目标，避免沿用上一个句柄的缓存。
 bool PluginWindowSurface::event(QEvent* event) {
     const auto type = event->type();
+    if (type == QEvent::Hide || type == QEvent::PlatformSurface) {
+#ifdef _WIN32
+        roundedBlur_.reset();
+#endif
+        surfaceCache_.valid = false;
+    }
     if (moving_ && type == QEvent::MouseMove) {
         const auto* mouse = static_cast<QMouseEvent*>(event);
         if (mouse->buttons().testFlag(Qt::LeftButton))
@@ -302,10 +510,19 @@ bool PluginWindowSurface::event(QEvent* event) {
     return result;
 }
 
+// 拖动时直接同步背景位置，桌面合成恢复后按新环境重新创建模糊效果。
 bool PluginWindowSurface::nativeEvent(const QByteArray& type, void* message, qintptr* result) {
 #ifdef _WIN32
     const auto* native = static_cast<MSG*>(message);
+    if (native && native->message == WM_WINDOWPOSCHANGED && roundedBlur_) {
+        const auto* position = reinterpret_cast<const WINDOWPOS*>(native->lParam);
+        if ((position->flags & SWP_HIDEWINDOW) || !roundedBlur_->follow(native->hwnd)) {
+            roundedBlur_.reset();
+            surfaceCache_.valid = false;
+        }
+    }
     if (native && (native->message == WM_DPICHANGED || native->message == WM_DWMCOMPOSITIONCHANGED || native->message == WM_DISPLAYCHANGE)) {
+        if (native->message == WM_DWMCOMPOSITIONCHANGED) roundedBlur_.reset();
         surfaceCache_.valid = false;
         hasLastHitCheck_ = false;
         QTimer::singleShot(0, this, [this] { applySurface(); });

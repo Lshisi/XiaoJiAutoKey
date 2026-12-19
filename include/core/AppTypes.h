@@ -226,6 +226,8 @@ struct AppConfig {
     CloseAction closeAction = CloseAction::Ask;
     DriverMode driverMode = DriverMode::Xiaoji;
     std::string activeDriverId = "xiaoji.driver.xiaoji/default";
+    // 仅保存用户是否允许按键连发临时调整触摸板，系统灵敏度不随配置保存。
+    bool touchpadCompatibility = false;
     std::map<std::string, PluginPreferences> plugins;
     std::vector<std::string> sidebarPageOrder;
     bool automaticUpdateChecks = true;

@@ -1,6 +1,7 @@
 #include "coordinators/DriverSelfCheckCoordinator.h"
 
 #include "dialogs/AppMessageDialog.h"
+#include "services/TouchpadCompatibility.h"
 
 #include <QJsonArray>
 #include <QThread>
@@ -104,10 +105,12 @@ void DriverSelfCheckCoordinator::openDiagnostic() {
     dialog->open();
 }
 
+// 留下本次自检使用的驱动和兼容偏好，后台检查不读取正在编辑的配置。
 std::shared_ptr<DriverSelfCheckCoordinator::Snapshot> DriverSelfCheckCoordinator::collectSnapshot() const {
     // 主线程复制当前插件声明与实时状态，工作线程不再访问插件和窗口。
     auto snapshot = std::make_shared<Snapshot>();
     snapshot->providerId = QString::fromStdString(context_.config->activeDriverId);
+    snapshot->touchpadCompatibility = context_.config->touchpadCompatibility;
     snapshot->providerName = context_.driverName ? context_.driverName() : QString();
     snapshot->pluginDetails = context_.driverDetails ? context_.driverDetails() : QString();
     if (context_.diagnosis) snapshot->diagnosis = context_.diagnosis();
@@ -120,7 +123,7 @@ std::shared_ptr<DriverSelfCheckCoordinator::Snapshot> DriverSelfCheckCoordinator
     return snapshot;
 }
 
-// 在后台采集系统状态并匹配清单，完整报告始终保留系统安全信息。
+// 后台只读系统状态并匹配清单，报告保留安全信息。触摸板建议不参与驱动就绪判断。
 void DriverSelfCheckCoordinator::inspectSnapshot(std::shared_ptr<Snapshot> snapshot, bool fullReport,
     std::function<void(const Snapshot&)> completed) {
     auto* thread = QThread::create([snapshot, fullReport]() {
@@ -132,6 +135,19 @@ void DriverSelfCheckCoordinator::inspectSnapshot(std::shared_ptr<Snapshot> snaps
                 snapshot->driverReady, snapshot->uninstalledByUser);
             snapshot->conclusion = result.rule;
             snapshot->reportLines = result.lines;
+            if (TouchpadCompatibility::supportsDriver(snapshot->providerId.toStdString())) {
+                using State = TouchpadCompatibility::State;
+                const auto state = TouchpadCompatibility::inspect();
+                if (state == State::Adjustable && snapshot->touchpadCompatibility)
+                    snapshot->touchpadHint = tr("笔记本键鼠兼容模式已开启，当前灵敏度未设为最高。若连发时点击仍失效，请在触摸板设置中手动调至最高。");
+                else if (state == State::Adjustable)
+                    snapshot->touchpadHint = tr("触摸板灵敏度未设为最高。若键盘连发时鼠标点击失效，可在驱动管理中开启“笔记本键鼠兼容模式”。");
+                else if (state == State::Unavailable)
+                    snapshot->touchpadHint = tr("无法自动读取触摸板设置。若键盘连发时鼠标点击失效，可从驱动管理打开触摸板设置，将灵敏度调至最高。");
+                else if (state == State::Maximum)
+                    snapshot->touchpadHint = tr("触摸板当前为最高灵敏度。");
+                if (!snapshot->touchpadHint.isEmpty()) snapshot->reportLines << snapshot->touchpadHint;
+            }
             snapshot->problems = result.problems;
             for (const auto file : snapshot->conclusion.value("securityFiles").toArray())
                 snapshot->securityFiles << file.toString();
@@ -199,6 +215,7 @@ void DriverSelfCheckCoordinator::runDiagnosticReport(DriverDiagnosticDialog* dia
 }
 
 // 插件只提供文本和状态匹配，所有富文本转义、系统入口和故障兜底均由宿主掌握。
+// 补充键鼠同时使用时的排查建议，保留驱动本身的结论和安全提示。
 Conclusion DriverSelfCheckCoordinator::buildConclusion(const Snapshot& snapshot) const {
     using Severity = DriverSelfCheckDialog::Severity;
     Conclusion conclusion;
@@ -223,6 +240,8 @@ Conclusion DriverSelfCheckCoordinator::buildConclusion(const Snapshot& snapshot)
     }
     if (!snapshot.driverReady && !status.lastError.empty())
         body << QString::fromStdWString(status.lastError).toHtmlEscaped();
+    if (snapshot.driverReady && !snapshot.touchpadHint.isEmpty())
+        body << snapshot.touchpadHint.toHtmlEscaped();
     QStringList records;
     for (const auto& block : snapshot.guards.recentBlocks) {
         const auto fileName = QString::fromStdWString(block.fileName);

@@ -60,6 +60,8 @@ private:
         QJsonObject diagnosis;
         QJsonObject conclusion;
         QStringList reportLines;
+        QString touchpadHint;
+        bool touchpadCompatibility = false;
         QStringList problems;
         QStringList securityFiles;
         bool driverReady = false;

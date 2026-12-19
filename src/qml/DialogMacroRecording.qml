@@ -8,15 +8,17 @@ ColumnLayout {
     spacing: Theme.formGap
     QuietLabel {
         Layout.fillWidth: true
-        text: root.fields.stage === "countdown" ? qsTr("%1 秒后开始，请切回游戏。F10 停止。 ").arg(root.fields.seconds)
+        text: root.fields.stage === "countdown" ? qsTr("%1 秒后开始录制，按 F10 停止。").arg(root.fields.seconds)
             : root.fields.stage === "recording" ? qsTr("正在录制 · 已记录 %1 次操作").arg(root.fields.count)
             : root.fields.stage === "review" ? root.fields.summary
-            : qsTr("开始后有 3 秒准备时间，可切回游戏操作，按 F10 停止。")
+            : qsTr("点击“开始录制”后有 3 秒准备时间。")
         wrapMode: Text.Wrap
     }
     QuietLabel {
         Layout.fillWidth: true
-        text: qsTr("像平时一样操作键盘、鼠标和滚轮，软件会记住顺序和中间的停顿。完成后按 F10，查看录制结果，再点“确认”加入循环列表。F10 本身不会被录进去。")
+        text: root.fields.globalInput === true
+            ? qsTr("可以直接在这里按键，也可以切回游戏。要录制鼠标左键，请在小叽窗口外点击。按 F10 停止并查看结果，再点“追加到循环”。F10 本身不会被录进去。")
+            : qsTr("预览只记录本窗口内的键盘、鼠标和滚轮操作。按 F10 停止并查看结果，再点“追加到循环”。F10 本身不会被录进去。")
         color: Theme.muted
         wrapMode: Text.Wrap
     }

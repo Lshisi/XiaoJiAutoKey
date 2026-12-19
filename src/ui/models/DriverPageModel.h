@@ -18,6 +18,7 @@ public:
     Q_INVOKABLE void selectProvider(const QString& id) { if (!id.isEmpty() && id.size() <= 160) emit providerSelected(id); }
     void setPluginManagement(bool repair, bool uninstall);
     void setDiagnosticsActions(bool diagnostics, bool selfCheck);
+    void setTouchpadOptions(bool visible, bool adjustable, bool enabled, const QString& notice = {});
     Q_INVOKABLE void managePlugin(const QString& operation);
     Q_INVOKABLE void selectMode(int value);
     Q_INVOKABLE void uninstallMode(int value);
@@ -26,6 +27,9 @@ public:
     Q_INVOKABLE void runSelfCheck() { if (state_.value("selfCheckAvailable").toBool()) emit selfCheckRequested(); }
 
 signals:
+    // 正式窗口负责系统操作，预览仅更新示例状态。
+    void touchpadCompatibilityToggled(bool enabled);
+    void touchpadSettingsRequested();
     void driverModeChanged(DriverMode mode);
     void refreshRequested();
     void uninstallDriverRequested(DriverRemovalTarget target);

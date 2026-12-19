@@ -515,6 +515,8 @@ AppConfig ConfigStore::Load() const {
         config.activeDriverId = config.driverMode == DriverMode::Legacy ? "xiaoji.driver.dd/default"
             : config.driverMode == DriverMode::Usb ? "xiaoji.driver.usb/default" : "xiaoji.driver.xiaoji/default";
     }
+    // 旧配置及字段无效时不授权更改系统触摸板设置。
+    config.touchpadCompatibility = GetBoolField(*object, "touchpadCompatibility").value_or(false);
     if (const auto enabled = GetBoolField(*object, "pluginReleaseCandidates")) {
         config.pluginReleaseCandidates = *enabled;
         config.releaseChannelExplicit = true;
@@ -774,6 +776,8 @@ bool ConfigStore::Save(
     else if (config.driverMode == DriverMode::Usb) driverMode = "usb";
     root.emplace("driverMode", std::string(driverMode));
     root.emplace("activeDriverId", config.activeDriverId);
+    // 兼容模式只属于本机偏好，不写入按键方案和分享内容。
+    root.emplace("touchpadCompatibility", config.touchpadCompatibility);
     // 渠道与后台定时检查独立保存，手动刷新也沿用渠道选择。
     if (config.releaseChannelExplicit) root.emplace("pluginReleaseCandidates", config.pluginReleaseCandidates);
     root.emplace("automaticUpdateChecks", config.automaticUpdateChecks);

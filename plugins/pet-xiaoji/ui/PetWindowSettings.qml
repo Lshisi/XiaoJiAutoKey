@@ -30,10 +30,11 @@ ColumnLayout {
             stepSize: 1
             value: Size.widthFor(root.pluginApi.settings.size)
             Accessible.name: qsTr("桌宠大小")
+            // 拖动时由桌宠按当前角色边界预览，松手才保存整体大小。
             onMoved: {
                 if (!pressed) root.saveSize()
                 else if (root.petWindow.visible) {
-                    root.pluginApi.configureWindow("pet", Size.windowOptions(Size.surfaceMetrics(root.previewWidth)))
+                    root.pluginApi.publish("pet.resize", {width: root.previewWidth})
                 }
             }
             onPressedChanged: if (!pressed) root.saveSize()

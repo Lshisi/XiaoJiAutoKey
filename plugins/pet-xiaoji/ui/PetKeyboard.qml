@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Shapes
-import "KeyboardLayout.js" as Board
 import "KeyboardArtwork.js" as Artwork
 
 Item {
@@ -13,13 +12,12 @@ Item {
     readonly property string schoolAccent: root.kit ? root.kit.accent : root.theme.primaryFill
     readonly property string schoolPressed: root.kit ? root.kit.accentDeep : root.theme.primaryPressed
     readonly property string schoolForeground: root.kit ? "#ffffff" : root.theme.primaryForeground
-    required property string keyboardLayout
-    required property string keyboardFacing
+    required property var board
+    property var devices: null
     required property real sceneScale
     required property bool miniature
-    readonly property var board: Board.resolve(root.keyboardLayout, root.keyboardFacing)
-    readonly property var palette: Artwork.palette(root.schoolAccent, root.schoolPressed, root.schoolForeground,
-                                                    root.kit ? root.kit.accentLight : "")
+    readonly property var palette: Object.assign(Artwork.palette(root.schoolAccent, root.schoolPressed, root.schoolForeground,
+                                                    root.kit ? root.kit.accentLight : ""), root.devices || {})
     readonly property var pressedKeys: root.pose.pressedKeys
     readonly property bool ready: mouse.ready
     readonly property bool failed: mouse.failed

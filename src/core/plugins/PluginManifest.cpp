@@ -113,6 +113,10 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     manifest.minHostVersion = object.value(QStringLiteral("minHostVersion")).toString();
     manifest.maxHostVersion = object.value(QStringLiteral("maxHostVersion")).toString();
     manifest.native = object.value(QStringLiteral("native")).toString();
+    const auto nativeHotReload = object.value(QStringLiteral("nativeHotReload"));
+    if (!nativeHotReload.isUndefined() && !nativeHotReload.isBool())
+        return fail(error, QStringLiteral("nativeHotReload 必须是布尔值。"));
+    manifest.nativeHotReload = nativeHotReload.toBool();
     const auto topIcon = object.value(QStringLiteral("icon"));
     if (!topIcon.isUndefined()) {
         if (!topIcon.isString() || topIcon.toString().isEmpty() || topIcon.toString().size() > 256)
@@ -217,6 +221,8 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     }
     if (!manifest.drivers.isEmpty() && (manifest.native.isEmpty() || !manifest.permissions.contains(QStringLiteral("driver.provide"))))
         return fail(error, QStringLiteral("驱动插件缺少原生入口或 driver.provide 声明。"));
+    if (manifest.nativeHotReload && (manifest.native.isEmpty() || !manifest.drivers.isEmpty()))
+        return fail(error, QStringLiteral("只有不提供驱动的原生插件可以声明 nativeHotReload。"));
     ids.clear();
     const auto pages = object.value(QStringLiteral("pages"));
     if (!pages.isUndefined() && (!pages.isArray() || pages.toArray().size() > 8))

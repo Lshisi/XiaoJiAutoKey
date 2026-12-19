@@ -81,6 +81,8 @@ struct Manifest {
     QString minHostVersion;
     QString maxHostVersion;
     QString native;
+    // 原生模块明确声明可在宿主进程内停用、卸载并重新加载。驱动插件不得开启此项。
+    bool nativeHotReload = false;
     QString directory;
     QString icon;
     QString iconFile;

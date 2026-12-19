@@ -6,8 +6,34 @@ Item {
     id: root
     required property var hand
     required property var art
-    property bool showArm: true
+    // 前后两层共用同一显示策略，隐藏手臂时仍保留手部挂点的运动。
+    readonly property bool handVisible: root.art.handMode !== "hidden"
+        && (root.art.handMode !== "typing" || root.hand.typing)
+    visible: root.handVisible
+    property bool showArm: root.art.handMode !== "typing" && root.art.handMode !== "hidden"
     property bool showPalm: true
+    readonly property var sleeve: root.art[root.hand.anchor + "arm"]
+    readonly property var glove: root.art[root.hand.anchor + "palm"]
+    readonly property bool defaultArm: root.showArm && !root.sleeve
+    // 袖口素材从左向右铺满肩到掌心，前景复制层只显示掌心。
+    Loader {
+        active: root.showArm && !!root.sleeve
+        visible: root.geom.hasArm
+        transformOrigin: Item.TopLeft
+        rotation: Math.atan2(root.geom.palmY, root.geom.palmX) * 180 / Math.PI
+        sourceComponent: Component {
+            Item {
+                PetPixels {
+                    asset: root.sleeve?.asset || "1:1:00000000"
+                    stretch: true
+                    x: (root.sleeve?.x || 0) * root.art.unit
+                    y: (root.sleeve?.y || 0) * root.art.unit - height / 2
+                    width: Math.hypot(root.geom.palmX, root.geom.palmY)
+                    height: (root.sleeve?.size || 1) * root.art.unit
+                }
+            }
+        }
+    }
     readonly property var geom: root.hand.art
     readonly property var colors: root.art.chubbyArm.colors
     readonly property var blobSprite: root.hand.art.blob
@@ -22,7 +48,7 @@ Item {
 
     // 先绘制一段式手臂和掌心轮廓，再用内部的色块连接手腕。
     Repeater {
-        model: root.showArm ? root.geom.edges.length : 0
+        model: root.defaultArm ? root.geom.edges.length : 0
         Shape {
             id: edgeShape
             required property int index
@@ -39,7 +65,7 @@ Item {
         }
     }
     Shape {
-        visible: root.showArm && root.showPalm
+        visible: root.defaultArm && root.showPalm && !root.glove
         x: root.geom.palmX
         y: root.geom.palmY
         width: 1; height: 1
@@ -53,9 +79,9 @@ Item {
     }
     // Pass 2: Arm interior fill & shading (bridges shoulder root and fuses wrist cleanly)
     Item {
-        visible: root.showArm && root.geom.hasArm
+        visible: root.defaultArm && root.geom.hasArm
         Repeater {
-            model: root.showArm ? root.geom.joints.length : 0
+            model: root.defaultArm ? root.geom.joints.length : 0
             Shape {
                 id: armBaseShape
                 required property int index
@@ -71,7 +97,7 @@ Item {
             }
         }
         Repeater {
-            model: root.showArm ? root.geom.joints.length : 0
+            model: root.defaultArm ? root.geom.joints.length : 0
             Shape {
                 id: armLightShape
                 required property int index
@@ -88,7 +114,7 @@ Item {
             }
         }
         Repeater {
-            model: root.showArm ? root.geom.joints.length : 0
+            model: root.defaultArm ? root.geom.joints.length : 0
             Shape {
                 id: armShadeShape
                 required property int index
@@ -133,9 +159,18 @@ Item {
             }
         }
     }
+    Loader {
+        active: !!root.glove
+        visible: root.showPalm
+        width: (root.glove?.size || 1) * root.art.unit
+        height: width
+        x: root.geom.palmX + (root.glove?.x || 0) * root.art.unit - width / 2
+        y: root.geom.palmY + (root.glove?.y || 0) * root.art.unit - height / 2
+        sourceComponent: Component { PetPixels { asset: root.glove?.asset || "1:1:00000000" } }
+    }
     // 补回握住道具的掌心轮廓，空手仍沿用底层描边。
     Shape {
-        visible: root.showPalm
+        visible: root.showPalm && !root.glove
         x: root.geom.palmX
         y: root.geom.palmY
         width: 1; height: 1
@@ -143,8 +178,8 @@ Item {
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeWidth: -1
-            fillColor: (root.grasp || !root.showArm) ? root.colors.ink : "transparent"
-            PathSvg { path: (root.grasp || !root.showArm) ? root.palmSprite.ink : "" }
+            fillColor: (root.grasp || !root.defaultArm) ? root.colors.ink : "transparent"
+            PathSvg { path: (root.grasp || !root.defaultArm) ? root.palmSprite.ink : "" }
         }
         ShapePath {
             strokeWidth: -1
@@ -164,7 +199,7 @@ Item {
     }
     // 拇指贴着握点随道具转动，松手或御剑时不画。
     Loader {
-        active: !!root.grasp
+        active: !!root.grasp && !root.glove
         visible: root.showPalm
         x: root.geom.palmX
         y: root.geom.palmY

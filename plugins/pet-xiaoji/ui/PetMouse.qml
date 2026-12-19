@@ -10,7 +10,7 @@ Item {
     readonly property bool failed: base.status === Image.Error
     x: root.pose.mouseX - width / 2; y: root.pose.mouseY - height / 2
     width: Board.mouse.width; height: Board.mouse.height
-    scale: Board.mouse.scale
+    scale: root.pose.board.mouse.width / Board.mouse.width
     rotation: Board.mouse.rotation * 180 / Math.PI
     transformOrigin: Item.Center
     Accessible.ignored: true
@@ -24,6 +24,12 @@ Item {
             asynchronous: true
             smooth: true
             mipmap: true
+        }
+        Rectangle {
+            visible: !!root.palette.mouseColor
+            x: -18; y: -22.5; width: 36; height: 45; radius: 18
+            color: root.palette.mouseColor || "transparent"
+            opacity: .65
         }
         Shape {
             width: 45; height: 55

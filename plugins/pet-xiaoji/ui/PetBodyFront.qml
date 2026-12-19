@@ -8,6 +8,9 @@ Item {
     id: root
     required property var pose
     required property Item backLayer
+    property bool customBody: false
+    property bool customEyes: false
+    property bool customMouth: false
     readonly property bool failed: collar.failed || leftWing.failed || rightWing.failed || eyes.failed
     readonly property bool ready: collar.ready && leftWing.ready && rightWing.ready && eyes.ready
     readonly property var mouthPoint: Rig.point(root.pose, root.pose.art.mouth[0], root.pose.art.mouth[1])
@@ -22,7 +25,7 @@ Item {
             id: cheek
             required property int index
             readonly property var point: root.pose.cheeks[cheek.index]
-            visible: !!cheek.point
+            visible: !root.customBody && !!cheek.point
             x: cheek.point ? cheek.point.x : 0
             y: cheek.point ? cheek.point.y : 0
             width: 20; height: 8
@@ -37,7 +40,7 @@ Item {
             }
         }
     }
-    PetEyes { id: eyes; pose: root.pose }
+    PetEyes { id: eyes; pose: root.pose; visible: !root.customBody && !root.customEyes }
     // 前后层共用角色原点；全部门派统一为一段式短臂，臂身留在衣领后，持物或抬掌至衣领前方时仅将掌心与兵器提至前层。
     PetHand {
         id: leftWing
@@ -56,6 +59,7 @@ Item {
     // 披肩（单侧/双侧）与细围巾在抬臂时按受力位置翻折，其余垂饰由 PetPaint 按接缝摆动。
     PetPaint {
         id: collar
+        visible: !root.customBody
         pose: root.pose
         part: "collar"
         drawLayer: (fabric.status !== Loader.Ready || !fabric.visible)
@@ -105,7 +109,7 @@ Item {
             art: root.pose.art
             showArm: false
             showPalm: frontPalmLayer.activeFrontPalm
-            visible: frontPalmLayer.activeFrontPalm
+            visible: frontPalmLayer.activeFrontPalm && frontPalmLayer.handVisible
             z: 1
         }
     }
@@ -114,7 +118,7 @@ Item {
         width: 16; height: 16
         transformOrigin: Item.TopLeft
         rotation: root.pose.plate.angle * 180 / Math.PI
-        visible: root.pose.yawn > .025
+        visible: !root.customBody && !root.customMouth && root.pose.yawn > .025
         preferredRendererType: Shape.CurveRenderer
         ShapePath {
             strokeWidth: 0; fillColor: "#3c2d24"

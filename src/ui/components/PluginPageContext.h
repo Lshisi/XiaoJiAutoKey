@@ -60,6 +60,10 @@ public:
     Q_INVOKABLE bool saveSetting(const QString& key, const QVariant& value);
     Q_INVOKABLE bool saveSettings(const QVariantMap& updates);
     Q_INVOKABLE QVariantMap readData(const QString& name);
+    // 仅向本插件列出数据名，预览使用内存副本。
+    Q_INVOKABLE QVariantMap listData();
+    // 显式删除指定修订，停止和卸载流程不可调用。
+    Q_INVOKABLE QVariantMap removeData(const QString& name, const QString& expectedRevision);
     Q_INVOKABLE QVariantMap writeData(const QString& name, const QVariantMap& data, const QString& expectedRevision);
     Q_INVOKABLE QVariantMap clock() const;
     Q_INVOKABLE void navigate(const QString& pageId);

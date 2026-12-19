@@ -74,6 +74,40 @@ QVariantMap readPluginData(const QString& hostDirectory, const QString& pluginId
     return readFile(QDir(directory).filePath(name + QStringLiteral(".json")));
 }
 
+// 只枚举自有目录下的常规 JSON 文件，不暴露路径、子目录或链接。
+QVariantMap listPluginData(const QString& hostDirectory, const QString& pluginId) {
+    QString error;
+    const auto directory = dataDirectory(hostDirectory, pluginId, false, &error);
+    if (directory.isEmpty()) return failure(error);
+    QStringList names;
+    const auto files = QDir(directory).entryInfoList({QStringLiteral("*.json")}, QDir::Files | QDir::NoSymLinks, QDir::Name);
+    for (const auto& file : files) {
+        const auto name = file.completeBaseName();
+        if (validDataName(name) && !file.isJunction() && file.fileName() == name + QStringLiteral(".json"))
+            names.append(name);
+    }
+    return {{"ok", true}, {"names", names}};
+}
+
+// 与写入共用文件锁和修订号校验，拒绝链接、损坏文件和过期删除请求。
+QVariantMap removePluginData(const QString& hostDirectory, const QString& pluginId, const QString& name,
+    const QString& expectedRevision) {
+    if (!validDataName(name) || expectedRevision.isEmpty())
+        return failure(QObject::tr("删除数据需要有效的名称和修订号。"), QStringLiteral("argument"));
+    QString error;
+    const auto directory = dataDirectory(hostDirectory, pluginId, false, &error);
+    if (directory.isEmpty()) return failure(error);
+    QLockFile lock(QDir(directory).filePath(name + QStringLiteral(".lock")));
+    if (!lock.tryLock(0)) return failure(QObject::tr("插件数据正在保存，请稍后重试。"), QStringLiteral("busy"));
+    const auto path = QDir(directory).filePath(name + QStringLiteral(".json"));
+    const auto previous = readFile(path);
+    if (!previous.value("ok").toBool()) return previous;
+    if (!previous.value("exists").toBool() || previous.value("revision").toString() != expectedRevision)
+        return failure(QObject::tr("插件数据已变化，请重新读取后删除。"), QStringLiteral("conflict"));
+    if (!QFile::remove(path)) return failure(QObject::tr("删除插件数据失败。"));
+    return {{"ok", true}};
+}
+
 QVariantMap writePluginData(const QString& hostDirectory, const QString& pluginId, const QString& name,
     const QVariantMap& data, const QString& expectedRevision) {
     if (!validDataName(name)) return failure(QObject::tr("插件数据名称无效。"), QStringLiteral("argument"));

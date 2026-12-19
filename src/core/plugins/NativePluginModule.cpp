@@ -73,6 +73,32 @@ bool NativeModule::isLoadedDirectory(const QString& directory) {
     return cache.directories.contains(QFileInfo(directory).canonicalFilePath().toCaseFolded());
 }
 
+// 释放已停用的动态原生模块。只有缓存本身持有最后一个引用时才卸载，避免后台线程或驱动仍在使用 DLL。
+bool NativeModule::release(const QString& pluginId) {
+    auto& cache = moduleCache();
+    std::shared_ptr<NativeModule> removed;
+    {
+        std::lock_guard lock(cache.mutex);
+        for (auto it = cache.modules.begin(); it != cache.modules.end();) {
+            if (it->second && QString::fromUtf8(it->second->id_).compare(pluginId, Qt::CaseInsensitive) == 0) {
+                if (it->second.use_count() > 1) return false;
+                removed = std::move(it->second);
+                it = cache.modules.erase(it);
+                break;
+            }
+            ++it;
+        }
+    }
+    if (!removed) return true;
+    {
+        std::lock_guard lock(cache.loadedMutex);
+        cache.pluginIds.remove(pluginId);
+        cache.directories.remove(QFileInfo(QString::fromUtf8(removed->directory_)).canonicalFilePath().toCaseFolded());
+    }
+    removed.reset();
+    return true;
+}
+
 bool NativeModule::open(const Manifest& manifest, const QString& hostDirectory, const QString& dataDirectory, QString* error) {
     if (!verifyManifestContents(manifest, error)) return false;
     id_ = manifest.id.toUtf8();

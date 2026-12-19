@@ -87,6 +87,8 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
     baixiaoshengContext_.setSettings({{"demoData", enabled}});
     // The page caches API responses through storage.own; the preview answers from memory only.
     baixiaoshengContext_.setMemoryData(QStringLiteral("preview"), {});
+    // 桌宠工坊预览只存内存，避免写入正式角色库。
+    petContext_.setMemoryData(QStringLiteral("characters"), {{"items", QVariantList{}}});
     previewPlugins_.append(QVariantMap{{"id", "xiaoji.page.overlay"}, {"name", tr("状态悬浮窗")},
         {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("随程序提供，沿用显示到浮窗与设置入口，支持独立更新。")},
         {"builtin", true}, {"bundled", true}, {"official", true}, {"source", tr("随程序提供")}, {"enabled", true}, {"hasDriver", false}, {"hasPage", false},
@@ -109,7 +111,7 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
     if (enabled) previewPlugins_.append(QVariantMap{{"id", "xiaoji.pet.xiaoji"}, {"name", tr("江湖啾伴")},
         {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("剑网3 二十一门派像素桌宠。键盘模式跟随键鼠输入，支持三种配列和两种朝向。正常模式可摸头、漫步、触发门派招牌动作，还会跟随连发和循环演练。")},
         {"source", tr("官方")}, {"official", true}, {"enabled", true}, {"hasPage", true}, {"hasDriver", false}, {"hasBackground", true}, {"hasWindow", true},
-        {"backgroundEnabled", false}, {"permissions", QStringList{"ui.page", "ui.window", "ui.tray", "runtime.background", "messaging.own", "settings.own", "engine.read", "input.observe"}}});
+        {"backgroundEnabled", false}, {"permissions", QStringList{"ui.page", "ui.window", "ui.tray", "runtime.background", "messaging.own", "settings.own", "storage.own", "engine.read", "input.observe"}}});
     // 只加载打入预览资源的两个示例，不访问用户安装目录。
     if (enabled) for (const auto* folder : {"theme-pack", "sound-pack"}) {
         Plugins::Manifest pack;

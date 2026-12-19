@@ -11,6 +11,7 @@ Windows / C++ / Qt QML 项目。宿主提供框架和输入引擎，插件扩展
 - 插件后台、窗口和通信由按键工具统一持有，必须随宿主退出一并停止，禁止脱离宿主保活；退出收口见[插件运行时](docs/plugin-runtime.md#后台生命周期)。
 - 界面沿用现有布局、主题、共用控件和资源；正式页面与预览共用实现，相关改动同步预览适配。
 - 处理 QML 源码前读取项目技能 [.agents/skills/qt-qml/SKILL.md](.agents/skills/qt-qml/SKILL.md)，以用户要求和本项目规则为优先。
+- 插件相关开发必须读取项目自有技能 [.agents/skills/xiaoji-plugin/SKILL.md](.agents/skills/xiaoji-plugin/SKILL.md)。该 skill 属于本仓库的插件开发契约，不是外部只读资料。宿主插件 API、清单字段、生命周期、权限、数据保留、动态加载或打包规则发生变化时，必须在同一轮同步修改这个 skill 及其 references，不能留下过时约定。
 - 变更同步相关专题文档。源码完成、静态核对、编译通过和运行验证分别说明，未执行的动作不能标记为通过。
 - 修改按键引擎、宏、冲突规则或已有回归场景时，遵守[引擎自动化维护契约](docs/engine-verification.md#维护契约)，保留稳定场景 ID 和覆盖约定；执行验证须另有用户明确授权。
 

@@ -5,6 +5,7 @@ import "PetCharacters.js" as Characters
 QtObject {
     id: root
     required property QtObject pluginApi
+    property PetCollection wardrobe: PetCollection { pluginApi: root.pluginApi }
     property bool sleeping: false
     property bool dragging: false
     property string gesture: ""
@@ -50,8 +51,12 @@ QtObject {
         : root.workMode === "waiting" ? "waiting" : root.workMode === "rest" ? "rest"
         : root.workMode !== "idle" ? (root.normalMode ? "practice" : "typing") : root.sleeping ? "sleep" : "idle"
     readonly property var character: Characters.resolve(root.characterId)
-    readonly property var characterStatus: root.character && root.character.status ? root.character.status : null
+    readonly property var characterStatus: root.wardrobe.selected ? null : root.character?.status ?? null
+    readonly property var activeClip: root.wardrobe.selected?.actions?.find(a => a.name === root.action || (root.normalMode && a.trigger === root.action))
     readonly property string statusText: root.dragging ? (root.normalMode ? qsTr("被拎起来啦") : qsTr("抱紧键盘啦"))
+        : root.activeClip?.line ? root.activeClip.line
+        : root.wardrobe.selected?.line && [root.wardrobe.selected.touch, "pet", "pamper"].includes(root.gesture)
+            ? root.wardrobe.selected.line
         : root.gesture === "pamper" ? (root.characterStatus && root.characterStatus.pamper ? root.characterStatus.pamper : qsTr("摸摸头，好舒服叽"))
         : root.gesture === "signature" ? (root.characterStatus && root.characterStatus.signature ? root.characterStatus.signature : qsTr("看我露一手"))
         : root.gesture === "dizzy" ? qsTr("转晕啦叽…")
@@ -140,6 +145,8 @@ QtObject {
         else if (root.gesture === "yawn" || (!root.normalMode && Ambient.interruptible.indexOf(root.gesture) >= 0))
             root.gesture = ""
     }
+    // 正常模式允许自定义单击动作，睡醒和连续摸头仍由原有逻辑处理。
+    // 两种模式共用角色触摸动作，保留睡眠唤醒和连击逻辑。
     function pet() {
         if (root.dragging) return
         if (root.sleeping) { root.petCombo = 0; root.play("wake"); return }
@@ -150,7 +157,7 @@ QtObject {
         if (root.normalMode && root.petCombo >= 3) {
             root.petCombo = 0
             root.play("pamper")
-        } else root.play("pet")
+        } else root.play(root.wardrobe.selected?.touch || "pet")
     }
     function walk(dir, interaction = true) {
         if (root.dragging || !root.normalMode) return

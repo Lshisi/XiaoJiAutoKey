@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import XiaoJi.UI
 import "PetCharacters.js" as Characters
@@ -19,11 +20,101 @@ ColumnLayout {
         Layout.fillWidth: true
         QuietLabel { text: qsTr("当前角色"); Layout.fillWidth: true }
         QuietCombo {
+            id: petChoice
             Layout.preferredWidth: 140
-            model: Characters.characters.map(character => character.name)
-            currentIndex: Characters.characters.findIndex(character => character.id === Characters.resolve(root.pluginApi.settings.character).id)
+            model: Characters.characters.map(character => character.name).concat(workshop.book.items.map(item => "★ " + item.name))
+            currentIndex: workshop.book.selected ? Characters.characters.length + workshop.book.items.indexOf(workshop.book.selected)
+                : Characters.characters.findIndex(character => character.id === Characters.resolve(root.pluginApi.settings.character).id)
             Accessible.name: qsTr("当前角色")
-            onActivated: index => root.pluginApi.saveSetting("character", Characters.characters[index].id)
+            // 保留完整列表的索引，筛选后也能区分同名门派和自定义角色。
+            function choose(index) {
+                if (index < 0 || index >= petChoice.count) return
+                petChoice.popup.close()
+                if (index < Characters.characters.length)
+                    root.pluginApi.saveSettings({character: Characters.characters[index].id, customPet: ""})
+                else workshop.book.activate(workshop.book.items[index - Characters.characters.length])
+            }
+            onActivated: index => petChoice.choose(index)
+            popup: Popup {
+                id: choices
+                width: Math.max(petChoice.width, 206)
+                x: petChoice.width - width
+                y: petChoice.height + 4
+                margins: 8
+                padding: 5
+                focus: true
+                readonly property string query: search.text.trim().toLowerCase()
+                readonly property var matches: petChoice.model.map((label, index) => index)
+                    .filter(i => petChoice.model[i].toLowerCase().includes(choices.query)
+                        || (Characters.characters[i]?.id || "").includes(choices.query))
+                height: search.implicitHeight + 14 + Math.min(7, Math.max(1, matches.length)) * Theme.buttonHeight
+                background: Rectangle { color: Theme.surface; radius: Theme.inputRadius; border.color: Theme.border }
+                // 每次展开定位到当前角色，关闭时丢弃搜索词。
+                onOpened: {
+                    results.currentIndex = choices.matches.indexOf(petChoice.currentIndex)
+                    results.positionViewAtIndex(results.currentIndex, ListView.Contain)
+                    search.forceActiveFocus()
+                }
+                onClosed: search.clear()
+                contentItem: ColumnLayout {
+                    spacing: 4
+                    QuietTextField {
+                        id: search
+                        Layout.fillWidth: true
+                        placeholderText: qsTr("搜索角色或门派")
+                        Accessible.name: placeholderText
+                        // 输入法确认候选字时保留输入焦点，按回车才提交列表选择。
+                        onTextEdited: {
+                            results.currentIndex = choices.matches.length ? 0 : -1
+                            results.positionViewAtBeginning()
+                        }
+                        Keys.priority: Keys.AfterItem
+                        Keys.onDownPressed: results.incrementCurrentIndex()
+                        Keys.onUpPressed: results.decrementCurrentIndex()
+                        onAccepted: {
+                            if (results.currentIndex >= 0 && results.currentIndex < choices.matches.length)
+                                petChoice.choose(choices.matches[results.currentIndex])
+                        }
+                    }
+                    ListView {
+                        id: results
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        model: choices.matches
+                        ScrollBar.vertical: QuietScrollBar {}
+                        QuietLabel {
+                            anchors.centerIn: parent
+                            visible: results.count === 0
+                            color: Theme.muted
+                            text: qsTr("没有匹配的角色")
+                        }
+                        delegate: ItemDelegate {
+                            id: option
+                            required property int modelData
+                            width: results.width
+                            height: Theme.buttonHeight
+                            hoverEnabled: true
+                            focusPolicy: Qt.NoFocus
+                            text: petChoice.textAt(modelData)
+                            highlighted: ListView.isCurrentItem
+                            contentItem: QuietLabel {
+                                text: option.text
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                                verticalAlignment: Text.AlignVCenter
+                                color: option.modelData === petChoice.currentIndex ? Theme.accent : Theme.bodyText
+                            }
+                            background: Rectangle {
+                                radius: Theme.buttonRadius
+                                color: option.highlighted || option.down ? Theme.accentSoft
+                                    : option.hovered ? Theme.accentSubtle : "transparent"
+                            }
+                            onClicked: petChoice.choose(modelData)
+                        }
+                    }
+                }
+            }
         }
     }
     RowLayout {
@@ -213,4 +304,5 @@ ColumnLayout {
         color: Theme.muted
         wrapMode: Text.WordWrap
     }
+    PetWorkshop { id: workshop; pluginApi: root.pluginApi; Layout.fillWidth: true }
 }

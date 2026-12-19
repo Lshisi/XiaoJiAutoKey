@@ -52,6 +52,8 @@
 | `setInputActivitySources(physical, output)` | `input.observe` | 后台选择物理输入／工具输出；两路默认关闭，停止后台后清除 |
 | `saveSetting(key, value)` 返回 bool | `settings.own` | 键最多 64 字符；最多 128 项、总计 64 KB |
 | `saveSettings({key: value})` 返回 bool | `settings.own` | 多项全部校验后一次提交，任一项无效整体拒绝 |
+| `listData()` | `storage.own` | 返回 `{ok, names}`，只列自有目录的有效 JSON 数据名，不带扩展名 |
+| `removeData(name, expectedRevision)` | `storage.own` | 运行中按读取的修订号删除单个文件，成功返回 `{ok: true}` 并触发 `dataChanged(name)`，版本冲突时保留文件 |
 | `readData(name)` | `storage.own` | 返回 `{ok, exists, data, revision}`，失败为 `{ok: false, error, code}` |
 | `writeData(name, data, expectedRevision)` | `storage.own` | 成功返回 `{ok: true, revision}`；修订号不匹配返回 `code: "conflict"` |
 | `clock()` | 无 | 返回 `{monotonicMs, wallTimeMs, suspended}`，宿主 1.1.9 起 |
@@ -130,6 +132,8 @@
 `pluginApi.settings` 是 JSON 对象，没保存过的键是 `undefined`，读取时给默认值：`settings.title || ""`。编辑框绑定草稿属性，点击保存时再调用 `saveSetting` 或 `saveSettings`，不要让输入框直接写设置。设置项随停用、卸载和更新保留，记录在用户 `config.json` 里。
 
 ## 数据文件
+
+列举和删除需要提供这两个方法的新版宿主。删除前核对引用和用户指定的目标，使用 `readData` 返回的非空修订号。删除不用于停止、卸载、停用、更新或重装清理，预览只操作内存数据。
 
 统计数据、历史、缓存这类超过 64 KB 的长期数据用 `storage.own`，不要塞进设置。
 

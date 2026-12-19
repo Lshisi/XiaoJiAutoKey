@@ -6,17 +6,27 @@ import "PetCharacters.js" as Characters
 import "PetMotion.js" as Motion
 import "PetSize.js" as Size
 import "PetFrameRate.js" as FrameRate
+import "KeyboardLayout.js" as Board
 
 Item {
     id: root
     required property var theme
     property var inputActivity: ({ keys: [], privacy: false })
     property string action: "idle"
+    // 保留原事件名用于结束通知，正常模式按触发条件选择角色自己的动作。
+    readonly property var actionClip: root.design?.actions?.find(a => a.name === root.action
+        || (root.normalMode && a.trigger === root.action)) ?? null
+    readonly property bool looping: ["idle","sleep","practice","rest","waiting"].includes(root.action)
+    readonly property string motionAction: root.actionClip?.motion || (root.action.startsWith("custom_") ? "pet"
+        : root.design && root.normalMode && root.action === "signature" ? "waving" : root.action)
+    readonly property real clipDuration: root.actionClip?.duration ?? Motion.durations[root.motionAction] ?? 1.6
     property real dragWindowX: NaN
     property int interactionId: 0
     property bool active: false
     property bool motionEnabled: true
     property string characterId: "chunyang"
+    property var design: null
+    readonly property bool customBody: root.design?.layers[0]?.anchor === "skin"
     property string displayMode: "keyboard"
     property string keyboardLayout: "full108"
     property string keyboardFacing: "pet"
@@ -26,10 +36,22 @@ Item {
     property bool expandedCanvas: false
     readonly property bool normalMode: root.displayMode === "normal"
     readonly property var sceneBox: root.normalMode ? Art.normalScene : Art.scene
-    readonly property var modelBox: Size.modelBoxFor(root.displayMode)
-    readonly property var activeBox: root.expandedCanvas ? Size.canvasBoxFor(root.displayMode) : root.modelBox
-    property var simulation: new Motion.Simulation(Characters.resolve(root.characterId).art, root.displayMode,
-        root.keyboardLayout, root.keyboardFacing)
+    readonly property var deskFrame: !root.normalMode && root.skinBounds
+        ? Size.deskFrame(root.characterArt, root.skinBounds, root.deviceBoard) : null
+    readonly property var modelBox: root.deskFrame?.model || Size.modelBoxFor(root.displayMode)
+    readonly property var activeBox: root.expandedCanvas
+        ? (root.deskFrame?.canvas || Size.canvasBoxFor(root.displayMode)) : root.modelBox
+    readonly property var bodyArt: {
+        const art = Art.withHands(Characters.resolve(root.characterId).art, root.design)
+        return root.normalMode && root.design ? Object.assign({}, art, {normalKit: null, independent: true}) : art
+    }
+    readonly property var skinBounds: root.customBody ? Art.visibleSkin(root.design.layers[0]) : null
+    readonly property var deviceBoard: Board.resolve(root.keyboardLayout, root.keyboardFacing, root.design?.devices)
+    readonly property var characterArt: root.normalMode || !root.skinBounds ? root.bodyArt
+        : Art.seated(root.bodyArt, root.skinBounds, root.design?.desk,
+                     root.deviceBoard.deck)
+    property var simulation: new Motion.Simulation(root.characterArt, root.displayMode,
+        root.keyboardLayout, root.keyboardFacing, root.deviceBoard)
     property var pose: root.simulation.step(0, 0, 0, root.motionEnabled)
     property bool completed: false
     property bool initialized: false
@@ -93,7 +115,7 @@ Item {
     }
     // 切换动作不重启帧时钟，减弱动画时仍按原时长结束手势。
     function select() {
-        root.simulation.select(root.action, root.interactionId)
+        root.simulation.select(root.motionAction, root.interactionId, root.actionClip, root.looping, root.action)
         root.completed = false
         if (!root.motionEnabled && root.ready)
             root.pose = root.simulation.step(0, root.gazeX, root.gazeY, false)
@@ -106,17 +128,19 @@ Item {
     }
     onActionChanged: if (root.initialized) Qt.callLater(root.select)
     onInteractionIdChanged: if (root.initialized) Qt.callLater(root.select)
+    // 同门派换装也要重建手臂几何，避免继续使用上一角色的肩点和颜色。
     function resetPose() {
         root.staticInput = ""
-        root.simulation = new Motion.Simulation(Characters.resolve(root.characterId).art, root.displayMode,
-            root.keyboardLayout, root.keyboardFacing)
+        root.simulation = new Motion.Simulation(root.characterArt, root.displayMode,
+            root.keyboardLayout, root.keyboardFacing, root.deviceBoard)
         root.simulation.showKeyBubbles = root.showKeyBubbles
         root.select()
         root.pose = root.simulation.step(0, 0, 0, root.motionEnabled)
         root.consume(false)
     }
+    // 设备变化后同步手部求解和键位命中。
     function updateKeyboardConfig() {
-        root.simulation.setKeyboardConfig(root.keyboardLayout, root.keyboardFacing)
+        root.simulation.setKeyboardConfig(root.keyboardLayout, root.keyboardFacing, root.deviceBoard)
         root.pose = root.simulation.step(0, root.gazeX, root.gazeY, root.motionEnabled)
         root.consume(false)
     }
@@ -127,10 +151,9 @@ Item {
         root.simulation.bubbles.clear()
         root.pose = root.simulation.step(0, root.gazeX, root.gazeY, root.motionEnabled)
     }
-    onCharacterIdChanged: if (root.initialized) root.resetPose()
+    onCharacterArtChanged: if (root.initialized) root.resetPose()
     onDisplayModeChanged: if (root.initialized) root.resetPose()
-    onKeyboardLayoutChanged: if (root.initialized) root.updateKeyboardConfig()
-    onKeyboardFacingChanged: if (root.initialized) root.updateKeyboardConfig()
+    onDeviceBoardChanged: if (root.initialized) root.updateKeyboardConfig()
     onActiveChanged: {
         if (!root.initialized) return
         if (!root.active) root.resetPose()
@@ -225,7 +248,22 @@ Item {
             z: root.normalPropPaint1?.prop?.front ? 2 : -1
             sourceComponent: Component { PetNormalProp { pose: root.pose; propIndex: 1 } }
         }
-        PetBodyBack { id: back; pose: root.pose }
+        PetAccessories { pose: root.pose; design: root.design; action: root.action; plane: "back"; z: -1.5; sceneBox: root.activeBox }
+        PetBodyBack { id: back; pose: root.pose; visible: !root.customBody }
+        // 整图坐在键盘后方，裁切线藏在键盘内部，防止裙摆和脚从键盘底面露出。
+        Item {
+            id: seatedBody
+            clip: root.customBody && !root.normalMode
+            x: clip ? root.activeBox.left : 0
+            y: clip ? root.activeBox.top : 0
+            width: root.activeBox.width
+            height: clip ? root.pose.board.deck.centerY + root.pose.keyboardBounce - y : stage.height
+            Item {
+                x: -seatedBody.x
+                y: -seatedBody.y
+                PetAccessories { pose: root.pose; design: root.design; action: root.action; plane: "body"; sceneBox: root.activeBox }
+            }
+        }
         Loader {
             id: keyboardLoader
             anchors.fill: parent
@@ -236,8 +274,8 @@ Item {
                     theme: root.theme
                     sceneScale: root.sceneScale
                     miniature: !root.expandedCanvas
-                    keyboardLayout: root.keyboardLayout
-                    keyboardFacing: root.keyboardFacing
+                    board: root.deviceBoard
+                    devices: root.design?.devices ?? null
                     onKeyTapped: key => {
                         if (root.active && root.ready && root.motionEnabled && !root.privacy) {
                             root.simulation.releaseMouseForKeycap()
@@ -248,7 +286,16 @@ Item {
                 }
             }
         }
-        PetBodyFront { id: front; pose: root.pose; backLayer: back; z: 1 }
+        PetBodyFront {
+            id: front
+            pose: root.pose
+            backLayer: back
+            customBody: root.customBody
+            customEyes: details.hasFeature("eyes")
+            customMouth: details.hasFeature("mouth")
+            z: 1
+        }
+        PetAccessories { id: details; pose: root.pose; design: root.design; action: root.action; plane: "front"; z: 2.1; sceneBox: root.activeBox }
         Loader {
             id: normalCanvasLoader
             anchors.fill: parent
@@ -332,7 +379,7 @@ Item {
     }
     Timer {
         id: reducedHold
-        interval: Math.round((Motion.durations[root.action] || 0) * 1000)
+        interval: root.looping ? 0 : Math.round((root.actionClip ? root.clipDuration : Motion.durations[root.motionAction] || 0) * 1000)
         running: root.active && root.visible && root.ready && !root.motionEnabled && interval > 0 && !root.completed
         onTriggered: root.finish()
     }

@@ -16,6 +16,7 @@ public:
         const QString& dataDirectory, QString* error);
     static bool isLoaded(const QString& pluginId);
     static bool isLoadedDirectory(const QString& directory);
+    static bool release(const QString& pluginId);
     ~NativeModule() override;
     XjResult create(const QString& provider, XjDriverApi* output);
     XjResult startBackground();

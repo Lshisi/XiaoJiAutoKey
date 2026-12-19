@@ -7,6 +7,7 @@
 .import "DeskReach.js" as Desk
 .import "PetExpression.js" as Face
 .import "PetNormal.js" as Normal
+.import "PetDesign.js" as Design
 
 // Motion adapted from KuroCat v5.1.8, MIT. Copyright (c) 2026 KuroCat Contributors.
 // See ../third_party/kurocat/LICENSE and NOTICE.md.
@@ -34,11 +35,11 @@ var blinkDuration = .36
 function nextBlinkDelay() { return 2.0 + Math.random() * 1.8 }
 var releasedKey = Board.releasedKey
 // 每只桌宠独立保存动作和配饰的回弹状态，桌面窗与预览按各自门派初始化。
-function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
+function Simulation(art, displayMode, keyboardLayout, keyboardFacing, board) {
     this.art = art || Characters.byId.chunyang.art
     this.eyeStyle = this.art.pixelEyes?.style ?? {}
     this.displayMode = displayMode === 'normal' ? 'normal' : 'keyboard'
-    this.board = Board.resolve(keyboardLayout, keyboardFacing)
+    this.board = board || Board.resolve(keyboardLayout, keyboardFacing)
     this.normal = new Normal.State(this.art)
     this.time = 0
     this.action = "idle"
@@ -129,8 +130,9 @@ function Simulation(art, displayMode, keyboardLayout, keyboardFacing) {
     this.sleep = 0
 }
 
-Simulation.prototype.setKeyboardConfig = function(keyboardLayout, keyboardFacing) {
-    var next = Board.resolve(keyboardLayout, keyboardFacing)
+// 与画布共用设备几何，键位变化时清除旧的按压状态。
+Simulation.prototype.setKeyboardConfig = function(keyboardLayout, keyboardFacing, board) {
+    var next = board || Board.resolve(keyboardLayout, keyboardFacing)
     if (next === this.board) return
     this.board = next
     this.bubbles.setBoard(next)
@@ -138,9 +140,14 @@ Simulation.prototype.setKeyboardConfig = function(keyboardLayout, keyboardFacing
     this.clearInput()
 }
 
-// 换招时才选择起手。纯阳和七秀短暂松开再按时，接续上一段尚未收完的手势。
-Simulation.prototype.select = function(action, serial) {
-    if (action === this.action && serial === this.serial) return
+// 触发事件和基础动作分别去重，避免同一动作从待机转入招牌时沿用旧进度。
+Simulation.prototype.select = function(action, serial, clip, looping, eventName) {
+    if (action === this.baseMotion && serial === this.serial && eventName === this.eventName && clip === this.clip) return
+    this.baseMotion = action
+    this.eventName = eventName
+    this.clip = clip
+    this.looping = !!clip && looping
+    this.elapsed = 0
     if (this.art.armBones && (action === 'practice' || action === 'signature')) {
         this.normal.formStart = this.normal.nextTake[action]
     }
@@ -603,14 +610,31 @@ function liftPalm(pose, hand, start, end, t) {
 Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     dt = clamp(dt, 0, .125)
     this.time += dt
-    this.actionTime += dt
+    // 整段动作只用一个时钟，切换手势仅重映射骨骼时间，图集和身体轨迹不重启。
     var duration = durations[this.action]
+    this.elapsed = (this.elapsed || 0) + dt
+    var clipProgress = 0
+    if (this.clip) {
+        var cycle = this.elapsed / (this.clip.duration || durations[this.baseMotion] || 1.6)
+        clipProgress = this.looping ? cycle % 1 : Math.min(cycle, 1)
+        var segmentStart = 0, segmentEnd = 1
+        this.action = this.baseMotion
+        if (this.clip.phases) {
+            for (var segment of this.clip.phases) {
+                if (segment.at > clipProgress) { segmentEnd = segment.at; break }
+                this.action = segment.motion
+                segmentStart = segment.at
+            }
+        }
+        duration = durations[this.action]
+        this.actionTime = (clipProgress - segmentStart) / (segmentEnd - segmentStart) * duration
+    } else this.actionTime += dt
     var env = duration ? Math.sin(Math.PI * clamp(this.actionTime / duration, 0, 1)) : 0
     var art = this.art
     var normalMode = this.displayMode === 'normal'
     for (var name in this.gestures)
         this.gestures[name] += ((this.action === name ? env : 0) - this.gestures[name]) * approach(12, dt)
-    if (duration && this.actionTime >= duration) this.finished = true
+    if (!this.looping && (this.clip ? clipProgress >= 1 : duration && this.actionTime >= duration)) this.finished = true
     var holding = !normalMode && this.downKeys.length > 0
     var typing = !normalMode && !this.privacy && (holding || (motion && this.time - this.lastInput < .55))
     var drag = this.action === 'drag'
@@ -632,7 +656,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     var mousing = atDesk && (motion ? this.usingMouse() : this.mouseLeft || this.mouseRight || this.mouseMiddle)
     var hands = [this.left, this.right]
     var keyPoints = normalMode ? [null, null] : [this.left.keyPoint(this.time, motion), this.right.keyPoint(this.time, motion)]
-    var dance = motion && Characters.resolve(art.id).ambient.indexOf('dance') >= 0 && this.action === 'dance' && !this.privacy && !typing && !mousing
+    var dance = motion && (this.clip || Characters.resolve(art.id).ambient.indexOf('dance') >= 0) && this.action === 'dance' && !this.privacy && !typing && !mousing
         ? env * Math.sin(2 * Math.PI * clamp(this.actionTime / duration, 0, 1)) : 0
     var kin = normalMode ? Normal.bodyKinematics(this.action, this.actionTime, this.time, duration, motion,
                                                 art, this.normal, this.privacy) : null
@@ -640,7 +664,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     var special = form && form.special
     this.heat *= Math.exp(-3.2 * dt)
     this.energy += ((typing ? Math.max(0.2, this.heat) : (normalMode && this.action === 'practice' ? Math.max(0.35, this.heat) : 0)) - this.energy) * approach(9, dt)
-    var sleepTarget = this.action === "sleep" ? 1 : 0
+    var sleepTarget = (this.eventName || this.action) === "sleep" ? 1 : 0
     this.sleep = motion ? this.sleep + (sleepTarget - this.sleep) * approach(4, dt) : sleepTarget
     var look = this.lookSide * this.gestures.look
     var listen = this.gestures.listen * 0.2
@@ -658,7 +682,7 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     this.mouseOffsetY += (this.mouseAimY - this.mouseOffsetY) * mouseFollow
     var mx = this.board.mouse.centerX + (motion ? this.mouseOffsetX : 0)
     var my = this.board.mouse.centerY + (motion ? this.mouseOffsetY : 0)
-    var button = Board.mouseButton(mx, my, this.mouseLeft, this.mouseRight)
+    var button = Board.mouseButton(mx, my, this.mouseLeft, this.mouseRight, this.board)
     if (!holding && this.time - this.lastInput >= .95) this.lastKeyPoint = null
     var mouseClickedRecently = this.mouseLeft || this.mouseRight || this.mouseMiddle || this.time - this.lastMouseClick < .65
     var cursorHover = mousing && !mouseClickedRecently && (Math.abs(gazeX) > .02 || Math.abs(gazeY) > .02)
@@ -774,7 +798,10 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     var baseOrigin = normalMode ? art.normalOrigin : art.origin
     var normalLift = normalMode && motion ? kin.liftY : 0
     var sigPop = normalMode && this.action === 'signature' && kin.sigRide > 0.25 ? 0.07 : 0
+    // 图层共用模拟时钟，关闭动效时停在静态姿势。
     var pose = {
+        time: motion ? this.time : 0, serial: this.serial,
+        progress: !motion ? 0 : this.clip ? clipProgress : duration ? clamp(this.actionTime / duration, 0, 1) : 0,
         art: art, displayMode: this.displayMode, board: this.board, boardKey: this.board.cacheKey,
         originX: baseOrigin[0] + bodyShift,
         originY: baseOrigin[1] + deskLean - (motion ? lift * 24 + hop + normalLift : 0),
@@ -792,8 +819,17 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
         privacy: this.privacy,
         turn: form?.turn ?? 0,
         flipX: normalMode && motion && kin.flipX !== undefined ? kin.flipX : 1,
-        sleepTime: this.action === 'sleep' ? this.actionTime : 0,
+        sleepTime: (this.eventName || this.action) === 'sleep' ? this.elapsed : 0,
         mouseX: mx, mouseY: my, blush: Math.max(blush, this.gestures.pamper * .85, happySkillEye ? .55 : 0)
+    }
+    // 位移使用角色局部像素，在肩点求解前同步移动身体和手部。
+    pose.clipName = this.clip?.name || ""
+    var frame = motion && !this.privacy ? Design.sample(this.clip?.frames, pose.progress) : null
+    var pixel = art.unit * art.scale
+    if (frame) {
+        pose.originX += (frame.x || 0) * pixel
+        pose.originY += (frame.y || 0) * pixel
+        if (frame.eyes !== undefined) pose.eyeOpen = frame.eyes
     }
     pose.plate = Rig.bodyPlate(pose)
     var jointed = !!art.armBones
@@ -808,7 +844,8 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
     var sceneTop = normalMode ? Anatomy.normalScene.top : Anatomy.scene.top
     var crownTop = Math.min(Rig.scene(pose, crown[0], crown[1]).y,
         Rig.scene(pose, crown[0] + crown[2], crown[1]).y)
-    pose.originY += Math.max(0, sceneTop + 2 - crownTop)
+    // 整图由动态画布容纳，沿用固定顶边会抵消放大和上移。
+    if (art.deskBottom === undefined) pose.originY += Math.max(0, sceneTop + 2 - crownTop)
     var cheekShift = (pose.plate.turnSin || 0) * 4.4 * art.unit
     pose.cheeks = blush > .08 ? art.cheeks.map(function(p) { return Rig.point(pose, p[0] + cheekShift, p[1]) }) : []
     // 隐私输入立即闭眼。三派的圆掌沿身侧绕过领口，中途切换时从当前进度原路返回。
@@ -953,6 +990,15 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
             target.y -= 2.4 * calmSway
         }
         // 放下捂眼的手时，弧线的终点可以接回敲键或托腮。全部门派统一使用纯一段式短臂，不再拆出二段袖口与折肘。
+        // 掌心轨迹相对自然垂手位置，隐私遮挡和键鼠交互始终优先。
+        if (frame && normalMode) {
+            var sideKey = left ? 'left' : 'right'
+            var hx = frame[sideKey + 'X'], hy = frame[sideKey + 'Y']
+            if (hx !== undefined || hy !== undefined) {
+                target.x = rest.x + (hx || 0) * pixel
+                target.y = rest.y + (hy || 0) * pixel
+            }
+        }
         if (jointed && cover > 0) {
             var coveredEye = art.eyeCenters[i]
             var goal = Rig.scene(pose, coveredEye[0], coveredEye[1])
@@ -965,6 +1011,9 @@ Simulation.prototype.step = function(dt, gazeX, gazeY, motion, dragWindowX) {
         var handFront = !jointed && (this.privacyBlend > .25 || !!(form && form.weight > .4))
         hand.solve(pose, shoulder, target, liftHand, pressure, dt, motion && !form, handFront, maxReach)
         var palm = pose.hands[hand.part]
+        palm.anchor = left ? "left" : "right"
+        // 自带手部的整图仅在实际键鼠互动时叠加掌心，不改变按键命中和鼠标跟随。
+        palm.typing = !!(atDesk && (keyPoint || (left && mousing)))
         if (target.gripDepth !== undefined) {
             palm.gripDepth = target.gripDepth
             palm.behind = target.gripDepth < 0

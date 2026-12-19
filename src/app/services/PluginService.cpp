@@ -840,6 +840,9 @@ void PluginService::stopPlugin(const QString& id, const QString& reason) {
     for (auto& [provider, driver] : drivers_) if (provider.startsWith(id + QLatin1Char('/'))) {
         driver->ReleaseAll(); driver->setEnabled(false); driver->disconnect();
     }
+    const auto record = records_.find(id);
+    if (record != records_.end() && record->second.manifest.nativeHotReload)
+        NativeModule::release(id);
 }
 
 void PluginService::executeManagement(const QString& providerId, const QString& operation, bool removeAfter) {
@@ -2015,9 +2018,14 @@ QString PluginService::installStaged(PackageRequest& request, bool fromCatalog, 
                 return tr("无法更新插件安装记录。");
             }
         } else {
-            if (NativeModule::isLoadedDirectory(target)) {
+            const auto currentRecord = records_.find(manifest.id);
+            const bool currentHotReload = currentRecord != records_.end()
+                && currentRecord->second.manifest.nativeHotReload;
+            if (NativeModule::isLoadedDirectory(target) && (!manifest.nativeHotReload || !currentHotReload)) {
                 return tr("此版本的原生模块仍在使用，请重启小叽后再重新安装。");
             }
+            if (NativeModule::isLoadedDirectory(target) && manifest.nativeHotReload && currentHotReload)
+                stopPlugin(manifest.id, QStringLiteral("updated"));
             stopPlugin(manifest.id, QStringLiteral("repair"));
             invalidateManifestContentsCache(target);
             const auto backup = QDir(parent).filePath(QStringLiteral(".replaced-") + QUuid::createUuid().toString(QUuid::WithoutBraces));
@@ -2038,8 +2046,9 @@ QString PluginService::installStaged(PackageRequest& request, bool fromCatalog, 
         request.package.directory.clear();
     }
     const auto previous = records_.find(manifest.id);
-    const bool requiresRestart = !manifest.native.isEmpty()
-        || (previous != records_.end() && !previous->second.manifest.native.isEmpty()) || NativeModule::isLoaded(manifest.id);
+    const bool requiresRestart = (!manifest.native.isEmpty() && !manifest.nativeHotReload)
+        || (previous != records_.end() && !previous->second.manifest.native.isEmpty()
+            && !previous->second.manifest.nativeHotReload) || NativeModule::isLoaded(manifest.id);
     auto& preference = config_.plugins[manifest.id.toStdString()];
     if (previous == records_.end() || preference.removed || previous->second.invalid) { preference.enabled = true; preference.activeVersion.clear(); }
     preference.removed = false;
@@ -2163,7 +2172,7 @@ bool PluginService::cleanupRemovedFiles(const QString& id, QString* error) {
         return false;
     }
     if (!folder.exists()) return true;
-    // Keep native versions until restart, even if only a different version's QML was active.
+    // 未声明动态重载的原生版本仍需等宿主重启后清理，动态原生插件可直接清理。
     for (const auto& version : QDir(path).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks)) {
         if (!validVersion(version.fileName())) continue;
         const auto manifest = readObject(QDir(version.absoluteFilePath()).filePath(QStringLiteral("plugin.json")), 128 * 1024);
@@ -2171,7 +2180,8 @@ bool PluginService::cleanupRemovedFiles(const QString& id, QString* error) {
             if (error) *error = tr("旧插件清单缺失或无效，无法确认是否可立即清理，请重启小叽后再安装。");
             return false;
         }
-        if (!manifest.value(QStringLiteral("native")).toString().isEmpty()) return false;
+        if (!manifest.value(QStringLiteral("native")).toString().isEmpty()
+            && !manifest.value(QStringLiteral("nativeHotReload")).toBool()) return false;
     }
     invalidateManifestContentsCache(path);
     if (!QDir(path).removeRecursively()) {

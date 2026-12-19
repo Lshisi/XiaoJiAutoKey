@@ -52,6 +52,7 @@ QtObject {
         pluginApi: root.pluginApi
         onChanged: if (controller.live) root.pluginApi.publish("pet.state", controller.snapshot())
     }
+    property Pet.PetBridge workshop: Pet.PetBridge { pluginApi: root.pluginApi; controller: root.controller }
     property Connections bridge: Connections {
         target: root.pluginApi
         function onSettingsChanged() { root.syncInputSources() }

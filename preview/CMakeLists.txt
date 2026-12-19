@@ -149,8 +149,17 @@ file(GLOB_RECURSE PET_PLUGIN_RESOURCES CONFIGURE_DEPENDS RELATIVE "${PET_PLUGIN_
     "${PET_PLUGIN_ROOT}/skins/duanshi/hd/*.png"
     "${PET_PLUGIN_ROOT}/skins/wuxianglou/hd/*.png"
     "${PET_PLUGIN_ROOT}/skins/keyboard/*.svg")
-set(PET_PLUGIN_FILES plugin.json Main.qml Background.qml Pet.qml Menu.qml Toast.qml ${PET_PLUGIN_RESOURCES})
-set(PET_PREVIEW_RESOURCES)
+# 预览共用正式界面和后台逻辑，仅从内存清单移除原生入口，不加载 DLL 或监听端口。
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${PET_PLUGIN_ROOT}/plugin.json")
+file(READ "${PET_PLUGIN_ROOT}/plugin.json" pet_manifest)
+string(JSON pet_manifest REMOVE "${pet_manifest}" native)
+string(JSON pet_manifest REMOVE "${pet_manifest}" background native)
+string(JSON pet_manifest REMOVE "${pet_manifest}" commands 1)
+set(pet_preview_manifest "${CMAKE_CURRENT_BINARY_DIR}/pet-preview.json")
+file(WRITE "${pet_preview_manifest}" "${pet_manifest}")
+set_source_files_properties("${pet_preview_manifest}" PROPERTIES QT_RESOURCE_ALIAS "xiaoji-pet/plugin.json")
+set(PET_PLUGIN_FILES Main.qml Background.qml Pet.qml Menu.qml Toast.qml ${PET_PLUGIN_RESOURCES})
+set(PET_PREVIEW_RESOURCES "${pet_preview_manifest}")
 foreach(pet_file IN LISTS PET_PLUGIN_FILES)
     set(pet_path "${PET_PLUGIN_ROOT}/${pet_file}")
     set_source_files_properties("${pet_path}" PROPERTIES QT_RESOURCE_ALIAS "xiaoji-pet/${pet_file}")

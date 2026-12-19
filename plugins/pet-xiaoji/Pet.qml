@@ -1,9 +1,11 @@
 import QtQuick
 import "ui" as Pet
 import "ui/PetRig.js" as Rig
+import "ui/PetAnatomy.js" as Art
 import "ui/PetSize.js" as Size
 import "ui/PetDock.js" as Dock
 import "ui/PetCharacters.js" as Characters
+import "ui/PetDesign.js" as Design
 import "ui/KeyboardLayout.js" as Board
 import "ui/PetFrameRate.js" as FrameRate
 
@@ -26,7 +28,7 @@ Item {
     readonly property string displayLayout: JSON.stringify(root.pluginApi.runtime.screens || [])
     readonly property var workArea: (root.pluginApi.runtime.screens || []).find(s => s.name === root.petWindow.screen)
     readonly property int sceneWidth: Size.widthFor(root.pluginApi.settings.size)
-    readonly property var surfaceMetrics: Size.surfaceMetrics(root.sceneWidth)
+    readonly property var surfaceMetrics: Size.surfaceMetrics(root.sceneWidth, petScene.deskFrame)
     property string lastHitSignature: ""
     property double lastHitSyncAt: 0
     readonly property bool draggingNow: petMove.active
@@ -71,11 +73,12 @@ Item {
         if (!force && now - root.lastHitSyncAt < 90) return
         const pose = petScene.pose
         const hb = pose.art.headBounds
+        const bottom = pose.art.deskBottom ?? 352
         const corners = [
             Rig.scene(pose, hb.left - 18, hb.top - 10),
             Rig.scene(pose, hb.left + hb.width + 18, hb.top - 10),
-            Rig.scene(pose, hb.left - 18, 352),
-            Rig.scene(pose, hb.left + hb.width + 18, 352)
+            Rig.scene(pose, hb.left - 18, bottom),
+            Rig.scene(pose, hb.left + hb.width + 18, bottom)
         ]
         let minX = corners[0].x, maxX = corners[0].x, minY = corners[0].y, maxY = corners[0].y
         for (let i = 1; i < corners.length; ++i) {
@@ -84,9 +87,19 @@ Item {
             minY = Math.min(minY, corners[i].y)
             maxY = Math.max(maxY, corners[i].y)
         }
+        // 整图与挂点共用同一个中心，放大后的两侧也要能拖动，底部止于键盘。
+        if (petScene.deskFrame) {
+            const bounds = petScene.skinBounds
+            const xy = Art.point(50, 49)
+            const center = Rig.scene(pose, xy[0], xy[1])
+            minX = center.x + (bounds.x - xy[0]) * pose.art.scale
+            minY = center.y + (bounds.y - xy[1]) * pose.art.scale
+            maxX = minX + bounds.width * pose.art.scale
+            maxY = Math.min(minY + bounds.height * pose.art.scale, pose.board.deck.centerY + pose.keyboardBounce)
+        }
         const rects = []
         const parts = []
-        root.pushWindowHitRect(rects, parts, minX, minY, maxX - minX, maxY - minY)
+        if (maxY > minY) root.pushWindowHitRect(rects, parts, minX, minY, maxX - minX, maxY - minY)
         if (root.normalMode) {
             const props = pose.normal && pose.normal.props ? pose.normal.props : []
             for (let i = 0; i < props.length; ++i) {
@@ -118,9 +131,10 @@ Item {
         root.lastHitSyncAt = now
         root.pluginApi.configureWindow(root.windowId, { hitRegions: rects })
     }
-    function applySize() {
+    // 同时处理正式尺寸和滑块预览，不让旧的固定画布覆盖角色尺寸。
+    function applySize(previewWidth) {
         if (!root.windowVisible || !root.pluginApi.active) return
-        const opts = Size.windowOptions(root.surfaceMetrics)
+        const opts = Size.windowOptions(previewWidth ? Size.surfaceMetrics(previewWidth, petScene.deskFrame) : root.surfaceMetrics)
         opts.altUnlockClickThrough = true
         opts.themedDragHand = true
         root.pluginApi.configureWindow(root.windowId, opts)
@@ -150,7 +164,10 @@ Item {
             root.pluginApi.request("interact", { action: "drag", active: false, dizzy: dizzy })
         }
     }
-    onSurfaceMetricsChanged: Qt.callLater(root.applySize)
+    onSurfaceMetricsChanged: {
+        Qt.callLater(root.applySize)
+        if (root.pinned) Qt.callLater(root.restoreDock)
+    }
     onDisplayModeChanged: Qt.callLater(root.syncHitRegions, true)
     onKeyboardLayoutChanged: root.syncHitRegions(true)
     onWidthChanged: {
@@ -160,6 +177,35 @@ Item {
     Timer { id: resizePause; interval: 600 }
     onHeightChanged: root.syncHitRegions(true)
     Pet.PetSession { id: petSession; pluginApi: root.pluginApi }
+    Pet.PetCollection { id: wardrobe; pluginApi: root.pluginApi }
+    // AI 试穿只在当前窗口显示十五秒，不保存到角色库。
+    Timer {
+        id: fitting
+        property var draft: null
+        interval: 15000
+        onTriggered: draft = null
+    }
+    Connections {
+        target: root.pluginApi
+        function onEventReceived(topic, payload) {
+            // 滑块通过本插件事件预览，保留当前角色扩展的空间。
+            if (topic === "pet.resize" && payload.width >= Size.minWidth && payload.width <= Size.maxWidth) {
+                root.applySize(payload.width)
+                return
+            }
+            if (topic !== "pet.fitting") return
+            const saved = payload.revision ? root.pluginApi.readData("fitting") : null
+            // 只试穿同一修订的草稿，素材在窗口收到消息前被移除时保留当前角色。
+            fitting.draft = null
+            if (!saved?.ok || saved.revision !== payload.revision) return
+            try {
+                const draft = Design.validate(JSON.parse(JSON.stringify(saved.data.item)), Characters.characters)
+                fitting.draft = wardrobe.resolveAssets(draft)
+            } catch (error) { console.warn(qsTr("无法载入试穿素材"), String(error)); return }
+            fitting.restart()
+        }
+        function onSettingsChanged() { fitting.draft = null }
+    }
     onWindowVisibleChanged: {
         if (root.windowVisible) {
             petSession.refresh()
@@ -212,12 +258,14 @@ Item {
             root.pluginApi.configureWindow(root.windowId, { x: Math.max(minX, Math.min(maxX, nextX)) })
         }
     }
+    Pet.PetSceneQuery { pluginApi: root.pluginApi; scene: petScene }
     Pet.PetSprite {
         id: petScene
         anchors.fill: parent
         expandedCanvas: true
         theme: root.pluginApi.theme
-        characterId: root.pluginApi.settings.character || "chunyang"
+        design: fitting.draft || wardrobe.renderedSelection()
+        characterId: design?.base || root.pluginApi.settings.character || "chunyang"
         displayMode: root.displayMode
         keyboardLayout: root.keyboardLayout
         keyboardFacing: root.keyboardFacing
@@ -260,7 +308,7 @@ Item {
                                  0, 0, 1, 0, 0, 0, 0, 1)
         }
         Accessible.role: Accessible.Button
-        Accessible.name: qsTr("%1，点击摸头，拖动移动").arg(Characters.resolve(petScene.characterId).name)
+        Accessible.name: qsTr("%1，点击摸头，拖动移动").arg(petScene.design?.name || Characters.resolve(petScene.characterId).name)
         Accessible.description: petSession.statusText
         TapHandler {
             acceptedButtons: Qt.LeftButton

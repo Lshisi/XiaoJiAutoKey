@@ -316,6 +316,36 @@ QVariantMap PluginPageContext::writeData(const QString& name, const QVariantMap&
     return result;
 }
 
+// 沿用自有存储权限和初始化规则，预览不访问磁盘。
+QVariantMap PluginPageContext::listData() {
+    const auto error = dataAccessError();
+    if (!error.isEmpty()) return {{"ok", false}, {"error", error}};
+    if (memoryStorage_) return {{"ok", true}, {"names", QStringList(memoryData_.keys())}};
+    if (dataHostDirectory_.isEmpty()) return {{"ok", false}, {"error", tr("插件数据存储尚未配置。")}};
+    return Plugins::listPluginData(dataHostDirectory_, id_);
+}
+
+// 删除只接受运行中插件的自有数据，成功后与写入一样通知订阅方。
+QVariantMap PluginPageContext::removeData(const QString& name, const QString& expectedRevision) {
+    if (!active_ || stoppingData_) return {{"ok", false}, {"error", tr("插件已停用或正在停止。")}};
+    const auto error = dataAccessError();
+    if (!error.isEmpty()) return {{"ok", false}, {"error", error}};
+    QVariantMap result;
+    if (memoryStorage_) {
+        const auto loaded = readData(name);
+        if (!loaded.value("ok").toBool()) return loaded;
+        if (!loaded.value("exists").toBool() || loaded.value("revision").toString() != expectedRevision)
+            return {{"ok", false}, {"code", "conflict"}, {"error", tr("插件数据已变化，请重新读取后删除。")}};
+        memoryData_.remove(name);
+        result = {{"ok", true}};
+    } else {
+        if (dataHostDirectory_.isEmpty()) return {{"ok", false}, {"error", tr("插件数据存储尚未配置。")}};
+        result = Plugins::removePluginData(dataHostDirectory_, id_, name, expectedRevision);
+    }
+    if (result.value("ok").toBool()) emit dataChanged(name);
+    return result;
+}
+
 void PluginPageContext::setMemoryData(const QString& name, const QVariantMap& data) {
     memoryStorage_ = true;
     memoryData_.insert(name, data);

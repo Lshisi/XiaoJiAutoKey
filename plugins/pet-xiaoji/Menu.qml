@@ -56,7 +56,8 @@ Item {
                 Layout.fillWidth: true
                 spacing: 6
                 QuietLabel {
-                    text: Characters.resolve(root.characterId).name
+                    text: root.pluginApi.settings.customPet || Characters.resolve(root.characterId).name
+                    elide: Text.ElideRight
                     font.weight: Theme.headingWeight
                     Layout.fillWidth: true
                 }

@@ -2,7 +2,9 @@
   "schemaVersion": 1,
   "id": "xiaoji.pet.xiaoji",
   "name": "江湖啾伴",
-  "version": "1.0.0",
+  "version": "1.0.1",
+  "native": "xiaoji-pet.dll",
+  "nativeHotReload": true,
   "apiVersion": 1,
   "minHostVersion": "1.1.9",
   "author": "小叽官方",
@@ -17,11 +19,13 @@
     "runtime.background",
     "messaging.own",
     "settings.own",
+    "storage.own",
     "engine.read",
     "input.observe"
   ],
   "background": {
-    "file": "Background.qml"
+    "file": "Background.qml",
+    "native": true
   },
   "pages": [
     {
@@ -70,7 +74,8 @@
     {
       "id": "interact",
       "title": "摸摸头"
-    }
+    },
+    { "id": "mcp", "title": "桌宠 MCP 连接", "target": "native" }
   ],
   "resources": [
     "ui",
@@ -96,6 +101,7 @@
     "skins/duanshi/hd",
     "skins/wuxianglou/hd",
     "skins/keyboard",
-    "third_party/kurocat"
+    "third_party/kurocat",
+    "third_party/anormal-vfx-pix"
   ]
 }

@@ -9,7 +9,10 @@ Item {
     required property var workArea
     required property string statusText
     readonly property var speech: root.sprite.pose.normal ? root.sprite.pose.normal.bubble : null
-    readonly property bool speaking: !root.sprite.failed && !!root.speech && !!root.speech.text
+    readonly property string customLine: root.sprite.actionClip?.line && !root.sprite.privacy ? root.sprite.actionClip.line
+        : root.sprite.design?.line && !root.sprite.privacy
+        && [root.sprite.design.touch, "pet", "pamper"].includes(root.sprite.action) ? root.sprite.design.line : ""
+    readonly property bool speaking: !root.sprite.failed && !root.customLine && !!root.speech && !!root.speech.text
     readonly property real leftEdge: root.workArea && root.Window.window ? root.workArea.x - root.Window.window.x : 0
     readonly property real topEdge: root.workArea && root.Window.window ? root.workArea.y - root.Window.window.y : 0
     readonly property real safeLeft: Math.max(0, root.leftEdge)
@@ -43,7 +46,7 @@ Item {
             anchors.centerIn: parent
             width: Math.max(1, pill.width - 14)
             text: root.sprite.failed ? qsTr("桌宠渲染失败，请检查版本")
-                : root.speaking ? root.speech.text : root.statusText
+                : root.customLine || (root.speaking ? root.speech.text : root.statusText)
             color: root.sprite.failed ? "#a53230" : "#214957"
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WrapAnywhere

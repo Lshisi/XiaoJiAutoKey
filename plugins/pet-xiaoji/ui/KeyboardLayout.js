@@ -425,9 +425,17 @@ var releasedKey = { depth: 0, glow: 0 }
 var boardCache = {}
 
 // 鼠标放在键盘中线的左侧延长线上，切换键帽朝向时不换边。
-function buildBoard(layoutId, facingId) {
+// 自定义设备只改副本，按键投影和命中使用同一副几何数据。
+function buildBoard(layoutId, facingId, devices) {
     var spec = layoutSpecs[layoutId]
     var deck = spec.deck
+    if (devices) {
+        deck = Object.assign({}, deck)
+        deck.centerX += devices.keyboardX || 0
+        deck.centerY += devices.keyboardY || 0
+        for (const key of ["width","height","innerWidth","innerHeight","topHalf","bottomHalf"])
+            deck[key] *= devices.keyboardScale || 1
+    }
     var isViewer = facingId === 'viewer'
     var keys = []
     var byCode = {}
@@ -444,7 +452,8 @@ function buildBoard(layoutId, facingId) {
     }
     var halfH = deck.height / 2
     var deskSlope = Math.tan(deck.tilt * Math.PI / 180)
-    var mouseWidth = mouse.width * mouse.scale
+    var mouseScale = mouse.scale * (devices?.mouseScale || 1)
+    var mouseWidth = mouse.width * mouseScale
     var mouseDistance = deck.width * .49 + mouseWidth / 2 + 4
     return {
         id: layoutId,
@@ -454,10 +463,10 @@ function buildBoard(layoutId, facingId) {
         deck: deck,
         deskSlope: deskSlope,
         mouse: {
-            centerX: deck.centerX - mouseDistance,
-            centerY: deck.centerY - mouseDistance * deskSlope,
+            centerX: deck.centerX - mouseDistance + (devices?.mouseX || 0),
+            centerY: deck.centerY - mouseDistance * deskSlope + (devices?.mouseY || 0),
             width: mouseWidth,
-            height: mouse.height * mouse.scale
+            height: mouse.height * mouseScale
         },
         keys: keys,
         byCode: byCode,
@@ -469,9 +478,11 @@ function buildBoard(layoutId, facingId) {
     }
 }
 
-function resolve(layoutId, facingId) {
+// 只缓存内置配列，避免不同角色互相覆盖。
+function resolve(layoutId, facingId, devices) {
     var id = normalizeLayout(layoutId)
     var facing = normalizeFacing(facingId)
+    if (devices) return buildBoard(id, facing, devices)
     var cacheKey = id + ':' + facing
     if (!boardCache[cacheKey]) boardCache[cacheKey] = buildBoard(id, facing)
     return boardCache[cacheKey]
@@ -518,8 +529,9 @@ function contact(point, board) {
 }
 
 // 左右键落点随素材缩放后再旋转，手掌按下的位移保持不变。
-function mouseButton(x, y, left, right) {
-    var dx = (left ? 6.5 : right ? -6.5 : 0) * mouse.scale, dy = 10.5 * mouse.scale
+function mouseButton(x, y, left, right, board) {
+    var ratio = board ? board.mouse.width / mouse.width : mouse.scale
+    var dx = (left ? 6.5 : right ? -6.5 : 0) * ratio, dy = 10.5 * ratio
     var c = Math.cos(mouse.rotation), s = Math.sin(mouse.rotation)
     return { x: x + dx * c - dy * s, y: y + dx * s + dy * c + (left || right ? 2.5 : 0) }
 }

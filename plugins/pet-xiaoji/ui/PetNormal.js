@@ -165,7 +165,7 @@ function step(state, sim, dt, pose, kin, motion) {
         opacity: (action === 'sleep' ? 0.25 : 0.20) * shScale
     }
 
-    var hasEffect = motion && !sim.privacy && kin.dancePhase < 1
+    var hasEffect = !art.independent && motion && !sim.privacy && kin.dancePhase < 1
         && (action === 'signature' || action === 'practice' || action === 'pamper')
     var sigAuraWindow = (form && form.auraSignatureWindow) ? form.auraSignatureWindow : 1.90
     var auraTarget = hasEffect ? 0 : practicing ? 0.88

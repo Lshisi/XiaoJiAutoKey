@@ -16,6 +16,7 @@ RowLayout {
     readonly property string keyboardFacing: Board.normalizeFacing(root.pluginApi.settings.keyboardFacing)
     spacing: Theme.cardGap
     PetSession { id: petSession; pluginApi: root.pluginApi; active: root.visible }
+    PetCollection { id: wardrobe; pluginApi: root.pluginApi }
     Item {
         Layout.minimumWidth: root.sceneWidth
         Layout.maximumWidth: root.sceneWidth
@@ -29,6 +30,7 @@ RowLayout {
             height: parent.height
             theme: root.pluginApi.theme
             characterId: root.pluginApi.settings.character || "chunyang"
+            design: wardrobe.renderedSelection()
             displayMode: root.displayMode
             keyboardLayout: root.keyboardLayout
             keyboardFacing: root.keyboardFacing
@@ -52,7 +54,7 @@ RowLayout {
         Layout.fillWidth: true
         spacing: 8
         readonly property var currentCharacter: Characters.resolve(character.characterId)
-        QuietHeading { text: infoColumn.currentCharacter.name; Layout.fillWidth: true }
+        QuietHeading { text: wardrobe.selected?.name || infoColumn.currentCharacter.name; Layout.fillWidth: true }
         QuietLabel {
             Layout.fillWidth: true
             text: !petSession.running ? qsTr("准备好陪你闯江湖了")

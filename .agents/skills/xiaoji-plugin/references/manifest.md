@@ -28,6 +28,7 @@
 | `themePack` | `accent` 必填，`darkAccent` 可选，均为 `#RRGGBB`。仅替换门派配色 |
 | `soundPack` | 事件 ID 到包内音频相对路径的非空映射，支持 WAV、MP3、WMA、MID 和 MIDI。可部分覆盖，打包时自动收集 |
 | `native` | DLL 的包内相对路径，以 `.dll` 结尾且文件存在。声明 `drivers` 或 `background.native` 时必填 |
+| `nativeHotReload` | 可选布尔值。仅限不提供驱动的原生插件，声明宿主可以在停用后台后卸载并重新加载 DLL。插件必须保证 `stop_background` 返回时已停止并回收所有线程 |
 | `drivers` | 最多 16 项。每项有 `id`（本地 ID）和 `name`（不超过 80 字符）；可选 `deviceTokens`（最多 24 个，每个 5–256 字符，声明即需 `device.identify`，宿主会去首尾空白并转小写）、`heartbeatMs`（`0` 或 250–60000，`0` 表示用框架默认轮询）、`diagnostics` 和 `selfCheck`（布尔，默认 `false`） |
 | `pages` | 最多 8 项。每项有 `id`、`title`（不超过 80 字符）、`file`（存在的 `.qml`），可选 `icon` |
 | `panels` | 最多 16 项。每项有 `id`、`slot`（`keys.hotkey` 或 `macro.hotkey`）、`file`，可选整数 `order`（-1000 到 1000，默认 0） |
@@ -57,7 +58,7 @@
 | `engine.inspect` | `pluginApi.engineDetails` 有数据 |
 | `engine.control` | `pluginApi.requestEngine`；`state` 也有数据 |
 | `settings.own` | `saveSetting`、`saveSettings` |
-| `storage.own` | `readData`、`writeData`，宿主 1.1.9 起 |
+| `storage.own` | `readData`、`writeData`，宿主 1.1.9 起。列举和按修订删除还需宿主提供 `listData`、`removeData` |
 | `log.write` | `pluginApi.log` |
 | `runtime.background` | `background`；`setBackgroundRunning` |
 | `ui.window` | `windows`；`showWindow`、`showContextMenu`、`hideWindow`、`closeWindow`、`configureWindow`、`startWindowMove` |

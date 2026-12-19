@@ -55,6 +55,18 @@ jobs:
         run: |
           $source = if ($env:PLUGIN_SLUG -like 'driver-*') { 'build-plugin/Release' } else { "plugins/$env:PLUGIN_SLUG" }
           ./scripts/package-plugin.ps1 -SourceDirectory $source
+      - name: 准备本版本的官方插件审核
+        run: |
+          $id = (Get-Content "plugins/$env:PLUGIN_SLUG/plugin.json" -Raw | ConvertFrom-Json).id
+          $digest = (Get-Content -Path 'dist/plugins/*.zip.sha256' -Raw).Trim()
+          @(
+            "### 待审核 · $id $env:PLUGIN_VERSION"
+            "核对源码提交 $env:GITHUB_SHA、权限、包内文件及两端分发的 ZIP。补传时沿用本次构建产物。"
+            '审核通过后，在主仓库执行下列命令。多插件可合并提交 registry/reviews.json 到 master，再核对两端签名目录的 reviewed 字段。'
+            '```sh'
+            "python registry/scripts/moderate.py review $id --version $env:PLUGIN_VERSION --sha256 $digest"
+            '```'
+          ) >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         with:
           name: plugin

@@ -26,6 +26,8 @@ public:
         std::function<void()> refreshStatusIndicators;
         std::function<void(bool, bool)> playToggleSound;
         std::function<bool()> validateDriverOutputs;
+        // 普通启停、驱动失败及退出共用，临时设置只覆盖按键连发期间。
+        std::function<void(bool)> setTouchpadActive;
     };
 
     explicit EngineStateCoordinator(QObject* parent = nullptr);

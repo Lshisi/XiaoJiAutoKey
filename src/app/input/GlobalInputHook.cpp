@@ -198,6 +198,7 @@ void GlobalInputHook::runHookLoop() {
     hookThreadId_ = 0;
 }
 
+// 物理键盘输入只走一次钩子。录制弹窗和外部窗口都能录制，其他小叽窗口仍排除。
 LRESULT CALLBACK GlobalInputHook::KeyboardHookProc(int code, WPARAM wParam, LPARAM lParam) {
     if (code < 0 || !g_hookInstance) return CallNextHookEx(nullptr, code, wParam, lParam);
     const auto* info = reinterpret_cast<KBDLLHOOKSTRUCT*>(lParam);
@@ -234,7 +235,7 @@ LRESULT CALLBACK GlobalInputHook::KeyboardHookProc(int code, WPARAM wParam, LPAR
     // Windows it cannot be isolated by another HID keyboard's neutral report.
     const bool intercepted = pauseInterceptor && pauseInterceptor(key, pressed,
         hook->repeatRunning_.load() && !captureActive && !hook->dialogOpen_.load()
-            && !hook->recordingActive_.load() && GetTickCount64() >= hook->startupIgnoreUntilTick_.load());
+            && !hook->isRecordingActive() && GetTickCount64() >= hook->startupIgnoreUntilTick_.load());
     if (physicalKeyObserver) {
         auto observed = key;
         if (key.code == VK_RETURN && (info->flags & LLKHF_EXTENDED)) observed.code = 0x10d;
@@ -259,16 +260,17 @@ LRESULT CALLBACK GlobalInputHook::KeyboardHookProc(int code, WPARAM wParam, LPAR
         if (released) hook->recordingStopKeyDown_ = false;
         return 1;
     }
-    if (hook->recordingActive_.load()) {
+    if (const HWND recordingWindow = hook->recordingWindow_.load()) {
         if (key.code == VK_F10 && pressed) {
             hook->recordingStopKeyDown_ = true;
-            hook->recordingActive_ = false;
+            hook->setRecordingWindow(nullptr);
             QMetaObject::invokeMethod(hook, [hook] { emit hook->recordingStopRequested(); }, Qt::QueuedConnection);
             return 1;
         }
         DWORD process = 0;
-        GetWindowThreadProcessId(GetForegroundWindow(), &process);
-        if (process != GetCurrentProcessId()) {
+        const HWND foreground = GetForegroundWindow();
+        GetWindowThreadProcessId(foreground, &process);
+        if (foreground == recordingWindow || process != GetCurrentProcessId()) {
             const RecordedInput input{key, pressed, 0, GetTickCount64(), {}};
             QMetaObject::invokeMethod(hook, [hook, input] { emit hook->inputRecorded(input); }, Qt::QueuedConnection);
         }
@@ -342,6 +344,7 @@ LRESULT CALLBACK GlobalInputHook::KeyboardHookProc(int code, WPARAM wParam, LPAR
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
+// 录制时排除小叽的界面操作，外部窗口的点击仍按原始屏幕位置记录。
 LRESULT CALLBACK GlobalInputHook::MouseHookProc(int code, WPARAM wParam, LPARAM lParam) {
     if (code < 0 || !g_hookInstance) return CallNextHookEx(nullptr, code, wParam, lParam);
     const auto* info = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam);
@@ -386,11 +389,15 @@ LRESULT CALLBACK GlobalInputHook::MouseHookProc(int code, WPARAM wParam, LPARAM 
     }
 
     auto* recordingHook = g_hookInstance;
-    if (recordingHook->recordingActive_.load()) {
+    if (const HWND recordingWindow = recordingHook->recordingWindow_.load()) {
+        if (!IsMouseDownMessage(wParam) && !IsMouseUpMessage(wParam) && wParam != WM_MOUSEWHEEL)
+            return CallNextHookEx(nullptr, code, wParam, lParam);
+        const HWND target = WindowFromPoint(info->pt);
         DWORD process = 0;
-        GetWindowThreadProcessId(WindowFromPoint(info->pt), &process);
+        GetWindowThreadProcessId(target, &process);
+        // 弹窗内的左键按下用于拖动、停止或取消。保留抬起以配对从外部按下的左键。
         if (process != GetCurrentProcessId()
-            && (IsMouseDownMessage(wParam) || IsMouseUpMessage(wParam) || wParam == WM_MOUSEWHEEL)) {
+            || (wParam != WM_LBUTTONDOWN && GetAncestor(target, GA_ROOT) == recordingWindow)) {
             RecordedInput input;
             input.key = MouseMessageToDescriptor(wParam, *info);
             input.pressed = IsMouseDownMessage(wParam);
@@ -482,6 +489,7 @@ LRESULT CALLBACK GlobalInputHook::MouseHookProc(int code, WPARAM wParam, LPARAM 
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
-void GlobalInputHook::setRecordingActive(bool active) {
-    recordingActive_ = active;
+// 钩子线程只比较原生句柄，不访问界面对象。
+void GlobalInputHook::setRecordingWindow(HWND window) {
+    recordingWindow_ = window;
 }

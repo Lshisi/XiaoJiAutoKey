@@ -7,12 +7,14 @@
 #include <QRect>
 #include <QRectF>
 #include <QTimer>
+#include <memory>
 #include <optional>
 
 namespace Plugins {
 class PluginWindowSurface final : public QQuickWindow {
 public:
     PluginWindowSurface();
+    ~PluginWindowSurface() override;
     void setDragHandColor(const QColor& color);
     bool beginMove();
     void configureSurface(bool blur, int radius);
@@ -27,6 +29,10 @@ protected:
     bool event(QEvent* event) override;
     bool nativeEvent(const QByteArray& type, void* message, qintptr* result) override;
 private:
+#ifdef _WIN32
+    class RoundedBlur;
+    std::unique_ptr<RoundedBlur> roundedBlur_;
+#endif
     void applySurface();
     void updateHitWatch();
     void updateHitPassThrough();

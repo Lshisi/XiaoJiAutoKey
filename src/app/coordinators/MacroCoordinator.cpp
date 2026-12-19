@@ -590,6 +590,7 @@ void MacroCoordinator::stopAllForConfigChange() {
     if (context_.refreshStatusIndicators) context_.refreshStatusIndicators();
 }
 
+// 录制期间保持弹窗热键保护，退出后只追加用户确认且通过校验的步骤。
 void MacroCoordinator::onRecordMacro() {
     if (!context_.inputHook || !context_.controller || !context_.engine) return;
     const auto* macro = context_.controller->activeMacro();
@@ -606,7 +607,7 @@ void MacroCoordinator::onRecordMacro() {
         if (context_.playSound) context_.playSound(recording ? SoundEvent::RecordingOn : SoundEvent::RecordingOff);
     });
     const int result = dialog.exec();
-    context_.inputHook->setRecordingActive(false);
+    context_.inputHook->setRecordingWindow(nullptr);
     context_.inputHook->setDialogOpen(false);
     if (result != QDialog::Accepted) return;
     for (const auto& step : dialog.steps()) {

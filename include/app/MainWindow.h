@@ -16,6 +16,7 @@
 #include "services/XiaojiRuntimeService.h"
 #include "services/CodeIntegrityInspector.h"
 #include "services/SoundService.h"
+#include "services/TouchpadCompatibility.h"
 #include "coordinators/DriverCoordinator.h"
 #include "coordinators/SettingsCoordinator.h"
 #include "coordinators/ProfileCoordinator.h"
@@ -89,6 +90,8 @@ private:
     // 不区分根因——向导内部会做诊断分诊。
     void openSelfCheckAfterDriverFailure();
     void refreshDriverStatusUi();
+    void refreshTouchpadOptions();
+    void syncTouchpadCompatibility(bool running);
     void applyDriverStatusUi(const DdRuntimeService::RuntimeStatus& status,
         const CodeIntegrityInspector::GuardStatus& guards, const std::wstring& detectedUsbPort);
     DriverCoordinator::SwitchResult switchDriverMode(DriverMode mode);
@@ -155,6 +158,7 @@ private:
     DdRuntimeService ddRuntimeService_;
     XiaojiRuntimeService xiaojiRuntimeService_;
     SoundService soundService_;
+    TouchpadCompatibility touchpadCompatibility_;
     DriverCoordinator driverCoordinator_;
     DriverSelfCheckCoordinator driverSelfCheckCoordinator_;
     SettingsCoordinator settingsCoordinator_;

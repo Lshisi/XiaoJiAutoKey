@@ -15,6 +15,7 @@ QtObject {
         Qt.callLater(reconcile)
     }
 
+    // 不透明底板无需模糊。保留用户开关，调低不透明度后自动恢复模糊。
     function reconcile() {
         pending = false
         if (!live) return
@@ -28,7 +29,8 @@ QtObject {
             return
         }
         if (!overlay.visible) pluginApi.showWindow("overlay")
-        const surface = {clickThrough: options.locked, nativeBlur: options.nativeBlur, cornerRadius: 10}
+        const surface = {clickThrough: options.locked, nativeBlur: options.nativeBlur && options.opacity < 100,
+            cornerRadius: pluginApi.theme.cardRadius}
         const surfaceKey = JSON.stringify(surface)
         const clickThroughChanged = overlay.clickThrough !== options.locked
         if (!overlay.open || clickThroughChanged || surfaceState !== surfaceKey) {

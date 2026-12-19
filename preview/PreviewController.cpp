@@ -107,6 +107,14 @@ PreviewController::PreviewController(QObject* parent)
     connect(&baixiaoshengContext_, &PluginPageContext::backgroundRequested, this, [this](bool running) {
         handlePluginAction(QStringLiteral("background"), baixiaoshengContext_.pluginId(), running);
     });
+    // 预览只切换示例偏好，不访问系统触摸板或打开 Windows 设置。
+    connect(&driverPage_, &DriverPageModel::touchpadCompatibilityToggled, this, [this](bool enabled) {
+        driverPage_.setTouchpadOptions(true, true, enabled);
+        refreshDriver();
+    });
+    connect(&driverPage_, &DriverPageModel::touchpadSettingsRequested, this, [this] {
+        dialog_.message(tr("触摸板设置"), tr("正式程序会打开 Windows 触摸板设置。预览不会更改系统灵敏度。"));
+    });
     connect(&driverPage_, &DriverPageModel::providerSelected, this, [this](const QString& id) {
         if (id.startsWith(QStringLiteral("xiaoji.driver.dd/"))) emit driverPage_.driverModeChanged(DriverMode::Legacy);
         else if (id.startsWith(QStringLiteral("xiaoji.driver.usb/"))) emit driverPage_.driverModeChanged(DriverMode::Usb);
@@ -271,6 +279,7 @@ void PreviewController::startWindowMove() { if (window_) window_->startSystemMov
 void PreviewController::minimizeWindow() { if (window_) window_->showMinimized(); }
 void PreviewController::closeWindow() { if (window_) window_->close(); }
 
+// 仅为小叽和 DD 展示笔记本示例，切到 USB 时保留内存中的兼容偏好。
 void PreviewController::refreshDriver() {
     const QString name = QStringList{tr("小叽"), "DD", "USB"}[static_cast<int>(driverMode_)];
     const bool ready = driverMode_ == DriverMode::Xiaoji ? xiaojiInstalled_
@@ -287,6 +296,9 @@ void PreviewController::refreshDriver() {
         available && driverMode_ == DriverMode::Legacy && ddInstalled_, hidInstalled_);
     driverPage_.setPluginManagement(false, available && ready && driverMode_ != DriverMode::Usb);
     driverPage_.setDiagnosticsActions(available, available);
+    const bool showTouchpad = available && driverMode_ != DriverMode::Usb;
+    const bool compatibility = driverPage_.state().value("touchpadCompatibility").toBool();
+    driverPage_.setTouchpadOptions(showTouchpad, showTouchpad, compatibility);
     driverPage_.setInstallAction(available && !ready && driverMode_ != DriverMode::Usb, tr("安装 %1").arg(name));
     driverPage_.setStatusSummary(ready ? tr("%1 · 已就绪（示例）").arg(name) : tr("%1 · 未就绪（示例）").arg(name));
     QStringList lines{tr("配置驱动: %1").arg(name)};
@@ -298,6 +310,9 @@ void PreviewController::refreshDriver() {
         << tr("服务/设备: %1").arg(ddInstalled_ ? tr("已就绪") : tr("未安装"));
     else if (available && driverMode_ == DriverMode::Usb) lines << QString() << QStringLiteral("USB")
         << tr("通信: %1").arg(demoData_ ? tr("已连接") : tr("未连接"));
+    if (showTouchpad && ready)
+        lines << (compatibility ? tr("笔记本键鼠兼容模式已开启（示例）")
+                                : tr("触摸板灵敏度未设为最高。若键盘连发时鼠标点击失效，可开启笔记本键鼠兼容模式。"));
     if (hidInstalled_) lines << QString() << tr("旧 HID: 检测到安装残留，仅提供卸载入口");
     driverPage_.setDetailText(lines.join(QLatin1Char('\n')));
 }

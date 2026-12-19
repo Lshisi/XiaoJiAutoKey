@@ -1,10 +1,23 @@
 #include "DriverPageModel.h"
 
+// 系统能力和驱动信息返回前隐藏相应操作，预览也从相同初值开始。
 DriverPageModel::DriverPageModel(QObject* parent) : PageModel(parent) {
     state_ = {{"mode", 0}, {"summary", tr("正在读取驱动状态")}, {"details", QString()},
         {"xiaojiInstalled", false}, {"ddInstalled", false}, {"hidInstalled", false}, {"busy", false}, {"pluginBusy", false},
         {"installAvailable", false}, {"installText", QString()}, {"providers", QVariantList{}}, {"providerIndex", -1}, {"providerId", QString()}, {"pluginManagement", false},
-        {"systemDriverUninstall", false}, {"diagnosticsAvailable", false}, {"selfCheckAvailable", false}};
+        {"systemDriverUninstall", false}, {"diagnosticsAvailable", false}, {"selfCheckAvailable", false},
+        {"touchpadVisible", false}, {"touchpadAdjustable", false}, {"touchpadCompatibility", false}, {"touchpadNotice", QString()}};
+}
+
+// 同步显示能力、用户选择和最近一次操作结果，避免切换驱动时出现部分更新。
+void DriverPageModel::setTouchpadOptions(bool visible, bool adjustable, bool enabled, const QString& notice) {
+    if (state_.value("touchpadVisible").toBool() == visible && state_.value("touchpadAdjustable").toBool() == adjustable
+        && state_.value("touchpadCompatibility").toBool() == enabled && state_.value("touchpadNotice").toString() == notice) return;
+    state_.insert("touchpadVisible", visible);
+    state_.insert("touchpadAdjustable", adjustable);
+    state_.insert("touchpadCompatibility", enabled);
+    state_.insert("touchpadNotice", notice);
+    emit stateChanged();
 }
 
 void DriverPageModel::setPluginManagement(bool repair, bool uninstall) {

@@ -13,6 +13,7 @@ public:
 signals:
     void recordingStateChanged(bool recording);
 protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
     void handleAction(const QString& action, const QVariant& value) override;
     void editField(const QString& field, const QVariant& value) override;
 private:

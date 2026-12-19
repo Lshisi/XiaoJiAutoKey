@@ -26,7 +26,7 @@ ActionButton {
     enabled: active ? progress !== "installing" : !installed && (repair ? !record.repairRequiresRestart : updating || !!record.compatible)
     text: transferring ? "" : progress === "queued" ? qsTr("排队中") : active ? qsTr("安装中")
         : installed ? qsTr("已安装") : failure ? qsTr("重试") : repair ? qsTr("重新安装")
-        : updating ? (version.includes("-rc.") ? qsTr("试用 RC") : qsTr("更新")) : qsTr("安装")
+        : updating ? qsTr("更新") : qsTr("安装")
     hint: transferring ? qsTr("已下载 %1%，点击取消").arg(progress) : progress === "queued" ? qsTr("点击取消排队")
         : failure ? failure : repair && record.repairRequiresRestart ? qsTr("请先重启应用")
         : installed ? "" : ready ? qsTr("从已下载的包安装 v%1").arg(version) : qsTr("下载并安装 v%1").arg(version)

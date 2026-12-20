@@ -11,6 +11,7 @@ namespace pet {
 namespace {
 using namespace winrt;
 using namespace Windows::Data::Json;
+// 按字段组拆分字面量，避开 MSVC 的单段长度限制，编译时仍拼成完整的角色参数。
 constexpr auto schema = LR"({
   "type":"object","required":["version","base","name","line","touch","layers"],
   "properties":{
@@ -20,7 +21,7 @@ constexpr auto schema = LR"({
     "line":{"type":"string","maxLength":64},
     "touch":{"type":"string","anyOf":[{"enum":["pet","hop","dance","waving","blink","stretch","yawn","look","ruffle"]},{"type":"string","pattern":"^custom_[a-zA-Z0-9_]{1,24}$"}]},
     "actions":{"type":"array","maxItems":8,"description":"正常模式优先按 trigger 绑定角色专属动作，每个触发只绑定一次。idle、sleep、practice、rest、waiting 循环，其余单次。touch、play_action 和图层 when 使用动作名。duration 为秒，leftX/Y 和 rightX/Y 相对自然垂手位置，eyes 控制独立眼睛层。","items":{"type":"object","required":["name","motion"],"properties":{"name":{"type":"string","pattern":"^custom_[a-zA-Z0-9_]{1,24}$"},"motion":{"type":"string","enum":["pet","hop","dance","waving","blink","stretch","yawn","look","ruffle"]},"trigger":{"type":"string","enum":["signature","practice","idle","sleep","pamper","wake","rest","finish","waiting"]},"duration":{"type":"number","minimum":0.2,"maximum":12},"line":{"type":"string","maxLength":64},"frames":{"type":"array","minItems":2,"maxItems":32,"description":"at 严格递增，从 0 到 1，位移为角色局部像素，右下为正。省略位移默认 0，透明度、缩放、睁眼程度默认 1。 在本帧设置到下一帧的 ease 缓动方式，curveX/Y 为路径中点相对直线的偏移，只改变中心轨迹。","items":{"type":"object","required":["at"],"additionalProperties":false,"properties":{"at":{"type":"number","minimum":0,"maximum":1},"x":{"type":"number","minimum":-60,"maximum":60},"y":{"type":"number","minimum":-60,"maximum":60},"leftX":{"type":"number","minimum":-60,"maximum":60},"leftY":{"type":"number","minimum":-60,"maximum":60},"rightX":{"type":"number","minimum":-60,"maximum":60},"rightY":{"type":"number","minimum":-60,"maximum":60},"eyes":{"type":"number","minimum":0,"maximum":1},"ease":{"type":"string","enum":["smooth","linear","in","out"],"default":"smooth"},"curveX":{"type":"number","minimum":-120,"maximum":120},"curveY":{"type":"number","minimum":-120,"maximum":120}}}},"phases":{"type":"array","description":"motion 为起手，按 at 依次切换基础动作。起点在 0 与 1 之间严格递增。身体、图层和特效按整段 duration 同步。","maxItems":7,"items":{"type":"object","required":["at","motion"],"additionalProperties":false,"properties":{"at":{"type":"number","exclusiveMinimum":0,"exclusiveMaximum":1},"motion":{"type":"string","enum":["pet","hop","dance","waving","blink","stretch","yawn","look","ruffle"]}}}}}}},
-    "hands":{"type":"object","required":["mode"],"description":"整图已画手时选 typing 或 hidden；无手底图选 full 并对齐左右袖口。内置角色省略时沿用门派手臂。",
+)" LR"(    "hands":{"type":"object","required":["mode"],"description":"整图已画手时选 typing 或 hidden；无手底图选 full 并对齐左右袖口。内置角色省略时沿用门派手臂。",
       "properties":{
         "mode":{"type":"string","enum":["typing","full","hidden"],"description":"typing 仅操作键鼠时补掌心，full 动态手臂和掌心，hidden 不绘制额外手臂和掌心"},
         "leftShoulder":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":0,"maximum":1},"description":"full 原创身体图左侧肩点 [x,y]，原图左上为 [0,0]，右下为 [1,1]"},
@@ -43,7 +44,7 @@ constexpr auto schema = LR"({
       }
     },
     "devices":{"type":"object","description":"键盘模式。keyboardX/Y 是相对配列中心偏移，mouseX/Y 相对键盘左侧默认位置，单位为场景坐标。shell 外壳，top 普通键，ink 文字，pressedTop 和 pressedInk 按下配色，accentTop 强调键，mouseColor 鼠标染色。","properties":{"keyboardX":{"type":"number","minimum":-40,"maximum":40},"keyboardY":{"type":"number","minimum":-45,"maximum":24},"keyboardScale":{"type":"number","minimum":0.75,"maximum":1.15},"mouseX":{"type":"number","minimum":-40,"maximum":60},"mouseY":{"type":"number","minimum":-60,"maximum":40},"mouseScale":{"type":"number","minimum":0.6,"maximum":1.4},"shell":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"top":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"ink":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"pressedTop":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"pressedInk":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"accentTop":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"},"mouseColor":{"type":"string","pattern":"^#[0-9a-fA-F]{6}$"}}},
-    "layers":{"type":"array","maxItems":12,"items":{
+)" LR"(    "layers":{"type":"array","maxItems":12,"items":{
       "type":"object","required":["anchor","when","x","y","size","color","asset"],
       "properties":{
         "anchor":{"type":"string","enum":["head","body","left","right","skin"],"description":"skin 仅用于第一层常驻像素图"},

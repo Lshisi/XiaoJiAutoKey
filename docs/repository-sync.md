@@ -5,7 +5,35 @@
 - Gitee：<https://gitee.com/fourteen-fourteen/xiao-ji-auto-key>
 - GitHub：<https://github.com/Lshisi/XiaoJiAutoKey>
 
-Gitee 是主程序发行版同步的来源。GitHub 复用相同的应用 tag、发布说明和 ZIP 附件，并承载由同步工作流生成的正式版和候选版更新清单。仅在处理 Git 远端、tag 和两端发行版同步时读取本文。打包与更新规则见 [应用发布](release-process.md)。
+Gitee 是主程序发行版同步的来源。GitHub 复用相同的应用 tag、发布说明和 ZIP 附件，并承载由同步工作流生成的正式版和候选版更新清单。仅在处理 Git 分支提交、远端、tag 和两端发行版同步时读取本文。打包与更新规则见 [应用发布](release-process.md)。
+
+## 分支与提交规范
+
+主分支 `master` 只承载已验收的发布基线，以及经用户确认直接落盘的规则或文档沉淀；新功能、重构与缺陷修复一律从最新 `master` 切出独立分支开发。
+
+### 分支命名与作用域
+
+必须明确区分**宿主应用**与**独立插件**，避免混合范围或误触发发版流程：
+
+| 变更类型 | 命名格式 | 示例 |
+| --- | --- | --- |
+| 宿主主程序功能 | `feature/app-<topic>` | `feature/app-macro-groups` |
+| 独立插件功能 | `feature/plugin-<插件目录名>-<topic>` | `feature/plugin-pet-xiaoji-center` |
+| 缺陷修复 | `fix/<scope>-<topic>` | `fix/pet-xiaoji-share-code`、`fix/engine-modifier` |
+| 结构重构 | `refactor/<scope>-<topic>` | `refactor/plugins-loader` |
+| 文档或规则维护 | `docs/<topic>`（或经确认直接提交 `master`） | `docs/plugin-contract` |
+
+### 提交规范（Conventional Commits）
+
+提交消息采用 `<type>(<scope>): <中文简述>`，按模块与职责拆分为原子提交，不把宿主、插件、文档与无关清理混成单一提交：
+
+- 常用 `type`：`feat`、`fix`、`refactor`、`perf`、`style`、`docs`、`chore`、`release`。
+- 常用 `scope`：具体插件目录名（如 `pet-xiaoji`、`page-overlay`、`driver-xiaoji`）、插件框架（`plugins`）、引擎（`engine`）、更新（`update`）、目录审核（`registry`）等。
+
+### 版本冻结与推送纪律
+
+- 宿主版本（`CMakeLists.txt`）与各插件版本（`plugins/*/plugin.json`）分开管理。纯插件功能不得改动宿主代码或宿主版本；开发分支不得提前修改已发布版本号，待合入 `master` 准备正式或 RC 发版时，再在独立发版提交中升版并按 `vx.y.z` 或 `plugins/<插件目录名>/vx.y.z` 打标。
+- 未经用户明确确认，不将功能分支合并回 `master`，不执行 `git push`，不创建或推送 tag。
 
 ## 本机代码推送
 

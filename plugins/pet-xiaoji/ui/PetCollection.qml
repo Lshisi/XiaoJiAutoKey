@@ -126,6 +126,99 @@ QtObject {
         return {deleted: id}
     }
 
+    // 导出自包含离线角色包，随包打包全部引用的像素素材。
+    function exportBundle(item) {
+        const clean = Design.validate(item, Characters.characters)
+        const assets = {}
+        for (const layer of clean.layers) {
+            if (!/^asset:/.test(layer.asset)) continue
+            const id = layer.asset.slice(6)
+            if (assets[id]) continue
+            const file = root.readPixelFile(id).data
+            assets[id] = {width: file.width, height: file.height, pixels: file.pixels}
+        }
+        return {format: "xiaoji-pet-bundle", version: 1, character: clean, assets: assets}
+    }
+
+    // 仅在内存中展开角色包像素供领养前真实预览，不写入本机磁盘。
+    function resolveBundle(bundle) {
+        const clean = Design.validate(bundle?.character, Characters.characters)
+        const sourceAssets = bundle?.assets || {}
+        const result = Object.assign({}, clean, {layers: clean.layers.map(layer => Object.assign({}, layer))})
+        const parsedCache = Object.create(null)
+        for (const layer of result.layers) {
+            if (!/^asset:/.test(layer.asset)) continue
+            const id = layer.asset.slice(6)
+            if (!parsedCache[id]) {
+                const entry = sourceAssets[id]
+                if (!entry || typeof entry !== "object") {
+                    throw Error(qsTr("角色包缺少像素素材 %1，请使用新版生成的在线短码或离线包").arg(id))
+                }
+                const raw = entry.width + ":" + entry.height + ":" + entry.pixels
+                const parsed = Design.parsePixelAsset(raw)
+                parsedCache[id] = {
+                    width: parsed.width,
+                    height: parsed.height,
+                    raw: parsed.width + ":" + parsed.height + ":" + parsed.pixels
+                }
+            }
+            const asset = parsedCache[id]
+            if (layer.sheet && (asset.width % layer.sheet.columns !== 0 || asset.height % layer.sheet.rows !== 0))
+                throw Error(qsTr("素材宽高必须能按图集行列等分") + " " + id)
+            layer.asset = asset.raw
+        }
+        return result
+    }
+
+    // 按像素内容复用已有素材，尽量节约宿主每插件 32 份数据文件配额。
+    function findMatchingAssetId(parsed) {
+        const index = root.readAssetIndex().index
+        for (const entry of index.items) {
+            if (entry.width !== parsed.width || entry.height !== parsed.height) continue
+            try {
+                const existing = root.readPixelFile(entry.id).data
+                if (existing.pixels === parsed.pixels) return entry.id
+            } catch (e) {}
+        }
+        return ""
+    }
+
+    // 领养自包含角色包：先校验并查重名，再按内容去重写入素材并重映射引用。
+    function importBundle(bundle, update, activateNow) {
+        root.resolveBundle(bundle)
+        const clean = Design.validate(bundle.character, Characters.characters)
+        if (!root.library.ok) throw Error(root.library.error || qsTr("角色库暂不可用"))
+        const exists = root.items.some(entry => entry.name === clean.name)
+        if (update && !exists) throw Error(qsTr("找不到要更新的角色"))
+        if (!update && exists) throw Error(qsTr("已有同名角色，请先改名或删除旧角色"))
+
+        const sourceAssets = bundle.assets || {}
+        const remap = Object.create(null)
+        for (const layer of clean.layers) {
+            if (!/^asset:/.test(layer.asset)) continue
+            const id = layer.asset.slice(6)
+            if (remap[id]) continue
+            const entry = sourceAssets[id]
+            const raw = entry.width + ":" + entry.height + ":" + entry.pixels
+            const parsed = Design.parsePixelAsset(raw)
+            const reused = root.findMatchingAssetId(parsed)
+            if (reused) {
+                remap[id] = reused
+            } else {
+                const stored = root.storeAsset(raw, id)
+                remap[id] = stored.id
+            }
+        }
+        const remapped = Object.assign({}, clean, {
+            layers: clean.layers.map(layer => {
+                if (!/^asset:/.test(layer.asset)) return Object.assign({}, layer)
+                const id = layer.asset.slice(6)
+                return Object.assign({}, layer, {asset: "asset:" + remap[id]})
+            })
+        })
+        return root.store(remapped, update, activateNow)
+    }
+
     // 索引之外可能还有独立文件，分配新编号时也要避开，避免覆盖已有素材。
     function storeAsset(raw, requestedId) {
         const asset = Design.parsePixelAsset(raw)

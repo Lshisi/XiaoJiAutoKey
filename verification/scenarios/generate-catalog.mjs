@@ -50,13 +50,14 @@ for (const prevent of [false, true]) {
       input('K:65'), state({ independent: prevent ? 'K:65' : null }), input('K:66'),
       state({ independent: 'K:66' }), observe(quiet('K:65'), active('independent', 'K:66'))]);
 }
-// A combo press selects the bare independent item by primary key; exact matches win and it never toggles off.
-add('S-independent-combo-select', 'single', 'Combo press selects the bare independent item and never toggles it off',
+// 未配置的组合等同单键；已配置的组合优先匹配，并保留组合与同主键独立项的选中联动。
+add('S-independent-combo-select', 'single', 'Unconfigured modifier input follows the bare independent binding',
   profile([binding('independent', 'K:65')]),
   [op('start'), state({ independent: null }), ...press('K:65+Shift'), state({ independent: 'K:65' }),
     observe(active('independent', 'K:65')), ...release('K:65+Shift'), state({ independent: 'K:65' }),
-    observe(active('independent', 'K:65')), ...press('K:65+Shift'), state({ independent: 'K:65' }),
-    ...release('K:65+Shift'), observe(active('independent', 'K:65')), input('K:65'),
+    observe(active('independent', 'K:65')), ...press('K:65+Shift'), state({ independent: null }),
+    ...release('K:65+Shift'), observe(quiet('K:65')), input('K:65'),
+    state({ independent: 'K:65' }), observe(active('independent', 'K:65')), input('K:65'),
     state({ independent: null }), observe(quiet('K:65'))]);
 add('S-independent-combo-exact', 'single', 'Exact independent combo wins over the bare primary; other combos fall back to it',
   profile([binding('independent', 'K:65'), binding('independent', 'K:65+Shift', 2)]),
@@ -70,6 +71,24 @@ add('S-independent-combo-switch', 'single', 'Combo press switches the selection 
     observe(quiet('K:66'), active('independent', 'K:65')), ...release('K:65+Shift'),
     state({ independent: 'K:65' }), observe(quiet('K:66'), active('independent', 'K:65')),
     op('stop'), observe(quiet('K:65'), quiet('K:66'))]);
+add('S-input-fallback-hold-mouse', 'single', 'Unconfigured Alt+side button triggers bare hold; configured Ctrl+side button pauses',
+  profile([binding('hold', 'M:5'), binding('toggle', 'K:66', 2)], { pauseKeys: ['M:5+Ctrl'] }),
+  [op('start'), ...press('M:5+Alt'), state({ paused: false, holds: 1 }),
+    observe(active('hold', 'M:5'), active('toggle', 'K:66'), quiet('K:164')),
+    input('K:164', 'up'), state({ holds: 1 }), observe(active('hold', 'M:5')),
+    input('M:5', 'up'), state({ holds: 0 }), observe(quiet('M:5'), active('toggle', 'K:66')),
+    ...press('M:5+Ctrl'), state({ paused: true, holds: 0 }), observe(quiet('M:5'), quiet('K:66')),
+    ...release('M:5+Ctrl'), state({ paused: false, holds: 0 }), observe(quiet('M:5'), active('toggle', 'K:66')),
+    op('stop'), observe(quiet('M:5'), quiet('K:66'))]);
+add('S-input-fallback-switch-pause', 'single', 'Unconfigured Alt modifier leaves bare sequence switch and pause usable',
+  profile([binding('sequence', 'K:65'), binding('sequence', 'K:66', 2)],
+    { sequenceSwitchKey: 'M:5', pauseKeys: ['M:6'] }),
+  [op('start'), state({ sequence: 1 }), ...press('M:5+Alt'), state({ sequence: 2 }),
+    ...release('M:5+Alt'), observe(quiet('K:65'), active('sequence', 'K:66')),
+    ...press('M:6+Alt'), state({ paused: true }), observe(quiet('K:66')),
+    input('K:164', 'up'), state({ paused: true }), observe(quiet('K:66')),
+    input('M:6', 'up'), state({ paused: false }), observe(active('sequence', 'K:66')),
+    op('stop'), observe(quiet('K:66'))]);
 for (const remember of [false, true]) {
   add(`S-sequence-memory-${remember}`, 'single', 'Sequence skips disabled segments and honors restart memory',
     profile([binding('sequence', 'K:65'), binding('sequence', 'K:66', 2, { enabled: false }), binding('sequence', 'K:67', 3)],
@@ -236,6 +255,16 @@ for (const [name, key, extra] of [['mouse', 'M:2', 'K:160'], ['ctrl-keyboard', '
     { modes: ['macro:hold'], tags: ['single', 'macro:hold', 'trigger-release'],
       macros: [{ id: 1, triggerMode: 'hold', triggerKey: key, steps: [{ action: 'click', key: 'K:65', delayAfterMs: 90 }] }] });
 }
+add('M-hold-trigger-unconfigured-side', 'single', 'Unconfigured Alt modifier leaves bare side-button macro trigger and pause usable', profile([]),
+  [input('K:164', 'down', 'macro'), input('M:5+Alt', 'down', 'macro'),
+    state({ macro: { id: 1, running: true } }), observe({ key: 'K:65', minDown: 2 }, quiet('K:164')),
+    input('M:6+Alt', 'down', 'macro'), state({ macro: { id: 1, paused: true } }), observe(quiet('K:65')),
+    input('K:164', 'up', 'macro'), state({ macro: { id: 1, paused: true } }), observe(quiet('K:65')),
+    input('M:6', 'up', 'macro'), state({ macro: { id: 1, running: true, paused: false } }), observe({ key: 'K:65', minDown: 2 }),
+    input('M:5', 'up', 'macro'), state({ macro: { id: 1, running: false } }), observe(quiet('K:65'))],
+  { modes: ['macro:hold'], tags: ['single', 'macro:hold', 'trigger-release'],
+    macros: [{ id: 1, triggerMode: 'hold', triggerKey: 'M:5', pauseKeys: ['M:6'],
+      steps: [{ action: 'click', key: 'K:65', delayAfterMs: 90 }] }] });
 
 // Overlapping pause reasons must not resume prematurely; stop and profile replacement are terminal.
 for (const mode of ['toggle', 'independent', 'sequence', 'longPress']) {

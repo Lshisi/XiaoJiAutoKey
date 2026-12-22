@@ -68,6 +68,7 @@ void EngineStateCoordinator::applyBindings() {
     updateRepeatStatus();
 }
 
+// 刷新当前循环后同步快捷键，停用或切换循环时及时移除旧组合。
 void EngineStateCoordinator::applyMacros() {
     if (!context_.macroEngine) return;
 
@@ -77,6 +78,7 @@ void EngineStateCoordinator::applyMacros() {
     } else {
         context_.macroEngine->UpdateMacros({});
     }
+    if (context_.refreshHookState) context_.refreshHookState();
 }
 
 void EngineStateCoordinator::updateRepeatStatus() {

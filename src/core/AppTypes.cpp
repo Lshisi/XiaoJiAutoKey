@@ -2,6 +2,7 @@
 
 #include <Windows.h>
 
+#include <algorithm>
 #include <optional>
 #include <sstream>
 
@@ -191,6 +192,16 @@ bool SamePrimaryKey(const KeyDescriptor& left, const KeyDescriptor& right) noexc
 
 bool KeyMatchesEvent(const KeyDescriptor& binding, const KeyDescriptor& event) noexcept {
     return SamePrimaryKey(binding, event) && binding.modifiers == event.modifiers;
+}
+
+// 完整组合必须精确存在于当前输入配置；录制及输出描述不经过该函数。
+KeyDescriptor ResolveInputShortcut(KeyDescriptor event,
+    const std::vector<KeyDescriptor>& configuredCombinations) noexcept {
+    if (event.modifiers != 0
+        && std::find(configuredCombinations.begin(), configuredCombinations.end(), event) == configuredCombinations.end()) {
+        event.modifiers = 0;
+    }
+    return event;
 }
 
 bool KeyReleasedByEvent(const KeyDescriptor& binding, const KeyDescriptor& event) noexcept {

@@ -214,8 +214,34 @@ void RepeaterEngine::SetToolRunning(bool running) {
 }
 
 // ── 物理输入状态追踪 ─────────────
-void RepeaterEngine::OnPhysicalDown(const KeyDescriptor& key) {
+// 获取已配置的输入组合，纯输出项不占用组合快捷键。
+std::vector<KeyDescriptor> RepeaterEngine::GetInputCombinationsLocked() const {
+    std::vector<KeyDescriptor> combinations;
+    if (sequenceSwitchKey_ && sequenceSwitchKey_->modifiers != 0) combinations.push_back(*sequenceSwitchKey_);
+    for (const auto& key : pauseKeys_) {
+        if (key.modifiers != 0) combinations.push_back(key);
+    }
+    for (const auto& task : tasks_) {
+        if (task.config.enabled && task.config.key.modifiers != 0
+            && (task.config.mode == RepeatMode::Hold || task.config.mode == RepeatMode::Independent
+                || (task.config.mode == RepeatMode::LongPress && task.config.martialAssist))) {
+            combinations.push_back(task.config.key);
+        }
+    }
+    return combinations;
+}
+
+// 在配置锁下读取快照，低级钩子使用快照而不访问引擎的运行锁。
+std::vector<KeyDescriptor> RepeaterEngine::GetInputCombinations() const {
     std::lock_guard lock(mutex_);
+    return GetInputCombinationsLocked();
+}
+
+// 按运行时快捷键处理按下；上层已统一识别时保留其他功能配置的组合。
+void RepeaterEngine::OnPhysicalDown(KeyDescriptor key, bool shortcutResolved) {
+    std::lock_guard lock(mutex_);
+    if (!shortcutResolved && key.modifiers != 0)
+        key = ResolveInputShortcut(key, GetInputCombinationsLocked());
     waiter_.Wake();
     const auto encoded = EncodeKey(key);
 
@@ -281,7 +307,7 @@ void RepeaterEngine::OnPhysicalDown(const KeyDescriptor& key) {
         return;
     }
     physicalDown_.insert(key);
-    // A combo press selects the bare independent item by primary key, never toggling it off.
+    // 已配置的组合仍可同时选中对应单键独立项；这种联动不会关闭已选项。
     if (key.modifiers != 0) {
         KeyDescriptor bare = key;
         bare.modifiers = 0;
@@ -305,8 +331,11 @@ void RepeaterEngine::OnPhysicalDown(const KeyDescriptor& key) {
     SyncOutputsLocked();
 }
 
-void RepeaterEngine::OnPhysicalUp(const KeyDescriptor& key) {
+// 松开按主键清理按下记录，组合仍按其必需的修饰键结束按压。
+void RepeaterEngine::OnPhysicalUp(KeyDescriptor key, bool shortcutResolved) {
     std::lock_guard lock(mutex_);
+    if (!shortcutResolved && key.modifiers != 0)
+        key = ResolveInputShortcut(key, GetInputCombinationsLocked());
     waiter_.Wake();
     const auto encoded = EncodeKey(key);
     const auto released = [&key](const KeyDescriptor& binding) {

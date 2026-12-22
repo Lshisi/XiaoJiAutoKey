@@ -282,6 +282,9 @@ std::wstring GetKeyDisplayName(const KeyDescriptor& key);
 [[nodiscard]] std::wstring ModifierPrefix(std::uint8_t modifiers);
 [[nodiscard]] bool SamePrimaryKey(const KeyDescriptor& left, const KeyDescriptor& right) noexcept;
 [[nodiscard]] bool KeyMatchesEvent(const KeyDescriptor& binding, const KeyDescriptor& event) noexcept;
+// 运行时仅保留已明确配置的完整组合，其余输入按原来的单键处理。
+[[nodiscard]] KeyDescriptor ResolveInputShortcut(KeyDescriptor event,
+    const std::vector<KeyDescriptor>& configuredCombinations) noexcept;
 [[nodiscard]] bool KeyReleasedByEvent(const KeyDescriptor& binding, const KeyDescriptor& event) noexcept;
 [[nodiscard]] std::vector<KeyDescriptor> ExpandKeyComponents(const KeyDescriptor& key);
 [[nodiscard]] bool IsReservedKeyCombination(const KeyDescriptor& key) noexcept;

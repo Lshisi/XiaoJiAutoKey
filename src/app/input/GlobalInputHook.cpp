@@ -65,10 +65,21 @@ void GlobalInputHook::stop() {
     }
 }
 
-void GlobalInputHook::setControlHotkey(std::optional<KeyDescriptor> key) {
+// 一次更新启停键和所有已配置输入组合，避免运行时使用不同配置判定同一事件。
+void GlobalInputHook::setRuntimeShortcuts(std::optional<KeyDescriptor> controlKey,
+    std::vector<KeyDescriptor> combinations) {
+    if (controlKey && controlKey->modifiers != 0) combinations.push_back(*controlKey);
     std::lock_guard lock(stateMutex_);
-    controlHotkey_ = key;
+    controlHotkey_ = controlKey;
+    inputCombinations_ = std::move(combinations);
     controlHotkeyPressed_ = false;
+}
+
+// Raw Input 与低级钩子共用已配置组合；录制入口仍使用原始修饰键快照。
+KeyDescriptor GlobalInputHook::resolveRuntimeKey(KeyDescriptor event) const {
+    if (event.modifiers == 0) return event;
+    std::lock_guard lock(stateMutex_);
+    return ResolveInputShortcut(event, inputCombinations_);
 }
 
 void GlobalInputHook::setCaptureActive(bool active) {
@@ -199,6 +210,7 @@ void GlobalInputHook::runHookLoop() {
 }
 
 // 物理键盘输入只走一次钩子。录制弹窗和外部窗口都能录制，其他小叽窗口仍排除。
+// 键盘录制使用真实修饰键，运行时只保留当前明确配置的组合。
 LRESULT CALLBACK GlobalInputHook::KeyboardHookProc(int code, WPARAM wParam, LPARAM lParam) {
     if (code < 0 || !g_hookInstance) return CallNextHookEx(nullptr, code, wParam, lParam);
     const auto* info = reinterpret_cast<KBDLLHOOKSTRUCT*>(lParam);
@@ -209,6 +221,9 @@ LRESULT CALLBACK GlobalInputHook::KeyboardHookProc(int code, WPARAM wParam, LPAR
     if (!pressed && !released) return CallNextHookEx(nullptr, code, wParam, lParam);
 
     auto* hook = g_hookInstance;
+    KeyDescriptor event = key;
+    if (!modifierEvent) event.modifiers = hook->physicalKeyboardModifiers_;
+    KeyDescriptor runtimeEvent;
     std::optional<KeyDescriptor> controlHotkey;
     std::function<bool(const KeyDescriptor&, bool)> selfInjectedFilter;
     std::function<bool(const KeyDescriptor&)> physicalInputFilter;
@@ -219,6 +234,7 @@ LRESULT CALLBACK GlobalInputHook::KeyboardHookProc(int code, WPARAM wParam, LPAR
     {
         std::lock_guard lock(hook->stateMutex_);
         controlHotkey = hook->controlHotkey_;
+        runtimeEvent = ResolveInputShortcut(event, hook->inputCombinations_);
         selfInjectedFilter = hook->selfInjectedFilter_;
         physicalInputFilter = hook->physicalInputFilter_;
         physicalKeyObserver = hook->physicalKeyObserver_;
@@ -241,13 +257,10 @@ LRESULT CALLBACK GlobalInputHook::KeyboardHookProc(int code, WPARAM wParam, LPAR
         if (key.code == VK_RETURN && (info->flags & LLKHF_EXTENDED)) observed.code = 0x10d;
         physicalKeyObserver(observed, pressed);
     }
-    KeyDescriptor event = key;
     if (modifierEvent) {
         const auto mask = ModifierMaskFromKey(key);
         if (pressed) hook->physicalKeyboardModifiers_ |= mask;
         else hook->physicalKeyboardModifiers_ &= static_cast<std::uint8_t>(~mask);
-    } else {
-        event.modifiers = hook->physicalKeyboardModifiers_;
     }
     const bool hookOwnsModifier = modifierSource && modifierSource(key);
     if (hookOwnsModifier || (intercepted && (released || !hook->rawKeyboardActive_.load()))) {
@@ -286,7 +299,7 @@ LRESULT CALLBACK GlobalInputHook::KeyboardHookProc(int code, WPARAM wParam, LPAR
     const bool repeatRunning = hook->repeatRunning_.load();
 
     const bool blockPhysicalInput = repeatRunning && !captureActive && !hook->dialogOpen_.load()
-        && physicalInputFilter && physicalInputFilter(event);
+        && physicalInputFilter && physicalInputFilter(runtimeEvent);
     if (!blockPhysicalInput && !captureActive && hook->rawKeyboardActive_.load()) {
         return CallNextHookEx(nullptr, code, wParam, lParam);
     }
@@ -324,8 +337,8 @@ LRESULT CALLBACK GlobalInputHook::KeyboardHookProc(int code, WPARAM wParam, LPAR
     if (hook->dialogOpen_.load()) return CallNextHookEx(nullptr, code, wParam, lParam);
     if (hookOwnsModifier) return CallNextHookEx(nullptr, code, wParam, lParam);
 
-    const bool isControlHotkey = controlHotkey.has_value() && KeyMatchesEvent(*controlHotkey, event);
-    if (released && controlHotkey.has_value() && KeyReleasedByEvent(*controlHotkey, event)) {
+    const bool isControlHotkey = controlHotkey.has_value() && KeyMatchesEvent(*controlHotkey, runtimeEvent);
+    if (released && controlHotkey.has_value() && KeyReleasedByEvent(*controlHotkey, runtimeEvent)) {
         hook->controlHotkeyPressed_ = false;
     }
     if (pressed && isControlHotkey) {
@@ -333,18 +346,18 @@ LRESULT CALLBACK GlobalInputHook::KeyboardHookProc(int code, WPARAM wParam, LPAR
             postControlHotkeyEvent(hook);
         }
     } else if (repeatRunning) {
-        QMetaObject::invokeMethod(hook, [hook, event, pressed] {
-            emit hook->physicalKeyChanged(event, pressed);
+        QMetaObject::invokeMethod(hook, [hook, runtimeEvent, pressed] {
+            emit hook->physicalKeyChanged(runtimeEvent, pressed);
         }, Qt::QueuedConnection);
     }
-    QMetaObject::invokeMethod(hook, [hook, event, pressed] {
-        emit hook->macroTriggerChanged(event, pressed);
+    QMetaObject::invokeMethod(hook, [hook, runtimeEvent, pressed] {
+        emit hook->macroTriggerChanged(runtimeEvent, pressed);
     }, Qt::QueuedConnection);
 
     return CallNextHookEx(nullptr, code, wParam, lParam);
 }
 
-// 录制时排除小叽的界面操作，外部窗口的点击仍按原始屏幕位置记录。
+// 宏录制排除界面操作并保留外部点击位置；快捷键录制保留真实修饰键，运行时按配置判定。
 LRESULT CALLBACK GlobalInputHook::MouseHookProc(int code, WPARAM wParam, LPARAM lParam) {
     if (code < 0 || !g_hookInstance) return CallNextHookEx(nullptr, code, wParam, lParam);
     const auto* info = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam);
@@ -428,6 +441,7 @@ LRESULT CALLBACK GlobalInputHook::MouseHookProc(int code, WPARAM wParam, LPARAM 
     auto* hook = g_hookInstance;
     KeyDescriptor event = key;
     event.modifiers = hook->physicalKeyboardModifiers_;
+    KeyDescriptor runtimeEvent;
     std::optional<KeyDescriptor> controlHotkey;
     std::function<bool(const KeyDescriptor&)> physicalInputFilter;
     bool captureActive = false;
@@ -435,6 +449,7 @@ LRESULT CALLBACK GlobalInputHook::MouseHookProc(int code, WPARAM wParam, LPARAM 
     {
         std::lock_guard lock(hook->stateMutex_);
         controlHotkey = hook->controlHotkey_;
+        runtimeEvent = ResolveInputShortcut(event, hook->inputCombinations_);
         physicalInputFilter = hook->physicalInputFilter_;
         captureActive = hook->captureActive_;
         captureStartedTick = hook->captureStartedTick_;
@@ -448,7 +463,7 @@ LRESULT CALLBACK GlobalInputHook::MouseHookProc(int code, WPARAM wParam, LPARAM 
     const bool repeatRunning = hook->repeatRunning_.load();
 
     if (repeatRunning && !captureActive && !hook->dialogOpen_.load()
-        && physicalInputFilter && physicalInputFilter(event)) {
+        && physicalInputFilter && physicalInputFilter(runtimeEvent)) {
         if (!pressed) {
             QMetaObject::invokeMethod(hook, [hook, key] {
                 emit hook->physicalKeyChanged(key, false);
@@ -469,8 +484,8 @@ LRESULT CALLBACK GlobalInputHook::MouseHookProc(int code, WPARAM wParam, LPARAM 
 
     if (hook->dialogOpen_.load()) return CallNextHookEx(nullptr, code, wParam, lParam);
 
-    const bool isControlHotkey = controlHotkey.has_value() && KeyMatchesEvent(*controlHotkey, event);
-    if (!pressed && controlHotkey.has_value() && KeyReleasedByEvent(*controlHotkey, event)) {
+    const bool isControlHotkey = controlHotkey.has_value() && KeyMatchesEvent(*controlHotkey, runtimeEvent);
+    if (!pressed && controlHotkey.has_value() && KeyReleasedByEvent(*controlHotkey, runtimeEvent)) {
         hook->controlHotkeyPressed_ = false;
     }
     if (pressed && isControlHotkey) {
@@ -478,12 +493,12 @@ LRESULT CALLBACK GlobalInputHook::MouseHookProc(int code, WPARAM wParam, LPARAM 
             postControlHotkeyEvent(hook);
         }
     } else if (repeatRunning) {
-        QMetaObject::invokeMethod(hook, [hook, event, pressed] {
-            emit hook->physicalKeyChanged(event, pressed);
+        QMetaObject::invokeMethod(hook, [hook, runtimeEvent, pressed] {
+            emit hook->physicalKeyChanged(runtimeEvent, pressed);
         }, Qt::QueuedConnection);
     }
-    QMetaObject::invokeMethod(hook, [hook, event, pressed] {
-        emit hook->macroTriggerChanged(event, pressed);
+    QMetaObject::invokeMethod(hook, [hook, runtimeEvent, pressed] {
+        emit hook->macroTriggerChanged(runtimeEvent, pressed);
     }, Qt::QueuedConnection);
 
     return CallNextHookEx(nullptr, code, wParam, lParam);

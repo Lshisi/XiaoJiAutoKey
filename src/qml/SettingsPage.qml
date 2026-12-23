@@ -154,7 +154,7 @@ QuietScrollView {
                         Layout.alignment: Qt.AlignVCenter
                         currentIndex: Number(root.page.state.themeMode || 0)
                         options: [
-                            { label: qsTr("跟随系统"), icon: "monitor" },
+                            { label: qsTr("跟随系统"), icon: "theme-auto" },
                             { label: qsTr("浅色"), icon: "sun" },
                             { label: qsTr("深色"), icon: "moon" }
                         ]

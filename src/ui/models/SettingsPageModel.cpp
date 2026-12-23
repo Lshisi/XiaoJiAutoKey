@@ -5,7 +5,7 @@
 
 SettingsPageModel::SettingsPageModel(QObject* parent) : PageModel(parent) {
     // 首次加载配置前不预选插件测试渠道。
-    state_ = {{"hotkey", tr("未设置")}, {"startupAction", 1}, {"closeAction", 0},
+    state_ = {{"hotkey", tr("未设置")}, {"startupAction", 1}, {"closeAction", 0}, {"themeMode", 0},
         {"gameGateEnabled", false}, {"gameGateProcessCount", 0},
         {"autoStartEnabled", false}, {"autoStartKnown", false}, {"autoStartBusy", false},
         {"autoStartRemovable", false}, {"autoStartNotice", QString()}, {"autoStartError", QString()},
@@ -23,6 +23,7 @@ SettingsPageModel::SettingsPageModel(QObject* parent) : PageModel(parent) {
 void SettingsPageModel::setConfig(const AppConfig& config) {
     state_.insert("startupAction", static_cast<int>(config.startupAction));
     state_.insert("closeAction", static_cast<int>(config.closeAction));
+    state_.insert("themeMode", static_cast<int>(config.themeMode));
     state_.insert("gameGateEnabled", config.gameGateEnabled);
     state_.insert("gameGateProcessCount", static_cast<int>(config.gameGateProcesses.size()));
     // 后台检查关闭时也要恢复手动刷新使用的插件渠道。
@@ -121,4 +122,9 @@ void SettingsPageModel::selectStartupAction(int value) {
 void SettingsPageModel::selectCloseAction(int value) {
     if (value < 0 || value > 2) return;
     emit closeActionChanged(static_cast<CloseAction>(value));
+}
+
+void SettingsPageModel::selectThemeMode(int value) {
+    if (value < 0 || value > 2) return;
+    emit themeModeChanged(static_cast<ThemeMode>(value));
 }

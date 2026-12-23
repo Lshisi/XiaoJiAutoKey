@@ -187,8 +187,9 @@ foreach(usage_file IN LISTS USAGE_PLUGIN_FILES)
     list(APPEND USAGE_PREVIEW_RESOURCES "${usage_path}")
 endforeach()
 qt_add_resources(XiaoJiPreview preview_usage PREFIX /plugin-examples FILES ${USAGE_PREVIEW_RESOURCES})
-set(OVERLAY_PLUGIN_FILES plugin.json Background.qml Panel.qml Window.qml Lock.qml Settings.qml
-    icons/overlay.svg ui/OverlayDefaults.js ui/OverlayModel.qml ui/OverlayOptions.qml ui/OverlayStatusBlock.qml ui/OverlayLockButton.qml)
+set(OVERLAY_PLUGIN_FILES plugin.json Background.qml TitleBarToggle.qml Panel.qml Window.qml Lock.qml Settings.qml
+    icons/overlay.svg ui/OverlayDefaults.js ui/RateMeter.js ui/OverlayModel.qml ui/OverlayOptions.qml
+    ui/OverlayColorPicker.qml ui/IslandCapsuleBar.qml ui/IslandDrawer.qml ui/OverlayStatusBlock.qml ui/OverlayLockButton.qml)
 set(OVERLAY_PREVIEW_RESOURCES)
 foreach(overlay_file IN LISTS OVERLAY_PLUGIN_FILES)
     set(overlay_path "${PROJECT_ROOT}/plugins/page-overlay/${overlay_file}")

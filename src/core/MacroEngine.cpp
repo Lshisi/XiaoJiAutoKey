@@ -46,6 +46,7 @@ void MacroEngine::OnTriggerDown(const KeyDescriptor& key) {
     std::lock_guard lock(mutex_);
     if (std::any_of(triggerKeysDown_.begin(), triggerKeysDown_.end(),
         [&key](const auto& down) { return SamePrimaryKey(down, key); })) return;
+    const bool hadActive = std::any_of(macros_.begin(), macros_.end(), [](const auto& rt) { return rt.active; });
     triggerKeysDown_.push_back(key);
     for (auto& rt : macros_) {
         if (!rt.config.enabled) continue;
@@ -83,6 +84,9 @@ void MacroEngine::OnTriggerDown(const KeyDescriptor& key) {
         if (first == rt.config.steps.end()) continue;
         rt.active = true;
         rt.currentStep = static_cast<int>(first - rt.config.steps.begin());
+    }
+    if (!hadActive && std::any_of(macros_.begin(), macros_.end(), [](const auto& rt) { return rt.active; })) {
+        driver_.BeginSourceSession(InputSource::Macro);
     }
     RefreshPauseLocked();
     SyncOutputsLocked();
@@ -147,8 +151,8 @@ MacroStatus MacroEngine::GetStatus(std::uint64_t macroId) const {
     const auto it = std::find_if(macros_.begin(), macros_.end(),
         [macroId](const auto& rt) { return rt.config.id == macroId; });
     if (it == macros_.end()) return {};
-    return {it->active, it->active && it->paused, it->active ? it->currentStep : -1, it->error,
-        it->active && !pauseKeysDown_.empty()};
+    return {it->active, it->active && it->paused, it->active ? it->currentStep : -1,
+        it->active ? it->loopsCompleted : 0, it->error, it->active && !pauseKeysDown_.empty()};
 }
 void MacroEngine::SyncSourceActiveKeysLocked() {
     std::vector<KeyDescriptor> keys;

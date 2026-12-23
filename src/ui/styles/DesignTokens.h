@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AppTypes.h"
 #include "FactionTheme.h"
 
 #include <QColor>
@@ -38,16 +39,49 @@ namespace Theme {
 #endif
     }
 
-    inline bool& darkModeCache() {
+    inline bool& systemDarkModeCache() {
         static bool value = readSystemDarkMode();
         return value;
     }
 
+    inline ThemeMode& themeModeStorage() {
+        static ThemeMode mode = ThemeMode::System;
+        return mode;
+    }
+
+    inline bool effectiveDarkMode(ThemeMode mode, bool systemDark) {
+        if (mode == ThemeMode::Dark) return true;
+        if (mode == ThemeMode::Light) return false;
+        return systemDark;
+    }
+
+    inline bool& darkModeCache() {
+        static bool value = effectiveDarkMode(themeModeStorage(), systemDarkModeCache());
+        return value;
+    }
+
+    inline ThemeMode themeMode() {
+        return themeModeStorage();
+    }
+
+    inline bool systemDarkMode() {
+        return systemDarkModeCache();
+    }
+
+    inline bool setThemeMode(ThemeMode mode) {
+        const ThemeMode prevMode = themeModeStorage();
+        const bool prevDark = darkModeCache();
+        themeModeStorage() = mode;
+        darkModeCache() = effectiveDarkMode(mode, systemDarkModeCache());
+        return prevMode != mode || prevDark != darkModeCache();
+    }
+
     inline bool refreshDarkModeCache() {
-        bool& value = darkModeCache();
-        const bool previous = value;
-        value = readSystemDarkMode();
-        return value != previous;
+        const bool prevSystem = systemDarkModeCache();
+        const bool prevDark = darkModeCache();
+        systemDarkModeCache() = readSystemDarkMode();
+        darkModeCache() = effectiveDarkMode(themeModeStorage(), systemDarkModeCache());
+        return prevSystem != systemDarkModeCache() || prevDark != darkModeCache();
     }
 
     inline bool isDarkMode() {

@@ -348,6 +348,7 @@ set(QML_FILES
     src/qml/IconButton.qml
     src/qml/QuietCheck.qml
     src/qml/QuietSwitch.qml
+    src/qml/QuietSegmented.qml
     src/qml/QuietRadio.qml
     src/qml/QuietCombo.qml
     src/qml/QuietNumber.qml

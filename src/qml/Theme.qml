@@ -4,6 +4,8 @@ import QtQuick
 QtObject {
     readonly property var colors: appView.theme
     readonly property bool dark: colors.dark
+    readonly property int themeMode: colors.themeMode !== undefined ? colors.themeMode : 0
+    readonly property bool systemDark: colors.systemDark === true
     readonly property color background: colors.background
     readonly property color surface: colors.surface
     readonly property color surfaceTint: colors.surfaceTint
@@ -96,6 +98,7 @@ QtObject {
     readonly property int textRenderQuality: Typography.textRenderQuality
     readonly property bool motionEnabled: colors.motionEnabled && Qt.application.state === Qt.ApplicationActive
     readonly property int fadeDuration: Math.min(colors.fadeDuration, 100)
+    readonly property int themeTransitionDuration: 240
     readonly property int toggleDuration: 90
     readonly property int popupEnterDuration: 50
     readonly property int popupExitDuration: 30

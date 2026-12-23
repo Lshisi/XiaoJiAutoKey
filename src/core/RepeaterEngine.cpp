@@ -171,9 +171,13 @@ bool RepeaterEngine::IsPausedByInputLocked() const {
 // ── 启停 ─────────────────────────────
 void RepeaterEngine::SetToolRunning(bool running) {
     std::lock_guard lock(mutex_);
+    const bool wasRunning = toolRunning_;
     waiter_.Wake();
     toolRunning_ = running;
     running_.store(running);
+    if (!wasRunning && running) {
+        driver_.BeginSourceSession(InputSource::Repeater);
+    }
 
     physicalDown_.clear();
     ignoreCount_.clear();

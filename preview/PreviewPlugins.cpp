@@ -89,11 +89,11 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
     baixiaoshengContext_.setMemoryData(QStringLiteral("preview"), {});
     // 桌宠工坊预览只存内存，避免写入正式角色库。
     petContext_.setMemoryData(QStringLiteral("characters"), {{"items", QVariantList{}}});
-    previewPlugins_.append(QVariantMap{{"id", "xiaoji.page.overlay"}, {"name", tr("状态悬浮窗")},
-        {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("随程序提供，沿用显示到浮窗与设置入口，支持独立更新。")},
+    previewPlugins_.append(QVariantMap{{"id", "xiaoji.page.overlay"}, {"name", tr("灵动岛浮窗")},
+        {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("在桌面顶部悬浮显示灵动岛状态胶囊、实时按键速率与详情抽屉，支持顶栏一键开关、锁定穿透、0% 全透明、背景模糊与字体颜色自定义。")},
         {"builtin", true}, {"bundled", true}, {"official", true}, {"source", tr("随程序提供")}, {"enabled", true}, {"hasDriver", false}, {"hasPage", false},
         {"hasBackground", true}, {"hasWindow", true}, {"backgroundMode", "enabled"},
-        {"permissions", QStringList{"runtime.background", "ui.window", "ui.panel", "engine.read", "engine.inspect", "settings.own"}}});
+        {"permissions", QStringList{"runtime.background", "ui.window", "ui.panel", "engine.read", "engine.inspect", "engine.control", "settings.own"}}});
     usageContext_.activate();
     usageContext_.setMemoryData(QStringLiteral("usage"), {{"schemaVersion", 1}, {"legacyImportVersion", 1},
         {"legacyDailyUsageMs", QVariantMap{}}, {"dailyUsageMs", QVariantMap{}}});
@@ -224,14 +224,37 @@ void PreviewController::refreshPluginRuntimeState() {
     const auto macro = macros_.model()->state();
     const bool repeatRunning = repeat.value("running").toBool();
     const bool macroRunning = macro.value("running").toBool();
+    if (!previewWasRepeatRunning_ && repeatRunning) {
+        ++previewRepeatSession_;
+        previewRepeatSessionActions_ = 0;
+    }
+    previewWasRepeatRunning_ = repeatRunning;
+    if (!previewWasMacroRunning_ && macroRunning) {
+        ++previewMacroSession_;
+        previewMacroSessionActions_ = 0;
+    }
+    previewWasMacroRunning_ = macroRunning;
     const bool repeatPaused = repeatRunning && repeat.value("overviewPaused").toBool();
     const bool macroPaused = macroRunning && macro.value("overviewPaused").toBool();
+    const QStringList driverIds{QStringLiteral("xiaoji.driver.xiaoji/default"), QStringLiteral("xiaoji.driver.dd/default"), QStringLiteral("xiaoji.driver.usb/default")};
+    const bool driverReady = (driverMode_ == DriverMode::Xiaoji && xiaojiInstalled_)
+        || (driverMode_ == DriverMode::Legacy && ddInstalled_)
+        || (driverMode_ == DriverMode::Usb && hidInstalled_);
     const QVariantMap state{{"version", version()},
         {"driver", QStringList{tr("小叽"), QStringLiteral("DD"), QStringLiteral("USB")}[static_cast<int>(driverMode_)]},
+        {"driverId", driverIds[static_cast<int>(driverMode_)]},
+        {"driverReady", driverReady},
+        {"driverError", driverReady ? QString() : tr("示例驱动未安装或未就绪")},
+        {"gameGateEnabled", settingsPage_.state().value("gameGateEnabled").toBool()},
         {"repeatRunning", repeatRunning}, {"macroRunning", macroRunning},
         {"repeatActive", repeatRunning && !repeatPaused}, {"macroActive", macroRunning && !macroPaused},
         {"repeatPaused", repeatPaused}, {"macroPaused", macroPaused}, {"gameGatePaused", false},
-        {"gameForeground", repeatRunning || macroRunning}};
+        {"gameForeground", repeatRunning || macroRunning},
+        {"confirmedActions", QVariant::fromValue(qulonglong(previewConfirmedActions_))},
+        {"repeatSession", QVariant::fromValue(qulonglong(previewRepeatSession_))},
+        {"repeatSessionActions", QVariant::fromValue(qulonglong(previewRepeatSessionActions_))},
+        {"macroSession", QVariant::fromValue(qulonglong(previewMacroSession_))},
+        {"macroSessionActions", QVariant::fromValue(qulonglong(previewMacroSessionActions_))}};
     pluginContext_.setRuntimeState(state);
     petContext_.setRuntimeState(state);
     usageContext_.setRuntimeState(state);
@@ -269,11 +292,25 @@ void PreviewController::refreshPluginRuntimeState() {
         {"independentKey", independent}, {"sequenceTaskId", sequence}}},
         {"macro", QVariantMap{{"available", true}, {"enabled", macro.value("profileEnabled")}, {"running", macroRunning},
             {"paused", macroPaused}, {"hotkey", macro.value("hotkey")}, {"triggerMode", macro.value("triggerMode")},
-            {"loopCount", macro.value("loopCount")}, {"pauseKeys", macro.value("pauseKeys").toStringList()},
+            {"loopCount", macro.value("loopCount")}, {"completedLoops", macroRunning ? static_cast<int>(previewMacroSessionActions_ / 6) : 0},
+            {"pauseKeys", macro.value("pauseKeys").toStringList()},
             {"currentStep", stepIndex}, {"currentStepLabel", stepLabel}}}});
 }
 
 void PreviewController::refreshPreviewPetInput() {
+    const bool repeatActive = keys_.model()->state().value("running").toBool() && !keys_.model()->state().value("overviewPaused").toBool();
+    const bool macroActive = macros_.model()->state().value("running").toBool() && !macros_.model()->state().value("overviewPaused").toBool();
+    if (overlayContext_.active() && (repeatActive || macroActive)) {
+        if (repeatActive) {
+            previewRepeatSessionActions_ += 2;
+            previewConfirmedActions_ += 2;
+        }
+        if (macroActive) {
+            previewMacroSessionActions_ += 1;
+            previewConfirmedActions_ += 1;
+        }
+        refreshPluginRuntimeState();
+    }
     if (!petContext_.wantsInputActivity()) return;
     const auto state = petContext_.state();
     const bool active = state.value("repeatActive").toBool() || state.value("macroActive").toBool();
@@ -425,11 +462,11 @@ void PreviewController::refreshPreviewPlugins() {
         QVariantMap{{"id", "xiaoji.driver.dd"}, {"name", tr("DD 驱动")}, {"author", tr("小叽官方")},
             {"version", "1.0.0"}, {"description", tr("内置驱动的独立发行版本，可从发现安装或更新。")},
             {"builtin", true}, {"official", true}, {"hasDriver", true}, {"compatible", true}, {"source", tr("官方")}},
-        QVariantMap{{"id", "xiaoji.page.overlay"}, {"name", tr("状态悬浮窗")}, {"author", tr("小叽官方")},
-            {"version", "1.0.0"}, {"description", tr("随程序提供，也可独立安装和更新。沿用显示到浮窗与设置入口。")},
+        QVariantMap{{"id", "xiaoji.page.overlay"}, {"name", tr("灵动岛浮窗")}, {"author", tr("小叽官方")},
+            {"version", "1.0.0"}, {"description", tr("随程序提供，也可独立安装和更新。支持灵动岛胶囊、实时速率、顶栏一键开关与详情抽屉。")},
             {"builtin", true}, {"official", true}, {"hasDriver", false}, {"hasPage", false}, {"hasBackground", true}, {"hasWindow", true},
             {"backgroundMode", "enabled"}, {"compatible", true}, {"source", tr("官方")},
-            {"permissions", QStringList{"runtime.background", "ui.window", "ui.panel", "engine.read", "engine.inspect", "settings.own"}}},
+            {"permissions", QStringList{"runtime.background", "ui.window", "ui.panel", "engine.read", "engine.inspect", "engine.control", "settings.own"}}},
         QVariantMap{{"id", "xiaoji.page.usage"}, {"name", tr("使用统计")}, {"author", tr("小叽官方")},
             {"version", "1.0.0"}, {"description", tr("启用插件即累计有效使用时长，并自动继承旧版历史。")},
             {"backgroundMode", "enabled"},
@@ -555,6 +592,13 @@ void PreviewController::handlePluginAction(const QString& action, const QString&
         }
         refreshPreviewPlugins();
         return;
+    }
+    if (id == QStringLiteral("xiaoji.page.overlay") && overlayRuntime_) {
+        if (action == QStringLiteral("window") || action == QStringLiteral("window-close") || action == QStringLiteral("window-interactive")) {
+            overlayRuntime_->windowAction(action == QStringLiteral("window") ? QStringLiteral("show") : action == QStringLiteral("window-close") ? QStringLiteral("close") : QStringLiteral("configure"), value.toString(),
+                action == QStringLiteral("window-interactive") ? QVariantMap{{"clickThrough", false}} : QVariantMap{});
+            return;
+        }
     }
     if (id == QStringLiteral("xiaoji.pet.xiaoji") && petRuntime_) {
         if (action == QStringLiteral("background")) {

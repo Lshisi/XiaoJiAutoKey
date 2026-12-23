@@ -27,6 +27,8 @@ inline QVariantMap qmlTheme() {
     const QColor crispyCream("#fff6e8");
     return {
         {"dark", dark},
+        {"themeMode", static_cast<int>(Fluent::Theme::themeMode())},
+        {"systemDark", Fluent::Theme::systemDarkMode()},
         {"background", Fluent::Colors::workspaceBg()}, {"surface", Fluent::Colors::workspacePanel()},
         {"surfaceTint", colors.surfaceTint},
         {"sidebarBackground", crispy ? (dark ? QColor("#2b2626") : QColor("#fffaf1")) : colors.surfaceTint},

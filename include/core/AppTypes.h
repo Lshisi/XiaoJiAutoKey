@@ -100,6 +100,12 @@ enum class StartupAction {
     Window,
 };
 
+enum class ThemeMode {
+    System = 0,
+    Light = 1,
+    Dark = 2,
+};
+
 enum class OnboardingStatus {
     Pending,
     InProgress,
@@ -239,6 +245,7 @@ struct AppConfig {
     bool xiaojiDriverUninstalledByUser = false;
     bool ddDriverUninstalledByUser = false;
     std::string faction = "cangjian";
+    ThemeMode themeMode = ThemeMode::System;
     bool crispyThemeUnlocked = false;
     bool crispyThemeEnabled = false;
     // Cached update result. The update coordinator schedules network checks.

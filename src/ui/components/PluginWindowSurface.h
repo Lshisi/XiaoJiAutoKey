@@ -60,6 +60,10 @@ private:
     struct SurfaceCache {
         int width = -1;
         int height = -1;
+        int insetLeft = 0;
+        int insetTop = 0;
+        int insetRight = 0;
+        int insetBottom = 0;
         qreal dpr = 0.0;
         int radius = -1;
         bool blur = false;

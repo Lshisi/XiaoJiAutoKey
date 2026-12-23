@@ -197,18 +197,24 @@ public:
             && SUCCEEDED(desktop.As(&target_)) && SUCCEEDED(target_->put_Root(visual_.Get()));
     }
 
-    // 统一使用物理像素，保留 125% 等缩放下的小数半径。
-    bool resize(int width, int height, float radius) {
-        const foundation::Numerics::Vector2 size{static_cast<float>(width), static_cast<float>(height)};
+    // 统一使用物理像素，保留 125% 等缩放下的小数半径，并按内容内缩偏移对齐胶囊子区域。
+    bool resize(int offsetX, int offsetY, int width, int height, float radius) {
+        offsetX_ = offsetX;
+        offsetY_ = offsetY;
+        blurWidth_ = std::max(1, width);
+        blurHeight_ = std::max(1, height);
+        const foundation::Numerics::Vector2 size{static_cast<float>(blurWidth_), static_cast<float>(blurHeight_)};
         return SUCCEEDED(roundRect_->put_Size(size)) && SUCCEEDED(roundRect_->put_CornerRadius({radius, radius}))
             && SUCCEEDED(visual_->put_Size(size));
     }
 
-    // 原生拖动和置顶变化时同步层级，背景始终紧贴浮窗下方且不激活。
+    // 原生拖动和置顶变化时同步层级，背景始终紧贴浮窗内容区下方且不激活。
     bool follow(HWND host) {
         RECT rect{};
         if (!GetWindowRect(host, &rect)) return false;
-        return SetWindowPos(background_, host, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top,
+        const int targetW = blurWidth_ > 0 ? blurWidth_ : std::max(1L, rect.right - rect.left - offsetX_);
+        const int targetH = blurHeight_ > 0 ? blurHeight_ : std::max(1L, rect.bottom - rect.top - offsetY_);
+        return SetWindowPos(background_, host, rect.left + offsetX_, rect.top + offsetY_, targetW, targetH,
             SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_NOOWNERZORDER | SWP_NOSENDCHANGING) != FALSE;
     }
 
@@ -222,6 +228,10 @@ public:
 
 private:
     HWND background_ = nullptr;
+    int offsetX_ = 0;
+    int offsetY_ = 0;
+    int blurWidth_ = 0;
+    int blurHeight_ = 0;
     ComPtr<composition::ICompositor> compositor_;
     ComPtr<composition::ICompositionTarget> target_;
     ComPtr<composition::IVisual> visual_;
@@ -336,7 +346,13 @@ void PluginWindowSurface::applyNativeClickThrough(bool passThrough) {
     const LONG_PTR nextStyle = passThrough
         ? (exStyle | WS_EX_LAYERED | WS_EX_TRANSPARENT)
         : (exStyle & ~WS_EX_TRANSPARENT);
-    if (nextStyle != exStyle) SetWindowLongPtrW(hwnd, GWL_EXSTYLE, nextStyle);
+    if (nextStyle != exStyle) {
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, nextStyle);
+        if ((nextStyle & WS_EX_LAYERED) != 0) {
+            const BYTE alpha = static_cast<BYTE>(std::clamp(qRound(opacity() * 255.0), 0, 255));
+            SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
+        }
+    }
     lastNativeClickThrough_ = passThrough;
 #else
     (void)passThrough;
@@ -423,16 +439,26 @@ void PluginWindowSurface::applySurface() {
     const int width = hasRect ? (rect.right - rect.left) : -1;
     const int height = hasRect ? (rect.bottom - rect.top) : -1;
     const qreal dpr = devicePixelRatio();
+    const auto insetMap = property("pluginContentInsets").toMap();
+    const int insetLeft = qRound(std::clamp(insetMap.value("left").toInt(), 0, 1024) * dpr);
+    const int insetTop = qRound(std::clamp(insetMap.value("top").toInt(), 0, 1024) * dpr);
+    const int insetRight = qRound(std::clamp(insetMap.value("right").toInt(), 0, 1024) * dpr);
+    const int insetBottom = qRound(std::clamp(insetMap.value("bottom").toInt(), 0, 1024) * dpr);
+    const bool hasInsets = insetLeft > 0 || insetTop > 0 || insetRight > 0 || insetBottom > 0;
     const bool visible = isVisible();
     if (surfaceCache_.valid && surfaceCache_.width == width && surfaceCache_.height == height
+        && surfaceCache_.insetLeft == insetLeft && surfaceCache_.insetTop == insetTop
+        && surfaceCache_.insetRight == insetRight && surfaceCache_.insetBottom == insetBottom
         && qFuzzyCompare(surfaceCache_.dpr, dpr) && surfaceCache_.radius == radius_
         && surfaceCache_.blur == blur_ && surfaceCache_.visible == visible) {
         active = surfaceCache_.active;
     } else {
-        const double radius = std::clamp(radius_ * dpr, 0.0, std::max(0, std::min(width, height)) / 2.0);
+        const int blurW = hasRect ? std::max(1, width - insetLeft - insetRight) : -1;
+        const int blurH = hasRect ? std::max(1, height - insetTop - insetBottom) : -1;
+        const double radius = std::clamp(radius_ * dpr, 0.0, std::max(0, std::min(blurW, blurH)) / 2.0);
         bool regionReady = false;
         if (hasRect && width > 0 && height > 0) {
-            const int cornerRows = std::min(qRound(radius), height / 2);
+            const int cornerRows = hasInsets ? 0 : std::min(qRound(radius), height / 2);
             if (cornerRows > 0) {
                 HRGN region = CreateRectRgn(0, cornerRows, width, height - cornerRows);
                 HRGN strip = CreateRectRgn(0, 0, 0, 0);
@@ -456,18 +482,18 @@ void PluginWindowSurface::applySurface() {
         // 圆角窗口将模糊结果放到独立合成背景，并用同一半径裁剪，避免角外漏出矩形。
         const bool enabled = regionReady && blur_ && visible && opacity() > 0
             && SUCCEEDED(DwmIsCompositionEnabled(&composition)) && composition;
-        const bool wholeWindow = enabled && radius_ == 0;
+        const bool wholeWindow = enabled && radius_ == 0 && !hasInsets;
         active = setWindowAccent(window, wholeWindow ? 3 : 0) && wholeWindow;
-        if (enabled && radius_ > 0) {
+        if (enabled && (radius_ > 0 || hasInsets)) {
             if (!roundedBlur_) {
                 auto blur = std::make_unique<RoundedBlur>();
                 if (blur->initialize(window)) roundedBlur_ = std::move(blur);
             }
-            active = roundedBlur_ && roundedBlur_->resize(width, height, static_cast<float>(radius))
+            active = roundedBlur_ && roundedBlur_->resize(insetLeft, insetTop, blurW, blurH, static_cast<float>(radius))
                 && roundedBlur_->follow(window);
         }
         if (!active || wholeWindow) roundedBlur_.reset();
-        surfaceCache_ = {width, height, dpr, radius_, blur_, visible, active, regionReady};
+        surfaceCache_ = {width, height, insetLeft, insetTop, insetRight, insetBottom, dpr, radius_, blur_, visible, active, regionReady};
     }
 #endif
     updateHitWatch();
@@ -501,6 +527,11 @@ bool PluginWindowSurface::event(QEvent* event) {
             const auto& hand = moving_ ? closedHand_ : openHand_;
             if (cursor() != hand) setCursor(hand);
         }
+    }
+    if (type == QEvent::DynamicPropertyChange
+        && static_cast<QDynamicPropertyChangeEvent*>(event)->propertyName() == "pluginContentInsets") {
+        surfaceCache_.valid = false;
+        QTimer::singleShot(0, this, [this] { applySurface(); });
     }
     if (type == QEvent::Show || type == QEvent::Hide || type == QEvent::Resize || type == QEvent::DevicePixelRatioChange) {
         hasLastHitCheck_ = false;

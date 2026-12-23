@@ -35,6 +35,7 @@ public:
     virtual bool SendMouseWheel(int delta, InputSource src = InputSource::Injected) { (void)delta; (void)src; return false; }
     [[nodiscard]] virtual bool SupportsMouseWheel() const { return false; }
     virtual void SetSourceActiveKeys(InputSource, const std::vector<KeyDescriptor>&) {}
+    virtual void BeginSourceSession(InputSource) noexcept {}
     virtual void ReleaseSource(InputSource) { ReleaseAll(); }
     virtual void ReleaseAll() = 0;
     virtual void ClearAllStates() {}

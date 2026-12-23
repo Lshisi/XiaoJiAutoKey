@@ -15,6 +15,7 @@ public:
     void setHotkeyText(const QString& text) { setValue("hotkey", text); }
     void setStartupAction(StartupAction action) { setValue("startupAction", static_cast<int>(action)); }
     void setCloseAction(CloseAction action) { setValue("closeAction", static_cast<int>(action)); }
+    void setThemeMode(ThemeMode mode) { setValue("themeMode", static_cast<int>(mode)); }
     void setFaction(const QString& id);
     void setCrispyThemeState(bool unlocked, bool enabled);
     void setGameGateEnabled(bool value) { setValue("gameGateEnabled", value); }
@@ -30,6 +31,7 @@ public:
     void setNotificationNotice(const QString& notice) { setValue("notificationNotice", notice); }
     Q_INVOKABLE void selectStartupAction(int value);
     Q_INVOKABLE void selectCloseAction(int value);
+    Q_INVOKABLE void selectThemeMode(int value);
     Q_INVOKABLE void activateFactionEmblem();
     Q_INVOKABLE void showCrispyThemeReceipt();
     Q_INVOKABLE void dismissCrispyThemeReceipt();
@@ -39,6 +41,7 @@ signals:
     void hotkeyEditClicked();
     void startupActionChanged(StartupAction action);
     void closeActionChanged(CloseAction action);
+    void themeModeChanged(ThemeMode mode);
     void factionChanged(const QString& id);
     void gameGateEnabledChanged(bool enabled);
     void gameGateProcessesEditRequested();

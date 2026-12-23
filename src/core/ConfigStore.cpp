@@ -582,6 +582,11 @@ AppConfig ConfigStore::Load() const {
     // 兼容上一版统一选择的提示音包。逐项配置优先，空 ID 表示显式选回内置。
     if (const auto pack = GetStringField(*object, "soundPackId"))
         for (auto& option : config.sounds) option.packId = *pack;
+    if (const auto themeModeStr = GetStringField(*object, "themeMode"); themeModeStr.has_value()) {
+        if (*themeModeStr == "light") config.themeMode = ThemeMode::Light;
+        else if (*themeModeStr == "dark") config.themeMode = ThemeMode::Dark;
+        else config.themeMode = ThemeMode::System;
+    }
     if (const auto unlocked = GetBoolField(*object, "crispyThemeUnlocked"))
         config.crispyThemeUnlocked = *unlocked;
     if (const auto enabled = GetBoolField(*object, "crispyThemeEnabled"))
@@ -809,6 +814,10 @@ bool ConfigStore::Save(
 
     if (!config.faction.empty())
         root.emplace("faction", config.faction);
+    const char* themeModeText = "system";
+    if (config.themeMode == ThemeMode::Light) themeModeText = "light";
+    else if (config.themeMode == ThemeMode::Dark) themeModeText = "dark";
+    root.emplace("themeMode", std::string(themeModeText));
     root.emplace("crispyThemeUnlocked", config.crispyThemeUnlocked);
     root.emplace("crispyThemeEnabled", config.crispyThemeEnabled);
     if (!config.latestKnownVersion.empty())

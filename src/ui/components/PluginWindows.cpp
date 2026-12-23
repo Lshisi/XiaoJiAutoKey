@@ -197,7 +197,9 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         Qt::WindowFlags flags = Qt::Tool;
         if (declaration->frameless) flags |= Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint;
         if (topmost) flags |= Qt::WindowStaysOnTopHint;
+#ifndef _WIN32
         if (clickThrough) flags |= Qt::WindowTransparentForInput;
+#endif
         if (clickThrough || !declaration->focusable) flags |= Qt::WindowDoesNotAcceptFocus;
         window->setFlags(flags);
         window->setGlobalClickThrough(clickThrough);
@@ -257,6 +259,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
             constrain(window);
         }
         window->show();
+        updateAnchors();
         constrain(window);
         window->raise();
         if (declaration->focusable && !surface->globalClickThrough())
@@ -287,7 +290,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
                 || it.key() == QStringLiteral("nativeBlur") || it.key() == QStringLiteral("keepContentTopRight") || it.key() == QStringLiteral("themedDragHand")) {
                 if (it.value().metaType().id() != QMetaType::Bool) { error_ = tr("窗口开关必须是布尔值。"); return false; }
             } else if (it.key() == QStringLiteral("screenName") || it.key() == QStringLiteral("dockCorner")) {
-                static const QStringList corners{"topLeft", "topRight", "bottomLeft", "bottomRight"};
+                static const QStringList corners{"topLeft", "topCenter", "topRight", "bottomLeft", "bottomRight"};
                 if (!options.value("resetPosition").toBool() || it.value().metaType().id() != QMetaType::QString
                     || (it.key() == QStringLiteral("dockCorner") && !corners.contains(it.value().toString()))) {
                     error_ = tr("归位显示器或停靠位置无效。");
@@ -359,10 +362,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         const bool allowAlt = options.value("altUnlockClickThrough", surface->altUnlockClickThrough()).toBool();
         auto flags = window->flags();
         if (options.contains("topmost")) flags.setFlag(Qt::WindowStaysOnTopHint, options.value("topmost").toBool());
-#ifdef _WIN32
-        // Qt must still deliver pointer events while Alt suspends native transparency.
-        flags.setFlag(Qt::WindowTransparentForInput, clickThrough && !allowAlt);
-#else
+#ifndef _WIN32
         flags.setFlag(Qt::WindowTransparentForInput, clickThrough);
 #endif
         flags.setFlag(Qt::WindowDoesNotAcceptFocus, clickThrough || !declaration->focusable);
@@ -392,11 +392,18 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
             }
             if (screen) {
                 const auto corner = options.value("dockCorner", "bottomRight").toString();
-                const auto area = screen->availableGeometry().adjusted(24, 24, -24, -24);
-                if (corner.endsWith("Left")) target.moveLeft(area.left() - insets.left());
-                else target.moveRight(area.right() + insets.right());
-                if (corner.startsWith("top")) target.moveTop(area.top() - insets.top());
-                else target.moveBottom(area.bottom() + insets.bottom());
+                if (corner == QStringLiteral("topCenter")) {
+                    const auto fullArea = screen->availableGeometry();
+                    const int contentW = std::max(32, target.width() - insets.left() - insets.right());
+                    target.moveLeft(fullArea.left() + (fullArea.width() - contentW) / 2 - insets.left());
+                    target.moveTop(fullArea.top() + 12 - insets.top());
+                } else {
+                    const auto area = screen->availableGeometry().adjusted(24, 24, -24, -24);
+                    if (corner.endsWith("Left")) target.moveLeft(area.left() - insets.left());
+                    else target.moveRight(area.right() + insets.right());
+                    if (corner.startsWith("top")) target.moveTop(area.top() - insets.top());
+                    else target.moveBottom(area.bottom() + insets.bottom());
+                }
             }
         } else if (options.contains("x") || options.contains("y")
             || (!options.value("keepContentTopRight").toBool() && (hasInsets || options.contains("width") || options.contains("height")))) {

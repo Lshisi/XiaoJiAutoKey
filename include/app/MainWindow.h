@@ -210,6 +210,9 @@ private:
     QStringList suppressedShareTexts_;
     struct PluginStatePollCache {
         std::string activeDriverId;
+        bool driverReady = false;
+        std::wstring driverStatusNote;
+        bool gameGateEnabled = false;
         std::uint64_t profileId = 0;
         bool profileEnabled = false;
         std::uint64_t macroId = 0;
@@ -223,11 +226,17 @@ private:
         bool macroRunning = false;
         bool macroPaused = false;
         int macroCurrentStep = -1;
+        int macroLoopsCompleted = 0;
         bool anyMacroRunning = false;
         bool anyMacroActive = false;
         bool gameForeground = false;
         bool gameGatePaused = false;
         bool hasEngineInspectors = false;
+        std::uint64_t confirmedActions = 0;
+        std::uint64_t repeaterSession = 0;
+        std::uint64_t repeaterSessionActions = 0;
+        std::uint64_t macroSession = 0;
+        std::uint64_t macroSessionActions = 0;
         bool operator==(const PluginStatePollCache&) const = default;
     };
     std::optional<PluginStatePollCache> lastPluginStatePoll_;

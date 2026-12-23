@@ -7,6 +7,7 @@
 #include "ui/models/KeyPageModel.h"
 #include "ui/models/MacroPageModel.h"
 #include "ui/models/SettingsPageModel.h"
+#include "ui/styles/DesignTokens.h"
 #include "view/MainWindowView.h"
 
 PageRefreshCoordinator::PageRefreshCoordinator(QObject* parent) : QObject(parent) {}
@@ -18,6 +19,7 @@ void PageRefreshCoordinator::bind(Context context) {
 void PageRefreshCoordinator::refreshAll() {
     if (!context_.view || !context_.config || !context_.repeaterEngine) return;
 
+    Fluent::Theme::setThemeMode(context_.config->themeMode);
     FactionTheme::instance().setCurrent(QString::fromStdString(context_.config->faction));
     FactionTheme::instance().setCrispyThemeEnabled(context_.config->crispyThemeEnabled);
     if (context_.refreshFactionVisuals) context_.refreshFactionVisuals();
@@ -52,6 +54,7 @@ void PageRefreshCoordinator::refreshAll() {
     context_.view->settingsPage()->setHotkeyText(hotkeyText);
     context_.view->settingsPage()->setStartupAction(context_.config->startupAction);
     context_.view->settingsPage()->setCloseAction(context_.config->closeAction);
+    context_.view->settingsPage()->setThemeMode(context_.config->themeMode);
     context_.view->settingsPage()->setFaction(QString::fromStdString(context_.config->faction));
 }
 

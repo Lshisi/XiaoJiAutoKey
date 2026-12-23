@@ -258,7 +258,7 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     const auto panels = object.value(QStringLiteral("panels"));
     if (!panels.isUndefined() && (!panels.isArray() || panels.toArray().size() > 16))
         return fail(error, QStringLiteral("插件界面扩展清单无效。"));
-    static const QSet<QString> panelSlots{QStringLiteral("keys.hotkey"), QStringLiteral("macro.hotkey")};
+    static const QSet<QString> panelSlots{QStringLiteral("keys.hotkey"), QStringLiteral("macro.hotkey"), QStringLiteral("titlebar.trailing")};
     for (const auto value : panels.toArray()) {
         const auto row = value.toObject();
         PanelContribution panel;

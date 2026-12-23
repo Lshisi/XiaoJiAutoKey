@@ -36,7 +36,7 @@ function(xiaoji_deploy_builtin_plugins target)
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${overlay_source}/ui" "${overlay_destination}/ui"
         COMMAND ${CMAKE_COMMAND} -E copy_directory "${overlay_source}/icons" "${overlay_destination}/icons"
         VERBATIM)
-    foreach(overlay_file plugin.json Background.qml Panel.qml Window.qml Lock.qml Settings.qml LICENSE)
+    foreach(overlay_file plugin.json Background.qml TitleBarToggle.qml Panel.qml Window.qml Lock.qml Settings.qml LICENSE)
         add_custom_command(TARGET ${target}BuiltinPlugins POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different "${overlay_source}/${overlay_file}" "${overlay_destination}/${overlay_file}"
             VERBATIM)

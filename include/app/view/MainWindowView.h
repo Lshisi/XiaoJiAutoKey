@@ -49,6 +49,7 @@ public:
     bool isRepeatPageActive() const;
     Q_INVOKABLE void selectPage(const QString& pageId);
     Q_INVOKABLE void selectFaction(const QString& factionId);
+    Q_INVOKABLE void selectThemeMode(int mode);
     Q_INVOKABLE void startWindowMove();
     Q_INVOKABLE void minimizeWindow();
     Q_INVOKABLE void closeWindow();

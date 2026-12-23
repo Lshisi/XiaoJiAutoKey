@@ -209,7 +209,7 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str, dict]:
             if not isinstance(panel, dict) or not isinstance(panel.get("id"), str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,47}", panel["id"]) or panel["id"] in panel_ids:
                 raise ValueError("界面扩展标识无效")
             panel_ids.add(panel["id"])
-            if not isinstance(panel.get("slot"), str) or panel["slot"] not in {"keys.hotkey", "macro.hotkey"}:
+            if not isinstance(panel.get("slot"), str) or panel["slot"] not in {"keys.hotkey", "macro.hotkey", "titlebar.trailing"}:
                 raise ValueError("界面扩展插槽无效")
             file = relative_path(panel.get("file", ""))
             if file not in files or not file.lower().endswith(".qml"):

@@ -153,7 +153,7 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     static const QSet<QString> supported{QStringLiteral("driver.provide"), QStringLiteral("device.identify"),
         QStringLiteral("device.serial"), QStringLiteral("ui.page"), QStringLiteral("ui.panel"), QStringLiteral("engine.read"),
         QStringLiteral("engine.control"), QStringLiteral("settings.own"), QStringLiteral("log.write"), QStringLiteral("system.driver.manage"),
-        QStringLiteral("runtime.background"), QStringLiteral("ui.window"), QStringLiteral("messaging.own"), QStringLiteral("storage.own"), QStringLiteral("engine.inspect"), QStringLiteral("input.observe"), QStringLiteral("ui.notify"), QStringLiteral("ui.tray"), QStringLiteral("theme.provide"), QStringLiteral("sound.provide")};
+        QStringLiteral("runtime.background"), QStringLiteral("ui.window"), QStringLiteral("screen.backdrop"), QStringLiteral("messaging.own"), QStringLiteral("storage.own"), QStringLiteral("engine.inspect"), QStringLiteral("input.observe"), QStringLiteral("ui.notify"), QStringLiteral("ui.tray"), QStringLiteral("theme.provide"), QStringLiteral("sound.provide")};
     for (const auto& permission : manifest.permissions)
         if (!supported.contains(permission)) return fail(error, QStringLiteral("框架不支持插件申请的能力：%1").arg(permission));
     if (!strings(object.value(QStringLiteral("resources")), &manifest.resources, 32))
@@ -329,6 +329,9 @@ bool parseManifest(const QJsonObject& object, const QString& directory, Manifest
     }
     if (!manifest.windows.isEmpty() && !manifest.permissions.contains(QStringLiteral("ui.window")))
         return fail(error, QStringLiteral("插件窗口需要 ui.window 能力声明。"));
+    // 桌面背景采集只用于已声明的插件窗口，窗口权限仍由上面的通用规则检查。
+    if (manifest.permissions.contains(QStringLiteral("screen.backdrop")) && manifest.windows.isEmpty())
+        return fail(error, QStringLiteral("screen.backdrop 需要声明插件窗口。"));
     ids.clear();
     const auto commands = object.value(QStringLiteral("commands"));
     if (!commands.isUndefined() && (!commands.isArray() || commands.toArray().size() > 32))

@@ -151,6 +151,7 @@ void PluginWindows::remember(const QString& id) {
     if (!closing_) saveTimer_.start();
 }
 
+// 窗口请求可能延迟执行，实际修改窗口前按当前插件上下文复核采集权限。
 bool PluginWindows::dispatch(const QString& operation, const QString& id, const QVariantMap& options) {
     if (closing_) return false;
     error_.clear();
@@ -176,7 +177,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         if (!item) { delete object; error_ = error.isEmpty() ? tr("插件窗口内容根对象必须是 Item。"): error; return false; }
         auto* activeWindow = QGuiApplication::focusWindow();
         auto* owner = declaration->modal ? activeWindow : nullptr;
-        auto* window = new PluginWindowSurface;
+        auto* window = new PluginWindowSurface(api_->backdropStore());
         window->setProperty("xiaojiPluginWindow", true);
         if (declaration->modal) {
             window->setModality(Qt::ApplicationModal);
@@ -282,6 +283,10 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         return surface->beginMove();
     }
     else if (operation == QStringLiteral("configure")) {
+        if (options.value(QStringLiteral("liquidGlass")).toBool() && !api_->canCaptureBackdrop()) {
+            error_ = tr("液态玻璃需要 screen.backdrop 桌面背景采集权限。");
+            return false;
+        }
         bool hasHitRegions = false;
         QList<QRectF> parsedHitRegions;
         bool hasInsets = false;

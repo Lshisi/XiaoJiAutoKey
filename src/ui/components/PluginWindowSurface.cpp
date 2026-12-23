@@ -242,8 +242,9 @@ private:
 };
 #endif
 
-// 显示状态和不透明度改变时同步原生背景，取色临时隐藏期间不保留模糊。
-PluginWindowSurface::PluginWindowSurface() {
+// 窗口只向创建它的插件提交背景，取色临时隐藏期间不保留模糊。
+PluginWindowSurface::PluginWindowSurface(std::weak_ptr<PluginBackdropStore> backdropStore)
+    : backdropStore_(backdropStore) {
     static std::atomic<quint64> nextSurfaceId{1};
     backdropKey_ = QStringLiteral("s%1").arg(nextSurfaceId.fetch_add(1));
     connect(this, &QWindow::opacityChanged, this, [this] {
@@ -262,7 +263,6 @@ PluginWindowSurface::PluginWindowSurface() {
 // 在 Qt 释放窗口句柄之前解除合成目标并清理背景采集纹理。
 PluginWindowSurface::~PluginWindowSurface() {
     stopBackdropCapture();
-    PluginBackdropStore::instance().remove(backdropKey_);
 }
 
 QString PluginWindowSurface::backdropUrl() const {
@@ -314,12 +314,13 @@ bool PluginWindowSurface::applyCaptureExclusion(bool wantExclude) {
 }
 #endif
 
+// 停止采集时同步撤下该窗口的背景，插件退出时缓存可能已释放。
 void PluginWindowSurface::stopBackdropCapture() {
     backdropTimer_.stop();
 #ifdef _WIN32
     backdropCapture_.reset();
 #endif
-    PluginBackdropStore::instance().remove(backdropKey_);
+    if (const auto store = backdropStore_.lock()) store->remove(backdropKey_);
     updateCursorTrack(true);
     if (backdropReady_) {
         backdropReady_ = false;
@@ -386,9 +387,11 @@ void PluginWindowSurface::updateCursorTrack(bool forceReset) {
 #endif
 }
 
+// 每次桌面采集前确认所属插件的缓存仍有效，避免停用后的延迟刷新继续读屏。
 void PluginWindowSurface::refreshBackdrop(bool forceRefresh) {
 #ifdef _WIN32
-    if (!liquidGlass_ || captureUnsupported_ || !isVisible() || opacity() <= 0 || !handle()) {
+    const auto store = backdropStore_.lock();
+    if (!store || !liquidGlass_ || captureUnsupported_ || !isVisible() || opacity() <= 0 || !handle()) {
         stopBackdropCapture();
         return;
     }
@@ -415,7 +418,7 @@ void PluginWindowSurface::refreshBackdrop(bool forceRefresh) {
     if (!backdropCapture_) backdropCapture_ = std::make_unique<OverlayBackdropCapture>();
     const auto result = backdropCapture_->grabIfChanged(captureRect, forceRefresh || !backdropReady_);
     if (result.status == OverlayBackdropCapture::GrabStatus::Updated) {
-        PluginBackdropStore::instance().update(backdropKey_, result.image);
+        store->update(backdropKey_, result.image);
         ++backdropRevision_;
         const bool newlyReady = !backdropReady_ || captureFailed_;
         captureFailed_ = false;
@@ -430,7 +433,7 @@ void PluginWindowSurface::refreshBackdrop(bool forceRefresh) {
         const bool changed = backdropReady_ || !captureFailed_;
         captureFailed_ = true;
         backdropReady_ = false;
-        PluginBackdropStore::instance().remove(backdropKey_);
+        store->remove(backdropKey_);
         if (changed) {
             surfaceCache_.valid = false;
             applySurface();

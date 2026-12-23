@@ -1826,6 +1826,7 @@ void PluginService::stage(const QStringList& sources, const QString& cachedFile,
         QStringList details, skipped;
         QSet<QString> ids;
         bool sourceChanged = false;
+        bool requestsBackdrop = false;
         for (auto& request : *requests) {
             if (!local && !request.error.isEmpty()) {
                 QFile::remove(cachedFile);
@@ -1842,6 +1843,11 @@ void PluginService::stage(const QStringList& sources, const QString& cachedFile,
             }
             ids.insert(id);
             sourceChanged |= request.sourceChanged;
+            // 按实际通过校验的包展示采集范围，已审核的下载和更新也要由用户确认。
+            if (request.package.manifest.permissions.contains(QStringLiteral("screen.backdrop"))) {
+                requestsBackdrop = true;
+                request.details += tr("\n桌面背景采集：允许此插件实时读取其窗口后方及周边的桌面画面，可能包含其他应用的内容。");
+            }
             details.append(batch ? tr("【%1】%2").arg(details.size() + 1).arg(request.details) : request.details);
         }
         model_.setStatus({}, hostBusy_);
@@ -1864,7 +1870,7 @@ void PluginService::stage(const QStringList& sources, const QString& cachedFile,
             : batch ? tr("批量安装插件") : tr("安装插件");
         const auto accept = sourceChanged ? tr("更换来源并安装") : repair ? tr("重新安装")
             : batch ? tr("安装 %1 个插件").arg(details.size()) : tr("安装");
-        const bool needsConfirmation = local || sourceChanged || !catalogVersion(catalog_, expectedId,
+        const bool needsConfirmation = local || sourceChanged || requestsBackdrop || !catalogVersion(catalog_, expectedId,
             requests->front().package.manifest.version).value("reviewed").toBool();
         if ((needsConfirmation && !confirm(title, message, accept)) || shuttingDown_) return;
         if (needsConfirmation && !local) invalidateManifestContentsCache(requests->front().package.directory);

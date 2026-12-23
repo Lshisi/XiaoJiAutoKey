@@ -61,6 +61,7 @@ foreach ($driver in $drivers) {
 if ($pages.Count -gt 0) { Require-Permission 'ui.page' 'pages' }
 if ($panels.Count -gt 0) { Require-Permission 'ui.panel' 'panels' }
 if ($windows.Count -gt 0) { Require-Permission 'ui.window' 'windows' }
+if ((Has-Permission 'screen.backdrop') -and $windows.Count -eq 0) { throw 'screen.backdrop 需要声明插件窗口。' }
 if ($commands.Count -gt 0) { Require-Permission 'messaging.own' 'commands' }
 if ((Has-Permission 'ui.tray') -and -not $hasBackground) { throw 'ui.tray requires a background declaration.' }
 if ($hasBackground) { Require-Permission 'runtime.background' 'background' }

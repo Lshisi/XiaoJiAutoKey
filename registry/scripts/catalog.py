@@ -24,7 +24,7 @@ MAX_PACKAGE_BYTES = 64 * 1024 * 1024
 MAX_UNPACKED_BYTES = 256 * 1024 * 1024
 MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
 PERMISSIONS = {"driver.provide", "device.identify", "device.serial", "ui.page", "ui.panel", "engine.read",
-    "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "messaging.own", "storage.own", "engine.inspect", "input.observe", "ui.notify", "ui.tray", "theme.provide", "sound.provide"}
+    "engine.control", "settings.own", "log.write", "system.driver.manage", "runtime.background", "ui.window", "screen.backdrop", "messaging.own", "storage.own", "engine.inspect", "input.observe", "ui.notify", "ui.tray", "theme.provide", "sound.provide"}
 SHARED_ICON_NAMES = {"puzzle", "keyboard", "repeat", "monitor", "settings", "info", "bar-chart", "music"}
 MAX_CATALOG_ICON_BYTES = 32 * 1024
 
@@ -242,6 +242,9 @@ def check_package(body: bytes, expected_id: str) -> tuple[dict, str, dict]:
         windows = manifest.get("windows", [])
         if not isinstance(windows, list) or len(windows) > 8 or windows and "ui.window" not in permissions:
             raise ValueError("窗口声明格式或 ui.window 能力无效")
+        # 和宿主一致，只有声明窗口的插件才能申请桌面背景采集。
+        if "screen.backdrop" in permissions and not windows:
+            raise ValueError("screen.backdrop 需要声明插件窗口")
         window_ids = set()
         for window in windows:
             if not isinstance(window, dict) or not isinstance(window.get("id"), str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,47}", window["id"]) or window["id"] in window_ids:

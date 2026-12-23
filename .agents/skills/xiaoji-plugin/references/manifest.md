@@ -31,7 +31,7 @@
 | `nativeHotReload` | 可选布尔值。仅限不提供驱动的原生插件，声明宿主可以在停用后台后卸载并重新加载 DLL。插件必须保证 `stop_background` 返回时已停止并回收所有线程 |
 | `drivers` | 最多 16 项。每项有 `id`（本地 ID）和 `name`（不超过 80 字符）；可选 `deviceTokens`（最多 24 个，每个 5–256 字符，声明即需 `device.identify`，宿主会去首尾空白并转小写）、`heartbeatMs`（`0` 或 250–60000，`0` 表示用框架默认轮询）、`diagnostics` 和 `selfCheck`（布尔，默认 `false`） |
 | `pages` | 最多 8 项。每项有 `id`、`title`（不超过 80 字符）、`file`（存在的 `.qml`），可选 `icon` |
-| `panels` | 最多 16 项。每项有 `id`、`slot`（`keys.hotkey` 或 `macro.hotkey`）、`file`，可选整数 `order`（-1000 到 1000，默认 0） |
+| `panels` | 最多 16 项。每项有 `id`、`slot`（`keys.hotkey`、`macro.hotkey` 或 `titlebar.trailing`）、`file`，可选整数 `order`（-1000 到 1000，默认 0） |
 | `background` | 对象，至少含 `file`（存在的 `.qml`）或 `native: true` 之一，两者可以同时声明。可选 `mode`：`manual`（默认）或 `enabled`。`native` 需要顶层 `native` |
 | `windows` | 最多 8 项。每项有 `id`、`title`（不超过 80 字符）、`file`；可选 `width`、`height`（32–2048，默认 320×240）、`transparent`、`frameless`、`topmost`、`focusable`（默认 `true`）、`modal`（默认 `false`，为 `true` 时必须可获焦点） |
 | `commands` | 最多 32 项。每项有 `id`、`title`（不超过 80 字符）、`target`：`background`（默认，需要 `background.file`）或 `native`（需要 `native`） |

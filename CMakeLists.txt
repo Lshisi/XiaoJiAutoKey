@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(XiaoJiAutoKey VERSION 1.2.0 LANGUAGES C CXX)
+project(XiaoJiAutoKey VERSION 1.2.1 LANGUAGES C CXX)
 
 # 保留三段工程版本，只有显式构建候选版时才给程序版本加后缀。
 set(XIAOJI_RC_NUMBER "0" CACHE STRING "Release candidate number, 0 for stable")

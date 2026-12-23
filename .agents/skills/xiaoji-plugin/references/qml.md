@@ -130,7 +130,7 @@
 | `backgroundMode` | `manual` 或 `enabled` |
 | `error` | 后台或窗口操作的最近错误 |
 | `screens` | 声明窗口后提供显示器 `name`、`primary` 和工作区逻辑坐标 `x`、`y`、`width`、`height` |
-| `windows` | 清单里每个窗口一行：`screen`、`id`、`title`、`open`、`visible`、`clickThrough`、`topmost`、`focusable`、`modal`、`x`、`y`、`width`、`height`、`blurActive`；未打开时为清单默认值 |
+| `windows` | 清单里每个窗口一行：`screen`、`id`、`title`、`open`、`visible`、`clickThrough`、`topmost`、`focusable`、`modal`、`x`、`y`、`width`、`height`、`blurActive`、`liquidGlassActive`；未打开时为清单默认值 |
 | `commands` | 清单命令的 `id`、`title`、`target` |
 
 ## 设置
@@ -241,7 +241,7 @@ property Connections bridge: Connections {
 | `themedDragHand` | 启用门派配色手形光标，左键调用 `startWindowMove` 时握紧 |
 | `keepContentTopRight` | 调整尺寸时按内容右上角定位，显式坐标与归位优先 |
 | `contentInsets`、`hitRegions` | 透明无边框窗口的内容边距与非模态窗口的鼠标命中矩形列表 |
-| `nativeBlur`、`cornerRadius`（0–64） | 仅透明且无边框的窗口；配合 `contentInsets` 时按内缩内容框裁剪圆角高斯模糊，系统模糊不可用时回退到主题背景 |
+| `nativeBlur`、`liquidGlass`、`cornerRadius`（0–64） | 仅透明且无边框的窗口；`nativeBlur` 配合 `contentInsets` 按内缩内容框裁剪圆角高斯模糊；`liquidGlass` 启用 Windows DXGI 增量桌面背景采集（自动设置 `WDA_EXCLUDEFROMCAPTURE` 防自采样并通过 `Window.window.backdropUrl` / `backdropReady` / `backdropMargin` 喂给 `OverlayGlass`），采集不可用时自动降级为系统圆角模糊 |
 | `anchorWindow`、`anchorX`、`anchorY` | 跟随同插件一个已打开窗口的左上角，空字符串解除；不能跨插件，不能成环 |
 | `resetPosition: true` | 可传 `screenName` 和 `dockCorner`（`topLeft`、`topCenter`、`topRight`、`bottomLeft`、`bottomRight`）。默认主屏右下角，`topCenter` 置于屏幕工作区顶部水平居中（距顶边 12px），目标屏断开时回退主屏 |
 

@@ -71,7 +71,7 @@
 
 声明窗口的插件可以读取 `runtime.screens`。每项包含显示器名称 `name`、主屏标志 `primary` 和工作区逻辑坐标 `x`、`y`、`width`、`height`。屏幕连接、断开、主屏切换和工作区变化会更新列表。`runtime.windows[].screen` 为当前显示器名称。
 
-`runtime` 同时提供 `backgroundMode`；`runtime.windows` 提供窗口的 `topmost`、`altUnlocked`、清单 `focusable`／`modal`、当前位置、宽高与 `blurActive`，供设置页与插件窗口读取实际状态；窗口关闭时尺寸和置顶项为清单默认值。
+`runtime` 同时提供 `backgroundMode`；`runtime.windows` 提供窗口的 `topmost`、`altUnlocked`、清单 `focusable`／`modal`、当前位置、宽高、`blurActive` 与 `liquidGlassActive`，供设置页与插件窗口读取实际状态；窗口关闭时尺寸和置顶项为清单默认值。
 
 通过 `runtimeChanged` 观察变化。`setBackgroundRunning(bool)` 返回值只说明请求是否被能力与参数检查接收，最终结果读取 `runtime`。
 
@@ -104,7 +104,7 @@ QML 后台在 GUI 线程运行，适合状态、短任务和普通定时器，�
 
 `themedDragHand: true` 在窗口上启用门派主题掌形光标，跟随主题与 DPI。此时 `startWindowMove` 在左键手势中保留鼠标抓取并由宿主跟随指针移动，松开或取消后恢复张开手形。
 
-位置与尺寸选项为整数 `x`、`y`、`width`、`height`，开关为 `topmost`、`clickThrough`、`altUnlockClickThrough`（非模态窗口开启鼠标穿透后，在 Windows 下按住 `Alt` 悬停窗口及命中区时临时挂起原生穿透，不修改持久化的 `clickThrough` 状态，且按住鼠标拖动期间保持可交互直到松手）。显示或配置 `focusable: true` 且未穿透的窗口时同步请求激活，便于独立右键菜单自动失焦收起。透明无边框窗口另支持 `nativeBlur`、0–64 的 `cornerRadius`、`contentInsets`（包含 `left`、`top`、`right`、`bottom` 整数边距，使工作区约束、`resetPosition` 及圆角合成高斯模糊对齐真实可见内容框而非外层透明画布），以及非模态透明无边框窗口的 `hitRegions`（最多 32 个 `{x, y, width, height}` 逻辑矩形，用于按实际模型区域接收输入、透明空白区自动穿透到底层窗口，开启 `Alt` 临时解锁时同样沿用命中区边界；传入空数组可恢复整窗交互，单独更新 `hitRegions` 时只刷新原生命中区，不改写保存位置和 `runtime` 状态）。Windows 模糊不可用时回退主题背景。`anchorWindow` 指定同插件已打开的窗口，配合整数 `anchorX`、`anchorY` 跟随其左上角，空字符串解除附着；宿主拒绝跨插件或循环锚点。
+位置与尺寸选项为整数 `x`、`y`、`width`、`height`，开关为 `topmost`、`clickThrough`、`altUnlockClickThrough`（非模态窗口开启鼠标穿透后，在 Windows 下按住 `Alt` 悬停窗口及命中区时临时挂起原生穿透，不修改持久化的 `clickThrough` 状态，且按住鼠标拖动期间保持可交互直到松手）。显示或配置 `focusable: true` 且未穿透的窗口时同步请求激活，便于独立右键菜单自动失焦收起。透明无边框窗口另支持 `nativeBlur`、`liquidGlass`（Windows 10 2004+ 下启用 DXGI 桌面背景增量采集，自动应用 `WDA_EXCLUDEFROMCAPTURE` 并同步排除锚定子窗以防自采样重影，通过 `window-backdrop` 图像提供器及窗口 `backdropUrl`/`backdropReady`/`backdropMargin` 属性供 `OverlayGlass` 着色器做实时光学折射，采集受限或不支持时自动降级为系统圆角高斯模糊）、0–64 的 `cornerRadius`、`contentInsets`（包含 `left`、`top`、`right`、`bottom` 整数边距，使工作区约束、`resetPosition` 及圆角合成高斯模糊对齐真实可见内容框而非外层透明画布），以及非模态透明无边框窗口的 `hitRegions`（最多 32 个 `{x, y, width, height}` 逻辑矩形，用于按实际模型区域接收输入、透明空白区自动穿透到底层窗口，开启 `Alt` 临时解锁时同样沿用命中区边界；传入空数组可恢复整窗交互，单独更新 `hitRegions` 时只刷新原生命中区，不改写保存位置和 `runtime` 状态）。Windows 模糊不可用时回退主题背景。`anchorWindow` 指定同插件已打开的窗口，配合整数 `anchorX`、`anchorY` 跟随其左上角，空字符串解除附着；宿主拒绝跨插件或循环锚点。
 
 清单 `modal: true` 的窗口须允许焦点，显示时使用应用模态并接入宿主全局热键保护，不能开启鼠标穿透。设置窗口也可由宿主原有按钮通过统一窗口入口打开；状态悬浮窗不注册左侧页面，仍使用原来的显示勾选与设置按钮。
 

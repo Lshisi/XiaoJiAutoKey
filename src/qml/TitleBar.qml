@@ -65,11 +65,11 @@ Rectangle {
         Button {
             id: themeToggle
             CrispyControlFeedback { targetControl: themeToggle; small: true }
-            // 按保存的档位循环，日月表示实际明暗，右上角 A 表示跟随系统。
+            // 按保存的档位循环，跟随系统时用明暗分屏表示自动，提示中显示当前系统外观。
             readonly property bool automatic: Theme.themeMode === 0
             readonly property int nextMode: automatic ? 2 : Theme.themeMode - 1
             readonly property string modeHint: automatic
-                ? (Theme.dark ? qsTr("自动（系统深色）· 点击固定为深色") : qsTr("自动（系统浅色）· 点击固定为深色"))
+                ? (Theme.dark ? qsTr("跟随系统（当前深色）· 点击固定为深色") : qsTr("跟随系统（当前浅色）· 点击固定为深色"))
                 : (Theme.themeMode === 2 ? qsTr("深色 · 点击切换到浅色，右键切换到自动")
                                          : qsTr("浅色 · 点击切换到自动"))
 
@@ -94,19 +94,18 @@ Rectangle {
 
             contentItem: Item {
                 Repeater {
-                    model: ["sun", "moon"]
+                    // 与宿主 ThemeMode 的 System、Light、Dark 顺序一致。
+                    model: ["theme-auto", "sun", "moon"]
                     delegate: QuietIcon {
+                        required property int index
                         required property string modelData
-                        readonly property bool isMoon: modelData === "moon"
-                        readonly property bool currentMode: isMoon === Theme.dark
+                        readonly property bool currentMode: index === Theme.themeMode
                         anchors.centerIn: parent
-                        anchors.horizontalCenterOffset: themeToggle.automatic ? -2 : 0
-                        anchors.verticalCenterOffset: themeToggle.automatic ? 1 : 0
                         name: modelData
                         pixelSize: Theme.iconGlyphSize
                         color: Theme.text
                         opacity: currentMode ? 1 : 0
-                        rotation: currentMode ? 0 : (isMoon ? -90 : 90)
+                        rotation: currentMode ? 0 : (modelData === "moon" ? -90 : 90)
                         scale: currentMode ? 1 : 0.55
                         Behavior on opacity {
                             enabled: Theme.motionEnabled && titleBar.visible
@@ -121,15 +120,6 @@ Rectangle {
                             NumberAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
                         }
                     }
-                }
-                QuietIcon {
-                    anchors.centerIn: parent
-                    anchors.horizontalCenterOffset: 8
-                    anchors.verticalCenterOffset: -6
-                    visible: themeToggle.automatic
-                    name: "theme-auto"
-                    pixelSize: 10
-                    color: Theme.text
                 }
             }
 

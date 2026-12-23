@@ -42,6 +42,7 @@ Gitee 是主程序发行版同步的来源。GitHub 复用相同的应用 tag、
 - `origin` 从 Gitee 拉取，推送时依次推送到 Gitee 和 GitHub。
 - `gitee` 单独访问 Gitee，用于先推送发版标签。
 - `github` 单独访问 GitHub，方便查看远程分支或补推。
+- `gitee-plugin` 指向独立的 Gitee 插件仓库，仅用于[推送指定的官方插件标签](plugin-release.md#发布顺序与失败恢复)。新环境若缺少此别名，按[插件发布](plugin-release.md)开头列出的 Gitee 插件仓库地址配置，禁止向它推送主程序分支。
 - `push.followTags=false`，普通分支推送不会自动携带新建的附注标签。
 
 正常提交后执行 `git push`，会把当前跟踪分支推送到两个平台。推送发布主分支时执行：
@@ -68,7 +69,7 @@ git config --local push.followTags false
 
 主程序正式版和候选版（RC）都先发布到 Gitee，再同步到 GitHub。以下命令以正式版为例。发布 RC 时，在所有步骤中使用同一候选版标签，具体命名及旧版兼容说明见[主程序候选版](release-process.md#主程序候选版rc)。插件 RC 使用[独立插件流程](plugin-release.md#插件候选版rc)。
 
-1. 更新 `CMakeLists.txt` 的三段项目版本。正式版打包产出 `dist/XiaoJiAutoKey.zip`。RC 使用 `-RcNumber N`，取 `dist/local-tests/rc.N/XiaoJiAutoKey.zip`。发布包禁止包含 `config.json`。
+1. 更新 `CMakeLists.txt` 的三段项目版本。正式版打包产出 `dist/XiaoJiAutoKey.zip`。RC 使用 `-RcNumber N`，取 `dist/local-tests/rc.N/XiaoJiAutoKey.zip`。沿用兼容旧客户端的应用标签 `vx.y.z-rcN`，程序和更新清单中的版本为 `x.y.z-rc.N`。发布包禁止包含 `config.json`。
 2. 将发布代码提交到 `master`，把分支推送到两个平台，在对应提交上创建 `vx.y.z` 标签，先只推到 Gitee。以下命令中的 `vx.y.z` 替换为实际版本标签：
 
    ```powershell
@@ -87,6 +88,7 @@ git config --local push.followTags false
    GitHub 收到新的 `v*` 标签后自动运行 [Sync Gitee releases](https://github.com/Lshisi/XiaoJiAutoKey/actions/workflows/sync-gitee-releases.yml)，只同步该标签对应的 Gitee 发行版。脚本保留 Gitee 的预发布标记，也会将 `-rc1` 和 `-rc.1` 这两种格式的候选版标记为预发布。标签所指的发布提交需包含本工作流与同步脚本。
 
 5. 在 [GitHub Releases](https://github.com/Lshisi/XiaoJiAutoKey/releases) 查看相同版本的说明和下载附件。
+6. 核对预发布标记和两端 ZIP 的大小及 SHA-256。核对对应渠道签名清单中的版本、下载地址和包摘要，正式版取 `stable.json`，RC 取 `rc.json`。
 
 工作流不再定时检查，也不在普通分支推送或标签删除时执行同步。需要补同步或重试时，在 Actions 页面点击 **Run workflow**，选择 `master`，填写具体 `tag`；留空则同步所有已经发布的版本。已经存在于 GitHub 的同一个标签再次推送不会产生新的推送事件，此时应手动重试工作流。
 

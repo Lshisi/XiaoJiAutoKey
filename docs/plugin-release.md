@@ -14,13 +14,11 @@
 | `plugins/page-baixiaosheng` | 纯 QML，直接打包源码目录 | `plugins/page-baixiaosheng/vx.y.z` | `百晓生-vx.y.z.zip` |
 | `plugins/page-usage` | 纯 QML，直接打包源码目录 | `plugins/page-usage/vx.y.z` | `使用统计-vx.y.z.zip` |
 | `plugins/page-overlay` | 纯 QML，随包部署并独立打包 | `plugins/page-overlay/vx.y.z` | `状态悬浮窗-vx.y.z.zip` |
-| `plugins/pet-xiaoji` | 纯 QML，直接打包源码目录 | `plugins/pet-xiaoji/vx.y.z` | `江湖啾伴-vx.y.z.zip` |
+| `plugins/pet-xiaoji` | `XiaoJiPluginPetPackage`，包含 `xiaoji-pet.dll` 和清单声明的资源 | `plugins/pet-xiaoji/vx.y.z` | `江湖啾伴-vx.y.z.zip` |
 
 官方插件首次正式发布使用 `1.0.0`。首次发布后，准备下一次发版时再更新对应清单的 `version`。提交源文件后再发布对应 tag。协议、宿主和固件版本分开管理。已发布的同一 ID + 版本不能替换包内容，重做包应使用新版本。原生官方入口的版本宏由清单生成。
 
-[plugin-release.yml](../.github/workflows/plugin-release.yml) 在推送上述 tag 后独立构建和打包，无需 Qt；百晓生、使用统计、状态悬浮窗和桌宠跳过编译，直接收集源码、声明资源和许可证，正式皮肤必须按清单资源完整提供。不执行驱动、安装助手或输入操作。同一份 ZIP 和 `.sha256` 先上传到 Gitee Release，成功后再备份到 GitHub 分发仓库的 `packages/<插件目录名>/`。两端不分别重建 ZIP，确保包哈希一致。先同步源提交到两端，再推插件 tag。
-
-已发布插件附件不可覆盖。Gitee 是主仓库，上传失败时不会写入 GitHub 备用包；修复后重跑原发行任务即为主仓库重新发布。若 Gitee 后续缺少某个已有附件，可用 [Restore Gitee primary from GitHub backup](../.github/workflows/plugin-mirror.yml) 填写同一个 tag，核验并以 GitHub 同哈希原文件补回 Gitee；不重新构建或重打包。相同内容可幂等补传，不同内容拒绝覆盖。
+[plugin-release.yml](../.github/workflows/plugin-release.yml) 独立构建和打包，无需 Qt。驱动和桌宠先编译对应的 Package 目标。百晓生、使用统计和状态悬浮窗直接收集源码、声明资源和许可证。正式皮肤必须按清单资源完整提供。不执行驱动、安装助手或输入操作。
 
 也可以自行构建后使用 `scripts/package-plugin.ps1`。例如，显式构建 `XiaoJiPluginDDPackage` 后，从 `build-qt6/plugins/driver-dd/Release/` 打包，默认按清单中文名去掉空格后命名。主程序默认构建依赖小叽与 DD 两种内置驱动，USB 保留按需独立构建和发行目标；内置驱动仍可独立发布版本。脚本只收集清单、原生模块、页面及其图标文件、后台 QML、窗口入口、声明的资源、管理工具和许可证，不重新编译或执行插件。页面图标由 `pages[].icon` 声明；收录时与宿主一致校验内置名称或包内 SVG / PNG 文件，具体规则见 [插件页面](plugin-development.md#qml-页面)。
 
@@ -29,6 +27,29 @@
 完整应用仍由 `scripts/package-release.ps1` 构建和打包，携带小叽、DD 和状态悬浮窗的清单版本。USB、百晓生、使用统计、江湖啾伴按需安装。内置和可选插件都能独立发版，从“发现”安装和更新，或经本地导入安装；官方身份须匹配可信目录，不提供额外的随包恢复或内置安装操作。使用统计最低宿主为 `1.1.9`，启用插件后自动统计，旧历史处理见[统计迁移](usage-statistics.md)。用户安装版本、`plugin-data`、缓存及 `config.json` 不进入发布包。框架更新只接受 `vx.y.z` 和 `XiaoJiAutoKey.zip` / `XiaoJiAutoKey-vx.y.z.zip`，与插件 tag 及附件分开。
 
 驱动 DLL、INF/SYS/CAT、安装工具及许可证属于对应插件，小叽和 DD 以完整内置插件随应用发布。用户须保留至少一种可用内置驱动，其余可停用及卸载，正常启动不会自动装回；重新安装统一使用发现或导入。悬浮窗不计入驱动数量限制。驱动页的诊断/自检入口由清单声明，专有说明通过原生诊断文本提供；系统驱动卸载可与插件移除联动，也可独立执行，失败及待电脑重启时保留文件和工具。管理工具的退出码、权限及继续卸载约定见 [插件开发](plugin-development.md#安装与恢复)。
+
+### 发布顺序与失败恢复
+
+1. 在两端源码仓库同步发版提交。按 `plugin.json` 的完整版本在该提交上创建 `plugins/<插件目录名>/v<版本>`。已有标签要核对其指向的提交，附注标签用 `^{}` 查看实际提交。发现同名标签指向不同提交时停止，保留已有标签和附件。
+2. 按下列顺序只推本次标签。先核对两个 Gitee 仓库的标签都指向发版提交，再推 GitHub 触发 **Release official plugin**。工作流用源码提交创建 Gitee 插件发行版。独立插件仓库缺少对应提交和标签时，Gitee 会返回 HTTP 400「创建标签失败」。
+
+   ```powershell
+   $pluginTag = 'plugins/<插件目录名>/v<版本>'
+   git push gitee "refs/tags/$pluginTag"
+   git push gitee-plugin "refs/tags/$pluginTag"
+   git ls-remote gitee "refs/tags/$pluginTag" "refs/tags/$pluginTag^{}"
+   git ls-remote gitee-plugin "refs/tags/$pluginTag" "refs/tags/$pluginTag^{}"
+   git push github "refs/tags/$pluginTag"
+   ```
+
+3. 跟进构建任务 `release` 和分发任务 `distribute`。核对 Gitee 插件 Release 的 ZIP、`.sha256` 和预发布标记，再核对 GitHub 插件仓库 `packages/<插件目录名>/` 的同名备份。两端 ZIP 的实际 SHA-256 应与原包一致。
+4. 包齐备后检查 [Publish plugin catalog](../.github/workflows/plugin-registry.yml)。跟进已在收集本版本的任务，否则在 `master` 手动触发，保留 `bootstrap_catalog=false` 沿用目录历史。用仓库公钥验证两端签名目录，核对插件 ID、完整版本、包摘要和备用地址。目录收录与人工审核分别确认，发版不自动授予 `reviewed`。
+
+**从失败步骤恢复**
+
+- 创建标签失败时，先核对报错和两端 Gitee 标签，补推缺失的同一标签。上传超时先查远端附件是否已落盘，核对已存在文件的内容。分发失败只重跑失败的作业，复用原工作流保留一天的 `plugin` 构建产物。两端已齐备时直接核对目录。
+- 需要手动补传时，从原构建产物取出 ZIP 和校验文件，核对后执行 `python registry/scripts/publish_gitee.py --tag <完整标签> --target <源码提交> <原包.zip> <原包.zip.sha256>`。Gitee 成功后再恢复 GitHub 备份。已有同哈希备份时，可用 [Restore Gitee primary from GitHub backup](../.github/workflows/plugin-mirror.yml) 按原标签补回 Gitee 缺失附件。禁止用重新打包的文件覆盖已发布版本。
+- 目录任务失败时查看收集、签名、Gitee 发布和 GitHub 备份各步骤的结果。核对实际目录内容后再恢复目录任务，保留已发布的插件包。
 
 ## 插件候选版（RC）
 

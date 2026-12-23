@@ -19,6 +19,7 @@ Rectangle {
 
     OverlayLockButton {
         anchors.centerIn: parent
+        scale: model.options.scalePercent / 100
         appearance: model.appearance
         forceLockedIcon: true
         onClicked: root.pluginApi.saveSetting("locked", !model.appearance.locked)

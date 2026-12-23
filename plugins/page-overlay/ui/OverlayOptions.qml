@@ -463,7 +463,7 @@ ColumnLayout {
                         QuietLabel {
                             id: previewCap
                             anchors.centerIn: parent
-                            text: "F8"
+                            text: qsTr("缩放 %1%").arg(settings.fields.scalePercent)
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.captionFontSize
                             font.weight: Theme.headingWeight
@@ -640,7 +640,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             font.pixelSize: Theme.captionFontSize
                             color: Theme.muted
-                            text: qsTr("关闭时保持极简胶囊，解锁悬停自动展开详情。")
+                            text: qsTr("开启后锁定仍保持展开，关闭后解锁悬停可展开。")
                         }
                     }
 
@@ -652,6 +652,45 @@ ColumnLayout {
                             settings.fieldCommitted("pinnedExpanded", checked)
                         }
                         Accessible.name: qsTr("常驻展开详情抽屉")
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: Theme.divider
+                    Accessible.ignored: true
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+                    QuietLabel {
+                        text: qsTr("浮窗大小")
+                        font.weight: Theme.headingWeight
+                        color: Theme.text
+                    }
+                    QuietSlider {
+                        Layout.fillWidth: true
+                        from: Defaults.MIN_SCALE
+                        to: Defaults.MAX_SCALE
+                        stepSize: Defaults.SCALE_STEP
+                        value: settings.fields.scalePercent
+                        // 只提交跨过档位的值，浮窗和抽屉共用同一缩放比例。
+                        onMoved: {
+                            const percent = Defaults.normalizeScale(value)
+                            if (percent === settings.fields.scalePercent) return
+                            settings.noticeCleared()
+                            settings.fieldCommitted("scalePercent", percent)
+                        }
+                        Accessible.name: qsTr("浮窗大小")
+                    }
+                    QuietLabel {
+                        Layout.preferredWidth: 44
+                        horizontalAlignment: Text.AlignRight
+                        text: qsTr("%1%").arg(settings.fields.scalePercent)
+                        font.weight: Theme.headingWeight
+                        color: Theme.accent
                     }
                 }
 
@@ -686,7 +725,7 @@ ColumnLayout {
                                 : (settings.fields.opacity === Defaults.MAX_OPACITY
                                     ? qsTr("当前为 100% 实底，调低不透明度后可呈现液态玻璃或磨砂效果。")
                                     : (settings.fields.glassMode === Defaults.GLASS_MODE_LIQUID
-                                        ? qsTr("实时光学折射与边缘高光（采集受限时自动降级为磨砂模糊）。")
+                                        ? qsTr("液态玻璃会实时读取浮窗后方及周边的桌面画面，用于生成光学折射与边缘高光。采集受限时自动切换为磨砂模糊。")
                                         : (settings.fields.glassMode === Defaults.GLASS_MODE_FROSTED
                                             ? qsTr("使用 Windows 底层圆角高斯模糊，零截屏开销。")
                                             : qsTr("关闭折射与模糊，仅显示纯色半透明胶囊。"))))
@@ -1073,7 +1112,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 leadingIcon: "refresh"
                 text: qsTr("恢复默认")
-                hint: qsTr("恢复极简胶囊、显示项、跟随主程序外观、液态玻璃、70% 不透明度与自动字体色")
+                hint: qsTr("恢复默认大小、极简胶囊、显示项、跟随主程序外观、液态玻璃、70% 不透明度与自动字体色")
                 onClicked: {
                     const defaults = Defaults.resetDefaults(settings.fields)
                     settings.fieldsCommitted(
@@ -1140,7 +1179,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             font.pixelSize: Theme.captionFontSize
                             color: Theme.muted
-                            text: qsTr("与按键连发页的「显示到浮窗」同步，开启后在展开抽屉内展示连发状态。")
+                            text: qsTr("与按键连发页的「显示到浮岛」同步。")
                         }
                     }
 
@@ -1241,7 +1280,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             font.pixelSize: Theme.captionFontSize
                             color: Theme.muted
-                            text: qsTr("与循环连发页的「显示到浮窗」同步，开启后在展开抽屉内展示循环状态。")
+                            text: qsTr("与循环连发页的「显示到浮岛」同步。")
                         }
                     }
 

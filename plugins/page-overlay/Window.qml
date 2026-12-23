@@ -38,20 +38,21 @@ Item {
 
     property bool effectiveHovered: false
     property int appliedWindowHeight: Defaults.COLLAPSED_CANVAS_HEIGHT
+    property int appliedResetSeq: -1
     property string lastGeometrySignature: ""
 
-    readonly property bool expanded: !appearance.locked && (appearance.pinnedExpanded || effectiveHovered)
+    readonly property bool expanded: appearance.pinnedExpanded || (!appearance.locked && effectiveHovered)
+    readonly property real zoom: model.options.scalePercent / 100
+    readonly property int canvasWidth: Math.round(Defaults.ISLAND_EXPANDED_WIDTH * zoom) + 2 * Defaults.CANVAS_PAD_X
     readonly property real targetPillWidth: expanded ? Defaults.ISLAND_EXPANDED_WIDTH : appearance.compactWidth
     readonly property real targetPillHeight: expanded
         ? (Defaults.CAPSULE_HEIGHT + Math.ceil(drawerContent.implicitHeight))
         : Defaults.CAPSULE_HEIGHT
     readonly property real targetRadius: Defaults.CAPSULE_HEIGHT / 2
-    readonly property int targetCanvasHeight: Math.max(
-        Defaults.COLLAPSED_CANVAS_HEIGHT,
-        Math.min(2048, Math.ceil(Defaults.CANVAS_PAD_TOP + targetPillHeight + Defaults.CANVAS_PAD_BOTTOM))
-    )
+    readonly property int targetCanvasHeight: Math.min(2048,
+        Defaults.CANVAS_PAD_TOP + Math.ceil(targetPillHeight * zoom) + Defaults.CANVAS_PAD_BOTTOM)
 
-    implicitWidth: Defaults.CANVAS_WIDTH
+    implicitWidth: canvasWidth
     implicitHeight: targetCanvasHeight
 
     OverlayModel {
@@ -80,46 +81,64 @@ Item {
     }
 
     onTargetCanvasHeightChanged: Qt.callLater(syncWindowEnvelope)
+    onCanvasWidthChanged: Qt.callLater(syncWindowEnvelope)
+    onOverlayWindowChanged: if (overlayWindow.open && appliedResetSeq < 0) Qt.callLater(syncWindowEnvelope)
     onTargetPillWidthChanged: Qt.callLater(syncWindowEnvelope)
     onAlignModeChanged: Qt.callLater(syncWindowEnvelope)
     Component.onCompleted: Qt.callLater(syncWindowEnvelope)
 
+    // 一次提交缩放后的边距、命中区和位置，归位时也保留当前抽屉高度。
     function syncWindowEnvelope() {
-        if (!pluginApi.active) return
+        if (!pluginApi.active || !overlayWindow.open) return
+        const options = model.options
+        const firstPlacement = !options.islandPlaced && (pluginApi.settings.legacyOverlayImported !== true
+            || (overlayWindow.width > 0 && overlayWindow.width < Defaults.ISLAND_IDLE_WIDTH))
+        const reset = firstPlacement || (appliedResetSeq >= 0 && options.positionResetSeq !== appliedResetSeq)
+        const alignment = reset ? "center" : alignMode
         const morphRunning = pillWidthAnim.running || pillHeightAnim.running
         // 展开时立即扩开画布高度避免底部裁切；收起时等待弹簧收缩动画落稳后再回收窗口高度，消除逐帧重置缓冲区的闪烁。
         const desiredHeight = (targetCanvasHeight >= appliedWindowHeight || !morphRunning)
             ? targetCanvasHeight
             : appliedWindowHeight
-        const settledW = Math.round(targetPillWidth)
-        const settledH = Math.round(targetPillHeight)
-        const settledLeft = Math.round(Defaults.pillLeftFor(settledW, alignMode))
+        const settledW = Math.round(targetPillWidth * zoom)
+        const settledH = Math.round(targetPillHeight * zoom)
+        const settledLeft = Math.round(Defaults.pillLeftFor(targetPillWidth, alignment, zoom))
         const insets = {
             left: settledLeft,
             top: Defaults.CANVAS_PAD_TOP,
-            right: Math.max(0, Defaults.CANVAS_WIDTH - settledLeft - settledW),
+            right: Math.max(0, canvasWidth - settledLeft - settledW),
             bottom: Math.max(0, desiredHeight - Defaults.CANVAS_PAD_TOP - settledH)
         }
-        const hitWidth = morphRunning ? Defaults.ISLAND_EXPANDED_WIDTH : settledW
+        const hitWidth = morphRunning ? canvasWidth - 2 * Defaults.CANVAS_PAD_X : settledW
         const hitLeft = morphRunning ? Defaults.CANVAS_PAD_X : settledLeft
-        const hitHeight = morphRunning ? Math.max(settledH, Math.ceil(pill.height)) : settledH
+        const hitHeight = morphRunning ? Math.max(settledH, Math.ceil(pill.height * zoom)) : settledH
         const hitRegions = appearance.locked
             ? []
             : [{ x: hitLeft, y: Defaults.CANVAS_PAD_TOP, width: hitWidth, height: hitHeight }]
-        const radiusInt = Math.round(targetRadius)
+        const radiusInt = Math.round(targetRadius * zoom)
 
         const payload = {
-            width: Defaults.CANVAS_WIDTH,
+            width: canvasWidth,
             height: desiredHeight,
             cornerRadius: radiusInt,
             contentInsets: insets,
             hitRegions: hitRegions
         }
         const sig = JSON.stringify(payload)
-        if (sig === lastGeometrySignature) return
+        if (!reset && sig === lastGeometrySignature) return
+        if (reset) {
+            payload.resetPosition = true
+            payload.dockCorner = "topCenter"
+        } else if (overlayWindow.width !== canvasWidth) {
+            // 按停靠方向保留左边、中心或右边，避免滑动缩放时浮窗横向漂移。
+            const anchor = alignment === "left" ? 0 : alignment === "right" ? 1 : 0.5
+            payload.x = Math.round(overlayWindow.x + (overlayWindow.width - canvasWidth) * anchor)
+        }
+        if (!pluginApi.configureWindow(windowId, payload)) return
         lastGeometrySignature = sig
         appliedWindowHeight = desiredHeight
-        pluginApi.configureWindow(windowId, payload)
+        appliedResetSeq = options.positionResetSeq
+        if (firstPlacement) pluginApi.saveSetting("islandPlaced", true)
     }
 
     Timer {
@@ -149,8 +168,8 @@ Item {
         id: glassLoader
         x: Math.max(0, Math.floor(pill.x - Defaults.CANVAS_PAD_X))
         y: 0
-        width: Math.max(1, Math.min(root.width - x, Math.ceil(pill.width + 2 * Defaults.CANVAS_PAD_X)))
-        height: Math.max(1, Math.min(root.height, Math.ceil(pill.y + pill.height + Defaults.CANVAS_PAD_BOTTOM)))
+        width: Math.max(1, Math.min(root.width - x, Math.ceil(pill.width * root.zoom + 2 * Defaults.CANVAS_PAD_X)))
+        height: Math.max(1, Math.min(root.height, Math.ceil(pill.y + pill.height * root.zoom + Defaults.CANVAS_PAD_BOTTOM)))
         active: root.appearance.liquidGlass
         sourceComponent: OverlayGlass {
             backdrop: root.hostBackdropUrl
@@ -159,12 +178,13 @@ Item {
             fullWindowSize: Qt.size(root.width, root.height)
             viewportOffset: Qt.point(glassLoader.x, glassLoader.y)
             canvasSize: Qt.size(glassLoader.width, glassLoader.height)
-            panelRect: Qt.rect(pill.x - glassLoader.x, pill.y - glassLoader.y, pill.width, pill.height)
-            cornerRadius: pill.radius
-            restHeight: Defaults.CAPSULE_HEIGHT
+            panelRect: Qt.rect(pill.x - glassLoader.x, pill.y - glassLoader.y, pill.width * root.zoom, pill.height * root.zoom)
+            cornerRadius: pill.radius * root.zoom
+            restHeight: Defaults.CAPSULE_HEIGHT * root.zoom
             castShadow: true
             pointerPos: pillHover.hovered
-                ? Qt.point(pill.x - glassLoader.x + pillHover.point.position.x, pill.y - glassLoader.y + pillHover.point.position.y)
+                ? Qt.point(pill.x - glassLoader.x + pillHover.point.position.x * root.zoom,
+                           pill.y - glassLoader.y + pillHover.point.position.y * root.zoom)
                 : Qt.point(root.hostCursorPos.x - glassLoader.x, root.hostCursorPos.y - glassLoader.y)
             pointerNear: root.hostCursorNear || pillHover.hovered
             pointerHovered: pillHover.hovered
@@ -189,7 +209,9 @@ Item {
     Rectangle {
         id: pill
         y: Defaults.CANVAS_PAD_TOP
-        x: Defaults.pillLeftFor(width, root.alignMode)
+        x: Defaults.pillLeftFor(width, root.alignMode, root.zoom)
+        transformOrigin: Item.TopLeft
+        scale: root.zoom
         width: root.targetPillWidth
         height: root.targetPillHeight
         radius: root.targetRadius

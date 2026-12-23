@@ -224,7 +224,7 @@ ColumnLayout {
                 anchors.leftMargin: 13
                 anchors.rightMargin: 13
                 verticalAlignment: Text.AlignVCenter
-                text: qsTr("未勾选详情模块 · 在连发或循环勾选「显示到浮窗」即可展示明细")
+                text: qsTr("在浮窗设置中选择要显示的连发或循环明细")
                 font.family: drawer.appearance.fontFamily
                 font.pixelSize: drawer.appearance.captionFontSize
                 color: drawer.appearance.muted

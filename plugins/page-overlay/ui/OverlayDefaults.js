@@ -4,6 +4,10 @@ var MIN_OPACITY = 0
 var MAX_OPACITY = 100
 var OPACITY_STEP = 5
 var DEFAULT_OPACITY = 70
+var MIN_SCALE = 60
+var MAX_SCALE = 120
+var SCALE_STEP = 5
+var DEFAULT_SCALE = 100
 var DEFAULT_TEXT_COLOR_HEX = "#F8FAFC"
 var DEFAULT_LIGHT_TEXT_COLOR_HEX = "#111827"
 var DEFAULT_THEME_MODE = "follow"
@@ -94,6 +98,14 @@ function defaultTextHex(isDark) {
     return isDark === false ? DEFAULT_LIGHT_TEXT_COLOR_HEX : DEFAULT_TEXT_COLOR_HEX
 }
 
+// 缩放按百分比存储，旧设置和无效值使用默认大小。
+function normalizeScale(value) {
+    if (!Number.isFinite(value)) return DEFAULT_SCALE
+    const bounded = Math.max(MIN_SCALE, Math.min(MAX_SCALE, value))
+    return Math.round(bounded / SCALE_STEP) * SCALE_STEP
+}
+
+// 统一补齐浮窗和设置页使用的字段，保留独立的显隐与明细开关。
 function settings(values) {
     const source = values || ({})
     const glassMode = normalizeGlassMode(source.glassMode)
@@ -102,6 +114,7 @@ function settings(values) {
         showRepeat: source.showRepeat === true,
         showMacro: source.showMacro === true,
         pinnedExpanded: source.pinnedExpanded === true,
+        scalePercent: normalizeScale(source.scalePercent),
         locked: source.locked === true,
         opacity: normalizeOpacity(typeof source.opacity === "number" ? source.opacity : DEFAULT_OPACITY),
         glassMode: glassMode,
@@ -135,6 +148,7 @@ function settings(values) {
     return result
 }
 
+// 恢复外观和明细默认值，保留当前显隐、位置及锁定状态。
 function resetDefaults(current) {
     const base = settings(current)
     return {
@@ -142,6 +156,7 @@ function resetDefaults(current) {
         showRepeat: base.showRepeat,
         showMacro: base.showMacro,
         pinnedExpanded: false,
+        scalePercent: DEFAULT_SCALE,
         locked: base.locked,
         opacity: DEFAULT_OPACITY,
         glassMode: DEFAULT_GLASS_MODE,
@@ -219,16 +234,19 @@ function anchorAlignment(overlayWindow, screens) {
     return winCenter < screenCenter ? "left" : "right"
 }
 
-function pillLeftFor(pillWidth, alignMode) {
+// 胶囊内部使用设计尺寸，侧边留白固定，动画和锁扣共用缩放后的窗口坐标。
+function pillLeftFor(pillWidth, alignMode, zoom) {
+    const gap = (ISLAND_EXPANDED_WIDTH - pillWidth) * zoom
     if (alignMode === "left") return CANVAS_PAD_X
-    if (alignMode === "right") return Math.max(CANVAS_PAD_X, CANVAS_WIDTH - CANVAS_PAD_X - pillWidth)
-    return Math.max(0, (CANVAS_WIDTH - pillWidth) * 0.5)
+    if (alignMode === "right") return CANVAS_PAD_X + Math.max(0, gap)
+    return CANVAS_PAD_X + gap * 0.5
 }
 
-function lockAnchorOffset(pillWidth, alignMode) {
-    const left = pillLeftFor(pillWidth, alignMode)
-    const lockCenterX = left + pillWidth - 1 - LOCK_INSET - LOCK_TARGET_SIZE * 0.5
-    const lockCenterY = CANVAS_PAD_TOP + CAPSULE_HEIGHT * 0.5
+// 伴生窗口保持宿主允许的最小尺寸，只缩放锁扣中心相对胶囊的偏移。
+function lockAnchorOffset(pillWidth, alignMode, zoom) {
+    const left = pillLeftFor(pillWidth, alignMode, zoom)
+    const lockCenterX = left + (pillWidth - 1 - LOCK_INSET - LOCK_TARGET_SIZE * 0.5) * zoom
+    const lockCenterY = CANVAS_PAD_TOP + CAPSULE_HEIGHT * 0.5 * zoom
     return {
         x: Math.round(lockCenterX - LOCK_WINDOW_SIZE * 0.5),
         y: Math.round(lockCenterY - LOCK_WINDOW_SIZE * 0.5)

@@ -72,6 +72,7 @@ PreviewController::~PreviewController() {
     pluginContext_.deactivate(); pluginContext_.releaseQmlEngine();
 }
 
+// 初始化预览插件列表，灵动岛沿用正式清单的采集权限，其他窗口按各自声明展示。
 void PreviewController::initializePreviewPlugins(bool enabled) {
     if (usageRuntime_) {
         pluginCenter_.withdrawPluginUi(usageContext_.pluginId());
@@ -93,7 +94,7 @@ void PreviewController::initializePreviewPlugins(bool enabled) {
         {"author", tr("小叽官方")}, {"version", "1.0.0"}, {"description", tr("在桌面顶部悬浮显示灵动岛状态胶囊、实时按键速率与详情抽屉，支持顶栏一键开关、锁定穿透、0% 全透明、背景模糊与字体颜色自定义。")},
         {"builtin", true}, {"bundled", true}, {"official", true}, {"source", tr("随程序提供")}, {"enabled", true}, {"hasDriver", false}, {"hasPage", false},
         {"hasBackground", true}, {"hasWindow", true}, {"backgroundMode", "enabled"},
-        {"permissions", QStringList{"runtime.background", "ui.window", "ui.panel", "engine.read", "engine.inspect", "engine.control", "settings.own"}}});
+        {"permissions", QStringList{"runtime.background", "ui.window", "screen.backdrop", "ui.panel", "engine.read", "engine.inspect", "engine.control", "settings.own"}}});
     usageContext_.activate();
     usageContext_.setMemoryData(QStringLiteral("usage"), {{"schemaVersion", 1}, {"legacyImportVersion", 1},
         {"legacyDailyUsageMs", QVariantMap{}}, {"dailyUsageMs", QVariantMap{}}});
@@ -466,7 +467,7 @@ void PreviewController::refreshPreviewPlugins() {
             {"version", "1.0.0"}, {"description", tr("随程序提供，也可独立安装和更新。支持灵动岛胶囊、实时速率、顶栏一键开关与详情抽屉。")},
             {"builtin", true}, {"official", true}, {"hasDriver", false}, {"hasPage", false}, {"hasBackground", true}, {"hasWindow", true},
             {"backgroundMode", "enabled"}, {"compatible", true}, {"source", tr("官方")},
-            {"permissions", QStringList{"runtime.background", "ui.window", "ui.panel", "engine.read", "engine.inspect", "engine.control", "settings.own"}}},
+            {"permissions", QStringList{"runtime.background", "ui.window", "screen.backdrop", "ui.panel", "engine.read", "engine.inspect", "engine.control", "settings.own"}}},
         QVariantMap{{"id", "xiaoji.page.usage"}, {"name", tr("使用统计")}, {"author", tr("小叽官方")},
             {"version", "1.0.0"}, {"description", tr("启用插件即累计有效使用时长，并自动继承旧版历史。")},
             {"backgroundMode", "enabled"},

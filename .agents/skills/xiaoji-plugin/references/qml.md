@@ -231,6 +231,8 @@ property Connections bridge: Connections {
 | `configureWindow(id, options)` | 见下表；除拖动外的窗口操作延迟到当前 QML 回调结束后执行 |
 | `startWindowMove(id)` | 在 `DragHandler` 的拖动手势里调用 |
 
+`configureWindow(id, {liquidGlass: true})` 需要 `ui.window` 和 `screen.backdrop`。缺少采集权限时整次请求返回 `false`，普通磨砂和关闭液态玻璃只需 `ui.window`。背景图片源只提供当前插件窗口后方及周边的画面，停用插件时释放缓存。
+
 `configureWindow` 的选项：
 
 | 选项 | 规则 |

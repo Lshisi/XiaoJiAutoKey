@@ -97,6 +97,8 @@ Item {
                 spacing: Theme.cardGap
                 OverlayOptions {
                     Layout.fillWidth: true
+                    Layout.maximumHeight: implicitHeight
+                    Layout.alignment: Qt.AlignTop
                     fields: root.currentSettings
                     themeInfo: root.pluginApi.theme
                     notice: root.notice

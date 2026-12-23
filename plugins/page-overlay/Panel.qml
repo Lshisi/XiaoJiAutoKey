@@ -28,7 +28,7 @@ RowLayout {
         iconName: "settings"
         hint: qsTr("灵动岛浮窗设置")
         onClicked: {
-            if (root.pluginApi.saveSetting("tab", root.macroMode ? 2 : 1))
+            if (root.pluginApi.saveSetting("tab", 0))
                 root.pluginApi.showWindow("settings")
         }
     }

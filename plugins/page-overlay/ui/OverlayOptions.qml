@@ -151,7 +151,7 @@ ColumnLayout {
             color: Theme.hover
         }
         Repeater {
-            model: [qsTr("通用"), qsTr("按键连发"), qsTr("循环连发")]
+            model: [qsTr("浮窗外观"), qsTr("连发明细"), qsTr("循环明细")]
             delegate: TabButton {
                 id: tab
                 CrispyControlFeedback { targetControl: tab }
@@ -216,14 +216,19 @@ ColumnLayout {
         }
     }
 
-    // 用最高页签稳定弹窗高度，切换页签时底部按钮保持原位不跳动。
-    StackLayout {
+    // 按当前激活页签的实际内容高度自适应收放弹窗，切到明细页签时消除底部大片留白。
+    Item {
+        id: tabPages
         Layout.fillWidth: true
-        Layout.fillHeight: true
-        currentIndex: tabs.currentIndex
+        implicitHeight: tabs.currentIndex === 1 ? repeatTab.implicitHeight
+            : (tabs.currentIndex === 2 ? macroTab.implicitHeight : generalTab.implicitHeight)
+        Layout.preferredHeight: implicitHeight
 
-    // 通用页签：模拟桌面背景预览舞台、分组设置卡片、等宽透明度与色卡网格、单行快捷操作栏。
+    // 浮窗外观页签：模拟桌面背景预览舞台、分组设置卡片、等宽透明度与色卡网格、单行快捷操作栏。
     ColumnLayout {
+        id: generalTab
+        width: parent.width
+        visible: tabs.currentIndex === 0
         spacing: 10
 
         Rectangle {
@@ -274,6 +279,15 @@ ColumnLayout {
                 }
             }
 
+            HoverHandler {
+                id: previewHover
+            }
+
+            TapHandler {
+                id: previewTap
+                acceptedButtons: Qt.LeftButton
+            }
+
             Loader {
                 anchors.fill: parent
                 active: settings.liquidPreviewActive
@@ -283,7 +297,11 @@ ColumnLayout {
                     cornerRadius: Theme.cardRadius
                     restHeight: 42
                     castShadow: false
-                    surfaceColor: settings.previewLightSurface ? "#FFFFFF" : "#12151C"
+                    pointerPos: previewHover.point.position
+                    pointerNear: previewHover.hovered
+                    pointerHovered: previewHover.hovered
+                    pointerPressed: previewTap.pressed
+                    surfaceColor: settings.previewLightSurface ? "#FFFFFF" : "#20232A"
                     materialOpacity: settings.fields.opacity / 100
                     lightMode: settings.previewLightSurface
                     accentGlow: 0
@@ -1082,8 +1100,11 @@ ColumnLayout {
         }
     }
 
-    // 按键连发页签
+    // 连发明细页签
     ColumnLayout {
+        id: repeatTab
+        width: parent.width
+        visible: tabs.currentIndex === 1
         spacing: 10
 
         Rectangle {
@@ -1099,6 +1120,49 @@ ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 12
                 spacing: 12
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 2
+
+                        QuietLabel {
+                            text: qsTr("在抽屉中展示连发明细")
+                            font.weight: Theme.headingWeight
+                            color: Theme.text
+                        }
+
+                        QuietLabel {
+                            Layout.fillWidth: true
+                            font.pixelSize: Theme.captionFontSize
+                            color: Theme.muted
+                            text: qsTr("与按键连发页的「显示到浮窗」同步，开启后在展开抽屉内展示连发状态。")
+                        }
+                    }
+
+                    QuietSwitch {
+                        Layout.alignment: Qt.AlignVCenter
+                        checked: settings.fields.showRepeat === true
+                        onToggled: {
+                            settings.noticeCleared()
+                            const updates = { showRepeat: checked }
+                            if (checked && settings.fields.visible === false) updates.visible = true
+                            settings.fieldsCommitted(updates, "")
+                        }
+                        Accessible.name: qsTr("在抽屉中展示连发明细")
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: Theme.divider
+                    Accessible.ignored: true
+                }
 
                 OptionGroup {
                     title: qsTr("快捷键")
@@ -1129,18 +1193,19 @@ ColumnLayout {
             }
         }
 
-        Item { Layout.fillHeight: true }
-
         QuietLabel {
             Layout.fillWidth: true
             font.pixelSize: Theme.captionFontSize
-            text: qsTr("勾选要在灵动岛详情抽屉中展示的内容，未配置的按键模式会自动隐藏。")
+            text: qsTr("勾选要在灵动岛详情抽屉中展示的按键连发字段，未配置的按键模式会自动隐藏。")
             color: Theme.muted
         }
     }
 
-    // 循环连发页签
+    // 循环明细页签
     ColumnLayout {
+        id: macroTab
+        width: parent.width
+        visible: tabs.currentIndex === 2
         spacing: 10
 
         Rectangle {
@@ -1156,6 +1221,49 @@ ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 12
                 spacing: 12
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 2
+
+                        QuietLabel {
+                            text: qsTr("在抽屉中展示循环明细")
+                            font.weight: Theme.headingWeight
+                            color: Theme.text
+                        }
+
+                        QuietLabel {
+                            Layout.fillWidth: true
+                            font.pixelSize: Theme.captionFontSize
+                            color: Theme.muted
+                            text: qsTr("与循环连发页的「显示到浮窗」同步，开启后在展开抽屉内展示循环状态。")
+                        }
+                    }
+
+                    QuietSwitch {
+                        Layout.alignment: Qt.AlignVCenter
+                        checked: settings.fields.showMacro === true
+                        onToggled: {
+                            settings.noticeCleared()
+                            const updates = { showMacro: checked }
+                            if (checked && settings.fields.visible === false) updates.visible = true
+                            settings.fieldsCommitted(updates, "")
+                        }
+                        Accessible.name: qsTr("在抽屉中展示循环明细")
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: Theme.divider
+                    Accessible.ignored: true
+                }
 
                 OptionGroup {
                     title: qsTr("触发与暂停")
@@ -1183,12 +1291,10 @@ ColumnLayout {
             }
         }
 
-        Item { Layout.fillHeight: true }
-
         QuietLabel {
             Layout.fillWidth: true
             font.pixelSize: Theme.captionFontSize
-            text: qsTr("开关模式可显示循环次数，运行时可显示当前步骤。")
+            text: qsTr("勾选要在灵动岛详情抽屉中展示的循环连发字段；开关模式可显示循环次数，运行时可显示当前步骤。")
             color: Theme.muted
         }
     }

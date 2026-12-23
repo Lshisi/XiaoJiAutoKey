@@ -425,10 +425,10 @@ QtObject {
         const hasCustomColor = opts.textColor.length === 7
         const liquidGlass = Defaults.effectiveLiquidGlass(opts)
 
-        // 对齐 bilalgursen/liquid-glass 的中性玻璃底色（浅色 #FFFFFF，深色 #12151C），仅在驱动故障时提示红色细边。
+        // 对齐 bilalgursen/liquid-glass 的 GlassCard 中性玻璃底色（浅色 #FFFFFF，深色 #20232A），仅在驱动故障时提示红色细边。
         const glassTintColor = isLightSurface
             ? Qt.rgba(1, 1, 1, 1)
-            : Qt.rgba(18 / 255, 21 / 255, 28 / 255, 1)
+            : Qt.rgba(32 / 255, 35 / 255, 42 / 255, 1)
         const glassRimAccent = danger
         const glassAccentGlow = fault ? 0.48 : 0.0
 

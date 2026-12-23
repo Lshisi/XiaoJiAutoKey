@@ -25,7 +25,9 @@ Button {
         : (islandOpen && islandBusy) ? emeraldColor
         : islandOpen ? Theme.accent
         : Qt.alpha(Theme.muted, 0.60)
-    readonly property string hintText: islandOpen ? qsTr("关闭桌面灵动岛浮窗") : qsTr("开启桌面灵动岛浮窗")
+    readonly property string hintText: islandOpen
+        ? qsTr("左键关闭灵动岛浮窗 · 右键打开浮窗设置")
+        : qsTr("左键开启灵动岛浮窗 · 右键打开浮窗设置")
 
     implicitHeight: 24
     implicitWidth: contentRow.implicitWidth + 18
@@ -40,6 +42,14 @@ Button {
     Accessible.checked: islandOpen
 
     onClicked: pluginApi.saveSetting("visible", !islandOpen)
+
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        onTapped: {
+            if (toggle.pluginApi.saveSetting("tab", 0))
+                toggle.pluginApi.showWindow("settings")
+        }
+    }
 
     QuietToolTip {
         visible: toggle.hovered && toggle.hintText.length > 0

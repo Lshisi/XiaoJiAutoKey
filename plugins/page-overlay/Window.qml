@@ -21,6 +21,11 @@ Item {
     readonly property int hostBackdropMargin: (QmlWindow.Window.window !== null
         && QmlWindow.Window.window.backdropMargin > 0)
         ? QmlWindow.Window.window.backdropMargin : 28
+    readonly property point hostCursorPos: (QmlWindow.Window.window !== null
+        && QmlWindow.Window.window.cursorLocalPos !== undefined)
+        ? QmlWindow.Window.window.cursorLocalPos : Qt.point(0, 0)
+    readonly property bool hostCursorNear: QmlWindow.Window.window !== null
+        && QmlWindow.Window.window.cursorNear === true
     readonly property var appearance: model.appearance
     readonly property var overlayWindow: {
         const list = pluginApi.runtime.windows || []
@@ -139,19 +144,32 @@ Item {
         }
     }
 
-    // 液态玻璃层铺满包络画布（不进 pill 的矩形裁剪框），以完整呈现 bilalgursen/liquid-glass 的双层柔和浮影、边缘法线折射与周围环境镜面反光。
+    // 按胶囊与浮影实际包围盒紧致裁剪着色器视口（紧凑态省去 36% 空白像素着色开销），并接入实时鼠标边缘扫光与点击光晕。
     Loader {
-        anchors.fill: parent
+        id: glassLoader
+        x: Math.max(0, Math.floor(pill.x - Defaults.CANVAS_PAD_X))
+        y: 0
+        width: Math.max(1, Math.min(root.width - x, Math.ceil(pill.width + 2 * Defaults.CANVAS_PAD_X)))
+        height: Math.max(1, Math.min(root.height, Math.ceil(pill.y + pill.height + Defaults.CANVAS_PAD_BOTTOM)))
         active: root.appearance.liquidGlass
         sourceComponent: OverlayGlass {
             backdrop: root.hostBackdropUrl
             hasBackdrop: root.hostBackdropReady
             sampleMargin: root.hostBackdropMargin
-            canvasSize: Qt.size(root.width, root.height)
-            panelRect: Qt.rect(pill.x, pill.y, pill.width, pill.height)
+            fullWindowSize: Qt.size(root.width, root.height)
+            viewportOffset: Qt.point(glassLoader.x, glassLoader.y)
+            canvasSize: Qt.size(glassLoader.width, glassLoader.height)
+            panelRect: Qt.rect(pill.x - glassLoader.x, pill.y - glassLoader.y, pill.width, pill.height)
             cornerRadius: pill.radius
             restHeight: Defaults.CAPSULE_HEIGHT
             castShadow: true
+            pointerPos: pillHover.hovered
+                ? Qt.point(pill.x - glassLoader.x + pillHover.point.position.x, pill.y - glassLoader.y + pillHover.point.position.y)
+                : Qt.point(root.hostCursorPos.x - glassLoader.x, root.hostCursorPos.y - glassLoader.y)
+            pointerNear: root.hostCursorNear || pillHover.hovered
+            pointerHovered: pillHover.hovered
+            pointerPressed: pillTap.pressed || moveDrag.active
+            animationsEnabled: root.appearance.animationsEnabled
             surfaceColor: root.appearance.glassTintColor
             materialOpacity: root.appearance.alpha
             lightMode: root.appearance.isLightSurface
@@ -272,6 +290,7 @@ Item {
         }
 
         TapHandler {
+            id: pillTap
             enabled: !root.appearance.locked
             acceptedButtons: Qt.LeftButton
             onSingleTapped: {

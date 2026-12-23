@@ -107,6 +107,7 @@ QIcon trayGlyph(QString name, const QColor& color) {
 }
 }
 
+// 主菜单与插件子菜单共用外观、交互及透明无边框窗口设置。
 void MainWindowView::showTrayMenu(QMainWindow* window) {
     if (trayMenu_) trayMenu_->close();
     auto* menu = new QMenu(window);
@@ -116,6 +117,8 @@ void MainWindowView::showTrayMenu(QMainWindow* window) {
     const auto prepare = [style](QMenu* popup) {
         popup->setAttribute(Qt::WA_TranslucentBackground);
         popup->setWindowFlag(Qt::FramelessWindowHint);
+        // 圆角由自绘背景提供，关闭系统矩形投影，避免透明角外露出直角阴影。
+        popup->setWindowFlag(Qt::NoDropShadowWindowHint);
         popup->setStyle(style);
         popup->setFont(Fluent::Typography::body());
     };

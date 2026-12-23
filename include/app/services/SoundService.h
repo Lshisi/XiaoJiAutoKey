@@ -14,6 +14,8 @@
 #include <thread>
 #include <utility>
 
+struct AppConfig;
+
 class SoundService {
 public:
     explicit SoundService(std::filesystem::path exeDir);
@@ -27,7 +29,8 @@ public:
     void closeAlias(const wchar_t* alias) const;
     void closeAllAliases() const;
     void resumePlayback() const;
-    void warmUpSounds(const SoundSettings& settings) const;
+    // 仅预热已开启的连发和循环启停音，其他事件首次触发时打开。
+    void warmUpToggleSounds(const AppConfig& config) const;
     [[nodiscard]] std::filesystem::path resolveSoundPath(SoundEvent event, const SoundEventSettings& settings) const;
 
     [[nodiscard]] bool isValidAudioFile(const QString& path) const;

@@ -55,6 +55,7 @@ void SoundCoordinator::openSettings(SoundGroup group) {
     if (result != QDialog::Accepted) return;
 
     context_.config->sounds = dialog.settings();
-    context_.service->warmUpSounds(context_.config->sounds);
+    // 保存后按新的文件与音量重新安排启停音预热，取消设置时不触发。
+    context_.service->warmUpToggleSounds(*context_.config);
     if (context_.saveConfig) context_.saveConfig();
 }

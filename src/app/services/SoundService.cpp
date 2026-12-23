@@ -1,4 +1,5 @@
 #include "services/SoundService.h"
+#include "AppTypes.h"
 #include "core/plugins/PluginManifest.h"
 
 #include <QFileInfo>
@@ -93,17 +94,21 @@ void SoundService::resumePlayback() const {
     quiesced_ = false;
 }
 
-// 仅预热启用且有音量的事件，按已保存的来源解析。
-void SoundService::warmUpSounds(const SoundSettings& settings) const {
+// 启动和保存设置时仅预热四个启停事件，按整组开关、单项开关和音量过滤。
+void SoundService::warmUpToggleSounds(const AppConfig& config) const {
     std::lock_guard lock(queueMutex_);
     if (stopping_ || quiesced_) return;
-    for (const auto& definition : SoundEventDefinitions()) {
-        const auto& option = settings[SoundEventIndex(definition.event)];
-        if (!option.enabled || option.volume == 0) continue;
-        queue_.push_back({option.customPath, 0, EventAlias(definition.event),
-            EventChannel(definition.event), SoundRequestMode::SilentPrime, definition.event, option.packId});
+    // 新设置替换尚未处理的预热请求，保留排队中的实际播放和停止请求。
+    std::erase_if(queue_, [](const auto& request) { return request.mode == SoundRequestMode::SilentPrime; });
+    for (const auto event : {SoundEvent::RepeatOn, SoundEvent::RepeatOff, SoundEvent::MacroOn, SoundEvent::MacroOff}) {
+        const auto channel = EventChannel(event);
+        const bool groupEnabled = channel == SoundChannel::Repeat ? config.beepEnabled : config.macroBeepEnabled;
+        const auto& option = config.sounds[SoundEventIndex(event)];
+        if (!groupEnabled || !option.enabled || option.volume <= 0) continue;
+        queue_.push_back({option.customPath, 0, EventAlias(event), channel,
+            SoundRequestMode::SilentPrime, event, option.packId});
     }
-    queueCv_.notify_one();
+    if (!queue_.empty()) queueCv_.notify_one();
 }
 
 // 调用者持有播放锁和队列锁。只撤下对应版本的音频，其他包和用户文件继续使用。

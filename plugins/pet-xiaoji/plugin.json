@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "xiaoji.pet.xiaoji",
   "name": "江湖啾伴",
-  "version": "1.0.1",
+  "version": "1.0.2-rc.1",
   "native": "xiaoji-pet.dll",
   "nativeHotReload": true,
   "apiVersion": 1,

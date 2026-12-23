@@ -26,6 +26,7 @@ struct MacroStatus {
     bool running = false;
     bool paused = false;
     int currentStep = -1;
+    int loopsCompleted = 0;
     std::wstring error;
     bool pauseKeyActive = false;
 };

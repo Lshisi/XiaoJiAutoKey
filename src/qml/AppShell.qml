@@ -27,6 +27,43 @@ Rectangle {
     }
     color: Theme.surfaceTint
     radius: 10
+    readonly property bool themeCrossFading: themeTransitionFade.running
+
+    Behavior on color {
+        enabled: Theme.motionEnabled && !shell.themeCrossFading
+        ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
+    }
+
+    // 切换明暗模式时抓取当前整窗高分快照并由渲染线程交叉淡出，避免逐帧重绘全部 SVG 图标。
+    function applyThemeModeAnimated(mode) {
+        if (mode === Theme.themeMode) return
+        const willFlipDark = (mode === 2) || (mode === 0 && Theme.systemDark)
+        const effectiveChanges = willFlipDark !== Theme.dark
+        if (!Theme.motionEnabled || !effectiveChanges || !shell.visible || shell.width <= 0 || shell.height <= 0) {
+            appView.selectThemeMode(mode)
+            return
+        }
+        themeTransitionFade.stop()
+        themeTransitionOverlay.visible = false
+        themeTransitionOverlay.source = ""
+        const dpr = Screen.devicePixelRatio || 1
+        const targetSize = Qt.size(
+            Math.max(1, Math.ceil(shell.width * dpr)),
+            Math.max(1, Math.ceil(shell.height * dpr))
+        )
+        const started = shell.grabToImage(function(result) {
+            if (!result || !result.url) {
+                appView.selectThemeMode(mode)
+                return
+            }
+            themeTransitionOverlay.source = result.url
+            themeTransitionOverlay.opacity = 1
+            themeTransitionOverlay.visible = true
+            appView.selectThemeMode(mode)
+            themeTransitionFade.restart()
+        }, targetSize)
+        if (!started) appView.selectThemeMode(mode)
+    }
     readonly property Item activeHostPage: {
         if (appView.currentPage === "keys") return keyPageLoader.status === Loader.Ready ? keyPageLoader.item : null
         if (appView.currentPage === "macro") return macroPageLoader.status === Loader.Ready ? macroPageLoader.item : null
@@ -39,7 +76,12 @@ Rectangle {
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
-        TitleBar { id: shellTitleBar; Layout.fillWidth: true }
+        TitleBar {
+            id: shellTitleBar
+            Layout.fillWidth: true
+            animateColor: !shell.themeCrossFading
+            onThemeModeRequested: mode => shell.applyThemeModeAnimated(mode)
+        }
         RowLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -50,6 +92,10 @@ Rectangle {
                 Layout.maximumWidth: Theme.sidebarWidth
                 Layout.fillHeight: true
                 color: Theme.sidebarBackground
+                Behavior on color {
+                    enabled: Theme.motionEnabled && !shell.themeCrossFading
+                    ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
+                }
                 Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
                 ColumnLayout {
                     anchors.fill: parent
@@ -67,6 +113,10 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 color: Theme.surfaceTint
+                Behavior on color {
+                    enabled: Theme.motionEnabled && !shell.themeCrossFading
+                    ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
+                }
                 Loader {
                     id: keyPageLoader
                     property bool everOpened: appView.currentPage === "keys"
@@ -95,6 +145,12 @@ Rectangle {
                         }
                         return ""
                     }
+                    onLoaded: {
+                        if (item && item.animatedThemeHost !== undefined) {
+                            item.animatedThemeHost = true
+                            item.themeModeRequested.connect(shell.applyThemeModeAnimated)
+                        }
+                    }
                 }
                 PluginPage {
                     anchors.fill: parent
@@ -110,6 +166,10 @@ Rectangle {
             radius: 10
             topLeftRadius: 0
             topRightRadius: 0
+            Behavior on color {
+                enabled: Theme.motionEnabled && !shell.themeCrossFading
+                ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
+            }
             Rectangle { width: parent.width; height: 1; color: Theme.divider }
             RowLayout {
                 anchors.fill: parent
@@ -155,6 +215,29 @@ Rectangle {
         visible: onboardingModel.state.visible
         sourceComponent: OnboardingOverlay {
             pageRoot: shell.activeHostPage
+        }
+    }
+    Image {
+        id: themeTransitionOverlay
+        anchors.fill: parent
+        z: 999
+        visible: false
+        opacity: 0
+        cache: false
+        smooth: true
+        enabled: false
+        Accessible.ignored: true
+    }
+    OpacityAnimator {
+        id: themeTransitionFade
+        target: themeTransitionOverlay
+        from: 1
+        to: 0
+        duration: Theme.themeTransitionDuration
+        easing.type: Easing.OutCubic
+        onFinished: {
+            themeTransitionOverlay.visible = false
+            themeTransitionOverlay.source = ""
         }
     }
 }

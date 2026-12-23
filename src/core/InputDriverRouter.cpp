@@ -282,6 +282,7 @@ InputDriverRouter::IsolatedTapResult InputDriverRouter::SendIsolatedTap(
         }
         tapped = tapKeys.size() == components.size();
         if (tapped) {
+            NoteConfirmedPrimaryAction(src);
             std::this_thread::sleep_for(kIsolatedTapWidth);
             result = IsolatedTapResult::Completed;
         }
@@ -358,7 +359,7 @@ bool InputDriverRouter::SendDown(const KeyDescriptor& key, InputSource src) {
     std::lock_guard lock(mutex_);
     // Pulsed engine output must send a physically held primary modifier too.
     const bool sent = IsArbitratedSource(src) && key.modifiers == 0
-        ? SendDownLocked(key, src) : SendComboDownLocked(key, src);
+        ? SendDownLocked(key, src, true) : SendComboDownLocked(key, src);
     PublishHeldKeysLocked();
     return sent;
 }
@@ -389,7 +390,7 @@ bool InputDriverRouter::SendHeldDown(const KeyDescriptor& key, InputSource src) 
     return sent;
 }
 
-bool InputDriverRouter::SendDownLocked(const KeyDescriptor& key, InputSource src) {
+bool InputDriverRouter::SendDownLocked(const KeyDescriptor& key, InputSource src, bool countPrimaryAction) {
     if (!driver_) return false;
     if (!IsArbitratedSource(src)) return ForwardDownLocked(key, src);
 
@@ -419,6 +420,7 @@ bool InputDriverRouter::SendDownLocked(const KeyDescriptor& key, InputSource src
     if (!ForwardDownLocked(key, src)) return false;
     forwardedDown_.insert_or_assign(encoded, ForwardedPress{src, std::chrono::steady_clock::now()});
     arbitrationSkipDiag_.erase(diagKey);
+    if (countPrimaryAction) NoteConfirmedPrimaryAction(src);
     return true;
 }
 
@@ -446,13 +448,16 @@ bool InputDriverRouter::SendComboDownLocked(const KeyDescriptor& key, InputSourc
 
     std::vector<std::uint64_t> sent;
     sent.reserve(components.size());
-    for (const auto& component : components) {
+    bool primarySent = false;
+    for (std::size_t index = 0; index < components.size(); ++index) {
+        const auto& component = components[index];
+        const bool isPrimary = index + 1 == components.size();
         const auto modifierMask = ModifierMaskFromKey(component);
         if (modifierMask != 0 && IsPhysicalModifierActiveLocked(modifierMask)) continue;
         const auto encoded = EncodeKey(component);
         const auto existingDown = forwardedDown_.find(encoded);
         const bool alreadyDown = existingDown != forwardedDown_.end() && existingDown->second.source == src;
-        if (!SendDownLocked(component, src)) {
+        if (!SendDownLocked(component, src, false)) {
             for (auto it = sent.rbegin(); it != sent.rend(); ++it) {
                 const auto forwarded = forwardedDown_.find(*it);
                 if (forwarded != forwardedDown_.end() && forwarded->second.source == src) {
@@ -461,8 +466,15 @@ bool InputDriverRouter::SendComboDownLocked(const KeyDescriptor& key, InputSourc
             }
             return false;
         }
-        if (!alreadyDown) sent.push_back(encoded);
+        if (!alreadyDown) {
+            sent.push_back(encoded);
+            if (isPrimary && forwardedDown_.find(encoded) != forwardedDown_.end()
+                && forwardedDown_.at(encoded).source == src) {
+                primarySent = true;
+            }
+        }
     }
+    if (primarySent) NoteConfirmedPrimaryAction(src);
     return true;
 }
 
@@ -539,6 +551,36 @@ void InputDriverRouter::SetSourceActiveKeys(InputSource src, const std::vector<K
     }
 
     RecomputeOwnersLocked();
+}
+
+void InputDriverRouter::BeginSourceSession(InputSource src) noexcept {
+    if (src == InputSource::Repeater) {
+        repeaterSession_.fetch_add(1, std::memory_order_relaxed);
+        repeaterSessionActions_.store(0, std::memory_order_relaxed);
+    } else if (src == InputSource::Macro) {
+        macroSession_.fetch_add(1, std::memory_order_relaxed);
+        macroSessionActions_.store(0, std::memory_order_relaxed);
+    }
+}
+
+OutputActionCounters InputDriverRouter::GetOutputCounters() const noexcept {
+    return {
+        confirmedActions_.load(std::memory_order_relaxed),
+        repeaterSession_.load(std::memory_order_relaxed),
+        repeaterSessionActions_.load(std::memory_order_relaxed),
+        macroSession_.load(std::memory_order_relaxed),
+        macroSessionActions_.load(std::memory_order_relaxed),
+    };
+}
+
+void InputDriverRouter::NoteConfirmedPrimaryAction(InputSource src) noexcept {
+    if (!IsArbitratedSource(src)) return;
+    confirmedActions_.fetch_add(1, std::memory_order_relaxed);
+    if (src == InputSource::Repeater) {
+        repeaterSessionActions_.fetch_add(1, std::memory_order_relaxed);
+    } else if (src == InputSource::Macro) {
+        macroSessionActions_.fetch_add(1, std::memory_order_relaxed);
+    }
 }
 
 void InputDriverRouter::ReleaseSource(InputSource src) {
@@ -747,7 +789,10 @@ bool InputDriverRouter::IsPhysicalModifierActiveLocked(std::uint8_t modifiers) c
 bool InputDriverRouter::SendMouseWheel(int delta, InputSource src) {
     std::lock_guard lock(mutex_);
     const bool sent = driver_ && driver_->SendMouseWheel(delta, src);
-    if (sent && activity_) activity_->NoteWheel(delta, src);
+    if (sent) {
+        if (activity_) activity_->NoteWheel(delta, src);
+        NoteConfirmedPrimaryAction(src);
+    }
     return sent;
 }
 

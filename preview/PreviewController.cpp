@@ -12,24 +12,32 @@ PreviewController::PreviewController(QObject* parent)
     : QObject(parent), keys_(false, dialog_, overviewDialog_), macros_(true, dialog_, overviewDialog_) {
     FactionTheme::instance().setCurrent(QStringLiteral("qixiu"));
     setDarkMode(true);
-    petInputTimer_.setInterval(90);
+    petInputTimer_.setInterval(100);
     connect(&petInputTimer_, &QTimer::timeout, this, &PreviewController::refreshPreviewPetInput);
     const auto syncPetInput = [this] {
-        if (petContext_.wantsInputActivity()) petInputTimer_.start();
+        const bool anyRunning = keys_.model()->state().value("running").toBool()
+            || macros_.model()->state().value("running").toBool();
+        if (petContext_.wantsInputActivity() || (overlayContext_.active() && anyRunning)) petInputTimer_.start();
         else petInputTimer_.stop();
     };
     connect(&petContext_, &PluginPageContext::runtimeChanged, this, syncPetInput);
     connect(&petContext_, &PluginPageContext::activeChanged, this, syncPetInput);
     connect(&petContext_, &PluginPageContext::inputActivitySourcesChanged, this, syncPetInput);
-    const auto workspaceChanged = [this]() {
+    connect(&overlayContext_, &PluginPageContext::activeChanged, this, syncPetInput);
+    const auto workspaceChanged = [this, syncPetInput]() {
         emit activityIconChanged();
         refreshPluginRuntimeState();
+        syncPetInput();
     };
     connect(keys_.model(), &PageModel::stateChanged, this, workspaceChanged);
     connect(macros_.model(), &PageModel::stateChanged, this, workspaceChanged);
     connect(&overlayContext_, &PluginPageContext::navigationRequested, this, [this](const QString& page) {
         navigate(page);
         if (window_) { window_->showNormal(); window_->raise(); window_->requestActivate(); }
+    });
+    connect(&overlayContext_, &PluginPageContext::engineRequested, this, [this](bool macro, bool running) {
+        if (macro) macros_.model()->update("running", running);
+        else keys_.model()->update("running", running);
     });
     connect(this, &PreviewController::themeChanged, &overlayContext_, &PluginPageContext::refreshTheme);
     connect(&keys_, &PreviewWorkspaceController::soundSettingsRequested, this, [this] { showSoundSettings(false); });
@@ -39,7 +47,17 @@ PreviewController::PreviewController(QObject* parent)
     connect(&onboarding_, &PreviewOnboardingModel::navigateRequested, this, &PreviewController::navigate);
     connect(&settingsPage_, &SettingsPageModel::startupActionChanged, &settingsPage_, &SettingsPageModel::setStartupAction);
     connect(&settingsPage_, &SettingsPageModel::closeActionChanged, &settingsPage_, &SettingsPageModel::setCloseAction);
-    connect(&settingsPage_, &SettingsPageModel::gameGateEnabledChanged, &settingsPage_, &SettingsPageModel::setGameGateEnabled);
+    connect(&settingsPage_, &SettingsPageModel::themeModeChanged, this, [this](ThemeMode mode) {
+        Fluent::Theme::setThemeMode(mode);
+        settingsPage_.setThemeMode(mode);
+        QGuiApplication::setPalette(Fluent::Theme::applicationPalette());
+        emit themeChanged();
+        emit pickerChanged();
+    });
+    connect(&settingsPage_, &SettingsPageModel::gameGateEnabledChanged, this, [this](bool enabled) {
+        settingsPage_.setGameGateEnabled(enabled);
+        refreshPluginRuntimeState();
+    });
     connect(&settingsPage_, &SettingsPageModel::autoStartToggled, this, [this](bool enabled) {
         settingsPage_.setAutoStartState({enabled});
     });
@@ -200,7 +218,14 @@ QString PreviewController::activityIcon() const {
 }
 
 void PreviewController::setDarkMode(bool dark) {
-    Fluent::Theme::darkModeCache() = dark;
+    selectThemeMode(static_cast<int>(dark ? ThemeMode::Dark : ThemeMode::Light));
+}
+
+void PreviewController::selectThemeMode(int mode) {
+    if (mode < 0 || mode > 2) return;
+    const auto target = static_cast<ThemeMode>(mode);
+    Fluent::Theme::setThemeMode(target);
+    settingsPage_.setThemeMode(target);
     QGuiApplication::setPalette(Fluent::Theme::applicationPalette());
     emit themeChanged();
     emit pickerChanged();
@@ -234,6 +259,7 @@ void PreviewController::setDemoData(bool enabled) {
     processes_ = enabled ? QStringList{QStringLiteral("mumu*")} : QStringList{};
     for (const auto& process : processes_) settings.gameGateProcesses.push_back(process.toStdString());
     settings.faction = FactionTheme::instance().current().id.toStdString();
+    settings.themeMode = Fluent::Theme::themeMode();
     // 切换示例数据时保持插件渠道与刚生成的示例列表一致。
     settings.pluginReleaseCandidates = settingsPage_.state().value("pluginReleaseCandidates").toBool();
     settings.crispyThemeUnlocked = settingsPage_.state().value("crispyThemeUnlocked").toBool();

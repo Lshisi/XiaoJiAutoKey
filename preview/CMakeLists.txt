@@ -39,6 +39,8 @@ qt_add_executable(XiaoJiPreview MACOSX_BUNDLE WIN32
     ${PROJECT_ROOT}/src/ui/components/PluginRuntime.cpp
     ${PROJECT_ROOT}/src/ui/components/PluginWindows.h
     ${PROJECT_ROOT}/src/ui/components/PluginWindows.cpp
+    ${PROJECT_ROOT}/src/ui/components/PluginBackdropProvider.h
+    ${PROJECT_ROOT}/src/ui/components/PluginWindowSurface.h
     ${PROJECT_ROOT}/src/ui/components/PluginWindowSurface.cpp
     ${PROJECT_ROOT}/src/core/plugins/PluginManifest.cpp
     ${PROJECT_ROOT}/src/core/plugins/PluginDataStore.cpp
@@ -97,7 +99,12 @@ target_link_libraries(XiaoJiPreview PRIVATE
     Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Network
 )
 if(WIN32)
-    target_link_libraries(XiaoJiPreview PRIVATE shell32 ole32 dwmapi gdi32 user32 runtimeobject)
+    target_sources(XiaoJiPreview PRIVATE
+        ${PROJECT_ROOT}/include/app/widgets/OverlayBackdropCapture.h
+        ${PROJECT_ROOT}/src/app/widgets/OverlayBackdropCapture.cpp
+    )
+    target_include_directories(XiaoJiPreview PRIVATE ${PROJECT_ROOT}/include/app)
+    target_link_libraries(XiaoJiPreview PRIVATE shell32 ole32 dwmapi gdi32 user32 runtimeobject d3d11 dxgi)
 endif()
 file(STRINGS "${PROJECT_ROOT}/CMakeLists.txt" APP_PROJECT_LINE REGEX "^project\\(XiaoJiAutoKey VERSION")
 string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" PREVIEW_APP_VERSION "${APP_PROJECT_LINE}")
@@ -187,8 +194,9 @@ foreach(usage_file IN LISTS USAGE_PLUGIN_FILES)
     list(APPEND USAGE_PREVIEW_RESOURCES "${usage_path}")
 endforeach()
 qt_add_resources(XiaoJiPreview preview_usage PREFIX /plugin-examples FILES ${USAGE_PREVIEW_RESOURCES})
-set(OVERLAY_PLUGIN_FILES plugin.json Background.qml Panel.qml Window.qml Lock.qml Settings.qml
-    icons/overlay.svg ui/OverlayDefaults.js ui/OverlayModel.qml ui/OverlayOptions.qml ui/OverlayStatusBlock.qml ui/OverlayLockButton.qml)
+set(OVERLAY_PLUGIN_FILES plugin.json Background.qml TitleBarToggle.qml Panel.qml Window.qml Lock.qml Settings.qml
+    icons/overlay.svg ui/OverlayDefaults.js ui/RateMeter.js ui/OverlayModel.qml ui/OverlayOptions.qml
+    ui/OverlayColorPicker.qml ui/IslandCapsuleBar.qml ui/IslandDrawer.qml ui/OverlayStatusBlock.qml ui/OverlayLockButton.qml)
 set(OVERLAY_PREVIEW_RESOURCES)
 foreach(overlay_file IN LISTS OVERLAY_PLUGIN_FILES)
     set(overlay_path "${PROJECT_ROOT}/plugins/page-overlay/${overlay_file}")

@@ -5,6 +5,7 @@
 #include "services/AutoStartService.h"
 #include "services/ToastService.h"
 #include "ui/models/SettingsPageModel.h"
+#include "ui/styles/DesignTokens.h"
 
 #include <QMainWindow>
 #include <QStringList>
@@ -27,6 +28,14 @@ void SettingsCoordinator::bind(Context context) {
         context_.config->closeAction = action;
         context_.page->setCloseAction(action);
         if (context_.saveConfig) context_.saveConfig();
+    });
+    connect(context_.page, &SettingsPageModel::themeModeChanged, this, [this](ThemeMode mode) {
+        if (context_.config->themeMode == mode && Fluent::Theme::themeMode() == mode) return;
+        context_.config->themeMode = mode;
+        Fluent::Theme::setThemeMode(mode);
+        context_.page->setThemeMode(mode);
+        if (context_.saveConfig) context_.saveConfig();
+        if (context_.refreshFactionVisuals) context_.refreshFactionVisuals();
     });
     connect(context_.page, &SettingsPageModel::factionChanged, this, [this](const QString& factionId) {
         setFaction(factionId);

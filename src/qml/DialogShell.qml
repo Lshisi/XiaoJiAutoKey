@@ -22,6 +22,14 @@ Item {
         border.color: Theme.border
         border.width: 1
         Accessible.ignored: true
+        Behavior on color {
+            enabled: Theme.motionEnabled && shell.visible
+            ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
+        }
+        Behavior on border.color {
+            enabled: Theme.motionEnabled && shell.visible
+            ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
+        }
     }
     Loader {
         anchors.right: parent.right

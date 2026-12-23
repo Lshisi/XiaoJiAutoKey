@@ -21,12 +21,13 @@
 
 ## 嵌入控件
 
-`panels` 把一行控件加到宿主卡片的公开插槽里，本版只有两个：
+`panels` 把控件加到宿主的公开插槽里，当前提供三个插槽：
 
 | 插槽 | 位置 | `panelContext` |
 | --- | --- | --- |
 | `keys.hotkey` | 按键页“启动触发”卡片，提示音行之后 | `{slot, running}` |
 | `macro.hotkey` | 循环页“启动触发”卡片，提示音行之后 | `{slot, running}` |
+| `titlebar.trailing` | 主窗口标题栏右侧，最小化按钮之前（水平排列，按控件 `implicitWidth` 自适应） | `{slot, running}` |
 
 `panelContext` 由宿主传入并更新，是只读的状态快照，用它区分插槽和在运行时禁用会改变引擎状态的控件。宿主决定宽度，控件用 `implicitHeight` 报告高度，`RowLayout`、`ColumnLayout` 这类布局会自动给出。同一插槽允许多个插件追加，按 `order` 再按完整 ID 升序排列；单个控件加载失败只在原位置显示错误。托盘和窗口菜单使用独立接口。
 
@@ -97,13 +98,18 @@
 
 | 字段 | 含义 |
 | --- | --- |
-| `version`、`driver` | 宿主版本、当前驱动名称 |
+| `version`、`driver`、`driverId` | 宿主版本、当前驱动显示名称与提供方完整 ID |
+| `driverReady`、`driverError` | 当前驱动是否就绪，以及未就绪时的诊断说明 |
+| `gameGateEnabled` | 是否启用了游戏前台限制开关 |
 | `repeatRunning`、`macroRunning` | 连发任务、任一循环已开启；`macroRunning` 不随所选循环变化 |
 | `repeatActive`、`macroActive` | 未被完全暂停或前台限制挂起的逻辑活动状态，不代表每一刻都有按键输出 |
 | `repeatPaused` | 连发已暂停或被前台限制挂起；可与 `repeatActive` 同时为真，表示部分暂停 |
 | `macroPaused` | 运行中的循环全部暂停 |
 | `gameForeground` | 前台是否匹配剑网3 或自定义游戏进程，与前台门控开关及引擎运行状态无关 |
 | `gameGatePaused` | 有已开启任务受游戏前台限制 |
+| `confirmedActions` | 本次启动以来经驱动路由确认发送的主键动作（按下、隔离点击、滚轮，不含抬起与辅助修饰键）累计次数 |
+| `repeatSession`、`repeatSessionActions` | 连发当前运行批次序号及本轮确认发送动作累计次数 |
+| `macroSession`、`macroSessionActions` | 循环当前运行批次序号及本轮确认发送动作累计次数 |
 
 只拿这些字段做展示，不要据此推断具体键位、输出次数或宏步骤，也不要自己改引擎状态。
 
@@ -111,7 +117,7 @@
 
 `repeat`：`available`、`enabled`、`running`、`paused`、`holdPriorityActive`、`bindings`（已启用绑定，每项含 `id`、`keyId`、`keyText`、`label`、`mode`）、`holdKeys`、`pauseKeys`、`hotkey`、`sequenceHotkey`、`sequenceTaskId`、`independentKey`。
 
-`macro`：`available`、`enabled`、`running`、`paused`、`currentStep`、`currentStepLabel`、`hotkey`、`triggerMode`、`loopCount`、`pauseKeys`。
+`macro`：`available`、`enabled`、`running`、`paused`、`currentStep`、`completedLoops`、`currentStepLabel`、`hotkey`、`triggerMode`、`loopCount`、`pauseKeys`。
 
 这是只读快照，没有配置写入、原始输入流或按键输出接口。
 
@@ -124,7 +130,7 @@
 | `backgroundMode` | `manual` 或 `enabled` |
 | `error` | 后台或窗口操作的最近错误 |
 | `screens` | 声明窗口后提供显示器 `name`、`primary` 和工作区逻辑坐标 `x`、`y`、`width`、`height` |
-| `windows` | 清单里每个窗口一行：`screen`、`id`、`title`、`open`、`visible`、`clickThrough`、`topmost`、`focusable`、`modal`、`x`、`y`、`width`、`height`、`blurActive`；未打开时为清单默认值 |
+| `windows` | 清单里每个窗口一行：`screen`、`id`、`title`、`open`、`visible`、`clickThrough`、`topmost`、`focusable`、`modal`、`x`、`y`、`width`、`height`、`blurActive`、`liquidGlassActive`；未打开时为清单默认值 |
 | `commands` | 清单命令的 `id`、`title`、`target` |
 
 ## 设置
@@ -235,9 +241,9 @@ property Connections bridge: Connections {
 | `themedDragHand` | 启用门派配色手形光标，左键调用 `startWindowMove` 时握紧 |
 | `keepContentTopRight` | 调整尺寸时按内容右上角定位，显式坐标与归位优先 |
 | `contentInsets`、`hitRegions` | 透明无边框窗口的内容边距与非模态窗口的鼠标命中矩形列表 |
-| `nativeBlur`、`cornerRadius`（0–64） | 仅透明且无边框的窗口；系统模糊不可用时回退到主题背景 |
+| `nativeBlur`、`liquidGlass`、`cornerRadius`（0–64） | 仅透明且无边框的窗口；`nativeBlur` 配合 `contentInsets` 按内缩内容框裁剪圆角高斯模糊；`liquidGlass` 启用 Windows DXGI 脏矩形增量桌面采集（自动设置 `WDA_EXCLUDEFROMCAPTURE` 防自采样，并通过 `Window.window.backdropUrl` / `backdropReady` / `backdropMargin` / `cursorLocalPos` / `cursorNear` 喂给 `OverlayGlass`），采集不可用时自动降级为系统圆角模糊 |
 | `anchorWindow`、`anchorX`、`anchorY` | 跟随同插件一个已打开窗口的左上角，空字符串解除；不能跨插件，不能成环 |
-| `resetPosition: true` | 可传 `screenName` 和 `dockCorner`（`topLeft`、`topRight`、`bottomLeft`、`bottomRight`）。默认主屏右下角，目标屏断开时回退主屏 |
+| `resetPosition: true` | 可传 `screenName` 和 `dockCorner`（`topLeft`、`topCenter`、`topRight`、`bottomLeft`、`bottomRight`）。默认主屏右下角，`topCenter` 置于屏幕工作区顶部水平居中（距顶边 12px），目标屏断开时回退主屏 |
 
 窗口被鼠标穿透后无法点击，设置页要留恢复入口：`configureWindow(id, {clickThrough: false})`。窗口找不到了先 `showWindow` 再 `configureWindow(id, {resetPosition: true, clickThrough: false})`。
 

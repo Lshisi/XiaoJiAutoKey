@@ -39,10 +39,15 @@ bool migrateLegacyOverlay(AppConfig& config, QString* error) {
         if (!config.statusOverlayPositionSaved) {
             auto* screen = QGuiApplication::screenAt(QCursor::pos());
             if (!screen) screen = QGuiApplication::primaryScreen();
-            position = screen ? screen->availableGeometry().topLeft() + QPoint(6, 6) : QPoint(6, 6);
+            if (screen) {
+                const auto area = screen->availableGeometry();
+                position = QPoint(area.left() + (area.width() - 424) / 2, area.top() + 12);
+            } else {
+                position = QPoint(180, 12);
+            }
         }
         windowState.insert("overlay", QJsonObject{{"x", position.x()}, {"y", position.y()},
-            {"width", 178}, {"height", 96}, {"topmost", true}, {"clickThrough", config.statusOverlayLocked}});
+            {"width", 424}, {"height", 42}, {"topmost", true}, {"clickThrough", config.statusOverlayLocked}});
     }
     settings.insert("legacyOverlayImported", true);
     preference.settingsJson = QJsonDocument(settings).toJson(QJsonDocument::Compact).toStdString();

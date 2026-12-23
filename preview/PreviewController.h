@@ -58,6 +58,7 @@ public:
     PreviewDialogModel* dialog() { return &dialog_; }
     PreviewDialogModel* overviewDialog() { return &overviewDialog_; }
     Q_INVOKABLE void setDarkMode(bool dark);
+    Q_INVOKABLE void selectThemeMode(int mode);
     Q_INVOKABLE void setDemoData(bool enabled);
     Q_INVOKABLE void selectPage(const QString& page);
     Q_INVOKABLE void selectFaction(const QString& faction);
@@ -109,13 +110,20 @@ private:
     PluginPageContext baixiaoshengContext_{QStringLiteral("xiaoji.page.baixiaosheng"), {QStringLiteral("ui.page"), QStringLiteral("ui.notify"),
         QStringLiteral("settings.own"), QStringLiteral("runtime.background"), QStringLiteral("storage.own")}};
     PluginPageContext overlayContext_{QStringLiteral("xiaoji.page.overlay"), {QStringLiteral("runtime.background"), QStringLiteral("ui.window"),
-        QStringLiteral("ui.panel"), QStringLiteral("engine.read"), QStringLiteral("engine.inspect"), QStringLiteral("settings.own")}};
+        QStringLiteral("ui.panel"), QStringLiteral("engine.read"), QStringLiteral("engine.inspect"), QStringLiteral("engine.control"), QStringLiteral("settings.own")}};
     PluginPageContext usageContext_{QStringLiteral("xiaoji.page.usage"), {QStringLiteral("ui.page"), QStringLiteral("runtime.background"),
         QStringLiteral("engine.read"), QStringLiteral("storage.own"), QStringLiteral("messaging.own"), QStringLiteral("log.write")}};
     PluginPageContext petContext_{QStringLiteral("xiaoji.pet.xiaoji"), {QStringLiteral("ui.page"), QStringLiteral("ui.tray"), QStringLiteral("ui.window"),
         QStringLiteral("runtime.background"), QStringLiteral("messaging.own"), QStringLiteral("settings.own"), QStringLiteral("storage.own"), QStringLiteral("engine.read"), QStringLiteral("input.observe")}};
     QTimer petInputTimer_;
     unsigned petInputStep_ = 0;
+    quint64 previewConfirmedActions_ = 0;
+    quint64 previewRepeatSession_ = 0;
+    quint64 previewRepeatSessionActions_ = 0;
+    quint64 previewMacroSession_ = 0;
+    quint64 previewMacroSessionActions_ = 0;
+    bool previewWasRepeatRunning_ = false;
+    bool previewWasMacroRunning_ = false;
     QVariantList previewPlugins_;
     QVariantMap previewPetWindowState_;
     QVariantMap previewOverlayWindowState_;

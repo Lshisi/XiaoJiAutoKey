@@ -8,6 +8,8 @@ QuietScrollView {
     autoHideScrollBar: true
     readonly property QtObject page: settingsPageModel
     readonly property var guideTargets: ({ scope: scopeSwitch })
+    property bool animatedThemeHost: false
+    signal themeModeRequested(int mode)
     contentWidth: availableWidth
     contentHeight: Math.max(pageColumn.implicitHeight, availableHeight)
     ButtonGroup { id: startupGroup }
@@ -122,6 +124,44 @@ QuietScrollView {
                             Rectangle { Layout.fillWidth: true; implicitHeight: 3; radius: 1.5; color: Theme.accent }
                         }
                         FactionPicker { Layout.preferredWidth: 120 }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 2
+                        QuietLabel {
+                            text: qsTr("外观模式")
+                            font.weight: Theme.headingWeight
+                            color: Theme.text
+                        }
+                        QuietLabel {
+                            Layout.fillWidth: true
+                            font.pixelSize: Theme.captionFontSize
+                            color: Theme.muted
+                            text: root.page.state.themeMode === 0
+                                ? (Theme.dark ? qsTr("跟随 Windows 系统外观（当前深色）") : qsTr("跟随 Windows 系统外观（当前浅色）"))
+                                : (root.page.state.themeMode === 1
+                                    ? qsTr("固定使用浅色外观，所有窗口同步切换。")
+                                    : qsTr("固定使用深色外观，所有窗口同步切换。"))
+                        }
+                    }
+                    QuietSegmented {
+                        Layout.preferredWidth: 236
+                        Layout.alignment: Qt.AlignVCenter
+                        currentIndex: Number(root.page.state.themeMode || 0)
+                        options: [
+                            { label: qsTr("跟随系统"), icon: "monitor" },
+                            { label: qsTr("浅色"), icon: "sun" },
+                            { label: qsTr("深色"), icon: "moon" }
+                        ]
+                        onSelected: idx => {
+                            if (root.animatedThemeHost) root.themeModeRequested(idx)
+                            else root.page.selectThemeMode(idx)
+                        }
                     }
                 }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }

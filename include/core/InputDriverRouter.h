@@ -13,6 +13,14 @@
 #include <unordered_map>
 #include <unordered_set>
 
+struct OutputActionCounters {
+    std::uint64_t confirmedActions = 0;
+    std::uint64_t repeaterSession = 0;
+    std::uint64_t repeaterSessionActions = 0;
+    std::uint64_t macroSession = 0;
+    std::uint64_t macroSessionActions = 0;
+};
+
 class InputDriverRouter final : public InputDriver {
 public:
     enum class IsolatedTapResult { Deferred, Completed, Failed };
@@ -42,6 +50,8 @@ public:
     bool SendMouseWheel(int delta, InputSource src = InputSource::Injected) override;
     [[nodiscard]] bool SupportsMouseWheel() const override;
     void SetSourceActiveKeys(InputSource src, const std::vector<KeyDescriptor>& keys) override;
+    void BeginSourceSession(InputSource src) noexcept override;
+    [[nodiscard]] OutputActionCounters GetOutputCounters() const noexcept;
     void ReleaseSource(InputSource src) override;
     void ReleaseAll() override;
     void ClearAllStates() override;
@@ -79,8 +89,9 @@ private:
     [[nodiscard]] static std::vector<KeyDescriptor> KeyComponents(const KeyDescriptor& key);
     SourceState& StateFor(InputSource src);
     const SourceState& StateFor(InputSource src) const;
+    void NoteConfirmedPrimaryAction(InputSource src) noexcept;
     void RecomputeOwnersLocked();
-    bool SendDownLocked(const KeyDescriptor& key, InputSource src);
+    bool SendDownLocked(const KeyDescriptor& key, InputSource src, bool countPrimaryAction = false);
     bool SendComboDownLocked(const KeyDescriptor& key, InputSource src);
     void RestoreHeldKeysLocked(InputSource src);
     void PublishHeldKeysLocked();
@@ -114,4 +125,9 @@ private:
     std::unordered_map<std::uint64_t, ForwardedPress> forwardedDown_;
     // 仲裁跳过诊断：记录每个 (key, source) 首次被静默跳过，恢复正常注入后清除，避免高频刷日志。
     std::unordered_set<std::uint64_t> arbitrationSkipDiag_;
+    std::atomic<std::uint64_t> confirmedActions_{0};
+    std::atomic<std::uint64_t> repeaterSession_{0};
+    std::atomic<std::uint64_t> repeaterSessionActions_{0};
+    std::atomic<std::uint64_t> macroSession_{0};
+    std::atomic<std::uint64_t> macroSessionActions_{0};
 };

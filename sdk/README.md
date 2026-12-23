@@ -12,7 +12,7 @@ SDK 位于主仓库 `sdk/`，官方驱动位于 `plugins/driver-xiaoji/`、`plug
 
 插件包根目录必须有 `plugin.json`。`schemaVersion` 为 1，`id` 唯一，`version` 为正式语义版本，`apiVersion` 为 1，`minHostVersion` 声明最低宿主版本。`native` 是相对包目录的 DLL 路径，`drivers` 声明提供方，`pages` 声明页面，`panels` 声明嵌入宿主公开插槽的控件；`background` 声明 QML / 原生后台，`windows` 声明托管窗口，`commands` 声明插件内部命令。
 
-`ui.panel` 配合 `panels` 向 `keys.hotkey`、`macro.hotkey` 注册控件，宿主决定宽度，控件提供 `implicitHeight`；插件通过 `panelContext` 获取有限状态快照，禁用时统一撤销并销毁。名称、排序、数量及根对象契约见[嵌入式界面扩展](../docs/plugin-development.md#嵌入式界面扩展)，状态悬浮窗的 `Panel.qml` 是正式用例。
+`ui.panel` 配合 `panels` 向 `keys.hotkey`、`macro.hotkey`、`titlebar.trailing` 注册控件，卡片插槽由宿主决定宽度、标题栏插槽按 `implicitWidth` 紧凑排布，控件提供 `implicitHeight`；插件通过 `panelContext` 获取有限状态快照，禁用时统一撤销并销毁。名称、排序、数量及根对象契约见[嵌入式界面扩展](../docs/plugin-development.md#嵌入式界面扩展)，内置灵动岛浮窗的 `Panel.qml` 与 `TitleBarToggle.qml` 是正式用例。
 
 仅页面入口支持 `pages[].icon`，可填写宿主共用图标名，或包内 SVG / PNG 相对路径，例如 `icons/status.svg`。宿主按透明度轮廓统一着色，打包脚本自动收集引用文件；声明和素材要求见 [QML 页面](../docs/plugin-development.md#qml-页面)。
 

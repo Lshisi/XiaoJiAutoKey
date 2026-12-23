@@ -190,6 +190,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | --- | --- | --- |
 | `keys.hotkey` | 按键页“启动触发”卡片的提示音行之后 | `{slot, running}`，`running` 为该面板的运行状态 |
 | `macro.hotkey` | 循环页“启动触发”卡片的提示音行之后 | `{slot, running}`，`running` 为该面板的运行状态 |
+| `titlebar.trailing` | 主窗口标题栏右侧、最小化按钮之前（水平排列，按控件 `implicitWidth` 自适应） | `{slot, running}` |
 
 `id` 沿用本插件内标识格式，完整界面扩展 ID 为 `插件ID/扩展ID`。`order` 默认为 `0`，范围为 `-1000..1000`；同一插槽按 `order`、完整 ID 升序排列。未知插槽、重复 ID、非整数排序和无效包内 QML 路径均拒绝加载。插槽允许多个插件追加控件；菜单扩展使用独立的[托盘子菜单](plugin-runtime.md#托盘子菜单)和[窗口菜单接口](plugin-runtime.md#独立窗口-api)，不替换宿主布局。
 

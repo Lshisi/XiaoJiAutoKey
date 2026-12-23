@@ -58,6 +58,7 @@ QVariantMap pluginEngineDetails(const ProfileConfig* profile, const RepeaterStat
     }
     QVariantMap macroDetails{{"available", macro != nullptr}, {"enabled", macro && macro->enabled},
         {"running", execution.running}, {"paused", execution.paused}, {"currentStep", execution.currentStep},
+        {"completedLoops", execution.loopsCompleted},
         {"hotkey", QStringLiteral("[-]")}, {"triggerMode", 0}, {"loopCount", 0},
         {"currentStepLabel", QString()}, {"pauseKeys", QStringList{}}};
     if (macro) {

@@ -162,6 +162,8 @@ set(UI_MODEL_SOURCES
 )
 
 set(UI_COMPONENT_HEADERS
+    src/ui/components/PluginBackdropProvider.h
+    src/ui/components/PluginWindowSurface.h
     src/ui/components/QmlIconProvider.h
     src/ui/components/ScreenPointPicker.h
 )
@@ -348,6 +350,7 @@ set(QML_FILES
     src/qml/IconButton.qml
     src/qml/QuietCheck.qml
     src/qml/QuietSwitch.qml
+    src/qml/QuietSegmented.qml
     src/qml/QuietRadio.qml
     src/qml/QuietCombo.qml
     src/qml/QuietNumber.qml

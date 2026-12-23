@@ -152,7 +152,13 @@ void MainWindow::initializePlugins() {
     connect(pluginService_.get(), &Plugins::PluginService::engineRequested, this, [this](bool macro, bool running) {
         if (inputHook_.isDialogOpen() || onboardingCoordinator_.active()) return;
         if (macro) {
-            if (macroEngine_.HasActiveMacro() != running) emit view_.macroPage()->startStopClicked();
+            if (!running) {
+                if (macroEngine_.HasActiveMacro()) {
+                    macroEngine_.StopAll();
+                    macroCoordinator_.pollRunningState();
+                    refreshPluginState();
+                }
+            } else if (!macroEngine_.HasActiveMacro()) emit view_.macroPage()->startStopClicked();
         } else engineStateCoordinator_.setRepeatRunning(running);
     });
     connect(&view_, &MainWindowView::themeChanged, pluginService_.get(), &Plugins::PluginService::refreshTheme);

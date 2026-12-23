@@ -33,7 +33,7 @@ metadata:
 | 用户想要 | 清单字段（上限） | 权限 | 需要编译 |
 | --- | --- | --- | --- |
 | 左侧导航里的一个页面 | `pages`（8） | `ui.page` | 否 |
-| 按键页或循环页“启动触发”卡片里加一行控件 | `panels`（16） | `ui.panel` | 否 |
+| 按键页、循环页“启动触发”卡片里加一行控件，或在主窗口标题栏右侧加紧凑控件 | `panels`（16） | `ui.panel` | 否 |
 | 没有页面也在运行的后台任务、计时、统计 | `background` | `runtime.background` | QML 不需要；原生需要 |
 | 托盘右键子菜单（16 项） | `background` | `runtime.background`、`ui.tray` | QML 不需要 |
 | 桌宠、悬浮窗、设置弹窗等独立窗口及配套右键菜单 | `windows`（8） | `ui.window` | 否 |

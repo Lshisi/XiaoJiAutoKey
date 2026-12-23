@@ -1,28 +1,49 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import XiaoJi.UI
+import "OverlayDefaults.js" as Defaults
 
 Button {
     id: control
-    CrispyControlFeedback { targetControl: control }
     required property var appearance
-    implicitWidth: 32
-    implicitHeight: 32
-    leftInset: 4
-    rightInset: 4
-    topInset: 4
-    bottomInset: 4
+    property bool forceLockedIcon: false
+
+    implicitWidth: Defaults.LOCK_TARGET_SIZE
+    implicitHeight: Defaults.LOCK_TARGET_SIZE
+    padding: 0
     focusPolicy: Qt.NoFocus
     hoverEnabled: true
-    Accessible.name: appearance.locked ? qsTr("解锁悬浮窗位置") : qsTr("锁定悬浮窗位置并开启鼠标穿透")
-    contentItem: QuietIcon {
-        name: control.appearance.locked ? "lock" : "unlock"
-        pixelSize: 14
-        color: control.appearance.locked ? control.appearance.accent : control.appearance.muted
+    Accessible.role: Accessible.Button
+    Accessible.name: (forceLockedIcon || appearance.locked)
+        ? qsTr("解锁灵动岛浮窗并恢复悬停展开")
+        : qsTr("锁定灵动岛浮窗并开启鼠标穿透")
+
+    contentItem: Item {
+        Rectangle {
+            anchors.centerIn: parent
+            width: Defaults.LOCK_WELL_SIZE
+            height: Defaults.LOCK_WELL_SIZE
+            radius: Defaults.LOCK_WELL_SIZE / 2
+            color: control.hovered || control.down
+                ? control.appearance.lockHoverBg
+                : control.appearance.lockWellBg
+            Accessible.ignored: true
+            Behavior on color {
+                enabled: control.appearance.animationsEnabled
+                ColorAnimation { duration: control.appearance.themeTransitionDuration; easing.type: Easing.OutCubic }
+            }
+
+            QuietIcon {
+                anchors.centerIn: parent
+                name: (control.forceLockedIcon || control.appearance.locked) ? "lock" : "unlock"
+                pixelSize: Defaults.LOCK_ICON_SIZE
+                color: control.hovered || control.down
+                    ? control.appearance.lockHoverGlyphColor
+                    : control.appearance.lockGlyphColor
+            }
+        }
     }
-    background: Rectangle {
-        radius: 6
-        color: control.down ? Qt.alpha(control.appearance.accent, 0.24)
-            : control.hovered ? Qt.alpha(control.appearance.accent, 0.15) : "transparent"
-    }
+
+    background: Item {}
 }

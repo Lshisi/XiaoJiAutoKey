@@ -90,7 +90,9 @@ Windows 托盘入口沿用 `QSystemTrayIcon`，右键打开 `TrayMenu.cpp` 中�
 
 ## 深色模式
 
-- 所有页面、滚动区域、滚动视口、卡片、输入框、表格、弹窗和状态区都必须兼容系统深色模式。
+- 支持手动明暗切换与系统深色模式：在「全局设置」门派主题下方提供共用 `QuietSegmented`（「跟随系统 / 浅色 / 深色」）三态切换，在主窗口标题栏最小化按钮左侧提供带日月旋转交替动画的明暗快捷按钮（左键即时翻转明暗，右键恢复跟随系统）。选择保存至 `config.json` 的 `themeMode`（`system` / `light` / `dark`，缺省为 `system`）。
+- 切换明暗且开启系统动画（`Theme.motionEnabled`）时，主窗口通过整窗高分快照配合渲染线程 `OpacityAnimator` 平滑交叉淡出（避免逐帧重复光栅化全部 SVG 图标），弹窗、标题栏及分段指示器同步播放过渡动画；系统动画关闭或窗口失活时即时切换。
+- 所有页面、滚动区域、滚动视口、卡片、输入框、表格、弹窗和状态区都必须兼容浅色与深色模式。
 - 页面背景必须使用 `Fluent::Colors` / `FactionTheme::palette()` 里的深色模式感知颜色；QML 通过 `MainWindowView::theme` / `Theme.qml` 读取这些颜色，不能硬编码白色、浅灰或只适合浅色模式的背景。
 - `QScrollArea` 不只设置自身透明，还要确认 `viewport()` 和内部 content widget 不露出默认 `QPalette::Base` 白底。
 - 新增页面或主题刷新入口时，必须接入 `MainWindowView::updateFactionVisuals()` / `refreshRuntimeVisuals()`，确保切换门派、系统主题或运行时刷新后不会残留旧颜色。

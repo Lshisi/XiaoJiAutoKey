@@ -55,7 +55,7 @@ Window {
                 color: Theme.muted
                 font.pixelSize: Theme.captionFontSize
             }
-            QuietCheck { text: qsTr("深色"); checked: Theme.dark; onToggled: appView.setDarkMode(checked) }
+            QuietCheck { text: qsTr("深色"); checked: Theme.dark; onToggled: appShell.applyThemeModeAnimated(checked ? 2 : 1) }
             QuietCheck { text: qsTr("示例数据"); checked: appView.demoData; onToggled: appView.setDemoData(checked) }
             QuietCheck {
                 text: qsTr("暂停示例")
@@ -84,6 +84,10 @@ Window {
         color: Theme.surfaceTint
         z: -1
         Accessible.ignored: true
+        Behavior on color {
+            enabled: Theme.motionEnabled
+            ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
+        }
     }
     Loader {
         id: overviewLoader

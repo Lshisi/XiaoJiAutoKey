@@ -313,6 +313,8 @@ bool MainWindow::Initialize() {
         return false;
     }
     configCoordinator_.load();
+    Fluent::Theme::setThemeMode(config_.themeMode);
+    view_.updateFactionVisuals(this);
     QStringList sidebarOrder;
     for (auto& id : config_.sidebarPageOrder)
         if (id == "usage") id = "plugin:xiaoji.page.usage/main";
@@ -1415,8 +1417,13 @@ void MainWindow::refreshPluginState(bool force) {
         }
     }
     const bool engineInspectors = pluginService_ && pluginService_->hasEngineInspectors();
+    const bool driverReady = activeInputDriverReady();
+    const auto counters = inputDriver_.GetOutputCounters();
     PluginStatePollCache snapshot{
         config_.activeDriverId,
+        driverReady,
+        driverStatusNote_,
+        config_.gameGateEnabled,
         profile ? profile->id : 0,
         profile && profile->enabled,
         macro ? macro->id : 0,
@@ -1430,24 +1437,43 @@ void MainWindow::refreshPluginState(bool force) {
         macroRunning,
         macroStatus.paused,
         macroStatus.currentStep,
+        macroStatus.loopsCompleted,
         anyMacroRunning,
         anyMacroActive,
         gameForeground,
         gameGatePaused,
         engineInspectors,
+        counters.confirmedActions,
+        counters.repeaterSession,
+        counters.repeaterSessionActions,
+        counters.macroSession,
+        counters.macroSessionActions,
     };
     if (!force && lastPluginStatePoll_.has_value() && *lastPluginStatePoll_ == snapshot) {
         return;
     }
     lastPluginStatePoll_ = std::move(snapshot);
     if (pluginService_) {
+        const QString driverId = QString::fromStdString(config_.activeDriverId);
+        const QString driverError = (!config_.activeDriverId.empty() && !driverReady)
+            ? QString::fromStdWString(driverStatusNote_).trimmed()
+            : QString();
         pluginService_->setRuntimeState({{"version", QStringLiteral(APP_VERSION)},
-            {"driver", pluginService_->driverName(QString::fromStdString(config_.activeDriverId))},
+            {"driver", pluginService_->driverName(driverId)},
+            {"driverId", driverId},
+            {"driverReady", driverReady},
+            {"driverError", driverError},
+            {"gameGateEnabled", config_.gameGateEnabled},
             {"repeatRunning", repeatRunning}, {"macroRunning", anyMacroRunning},
             {"repeatActive", repeatActive && !gameGatePaused}, {"macroActive", anyMacroActive && !gameGatePaused},
             {"repeatPaused", repeatRunning && (repeatStatus.paused || gameGatePaused)},
             {"macroPaused", anyMacroRunning && (!anyMacroActive || gameGatePaused)},
-            {"gameForeground", gameForeground}, {"gameGatePaused", gameGatePaused && (repeatRunning || anyMacroRunning)}});
+            {"gameForeground", gameForeground}, {"gameGatePaused", gameGatePaused && (repeatRunning || anyMacroRunning)},
+            {"confirmedActions", QVariant::fromValue(qulonglong(counters.confirmedActions))},
+            {"repeatSession", QVariant::fromValue(qulonglong(counters.repeaterSession))},
+            {"repeatSessionActions", QVariant::fromValue(qulonglong(counters.repeaterSessionActions))},
+            {"macroSession", QVariant::fromValue(qulonglong(counters.macroSession))},
+            {"macroSessionActions", QVariant::fromValue(qulonglong(counters.macroSessionActions))}});
         if (engineInspectors) {
             pluginService_->setEngineDetails(pluginEngineDetails(profile, repeatStatus, macro, macroStatus));
         }

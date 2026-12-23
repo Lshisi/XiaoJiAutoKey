@@ -39,7 +39,7 @@
         "type": "object", "required": ["id", "slot", "file"],
         "properties": {
           "id": {"$ref": "#/$defs/localId"},
-          "slot": {"enum": ["keys.hotkey", "macro.hotkey"]},
+          "slot": {"enum": ["keys.hotkey", "macro.hotkey", "titlebar.trailing"]},
           "file": {"allOf": [{"$ref": "#/$defs/path"}, {"pattern": "\\.[qQ][mM][lL]$"}]},
           "order": {"type": "integer", "minimum": -1000, "maximum": 1000, "default": 0}
         }

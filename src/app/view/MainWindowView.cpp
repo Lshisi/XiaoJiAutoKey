@@ -336,6 +336,10 @@ void MainWindowView::selectFaction(const QString& factionId) {
     if (FactionTheme::instance().find(factionId) || !FactionTheme::instance().packForChoice(factionId).isEmpty()) emit factionSelected(factionId);
 }
 
+void MainWindowView::selectThemeMode(int mode) {
+    if (settingsPage_) settingsPage_->selectThemeMode(mode);
+}
+
 void MainWindowView::startWindowMove() {
     if (window_ && window_->windowHandle()) window_->windowHandle()->startSystemMove();
 }

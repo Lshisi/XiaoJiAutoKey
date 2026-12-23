@@ -1,4 +1,5 @@
 #include "PluginPageContext.h"
+#include "PluginBackdropProvider.h"
 #include "PluginQml.h"
 #include "core/plugins/PluginDataStore.h"
 #include "ui/styles/QmlTheme.h"
@@ -100,10 +101,20 @@ PluginPageContext::~PluginPageContext() {
     releaseQmlEngine();
 }
 
+// 普通窗口和系统磨砂只需窗口权限，读取桌面画面还需独立授权。
+bool PluginPageContext::canCaptureBackdrop() const {
+    return active_ && hasPermission(QStringLiteral("ui.window")) && hasPermission(QStringLiteral("screen.backdrop"));
+}
+
+// 每个插件复用自己的引擎，只有具备采集权限的引擎才注册背景图片源。
 QQmlEngine* PluginPageContext::ensureQmlEngine() {
     if (!qmlEngine_) {
         qmlEngine_ = std::make_unique<QQmlEngine>();
         Plugins::configureQmlEngine(qmlEngine_.get(), this);
+        if (canCaptureBackdrop()) {
+            backdropStore_ = std::make_shared<Plugins::PluginBackdropStore>();
+            qmlEngine_->addImageProvider(QStringLiteral("window-backdrop"), new Plugins::PluginBackdropProvider(backdropStore_));
+        }
         incubationController_ = std::make_unique<ContextIncubationController>();
         qmlEngine_->setIncubationController(incubationController_.get());
     }
@@ -114,7 +125,9 @@ QQmlEngine* PluginPageContext::qmlEngine() const {
     return qmlEngine_.get();
 }
 
+// 引擎释放时丢弃旧画面，重建引擎时重新分配缓存。
 void PluginPageContext::releaseQmlEngine() {
+    backdropStore_.reset();
     if (qmlEngine_) {
         qmlEngine_->setIncubationController(nullptr);
         qmlEngine_.reset();
@@ -223,9 +236,11 @@ bool PluginPageContext::setInputActivitySources(bool physical, bool output) {
     return true;
 }
 
+// 停用时先撤回背景缓存，再通知仍在退出的页面和窗口。
 void PluginPageContext::deactivate() {
     if (!active_) return;
     active_ = false;
+    backdropStore_.reset();
     trayMenu_.clear();
     emit activeChanged();
     state_.clear();
@@ -493,9 +508,11 @@ bool PluginPageContext::closeWindow(const QString& id) {
     if (!active_ || !permissions_.contains(QStringLiteral("ui.window")) || !validMessageName(id)) return false;
     emit windowRequested(QStringLiteral("close"), id, {}); return true;
 }
+// 在请求入队前拒绝未授权的采集，显式关闭液态玻璃仍可与普通窗口选项一起使用。
 bool PluginPageContext::configureWindow(const QString& id, const QVariantMap& options) {
     if (!active_ || !permissions_.contains(QStringLiteral("ui.window")) || !validMessageName(id)) return false;
     const auto normalized = normalizeSettingValue(options).toMap();
+    if (normalized.value(QStringLiteral("liquidGlass")).toBool() && !canCaptureBackdrop()) return false;
     if (!lightweightWindowOptions(normalized) && !validPayload(normalized)) return false;
     emit windowRequested(QStringLiteral("configure"), id, normalized); return true;
 }

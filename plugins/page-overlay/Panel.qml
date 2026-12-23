@@ -11,7 +11,7 @@ RowLayout {
     spacing: 3
 
     QuietCheck {
-        text: qsTr("显示到浮窗")
+        text: qsTr("显示到浮岛")
         enabled: !root.panelContext.running
         checked: root.pluginApi.settings[root.settingKey] === true
         onClicked: {

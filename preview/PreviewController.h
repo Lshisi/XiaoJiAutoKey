@@ -109,7 +109,7 @@ private:
     PluginPageContext pluginContext_{QStringLiteral("example.status-page"), {QStringLiteral("ui.page"), QStringLiteral("engine.read"), QStringLiteral("settings.own")}};
     PluginPageContext baixiaoshengContext_{QStringLiteral("xiaoji.page.baixiaosheng"), {QStringLiteral("ui.page"), QStringLiteral("ui.notify"),
         QStringLiteral("settings.own"), QStringLiteral("runtime.background"), QStringLiteral("storage.own")}};
-    PluginPageContext overlayContext_{QStringLiteral("xiaoji.page.overlay"), {QStringLiteral("runtime.background"), QStringLiteral("ui.window"),
+    PluginPageContext overlayContext_{QStringLiteral("xiaoji.page.overlay"), {QStringLiteral("runtime.background"), QStringLiteral("ui.window"), QStringLiteral("screen.backdrop"),
         QStringLiteral("ui.panel"), QStringLiteral("engine.read"), QStringLiteral("engine.inspect"), QStringLiteral("engine.control"), QStringLiteral("settings.own")}};
     PluginPageContext usageContext_{QStringLiteral("xiaoji.page.usage"), {QStringLiteral("ui.page"), QStringLiteral("runtime.background"),
         QStringLiteral("engine.read"), QStringLiteral("storage.own"), QStringLiteral("messaging.own"), QStringLiteral("log.write")}};

@@ -15,6 +15,7 @@
 class OverlayBackdropCapture;
 
 namespace Plugins {
+class PluginBackdropStore;
 class PluginWindowSurface final : public QQuickWindow {
     Q_OBJECT
     Q_PROPERTY(QString backdropUrl READ backdropUrl NOTIFY backdropChanged)
@@ -23,7 +24,7 @@ class PluginWindowSurface final : public QQuickWindow {
     Q_PROPERTY(QPointF cursorLocalPos READ cursorLocalPos NOTIFY cursorTrackChanged)
     Q_PROPERTY(bool cursorNear READ cursorNear NOTIFY cursorTrackChanged)
 public:
-    PluginWindowSurface();
+    explicit PluginWindowSurface(std::weak_ptr<PluginBackdropStore> backdropStore);
     ~PluginWindowSurface() override;
     void setDragHandColor(const QColor& color);
     bool beginMove();
@@ -85,6 +86,7 @@ private:
     bool captureUnsupported_ = false;
     bool captureFailed_ = false;
     bool backdropReady_ = false;
+    std::weak_ptr<PluginBackdropStore> backdropStore_;
     QString backdropKey_;
     quint64 backdropRevision_ = 0;
     QPointF cursorLocalPos_;

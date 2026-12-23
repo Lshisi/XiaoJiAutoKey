@@ -37,6 +37,7 @@ metadata:
 | 没有页面也在运行的后台任务、计时、统计 | `background` | `runtime.background` | QML 不需要；原生需要 |
 | 托盘右键子菜单（16 项） | `background` | `runtime.background`、`ui.tray` | QML 不需要 |
 | 桌宠、悬浮窗、设置弹窗等独立窗口及配套右键菜单 | `windows`（8） | `ui.window` | 否 |
+| 透明无边框窗口采集桌面背景做液态玻璃 | `windows`（8） | `ui.window`、`screen.backdrop`（普通磨砂只需前者） | 否 |
 | 页面、后台、窗口之间通信 | `commands`（32） | `messaging.own` | 否 |
 | 读取引擎状态、请求启停 | 无 | `engine.read`、`engine.inspect`、`engine.control` | 否 |
 | 桌宠随日常打字与工具实际输出互动 | 无 | `input.observe`（只读、可见后台窗口） | 否 |

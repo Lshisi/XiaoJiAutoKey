@@ -62,6 +62,7 @@
 | `log.write` | `pluginApi.log` |
 | `runtime.background` | `background`；`setBackgroundRunning` |
 | `ui.window` | `windows`；`showWindow`、`showContextMenu`、`hideWindow`、`closeWindow`、`configureWindow`、`startWindowMove` |
+| `screen.backdrop` | 需要声明至少一个窗口和 `ui.window`。仅在液态玻璃需要读取桌面时申请。安装或更新插件包时，宿主会向用户说明采集范围并请求确认。旧宿主会拒绝未知权限。 |
 | `messaging.own` | `commands`；`request`、`reply`、`publish` 及对应的接收信号 |
 | `system.driver.manage` | `management` |
 

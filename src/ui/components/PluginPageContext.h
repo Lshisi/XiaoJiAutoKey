@@ -11,6 +11,7 @@
 
 class QQmlEngine;
 class QQmlIncubationController;
+namespace Plugins { class PluginBackdropStore; }
 
 class PluginPageContext final : public QObject {
     Q_OBJECT
@@ -28,6 +29,9 @@ public:
     QString pluginId() const { return id_; }
     bool active() const { return active_; }
     bool hasPermission(const QString& permission) const { return permissions_.contains(permission); }
+    // 仅供宿主窗口管理器绑定本插件的缓存，窗口不能延长缓存的生命周期。
+    std::weak_ptr<Plugins::PluginBackdropStore> backdropStore() const { return backdropStore_; }
+    bool canCaptureBackdrop() const;
     QQmlEngine* ensureQmlEngine();
     QQmlEngine* qmlEngine() const;
     void releaseQmlEngine();
@@ -144,6 +148,7 @@ private:
     std::function<bool(QString*)> contentsVerifier_;
     std::function<QString()> notificationBlocker_;
     QVariantMap theme_;
+    std::shared_ptr<Plugins::PluginBackdropStore> backdropStore_;
     std::unique_ptr<QQmlEngine> qmlEngine_;
     std::unique_ptr<QQmlIncubationController> incubationController_;
 };

@@ -36,6 +36,8 @@ ABI 1.0 保持原结构前缀；新增 `handle_request` 与宿主 `reply` / `pub
 
 运行中的后台可声明 `ui.tray`，通过 `setTrayMenu(entries)` 注册托盘子菜单并监听 `trayActionTriggered(id)`。声明 `ui.window` 的插件可使用 `showContextMenu(menuId, ownerId)` 在窗口旁打开自己的 QML 菜单。参见[菜单及窗口 API](../docs/plugin-runtime.md#托盘子菜单)。旧宿主会拒绝未知权限，发布前请确认宿主支持这些接口。
 
+透明无边框窗口启用 `liquidGlass: true` 需要在 `ui.window` 之外声明 `screen.backdrop`。宿主为每个获授权的插件独立提供窗口背景图片，安装插件包时会说明采集范围。仅使用系统磨砂 `nativeBlur` 时只需 `ui.window`。
+
 宿主 `1.1.9` 为声明 `ui.notify` 的运行中后台提供 `pluginApi.notify(title, message, pageId)`。宿主在 Windows 通知中标注插件名称，用户点击通知时打开 `pageId` 对应的本插件页面；Windows 拒绝原生通知时退回托盘气泡。`pluginApi.notificationState()` 返回系统通知开关状态。实际用例见[百晓生](../plugins/page-baixiaosheng/README.md)。
 
 `NativeInput.hpp` 是内置驱动迁移所用的 C++ 实现辅助，不是跨 DLL 的 C++ ABI。`get_text` 返回包含结尾 NUL 的 UTF-8 所需字节数，宿主先查询长度，再提供缓冲区。

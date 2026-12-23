@@ -1,5 +1,7 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Window as QmlWindow
+import XiaoJi.UI
 import "ui"
 import "ui/OverlayDefaults.js" as Defaults
 
@@ -11,6 +13,14 @@ Item {
     readonly property bool windowVisible: QmlWindow.Window.window !== null
         && QmlWindow.Window.window.visible
         && QmlWindow.Window.window.visibility !== QmlWindow.Window.Minimized
+    readonly property bool hostBackdropReady: QmlWindow.Window.window !== null
+        && QmlWindow.Window.window.backdropReady === true
+    readonly property string hostBackdropUrl: (QmlWindow.Window.window !== null
+        && QmlWindow.Window.window.backdropUrl !== undefined)
+        ? QmlWindow.Window.window.backdropUrl : ""
+    readonly property int hostBackdropMargin: (QmlWindow.Window.window !== null
+        && QmlWindow.Window.window.backdropMargin > 0)
+        ? QmlWindow.Window.window.backdropMargin : 28
     readonly property var appearance: model.appearance
     readonly property var overlayWindow: {
         const list = pluginApi.runtime.windows || []
@@ -30,7 +40,7 @@ Item {
     readonly property real targetPillHeight: expanded
         ? (Defaults.CAPSULE_HEIGHT + Math.ceil(drawerContent.implicitHeight))
         : Defaults.CAPSULE_HEIGHT
-    readonly property real targetRadius: expanded ? 16 : (Defaults.CAPSULE_HEIGHT / 2)
+    readonly property real targetRadius: Defaults.CAPSULE_HEIGHT / 2
     readonly property int targetCanvasHeight: Math.max(
         Defaults.COLLAPSED_CANVAS_HEIGHT,
         Math.min(2048, Math.ceil(Defaults.CANVAS_PAD_TOP + targetPillHeight + Defaults.CANVAS_PAD_BOTTOM))
@@ -129,6 +139,35 @@ Item {
         }
     }
 
+    // 液态玻璃层铺满包络画布（不进 pill 的矩形裁剪框），以完整呈现 bilalgursen/liquid-glass 的双层柔和浮影、边缘法线折射与周围环境镜面反光。
+    Loader {
+        anchors.fill: parent
+        active: root.appearance.liquidGlass
+        sourceComponent: OverlayGlass {
+            backdrop: root.hostBackdropUrl
+            hasBackdrop: root.hostBackdropReady
+            sampleMargin: root.hostBackdropMargin
+            canvasSize: Qt.size(root.width, root.height)
+            panelRect: Qt.rect(pill.x, pill.y, pill.width, pill.height)
+            cornerRadius: pill.radius
+            restHeight: Defaults.CAPSULE_HEIGHT
+            castShadow: true
+            surfaceColor: root.appearance.glassTintColor
+            materialOpacity: root.appearance.alpha
+            lightMode: root.appearance.isLightSurface
+            accentColor: root.appearance.glassRimAccent
+            accentGlow: root.appearance.glassAccentGlow
+            Behavior on surfaceColor {
+                enabled: root.appearance.animationsEnabled && root.windowVisible
+                ColorAnimation { duration: root.appearance.themeTransitionDuration; easing.type: Easing.OutCubic }
+            }
+            Behavior on accentColor {
+                enabled: root.appearance.animationsEnabled && root.windowVisible
+                ColorAnimation { duration: root.appearance.themeTransitionDuration; easing.type: Easing.OutCubic }
+            }
+        }
+    }
+
     Rectangle {
         id: pill
         y: Defaults.CANVAS_PAD_TOP
@@ -136,8 +175,8 @@ Item {
         width: root.targetPillWidth
         height: root.targetPillHeight
         radius: root.targetRadius
-        color: root.appearance.cardBg
-        border.width: root.appearance.showRim ? 1 : 0
+        color: root.appearance.liquidGlass ? "transparent" : root.appearance.cardBg
+        border.width: (!root.appearance.liquidGlass && root.appearance.showRim) ? 1 : 0
         border.color: root.appearance.rimColor
         clip: true
 
@@ -189,7 +228,7 @@ Item {
             anchors.leftMargin: Math.min(parent.radius, 14)
             anchors.rightMargin: Math.min(parent.radius, 14)
             height: 1
-            visible: root.appearance.showSpecular
+            visible: !root.appearance.liquidGlass && root.appearance.showSpecular
             color: root.appearance.specularColor
             Accessible.ignored: true
             Behavior on color {

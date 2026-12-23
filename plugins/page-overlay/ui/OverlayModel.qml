@@ -423,6 +423,14 @@ QtObject {
         const transparentMode = opacity === 0
         const alpha = opacity / 100
         const hasCustomColor = opts.textColor.length === 7
+        const liquidGlass = Defaults.effectiveLiquidGlass(opts)
+
+        // 对齐 bilalgursen/liquid-glass 的中性玻璃底色（浅色 #FFFFFF，深色 #12151C），仅在驱动故障时提示红色细边。
+        const glassTintColor = isLightSurface
+            ? Qt.rgba(1, 1, 1, 1)
+            : Qt.rgba(18 / 255, 21 / 255, 28 / 255, 1)
+        const glassRimAccent = danger
+        const glassAccentGlow = fault ? 0.48 : 0.0
 
         // 按灵动岛明暗玻璃底板计算对比度层级，支持跟随主程序或独立覆写明暗外观。
         const mutedTextCol = hasCustomColor
@@ -487,7 +495,12 @@ QtObject {
             opacity: opacity,
             transparentMode: transparentMode,
             alpha: alpha,
+            glassMode: opts.glassMode,
+            liquidGlass: liquidGlass,
             effectiveBlur: Defaults.effectiveBlur(opts),
+            glassTintColor: glassTintColor,
+            glassRimAccent: glassRimAccent,
+            glassAccentGlow: glassAccentGlow,
             hasCustomColor: hasCustomColor,
             themeMode: opts.themeMode,
             isDarkSurface: isDarkSurface,
@@ -530,11 +543,17 @@ QtObject {
             lockDividerColor: isLightSurface
                 ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, 0.15 * Math.max(0.5, alpha))
                 : Qt.rgba(1, 1, 1, 0.16 * Math.max(0.45, alpha)),
-            surfaceSubtleFill: isLightSurface ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, 0.06) : Qt.rgba(1, 1, 1, 0.09),
-            surfaceHoverFill: isLightSurface ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, 0.12) : Qt.rgba(1, 1, 1, 0.18),
+            surfaceSubtleFill: isLightSurface
+                ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, liquidGlass ? 0.075 : 0.06)
+                : Qt.rgba(1, 1, 1, liquidGlass ? 0.12 : 0.09),
+            surfaceHoverFill: isLightSurface
+                ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, liquidGlass ? 0.14 : 0.12)
+                : Qt.rgba(1, 1, 1, liquidGlass ? 0.22 : 0.18),
             keycapFill: isLightSurface
-                ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, Math.max(0.06, Math.min(0.14, alpha * 0.12)))
-                : Qt.rgba(30 / 255, 36 / 255, 52 / 255, Math.max(0.24, Math.min(0.92, alpha * 0.92))),
+                ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, Math.max(0.07, Math.min(0.15, alpha * 0.13)))
+                : (liquidGlass
+                    ? Qt.rgba(1, 1, 1, 0.12)
+                    : Qt.rgba(30 / 255, 36 / 255, 52 / 255, Math.max(0.24, Math.min(0.92, alpha * 0.92)))),
             keycapBorder: isLightSurface
                 ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, transparentMode ? 0.36 : 0.20)
                 : (hasCustomColor

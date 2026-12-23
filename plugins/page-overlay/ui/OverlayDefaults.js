@@ -7,13 +7,17 @@ var DEFAULT_OPACITY = 70
 var DEFAULT_TEXT_COLOR_HEX = "#F8FAFC"
 var DEFAULT_LIGHT_TEXT_COLOR_HEX = "#111827"
 var DEFAULT_THEME_MODE = "follow"
+var GLASS_MODE_LIQUID = "liquid"
+var GLASS_MODE_FROSTED = "frosted"
+var GLASS_MODE_NONE = "none"
+var DEFAULT_GLASS_MODE = GLASS_MODE_LIQUID
 
 var ISLAND_IDLE_WIDTH = 284
 var ISLAND_ACTIVE_WIDTH = 336
 var ISLAND_EXPANDED_WIDTH = 416
-var CANVAS_PAD_X = 4
-var CANVAS_PAD_TOP = 2
-var CANVAS_PAD_BOTTOM = 4
+var CANVAS_PAD_X = 14
+var CANVAS_PAD_TOP = 6
+var CANVAS_PAD_BOTTOM = 18
 var CANVAS_WIDTH = ISLAND_EXPANDED_WIDTH + 2 * CANVAS_PAD_X
 var CAPSULE_HEIGHT = 36
 var COLLAPSED_CANVAS_HEIGHT = CANVAS_PAD_TOP + CAPSULE_HEIGHT + CANVAS_PAD_BOTTOM
@@ -74,6 +78,11 @@ function normalizeThemeMode(mode) {
     return DEFAULT_THEME_MODE
 }
 
+function normalizeGlassMode(mode) {
+    if (mode === GLASS_MODE_LIQUID || mode === GLASS_MODE_FROSTED || mode === GLASS_MODE_NONE) return mode
+    return DEFAULT_GLASS_MODE
+}
+
 function resolveIslandDark(options, hostTheme) {
     const mode = normalizeThemeMode(options && options.themeMode)
     if (mode === "light") return false
@@ -87,6 +96,7 @@ function defaultTextHex(isDark) {
 
 function settings(values) {
     const source = values || ({})
+    const glassMode = normalizeGlassMode(source.glassMode)
     const result = {
         visible: typeof source.visible === "boolean" ? source.visible : null,
         showRepeat: source.showRepeat === true,
@@ -94,7 +104,8 @@ function settings(values) {
         pinnedExpanded: source.pinnedExpanded === true,
         locked: source.locked === true,
         opacity: normalizeOpacity(typeof source.opacity === "number" ? source.opacity : DEFAULT_OPACITY),
-        nativeBlur: typeof source.nativeBlur === "boolean" ? source.nativeBlur : false,
+        glassMode: glassMode,
+        nativeBlur: glassMode !== GLASS_MODE_NONE,
         themeMode: normalizeThemeMode(source.themeMode),
         textColor: "",
         tab: 0,
@@ -133,7 +144,8 @@ function resetDefaults(current) {
         pinnedExpanded: false,
         locked: base.locked,
         opacity: DEFAULT_OPACITY,
-        nativeBlur: false,
+        glassMode: DEFAULT_GLASS_MODE,
+        nativeBlur: true,
         themeMode: DEFAULT_THEME_MODE,
         textColor: "",
         tab: base.tab,
@@ -166,8 +178,12 @@ function islandVisible(options) {
     return options.visible !== null ? options.visible : (options.showRepeat || options.showMacro)
 }
 
+function effectiveLiquidGlass(options) {
+    return options.glassMode === GLASS_MODE_LIQUID && options.opacity > 0 && options.opacity < MAX_OPACITY
+}
+
 function effectiveBlur(options) {
-    return options.nativeBlur === true && options.opacity > 0 && options.opacity < MAX_OPACITY
+    return options.glassMode !== GLASS_MODE_NONE && options.opacity > 0 && options.opacity < MAX_OPACITY
 }
 
 function effectiveTextHex(options, isDark) {

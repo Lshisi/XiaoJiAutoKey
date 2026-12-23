@@ -31,7 +31,10 @@ ColumnLayout {
     readonly property string activeHex: Defaults.effectiveTextHex(fields, previewDarkSurface)
     readonly property bool hasCustomColor: (fields.textColor || "").length === 7
     readonly property bool transparentMode: fields.opacity === 0
+    readonly property bool liquidPreviewActive: Defaults.effectiveLiquidGlass(fields)
     readonly property bool blurBadge: Defaults.effectiveBlur(fields)
+    readonly property int glassModeIndex: fields.glassMode === Defaults.GLASS_MODE_FROSTED ? 1
+        : (fields.glassMode === Defaults.GLASS_MODE_NONE ? 2 : 0)
     readonly property color previewPrimaryFg: activeHex
     readonly property bool previewDarkText: (0.2126 * previewPrimaryFg.r + 0.7152 * previewPrimaryFg.g + 0.0722 * previewPrimaryFg.b) < 0.45
     readonly property bool previewNeedsHalo: fields.opacity <= 10
@@ -111,6 +114,15 @@ ColumnLayout {
             }
         }
         settings.fieldCommitted("themeMode", mode)
+    }
+
+    function selectGlassMode(mode) {
+        if (mode === settings.fields.glassMode) return
+        settings.noticeCleared()
+        settings.fieldsCommitted({
+            glassMode: mode,
+            nativeBlur: mode !== Defaults.GLASS_MODE_NONE
+        }, "")
     }
 
     function selectHexColor(hex, commitNow) {
@@ -219,19 +231,67 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: previewInner.implicitHeight + 20
             radius: Theme.cardRadius
-            color: settings.previewFillColor
-            border.width: 1
+            color: settings.liquidPreviewActive ? "transparent" : settings.previewFillColor
+            border.width: settings.liquidPreviewActive ? 0 : 1
             border.color: settings.transparentMode
                 ? (settings.previewLightSurface ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, 0.18) : Qt.rgba(1, 1, 1, 0.24))
                 : Qt.alpha(settings.previewAccent, 0.48)
+            clip: true
 
             Behavior on color {
-                enabled: Theme.motionEnabled && settings.visible
+                enabled: Theme.motionEnabled && settings.visible && !settings.liquidPreviewActive
                 ColorAnimation { duration: settings.colorAnimDuration; easing.type: Easing.OutCubic }
             }
             Behavior on border.color {
-                enabled: Theme.motionEnabled && settings.visible
+                enabled: Theme.motionEnabled && settings.visible && !settings.liquidPreviewActive
                 ColorAnimation { duration: settings.colorAnimDuration; easing.type: Easing.OutCubic }
+            }
+
+            // 模拟纯净中性桌面明暗基底供预览区液态玻璃实时采样（无偏色绿边、无中部异物色块、无外层嵌套边框）。
+            Item {
+                id: previewBackdropScene
+                anchors.fill: parent
+                visible: settings.liquidPreviewActive
+                Accessible.ignored: true
+
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0.0; color: settings.previewLightSurface ? "#D6DCE6" : "#303642" }
+                        GradientStop { position: 0.5; color: settings.previewLightSurface ? "#E2E7EF" : "#242933" }
+                        GradientStop { position: 1.0; color: settings.previewLightSurface ? "#D2D9E4" : "#2D3340" }
+                    }
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        orientation: Gradient.Vertical
+                        GradientStop { position: 0.0; color: settings.previewLightSurface ? Qt.rgba(1, 1, 1, 0.42) : Qt.rgba(226 / 255, 232 / 255, 240 / 255, 0.10) }
+                        GradientStop { position: 0.6; color: "transparent" }
+                        GradientStop { position: 1.0; color: settings.previewLightSurface ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, 0.04) : Qt.rgba(0, 0, 0, 0.14) }
+                    }
+                }
+            }
+
+            Loader {
+                anchors.fill: parent
+                active: settings.liquidPreviewActive
+                sourceComponent: OverlayGlass {
+                    sourceItem: previewBackdropScene
+                    hasBackdrop: true
+                    cornerRadius: Theme.cardRadius
+                    restHeight: 42
+                    castShadow: false
+                    surfaceColor: settings.previewLightSurface ? "#FFFFFF" : "#12151C"
+                    materialOpacity: settings.fields.opacity / 100
+                    lightMode: settings.previewLightSurface
+                    accentGlow: 0
+                    Behavior on surfaceColor {
+                        enabled: Theme.motionEnabled && settings.visible
+                        ColorAnimation { duration: settings.colorAnimDuration; easing.type: Easing.OutCubic }
+                    }
+                }
             }
 
             ColumnLayout {
@@ -315,7 +375,9 @@ ColumnLayout {
                             anchors.centerIn: parent
                             text: settings.transparentMode
                                 ? qsTr("全透明")
-                                : (settings.blurBadge ? qsTr("模糊") : qsTr("%1%").arg(settings.fields.opacity))
+                                : (settings.liquidPreviewActive
+                                    ? qsTr("液态玻璃")
+                                    : (settings.blurBadge ? qsTr("磨砂") : qsTr("%1%").arg(settings.fields.opacity)))
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.captionFontSize
                             font.weight: Theme.headingWeight
@@ -362,7 +424,9 @@ ColumnLayout {
                             ? "transparent"
                             : (settings.previewLightSurface
                                 ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, Math.max(0.06, Math.min(0.14, (settings.fields.opacity / 100) * 0.12)))
-                                : Qt.rgba(30 / 255, 36 / 255, 52 / 255, Math.max(0.24, Math.min(0.92, (settings.fields.opacity / 100) * 0.92))))
+                                : (settings.liquidPreviewActive
+                                    ? Qt.rgba(1, 1, 1, 0.10)
+                                    : Qt.rgba(30 / 255, 36 / 255, 52 / 255, Math.max(0.24, Math.min(0.92, (settings.fields.opacity / 100) * 0.92)))))
                         border.width: 1
                         border.color: settings.previewLightSurface
                             ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, settings.transparentMode ? 0.36 : 0.20)
@@ -590,7 +654,7 @@ ColumnLayout {
                         spacing: 2
 
                         QuietLabel {
-                            text: qsTr("背景模糊")
+                            text: qsTr("玻璃材质")
                             font.weight: Theme.headingWeight
                             color: Theme.text
                         }
@@ -600,21 +664,103 @@ ColumnLayout {
                             font.pixelSize: Theme.captionFontSize
                             color: Theme.muted
                             text: settings.fields.opacity === 0
-                                ? qsTr("当前为 0% 全透明，已自动停用模糊以保持文字通透。")
+                                ? qsTr("当前为 0% 全透明，已自动停用玻璃材质以保持文字通透。")
                                 : (settings.fields.opacity === Defaults.MAX_OPACITY
-                                    ? qsTr("当前为 100% 实底，调低不透明度后可呈现磨砂模糊。")
-                                    : qsTr("启用系统底层圆角高斯模糊，保留胶囊平滑过渡动画。"))
+                                    ? qsTr("当前为 100% 实底，调低不透明度后可呈现液态玻璃或磨砂效果。")
+                                    : (settings.fields.glassMode === Defaults.GLASS_MODE_LIQUID
+                                        ? qsTr("实时光学折射与边缘高光（采集受限时自动降级为磨砂模糊）。")
+                                        : (settings.fields.glassMode === Defaults.GLASS_MODE_FROSTED
+                                            ? qsTr("使用 Windows 底层圆角高斯模糊，零截屏开销。")
+                                            : qsTr("关闭折射与模糊，仅显示纯色半透明胶囊。"))))
                         }
                     }
 
-                    QuietSwitch {
+                    Rectangle {
+                        id: glassModeSeg
+                        Layout.preferredWidth: 196
+                        Layout.preferredHeight: 28
                         Layout.alignment: Qt.AlignVCenter
-                        checked: settings.fields.nativeBlur === true
-                        onToggled: {
-                            settings.noticeCleared()
-                            settings.fieldCommitted("nativeBlur", checked)
+                        radius: Theme.buttonRadius
+                        color: Theme.hover
+                        border.width: 1
+                        border.color: Theme.divider
+
+                        readonly property Item activeSeg: glassModeRepeater.count > settings.glassModeIndex
+                            ? glassModeRepeater.itemAt(settings.glassModeIndex) : null
+                        readonly property real fallbackSegW: Math.max(0, (width - 6 - 4) / 3)
+
+                        Rectangle {
+                            x: glassModeSeg.activeSeg ? (glassModeSeg.activeSeg.x + 3) : (3 + settings.glassModeIndex * (glassModeSeg.fallbackSegW + 2))
+                            y: 3
+                            width: glassModeSeg.activeSeg ? glassModeSeg.activeSeg.width : glassModeSeg.fallbackSegW
+                            height: Math.max(0, glassModeSeg.height - 6)
+                            radius: Math.max(4, Theme.buttonRadius - 2)
+                            color: Theme.surface
+                            border.width: 1
+                            border.color: Theme.accentBorder
+                            Accessible.ignored: true
+
+                            Behavior on x {
+                                enabled: Theme.motionEnabled && settings.visible && glassModeSeg.width > 0
+                                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                            }
+                            Behavior on width {
+                                enabled: Theme.motionEnabled && settings.visible && glassModeSeg.width > 0
+                                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+                            }
                         }
-                        Accessible.name: qsTr("背景模糊")
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 3
+                            spacing: 2
+
+                            Repeater {
+                                id: glassModeRepeater
+                                model: [
+                                    { id: Defaults.GLASS_MODE_LIQUID, label: qsTr("液态玻璃") },
+                                    { id: Defaults.GLASS_MODE_FROSTED, label: qsTr("磨砂模糊") },
+                                    { id: Defaults.GLASS_MODE_NONE, label: qsTr("关闭") }
+                                ]
+                                delegate: Button {
+                                    id: glassModeBtn
+                                    CrispyControlFeedback { targetControl: glassModeBtn; small: true }
+                                    required property int index
+                                    required property var modelData
+                                    readonly property bool isCurrent: settings.glassModeIndex === index
+
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    Layout.preferredWidth: index === 2 ? 0.85 : 1.15
+                                    padding: 0
+                                    hoverEnabled: true
+                                    focusPolicy: Qt.TabFocus
+                                    Accessible.role: Accessible.RadioButton
+                                    Accessible.name: qsTr("玻璃材质：%1").arg(modelData.label)
+                                    Accessible.checked: isCurrent
+                                    onClicked: settings.selectGlassMode(glassModeBtn.modelData.id)
+
+                                    contentItem: QuietLabel {
+                                        text: glassModeBtn.modelData.label
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        font.pixelSize: Theme.captionFontSize
+                                        font.weight: glassModeBtn.isCurrent ? Theme.headingWeight : Theme.bodyWeight
+                                        color: glassModeBtn.isCurrent ? Theme.accent : (glassModeBtn.hovered ? Theme.text : Theme.bodyText)
+                                        wrapMode: Text.NoWrap
+                                    }
+
+                                    background: Rectangle {
+                                        radius: Math.max(4, Theme.buttonRadius - 2)
+                                        color: glassModeBtn.isCurrent
+                                            ? "transparent"
+                                            : (glassModeBtn.down ? Theme.accentSoft : glassModeBtn.hovered ? Theme.accentSubtle : "transparent")
+                                        border.width: glassModeBtn.visualFocus ? 2 : 0
+                                        border.color: Theme.accent
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -909,7 +1055,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 leadingIcon: "refresh"
                 text: qsTr("恢复默认")
-                hint: qsTr("恢复极简胶囊、显示项、跟随主程序外观、70% 不透明度、关闭模糊与自动字体色")
+                hint: qsTr("恢复极简胶囊、显示项、跟随主程序外观、液态玻璃、70% 不透明度与自动字体色")
                 onClicked: {
                     const defaults = Defaults.resetDefaults(settings.fields)
                     settings.fieldsCommitted(

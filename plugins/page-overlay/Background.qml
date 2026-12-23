@@ -71,16 +71,18 @@ QtObject {
         }
 
         const blurEnabled = Defaults.effectiveBlur(options)
+        const liquidEnabled = Defaults.effectiveLiquidGlass(options)
         const surface = {
             clickThrough: options.locked,
-            nativeBlur: blurEnabled
+            nativeBlur: blurEnabled,
+            liquidGlass: liquidEnabled
         }
         const nextSurfaceSig = JSON.stringify(surface)
         const clickThroughChanged = overlay.clickThrough !== options.locked
         if (!overlay.open || clickThroughChanged || surfaceSignature !== nextSurfaceSig) {
             surfaceSignature = nextSurfaceSig
             pluginApi.configureWindow("overlay", !overlay.open
-                ? { clickThrough: options.locked, nativeBlur: blurEnabled, cornerRadius: Defaults.CAPSULE_HEIGHT / 2 }
+                ? { clickThrough: options.locked, nativeBlur: blurEnabled, liquidGlass: liquidEnabled, cornerRadius: Defaults.CAPSULE_HEIGHT / 2 }
                 : surface)
         }
 

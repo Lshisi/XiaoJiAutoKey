@@ -1,97 +1,309 @@
 import QtQuick
-import QtQuick.Controls.Basic
-import XiaoJi.UI
+import QtQuick.Window as QmlWindow
 import "ui"
+import "ui/OverlayDefaults.js" as Defaults
 
 Item {
-    id: overlay
+    id: root
     required property QtObject pluginApi
     required property string windowId
+
+    readonly property bool windowVisible: QmlWindow.Window.window !== null
+        && QmlWindow.Window.window.visible
+        && QmlWindow.Window.window.visibility !== QmlWindow.Window.Minimized
     readonly property var appearance: model.appearance
-    OverlayModel { id: model; pluginApi: overlay.pluginApi }
-    // 跟随明细行数调整高度，宽度与锁按钮的位置仍由插件窗口管理。
-    function resizeWindow() {
+    readonly property var overlayWindow: {
+        const list = pluginApi.runtime.windows || []
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].id === windowId) return list[i]
+        }
+        return { open: false, visible: false, x: 0, y: 0, width: Defaults.CANVAS_WIDTH, height: Defaults.COLLAPSED_CANVAS_HEIGHT }
+    }
+    readonly property string alignMode: Defaults.anchorAlignment(overlayWindow, pluginApi.runtime.screens)
+
+    property bool effectiveHovered: false
+    property int appliedWindowHeight: Defaults.COLLAPSED_CANVAS_HEIGHT
+    property string lastGeometrySignature: ""
+
+    readonly property bool expanded: !appearance.locked && (appearance.pinnedExpanded || effectiveHovered)
+    readonly property real targetPillWidth: expanded ? Defaults.ISLAND_EXPANDED_WIDTH : appearance.compactWidth
+    readonly property real targetPillHeight: expanded
+        ? (Defaults.CAPSULE_HEIGHT + Math.ceil(drawerContent.implicitHeight))
+        : Defaults.CAPSULE_HEIGHT
+    readonly property real targetRadius: expanded ? 16 : (Defaults.CAPSULE_HEIGHT / 2)
+    readonly property int targetCanvasHeight: Math.max(
+        Defaults.COLLAPSED_CANVAS_HEIGHT,
+        Math.min(2048, Math.ceil(Defaults.CANVAS_PAD_TOP + targetPillHeight + Defaults.CANVAS_PAD_BOTTOM))
+    )
+
+    implicitWidth: Defaults.CANVAS_WIDTH
+    implicitHeight: targetCanvasHeight
+
+    OverlayModel {
+        id: model
+        pluginApi: root.pluginApi
+        liveWindowVisible: root.windowVisible
+    }
+
+    onAppearanceChanged: {
+        if (appearance.locked && effectiveHovered) {
+            hoverExpandTimer.stop()
+            hoverCollapseTimer.stop()
+            effectiveHovered = false
+        }
+        Qt.callLater(syncWindowEnvelope)
+    }
+
+    onWindowVisibleChanged: {
+        if (!windowVisible) {
+            hoverExpandTimer.stop()
+            hoverCollapseTimer.stop()
+            effectiveHovered = false
+        } else {
+            Qt.callLater(syncWindowEnvelope)
+        }
+    }
+
+    onTargetCanvasHeightChanged: Qt.callLater(syncWindowEnvelope)
+    onTargetPillWidthChanged: Qt.callLater(syncWindowEnvelope)
+    onAlignModeChanged: Qt.callLater(syncWindowEnvelope)
+    Component.onCompleted: Qt.callLater(syncWindowEnvelope)
+
+    function syncWindowEnvelope() {
         if (!pluginApi.active) return
-        pluginApi.configureWindow(windowId, {height: Math.max(32, Math.min(2048, Math.ceil(implicitHeight)))})
+        const morphRunning = pillWidthAnim.running || pillHeightAnim.running
+        // 展开时立即扩开画布高度避免底部裁切；收起时等待弹簧收缩动画落稳后再回收窗口高度，消除逐帧重置缓冲区的闪烁。
+        const desiredHeight = (targetCanvasHeight >= appliedWindowHeight || !morphRunning)
+            ? targetCanvasHeight
+            : appliedWindowHeight
+        const settledW = Math.round(targetPillWidth)
+        const settledH = Math.round(targetPillHeight)
+        const settledLeft = Math.round(Defaults.pillLeftFor(settledW, alignMode))
+        const insets = {
+            left: settledLeft,
+            top: Defaults.CANVAS_PAD_TOP,
+            right: Math.max(0, Defaults.CANVAS_WIDTH - settledLeft - settledW),
+            bottom: Math.max(0, desiredHeight - Defaults.CANVAS_PAD_TOP - settledH)
+        }
+        const hitWidth = morphRunning ? Defaults.ISLAND_EXPANDED_WIDTH : settledW
+        const hitLeft = morphRunning ? Defaults.CANVAS_PAD_X : settledLeft
+        const hitHeight = morphRunning ? Math.max(settledH, Math.ceil(pill.height)) : settledH
+        const hitRegions = appearance.locked
+            ? []
+            : [{ x: hitLeft, y: Defaults.CANVAS_PAD_TOP, width: hitWidth, height: hitHeight }]
+        const radiusInt = Math.round(targetRadius)
+
+        const payload = {
+            width: Defaults.CANVAS_WIDTH,
+            height: desiredHeight,
+            cornerRadius: radiusInt,
+            contentInsets: insets,
+            hitRegions: hitRegions
+        }
+        const sig = JSON.stringify(payload)
+        if (sig === lastGeometrySignature) return
+        lastGeometrySignature = sig
+        appliedWindowHeight = desiredHeight
+        pluginApi.configureWindow(windowId, payload)
     }
-    Component.onCompleted: Qt.callLater(resizeWindow)
-    onImplicitHeightChanged: Qt.callLater(resizeWindow)
-    DragHandler {
-        target: null
-        acceptedButtons: Qt.LeftButton
-        onActiveChanged: if (active) overlay.pluginApi.startWindowMove(overlay.windowId)
+
+    Timer {
+        id: hoverExpandTimer
+        interval: capsuleBar.inlineLockHovered ? 200 : 45
+        repeat: false
+        onTriggered: {
+            if (!root.appearance.locked && pillHover.hovered && !moveDrag.active) {
+                root.effectiveHovered = true
+            }
+        }
     }
-    TapHandler {
-        acceptedButtons: Qt.LeftButton
-        onDoubleTapped: overlay.pluginApi.navigate(overlay.appearance.showRepeat ? "keys" : "macro")
+
+    Timer {
+        id: hoverCollapseTimer
+        interval: 150
+        repeat: false
+        onTriggered: {
+            if (!pillHover.hovered && !moveDrag.active) {
+                root.effectiveHovered = false
+            }
+        }
     }
-    implicitWidth: 178
-    implicitHeight: body.implicitHeight + body.anchors.topMargin + body.anchors.margins
-    // 底板不描边，和原生模糊共用圆角大小。没有系统模糊时仍保留圆角。
+
     Rectangle {
-        anchors.fill: parent
-        radius: Theme.cardRadius
-        color: Qt.alpha(overlay.appearance.panelColor, overlay.appearance.opacity / 100)
-        Accessible.ignored: true
-    }
-    Column {
-        id: body
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: overlay.appearance.contentPadding + 4
-        anchors.topMargin: 12
-        spacing: 8
-        Loader {
-            width: body.width
-            active: overlay.appearance.showRepeat
-            visible: active
-            sourceComponent: OverlayStatusBlock {
-                appearance: overlay.appearance
-                heading: qsTr("按键连发")
-                status: overlay.appearance.repeatState
-                lines: overlay.appearance.repeatLines
-                statusColor: overlay.appearance.repeatColor
+        id: pill
+        y: Defaults.CANVAS_PAD_TOP
+        x: Defaults.pillLeftFor(width, root.alignMode)
+        width: root.targetPillWidth
+        height: root.targetPillHeight
+        radius: root.targetRadius
+        color: root.appearance.cardBg
+        border.width: root.appearance.showRim ? 1 : 0
+        border.color: root.appearance.rimColor
+        clip: true
+
+        Behavior on color {
+            enabled: root.appearance.animationsEnabled && root.windowVisible
+            ColorAnimation { duration: root.appearance.themeTransitionDuration; easing.type: Easing.OutCubic }
+        }
+
+        Behavior on border.color {
+            enabled: root.appearance.animationsEnabled && root.windowVisible
+            ColorAnimation { duration: root.appearance.themeTransitionDuration; easing.type: Easing.OutCubic }
+        }
+
+        Behavior on width {
+            enabled: root.appearance.animationsEnabled && root.windowVisible
+            NumberAnimation {
+                id: pillWidthAnim
+                duration: 230
+                easing.type: Easing.OutBack
+                easing.overshoot: 0.65
+                onRunningChanged: if (!running) Qt.callLater(root.syncWindowEnvelope)
             }
         }
+
+        Behavior on height {
+            enabled: root.appearance.animationsEnabled && root.windowVisible
+            NumberAnimation {
+                id: pillHeightAnim
+                duration: 220
+                easing.type: Easing.OutCubic
+                onRunningChanged: if (!running) Qt.callLater(root.syncWindowEnvelope)
+            }
+        }
+
+        Behavior on radius {
+            enabled: root.appearance.animationsEnabled && root.windowVisible
+            NumberAnimation {
+                duration: 200
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        // 顶部 1px 内嵌微高光，不做窗外模糊投影，防止浅色背景下矩形窗口边界露灰影。
         Rectangle {
-            width: body.width
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Math.min(parent.radius, 14)
+            anchors.rightMargin: Math.min(parent.radius, 14)
             height: 1
-            visible: overlay.appearance.showRepeat && overlay.appearance.showMacro
-            color: Qt.alpha(overlay.appearance.text, 0.16)
+            visible: root.appearance.showSpecular
+            color: root.appearance.specularColor
             Accessible.ignored: true
-        }
-        Loader {
-            width: body.width
-            active: overlay.appearance.showMacro
-            visible: active
-            sourceComponent: OverlayStatusBlock {
-                appearance: overlay.appearance
-                heading: qsTr("循环连发")
-                status: overlay.appearance.macroState
-                lines: overlay.appearance.macroLines
-                statusColor: overlay.appearance.macroColor
+            Behavior on color {
+                enabled: root.appearance.animationsEnabled && root.windowVisible
+                ColorAnimation { duration: root.appearance.themeTransitionDuration; easing.type: Easing.OutCubic }
             }
         }
-        Loader {
-            width: body.width
-            active: overlay.appearance.gameGatePaused
-            visible: active
-            sourceComponent: Label {
-                text: qsTr("非游戏窗口 · 已暂停")
-                textFormat: Text.PlainText
-                wrapMode: Text.Wrap
-                font.family: overlay.appearance.fontFamily
-                font.pixelSize: overlay.appearance.fontPixelSize
-                font.weight: Font.Normal
-                font.hintingPreference: Typography.fontHintingPreference
-                renderType: Typography.textRenderType
-                renderTypeQuality: Typography.textRenderQuality
-                color: overlay.appearance.warning
-                padding: 6
-                background: Rectangle {
-                    radius: 6
-                    color: Qt.alpha(overlay.appearance.warning, 0.12)
+
+        HoverHandler {
+            id: pillHover
+            enabled: !root.appearance.locked
+            onHoveredChanged: {
+                if (hovered) {
+                    hoverCollapseTimer.stop()
+                    if (!root.effectiveHovered && !root.appearance.pinnedExpanded && !moveDrag.active) {
+                        hoverExpandTimer.restart()
+                    }
+                } else {
+                    hoverExpandTimer.stop()
+                    if (root.effectiveHovered && !moveDrag.active) {
+                        hoverCollapseTimer.restart()
+                    }
+                }
+            }
+        }
+
+        DragHandler {
+            id: moveDrag
+            target: null
+            enabled: !root.appearance.locked
+            acceptedButtons: Qt.LeftButton
+            onActiveChanged: {
+                if (active) {
+                    hoverExpandTimer.stop()
+                    hoverCollapseTimer.stop()
+                    root.pluginApi.startWindowMove(root.windowId)
+                } else if (!pillHover.hovered && root.effectiveHovered) {
+                    hoverCollapseTimer.restart()
+                }
+            }
+        }
+
+        TapHandler {
+            enabled: !root.appearance.locked
+            acceptedButtons: Qt.LeftButton
+            onSingleTapped: {
+                if (!root.appearance.locked && !root.appearance.pinnedExpanded && !root.effectiveHovered) {
+                    hoverExpandTimer.stop()
+                    hoverCollapseTimer.stop()
+                    root.effectiveHovered = true
+                }
+            }
+            onDoubleTapped: {
+                root.pluginApi.navigate(root.appearance.defaultPage)
+            }
+        }
+
+        IslandCapsuleBar {
+            id: capsuleBar
+            anchors.top: parent.top
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: Defaults.CAPSULE_HEIGHT
+            appearance: root.appearance
+            onInlineLockHoveredChanged: {
+                if (pillHover.hovered && !root.effectiveHovered && !root.appearance.pinnedExpanded) {
+                    hoverExpandTimer.restart()
+                }
+            }
+            onLockToggleRequested: {
+                hoverExpandTimer.stop()
+                hoverCollapseTimer.stop()
+                root.effectiveHovered = false
+                root.pluginApi.saveSetting("locked", true)
+            }
+        }
+
+        Item {
+            id: drawerWrapper
+            anchors.top: capsuleBar.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            height: drawerContent.implicitHeight
+            visible: root.expanded || drawerFadeAnim.running || opacity > 0.01
+            opacity: root.expanded ? 1 : 0
+
+            Behavior on opacity {
+                enabled: root.appearance.animationsEnabled && root.windowVisible
+                NumberAnimation {
+                    id: drawerFadeAnim
+                    duration: 165
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            IslandDrawer {
+                id: drawerContent
+                width: parent.width
+                y: -6 * (1 - drawerWrapper.opacity)
+                appearance: root.appearance
+                interactive: root.expanded && !root.appearance.locked
+                onPinToggleRequested: {
+                    root.pluginApi.saveSetting("pinnedExpanded", !root.appearance.pinnedExpanded)
+                }
+                onOpenSettingsRequested: {
+                    if (root.pluginApi.saveSetting("tab", 0))
+                        root.pluginApi.showWindow("settings")
+                }
+                onStopAllRequested: {
+                    if (root.appearance.keysBusy) root.pluginApi.requestEngine(false, false)
+                    if (root.appearance.macroBusy) root.pluginApi.requestEngine(true, false)
+                }
+                onNavigateActionRequested: {
+                    root.pluginApi.navigate(root.appearance.actionPage)
                 }
             }
         }

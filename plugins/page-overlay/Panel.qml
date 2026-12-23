@@ -14,14 +14,21 @@ RowLayout {
         text: qsTr("显示到浮窗")
         enabled: !root.panelContext.running
         checked: root.pluginApi.settings[root.settingKey] === true
-        onClicked: root.pluginApi.saveSetting(root.settingKey, checked)
+        onClicked: {
+            const updates = {}
+            updates[root.settingKey] = checked
+            if (checked && root.pluginApi.settings.visible === false) {
+                updates.visible = true
+            }
+            root.pluginApi.saveSettings(updates)
+        }
     }
     Item { Layout.fillWidth: true }
     IconButton {
         iconName: "settings"
-        hint: qsTr("悬浮窗设置")
+        hint: qsTr("灵动岛浮窗设置")
         onClicked: {
-            if (root.pluginApi.saveSetting("tab", root.macroMode ? 1 : 0))
+            if (root.pluginApi.saveSetting("tab", root.macroMode ? 2 : 1))
                 root.pluginApi.showWindow("settings")
         }
     }

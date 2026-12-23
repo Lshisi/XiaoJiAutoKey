@@ -6,8 +6,9 @@ QtObject {
     required property QtObject pluginApi
     property bool live: false
     property bool pending: false
-    property string surfaceState: ""
-    property string anchorState: ""
+    property int appliedResetSeq: -1
+    property string surfaceSignature: ""
+    property string lockAnchorSignature: ""
 
     function schedule() {
         if (!live || pending) return
@@ -15,39 +16,104 @@ QtObject {
         Qt.callLater(reconcile)
     }
 
-    // 不透明底板无需模糊。保留用户开关，调低不透明度后自动恢复模糊。
+    function hasDriverFault(state) {
+        if (!state) return false
+        const selected = (typeof state.driverId === "string" && state.driverId.length > 0)
+            || (typeof state.driver === "string" && state.driver.length > 0)
+        return selected && state.driverReady === false
+            && typeof state.driverError === "string" && state.driverError.length > 0
+    }
+
     function reconcile() {
         pending = false
-        if (!live) return
+        if (!live || !pluginApi.active) return
         const options = Defaults.settings(pluginApi.settings)
         const windows = pluginApi.runtime.windows || []
         const overlay = windows.find(window => window.id === "overlay") || ({})
         const lock = windows.find(window => window.id === "lock") || ({})
-        if (!options.showRepeat && !options.showMacro) {
+
+        if (!Defaults.islandVisible(options)) {
             if (lock.visible) pluginApi.hideWindow("lock")
             if (overlay.visible) pluginApi.hideWindow("overlay")
             return
         }
+
         if (!overlay.visible) pluginApi.showWindow("overlay")
-        const surface = {clickThrough: options.locked, nativeBlur: options.nativeBlur && options.opacity < 100,
-            cornerRadius: pluginApi.theme.cardRadius}
-        const surfaceKey = JSON.stringify(surface)
-        const clickThroughChanged = overlay.clickThrough !== options.locked
-        if (!overlay.open || clickThroughChanged || surfaceState !== surfaceKey) {
-            surfaceState = surfaceKey
-            pluginApi.configureWindow("overlay", surface)
+
+        if (appliedResetSeq < 0) appliedResetSeq = options.positionResetSeq
+        const legacyNarrow = overlay.open === true && overlay.width > 0 && overlay.width < Defaults.ISLAND_IDLE_WIDTH
+        const needsInitialTopCenter = !options.islandPlaced
+            && (pluginApi.settings.legacyOverlayImported !== true || legacyNarrow)
+        const needsExplicitReset = options.positionResetSeq !== appliedResetSeq
+
+        if (overlay.open && (needsInitialTopCenter || needsExplicitReset)) {
+            appliedResetSeq = options.positionResetSeq
+            const collapsedW = Defaults.compactWidthFor(
+                pluginApi.state.repeatRunning === true,
+                pluginApi.state.macroRunning === true,
+                hasDriverFault(pluginApi.state)
+            )
+            const centerLeft = Math.round(Defaults.pillLeftFor(collapsedW, "center"))
+            pluginApi.configureWindow("overlay", {
+                width: Defaults.CANVAS_WIDTH,
+                height: Defaults.COLLAPSED_CANVAS_HEIGHT,
+                cornerRadius: Defaults.CAPSULE_HEIGHT / 2,
+                contentInsets: {
+                    left: centerLeft,
+                    top: Defaults.CANVAS_PAD_TOP,
+                    right: Math.max(0, Defaults.CANVAS_WIDTH - centerLeft - collapsedW),
+                    bottom: Defaults.CANVAS_PAD_BOTTOM
+                },
+                resetPosition: true,
+                dockCorner: "topCenter"
+            })
+            if (!options.islandPlaced) pluginApi.saveSetting("islandPlaced", true)
         }
-        const anchor = {anchorWindow: "overlay", anchorX: (overlay.width || 178) - 40, anchorY: 8, clickThrough: false}
-        const anchorKey = JSON.stringify(anchor)
-        const attachLock = !lock.open || !overlay.open || anchorState === ""
-        // showWindow creates the lock. Qt adopts its native owner when it is shown with the anchor set.
+
+        const blurEnabled = Defaults.effectiveBlur(options)
+        const surface = {
+            clickThrough: options.locked,
+            nativeBlur: blurEnabled
+        }
+        const nextSurfaceSig = JSON.stringify(surface)
+        const clickThroughChanged = overlay.clickThrough !== options.locked
+        if (!overlay.open || clickThroughChanged || surfaceSignature !== nextSurfaceSig) {
+            surfaceSignature = nextSurfaceSig
+            pluginApi.configureWindow("overlay", !overlay.open
+                ? { clickThrough: options.locked, nativeBlur: blurEnabled, cornerRadius: Defaults.CAPSULE_HEIGHT / 2 }
+                : surface)
+        }
+
+        if (!options.locked) {
+            if (lock.visible) pluginApi.hideWindow("lock")
+            lockAnchorSignature = ""
+            return
+        }
+
+        const alignMode = Defaults.anchorAlignment(overlay, pluginApi.runtime.screens)
+        const pillWidth = Defaults.compactWidthFor(
+            pluginApi.state.repeatRunning === true,
+            pluginApi.state.macroRunning === true,
+            hasDriverFault(pluginApi.state)
+        )
+        const offset = Defaults.lockAnchorOffset(pillWidth, alignMode)
+        const anchor = {
+            anchorWindow: "overlay",
+            anchorX: offset.x,
+            anchorY: offset.y,
+            clickThrough: false
+        }
+        const nextAnchorSig = JSON.stringify(anchor)
+        const attachLock = !lock.open || !overlay.open || lockAnchorSignature === ""
         if (!lock.open) pluginApi.showWindow("lock")
         if (attachLock) pluginApi.hideWindow("lock")
-        if (attachLock || lock.clickThrough || anchorState !== anchorKey) {
-            anchorState = anchorKey
+        if (attachLock || lock.clickThrough || lockAnchorSignature !== nextAnchorSig) {
+            lockAnchorSignature = nextAnchorSig
             pluginApi.configureWindow("lock", anchor)
         }
-        if (attachLock || !lock.visible || !overlay.visible || clickThroughChanged) pluginApi.showWindow("lock")
+        if (attachLock || !lock.visible || !overlay.visible || clickThroughChanged) {
+            pluginApi.showWindow("lock")
+        }
     }
 
     property Connections bridge: Connections {
@@ -58,5 +124,6 @@ QtObject {
         }
         function onSettingsChanged() { root.schedule() }
         function onRuntimeChanged() { root.schedule() }
+        function onStateChanged() { root.schedule() }
     }
 }

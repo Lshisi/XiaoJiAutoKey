@@ -3,7 +3,6 @@
 var siteOrigin = "https://helloxiaoji.com"
 var apiBase = siteOrigin + "/api/v1"
 var plazaPageUrl = siteOrigin + "/pets"
-var licenses = ["CC-BY-NC", "CC-BY", "CC0"]
 var shortCodePattern = /^XJP-[A-Z0-9]{6,10}$/
 
 function isShortCode(text) {

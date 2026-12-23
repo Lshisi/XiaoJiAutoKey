@@ -49,7 +49,8 @@ struct Output {
         return true;
     }
 
-    bool update() {
+    bool update(bool* desktopChanged = nullptr) {
+        if (desktopChanged) *desktopChanged = false;
         if (!initialize()) return false;
         DXGI_OUTDUPL_FRAME_INFO info{};
         ComPtr<IDXGIResource> resource;
@@ -76,11 +77,12 @@ struct Output {
             release();
             return false;
         }
+        if (desktopChanged) *desktopChanged = true;
         return true;
     }
 
-    QImage crop(const QRect& area) {
-        if (!update()) return {};
+    QImage cropCurrentFrame(const QRect& area) {
+        if (!frame) return {};
         const QRect local = area.translated(-bounds.topLeft());
         D3D11_TEXTURE2D_DESC description{};
         frame->GetDesc(&description);
@@ -160,6 +162,8 @@ struct OverlayBackdropCapture::State {
     std::vector<Output> outputs;
     ComPtr<IDXGIFactory1> factory;
     QElapsedTimer retry;
+    QRect lastRect;
+    bool hasValidFrame = false;
 
     bool initialize() {
         if (factory && !outputs.empty() && factory->IsCurrent()) return true;
@@ -167,6 +171,8 @@ struct OverlayBackdropCapture::State {
         retry.restart();
         outputs.clear();
         factory.Reset();
+        lastRect = {};
+        hasValidFrame = false;
         if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(factory.GetAddressOf())))) return false;
         for (UINT adapterIndex = 0;; ++adapterIndex) {
             ComPtr<IDXGIAdapter1> adapter;
@@ -197,11 +203,16 @@ void OverlayBackdropCapture::reset() {
 }
 
 QImage OverlayBackdropCapture::grab(const QRect& physicalRect) {
-    if (physicalRect.isEmpty() || !state_->initialize()) return {};
-    QImage image(physicalRect.size(), QImage::Format_ARGB32_Premultiplied);
-    image.fill(Qt::transparent);
-    bool captured = false;
-    QPainter painter(&image);
+    return grabIfChanged(physicalRect, true).image;
+}
+
+OverlayBackdropCapture::GrabResult OverlayBackdropCapture::grabIfChanged(const QRect& physicalRect, bool forceRefresh) {
+    if (physicalRect.isEmpty() || !state_->initialize()) {
+        state_->hasValidFrame = false;
+        return {GrabStatus::Failed, {}};
+    }
+    bool anyDesktopChanged = false;
+    bool anyIntersected = false;
     for (auto& output : state_->outputs) {
         const QRect area = physicalRect.intersected(output.bounds);
         if (area.isEmpty()) {
@@ -209,13 +220,39 @@ QImage OverlayBackdropCapture::grab(const QRect& physicalRect) {
             output.retry.invalidate();
             continue;
         }
-        const QImage sample = output.crop(area);
-        if (sample.isNull()) return {};
+        anyIntersected = true;
+        bool outputChanged = false;
+        if (!output.update(&outputChanged)) {
+            state_->hasValidFrame = false;
+            return {GrabStatus::Failed, {}};
+        }
+        anyDesktopChanged = anyDesktopChanged || outputChanged;
+    }
+    if (!anyIntersected) {
+        state_->hasValidFrame = false;
+        return {GrabStatus::Failed, {}};
+    }
+    // 桌面像素与窗口区域均未变化时直接跳过 Staging 拷贝与 QImage 分配，降低待机开销。
+    if (!forceRefresh && !anyDesktopChanged && state_->hasValidFrame && state_->lastRect == physicalRect) {
+        return {GrabStatus::Unchanged, {}};
+    }
+
+    QImage image(physicalRect.size(), QImage::Format_ARGB32_Premultiplied);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    for (auto& output : state_->outputs) {
+        const QRect area = physicalRect.intersected(output.bounds);
+        if (area.isEmpty()) continue;
+        const QImage sample = output.cropCurrentFrame(area);
+        if (sample.isNull()) {
+            state_->hasValidFrame = false;
+            return {GrabStatus::Failed, {}};
+        }
         painter.drawImage(area.topLeft() - physicalRect.topLeft(), sample);
-        captured = true;
     }
     painter.end();
-    if (!captured) return {};
     extendScreenEdges(image);
-    return image;
+    state_->lastRect = physicalRect;
+    state_->hasValidFrame = true;
+    return {GrabStatus::Updated, std::move(image)};
 }

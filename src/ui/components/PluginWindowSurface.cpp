@@ -1,4 +1,5 @@
 #include "PluginWindowSurface.h"
+#include "PluginBackdropProvider.h"
 
 #include <QEvent>
 #include <QGuiApplication>
@@ -9,8 +10,10 @@
 #include <QTimer>
 #include <QVariant>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #ifdef _WIN32
+#include "widgets/OverlayBackdropCapture.h"
 #include <Windows.h>
 #include <dwmapi.h>
 #include <DispatcherQueue.h>
@@ -241,16 +244,126 @@ private:
 
 // 显示状态和不透明度改变时同步原生背景，取色临时隐藏期间不保留模糊。
 PluginWindowSurface::PluginWindowSurface() {
+    static std::atomic<quint64> nextSurfaceId{1};
+    backdropKey_ = QStringLiteral("s%1").arg(nextSurfaceId.fetch_add(1));
     connect(this, &QWindow::opacityChanged, this, [this] {
         surfaceCache_.valid = false;
         applySurface();
     });
     hitTimer_.setInterval(40);
     connect(&hitTimer_, &QTimer::timeout, this, [this] { updateHitPassThrough(); });
+    backdropTimer_.setInterval(33);
+    connect(&backdropTimer_, &QTimer::timeout, this, [this] { refreshBackdrop(false); });
 }
 
-// 在 Qt 释放窗口句柄之前解除合成目标。
-PluginWindowSurface::~PluginWindowSurface() = default;
+// 在 Qt 释放窗口句柄之前解除合成目标并清理背景采集纹理。
+PluginWindowSurface::~PluginWindowSurface() {
+    stopBackdropCapture();
+    PluginBackdropStore::instance().remove(backdropKey_);
+}
+
+QString PluginWindowSurface::backdropUrl() const {
+    if (!backdropReady_ || backdropRevision_ == 0) return {};
+    return QStringLiteral("image://window-backdrop/%1?v=%2").arg(backdropKey_).arg(backdropRevision_);
+}
+
+void PluginWindowSurface::setExcludeFromCapture(bool excluded) {
+    if (externalCaptureExclude_ == excluded) return;
+    externalCaptureExclude_ = excluded;
+#ifdef _WIN32
+    applyCaptureExclusion(liquidGlass_ && isVisible() && opacity() > 0);
+#endif
+}
+
+#ifdef _WIN32
+bool PluginWindowSurface::applyCaptureExclusion(bool wantExclude) {
+    if (!handle()) {
+        captureExcludeDirty_ = true;
+        return false;
+    }
+    const bool needExclude = wantExclude || externalCaptureExclude_;
+    if (!captureExcludeDirty_ && captureExcluded_ == needExclude) return true;
+    const auto hwnd = reinterpret_cast<HWND>(winId());
+    constexpr DWORD kWdaNone = 0x00000000;
+    constexpr DWORD kWdaExcludeFromCapture = 0x00000011;
+    const BOOL ok = SetWindowDisplayAffinity(hwnd, needExclude ? kWdaExcludeFromCapture : kWdaNone);
+    if (!ok) {
+        if (needExclude) captureExcluded_ = false;
+        return false;
+    }
+    captureExcluded_ = needExclude;
+    captureExcludeDirty_ = false;
+    return true;
+}
+#endif
+
+void PluginWindowSurface::stopBackdropCapture() {
+    backdropTimer_.stop();
+#ifdef _WIN32
+    backdropCapture_.reset();
+#endif
+    PluginBackdropStore::instance().remove(backdropKey_);
+    if (backdropReady_) {
+        backdropReady_ = false;
+        emit backdropChanged();
+    }
+}
+
+void PluginWindowSurface::refreshBackdrop(bool forceRefresh) {
+#ifdef _WIN32
+    if (!liquidGlass_ || captureUnsupported_ || !isVisible() || opacity() <= 0 || !handle()) {
+        stopBackdropCapture();
+        return;
+    }
+    if (!applyCaptureExclusion(true)) {
+        captureUnsupported_ = true;
+        stopBackdropCapture();
+        surfaceCache_.valid = false;
+        applySurface();
+        return;
+    }
+    const auto hwnd = reinterpret_cast<HWND>(winId());
+    RECT rect{};
+    if (!GetWindowRect(hwnd, &rect)) return;
+    const int width = rect.right - rect.left;
+    const int height = rect.bottom - rect.top;
+    if (width <= 0 || height <= 0) return;
+    const qreal dpr = std::max<qreal>(0.5, devicePixelRatio());
+    const int marginPx = std::max(1, qRound(backdropMargin() * dpr));
+    const QRect captureRect(
+        rect.left - marginPx,
+        rect.top - marginPx,
+        width + 2 * marginPx,
+        height + 2 * marginPx);
+    if (!backdropCapture_) backdropCapture_ = std::make_unique<OverlayBackdropCapture>();
+    const auto result = backdropCapture_->grabIfChanged(captureRect, forceRefresh || !backdropReady_);
+    if (result.status == OverlayBackdropCapture::GrabStatus::Updated) {
+        PluginBackdropStore::instance().update(backdropKey_, result.image);
+        ++backdropRevision_;
+        const bool newlyReady = !backdropReady_ || captureFailed_;
+        captureFailed_ = false;
+        backdropReady_ = true;
+        if (newlyReady || roundedBlur_) {
+            roundedBlur_.reset();
+            surfaceCache_.valid = false;
+            applySurface();
+        }
+        emit backdropChanged();
+    } else if (result.status == OverlayBackdropCapture::GrabStatus::Failed) {
+        const bool changed = backdropReady_ || !captureFailed_;
+        captureFailed_ = true;
+        backdropReady_ = false;
+        PluginBackdropStore::instance().remove(backdropKey_);
+        if (changed) {
+            surfaceCache_.valid = false;
+            applySurface();
+            emit backdropChanged();
+        }
+    }
+#else
+    Q_UNUSED(forceRefresh)
+#endif
+}
 
 void PluginWindowSurface::setDragHandColor(const QColor& color) {
     if (handColor_ == color) return;
@@ -280,9 +393,14 @@ bool PluginWindowSurface::beginMove() {
     return true;
 }
 
-void PluginWindowSurface::configureSurface(bool blur, int radius) {
+void PluginWindowSurface::configureSurface(bool blur, int radius, bool liquidGlass) {
     blur_ = blur;
     radius_ = radius;
+    if (liquidGlass_ != liquidGlass) {
+        liquidGlass_ = liquidGlass;
+        captureFailed_ = false;
+        if (!liquidGlass_) captureUnsupported_ = false;
+    }
     applySurface();
 }
 
@@ -424,16 +542,37 @@ void PluginWindowSurface::updateHitPassThrough() {
 #endif
 }
 
-// 直角窗口沿用整窗模糊，圆角窗口必须单独裁剪合成结果，失败时只保留插件底板。
+// 直角窗口沿用整窗模糊，圆角窗口必须单独裁剪合成结果；液态玻璃采集可用时替代系统模糊，失败时自动降级。
 void PluginWindowSurface::applySurface() {
     bool active = false;
 #ifdef _WIN32
     if (!handle()) {
         roundedBlur_.reset();
+        stopBackdropCapture();
+        captureExcludeDirty_ = true;
         surfaceCache_.valid = false;
         return;
     }
     const auto window = reinterpret_cast<HWND>(winId());
+    const bool visible = isVisible();
+    const bool wantLiquidCapture = liquidGlass_ && !captureUnsupported_ && visible && opacity() > 0;
+    if (wantLiquidCapture) {
+        if (applyCaptureExclusion(true)) {
+            if (!backdropTimer_.isActive()) {
+                if (!backdropCapture_) backdropCapture_ = std::make_unique<OverlayBackdropCapture>();
+                backdropTimer_.start();
+                // 首次启用 WDA_EXCLUDEFROMCAPTURE 后等待 DWM 完成一帧合成再抓取，避免采到窗口自身残影。
+                QTimer::singleShot(32, this, [this] { refreshBackdrop(true); });
+            }
+        } else {
+            captureUnsupported_ = true;
+            stopBackdropCapture();
+        }
+    } else {
+        stopBackdropCapture();
+        applyCaptureExclusion(false);
+    }
+
     RECT rect{};
     const bool hasRect = GetWindowRect(window, &rect) != FALSE;
     const int width = hasRect ? (rect.right - rect.left) : -1;
@@ -445,12 +584,12 @@ void PluginWindowSurface::applySurface() {
     const int insetRight = qRound(std::clamp(insetMap.value("right").toInt(), 0, 1024) * dpr);
     const int insetBottom = qRound(std::clamp(insetMap.value("bottom").toInt(), 0, 1024) * dpr);
     const bool hasInsets = insetLeft > 0 || insetTop > 0 || insetRight > 0 || insetBottom > 0;
-    const bool visible = isVisible();
     if (surfaceCache_.valid && surfaceCache_.width == width && surfaceCache_.height == height
         && surfaceCache_.insetLeft == insetLeft && surfaceCache_.insetTop == insetTop
         && surfaceCache_.insetRight == insetRight && surfaceCache_.insetBottom == insetBottom
         && qFuzzyCompare(surfaceCache_.dpr, dpr) && surfaceCache_.radius == radius_
-        && surfaceCache_.blur == blur_ && surfaceCache_.visible == visible) {
+        && surfaceCache_.blur == blur_ && surfaceCache_.liquidGlass == liquidGlass_
+        && surfaceCache_.backdropReady == backdropReady_ && surfaceCache_.visible == visible) {
         active = surfaceCache_.active;
     } else {
         const int blurW = hasRect ? std::max(1, width - insetLeft - insetRight) : -1;
@@ -479,8 +618,9 @@ void PluginWindowSurface::applySurface() {
             } else regionReady = SetWindowRgn(window, nullptr, TRUE) != FALSE;
         }
         BOOL composition = FALSE;
-        // 圆角窗口将模糊结果放到独立合成背景，并用同一半径裁剪，避免角外漏出矩形。
-        const bool enabled = regionReady && blur_ && visible && opacity() > 0
+        // 液态玻璃启用且未采集失败时不抢先挂载系统模糊窗，避免首帧抓到模糊层自身；仅在采集失败或不支持时自动回退系统模糊。
+        const bool needNativeBlur = liquidGlass_ ? (captureUnsupported_ || captureFailed_) : blur_;
+        const bool enabled = regionReady && needNativeBlur && visible && opacity() > 0
             && SUCCEEDED(DwmIsCompositionEnabled(&composition)) && composition;
         const bool wholeWindow = enabled && radius_ == 0 && !hasInsets;
         active = setWindowAccent(window, wholeWindow ? 3 : 0) && wholeWindow;
@@ -493,7 +633,8 @@ void PluginWindowSurface::applySurface() {
                 && roundedBlur_->follow(window);
         }
         if (!active || wholeWindow) roundedBlur_.reset();
-        surfaceCache_ = {width, height, insetLeft, insetTop, insetRight, insetBottom, dpr, radius_, blur_, visible, active, regionReady};
+        surfaceCache_ = {width, height, insetLeft, insetTop, insetRight, insetBottom, dpr, radius_, blur_,
+            liquidGlass_, backdropReady_, visible, active, regionReady};
     }
 #endif
     updateHitWatch();
@@ -507,6 +648,8 @@ bool PluginWindowSurface::event(QEvent* event) {
     if (type == QEvent::Hide || type == QEvent::PlatformSurface) {
 #ifdef _WIN32
         roundedBlur_.reset();
+        stopBackdropCapture();
+        captureExcludeDirty_ = true;
 #endif
         surfaceCache_.valid = false;
     }
@@ -535,8 +678,14 @@ bool PluginWindowSurface::event(QEvent* event) {
     }
     if (type == QEvent::Show || type == QEvent::Hide || type == QEvent::Resize || type == QEvent::DevicePixelRatioChange) {
         hasLastHitCheck_ = false;
-        if (type == QEvent::Show) lastNativeClickThrough_.reset();
-        QTimer::singleShot(0, this, [this] { applySurface(); });
+        if (type == QEvent::Show) {
+            lastNativeClickThrough_.reset();
+            captureExcludeDirty_ = true;
+        }
+        QTimer::singleShot(0, this, [this] {
+            applySurface();
+            if (liquidGlass_ && backdropReady_) refreshBackdrop(true);
+        });
     }
     return result;
 }
@@ -545,15 +694,24 @@ bool PluginWindowSurface::event(QEvent* event) {
 bool PluginWindowSurface::nativeEvent(const QByteArray& type, void* message, qintptr* result) {
 #ifdef _WIN32
     const auto* native = static_cast<MSG*>(message);
-    if (native && native->message == WM_WINDOWPOSCHANGED && roundedBlur_) {
+    if (native && native->message == WM_WINDOWPOSCHANGED) {
         const auto* position = reinterpret_cast<const WINDOWPOS*>(native->lParam);
-        if ((position->flags & SWP_HIDEWINDOW) || !roundedBlur_->follow(native->hwnd)) {
-            roundedBlur_.reset();
-            surfaceCache_.valid = false;
+        if (roundedBlur_) {
+            if ((position->flags & SWP_HIDEWINDOW) || !roundedBlur_->follow(native->hwnd)) {
+                roundedBlur_.reset();
+                surfaceCache_.valid = false;
+            }
+        }
+        if (liquidGlass_ && backdropReady_ && !(position->flags & SWP_HIDEWINDOW)
+            && (!dragBackdropThrottle_.isValid() || dragBackdropThrottle_.elapsed() >= 16)) {
+            dragBackdropThrottle_.restart();
+            refreshBackdrop(true);
         }
     }
     if (native && (native->message == WM_DPICHANGED || native->message == WM_DWMCOMPOSITIONCHANGED || native->message == WM_DISPLAYCHANGE)) {
         if (native->message == WM_DWMCOMPOSITIONCHANGED) roundedBlur_.reset();
+        if (backdropCapture_) backdropCapture_->reset();
+        captureFailed_ = false;
         surfaceCache_.valid = false;
         hasLastHitCheck_ = false;
         QTimer::singleShot(0, this, [this] { applySurface(); });

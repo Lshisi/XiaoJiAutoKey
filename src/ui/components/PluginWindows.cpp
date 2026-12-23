@@ -174,7 +174,8 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
             {{"pluginApi", QVariant::fromValue(api_)}, {"windowId", id}}, &error);
         auto* item = qobject_cast<QQuickItem*>(object);
         if (!item) { delete object; error_ = error.isEmpty() ? tr("插件窗口内容根对象必须是 Item。"): error; return false; }
-        auto* owner = declaration->modal ? QGuiApplication::focusWindow() : nullptr;
+        auto* activeWindow = QGuiApplication::focusWindow();
+        auto* owner = declaration->modal ? activeWindow : nullptr;
         auto* window = new PluginWindowSurface;
         window->setProperty("xiaojiPluginWindow", true);
         if (declaration->modal) {
@@ -208,13 +209,14 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         if (!declaration->transparent) connect(api_, &PluginPageContext::themeChanged, window, [this, window] {
             window->setColor(api_->theme().value("surface").value<QColor>());
         });
-        auto* screen = owner && owner->screen() ? owner->screen() : QGuiApplication::primaryScreen();
+        auto* initialAnchor = owner ? owner : (declaration->focusable ? activeWindow : nullptr);
+        auto* screen = initialAnchor && initialAnchor->screen() ? initialAnchor->screen() : QGuiApplication::primaryScreen();
         for (auto* candidate : QGuiApplication::screens()) if (candidate->name() == restored.value("screen").toString()) screen = candidate;
         if (screen) window->setScreen(screen);
         const auto area = screen ? screen->availableGeometry() : QRect(0, 0, 800, 600);
         window->resize(std::clamp(restored.value("width", declaration->width).toInt(), 32, 2048),
             std::clamp(restored.value("height", declaration->height).toInt(), 32, 2048));
-        const auto center = owner ? owner->geometry().center() : area.center();
+        const auto center = initialAnchor ? initialAnchor->geometry().center() : area.center();
         window->setPosition(restored.value("x", center.x() - window->width() / 2).toInt(),
             restored.value("y", center.y() - window->height() / 2).toInt());
         item->setParent(window->contentItem());
@@ -287,7 +289,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
                     target = anchor->second->property("pluginAnchorWindow").toString();
                 }
             } else if (it.key() == QStringLiteral("topmost") || it.key() == QStringLiteral("clickThrough") || it.key() == QStringLiteral("altUnlockClickThrough") || it.key() == QStringLiteral("resetPosition")
-                || it.key() == QStringLiteral("nativeBlur") || it.key() == QStringLiteral("keepContentTopRight") || it.key() == QStringLiteral("themedDragHand")) {
+                || it.key() == QStringLiteral("nativeBlur") || it.key() == QStringLiteral("liquidGlass") || it.key() == QStringLiteral("keepContentTopRight") || it.key() == QStringLiteral("themedDragHand")) {
                 if (it.value().metaType().id() != QMetaType::Bool) { error_ = tr("窗口开关必须是布尔值。"); return false; }
             } else if (it.key() == QStringLiteral("screenName") || it.key() == QStringLiteral("dockCorner")) {
                 static const QStringList corners{"topLeft", "topCenter", "topRight", "bottomLeft", "bottomRight"};
@@ -344,7 +346,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
                 }
             } else { error_ = tr("不支持此窗口选项。"); return false; }
         }
-        if ((options.value("nativeBlur").toBool() || options.value("cornerRadius").toInt() > 0) && (!declaration->transparent || !declaration->frameless)) {
+        if ((options.value("nativeBlur").toBool() || options.value("liquidGlass").toBool() || options.value("cornerRadius").toInt() > 0) && (!declaration->transparent || !declaration->frameless)) {
             error_ = tr("窗口材质需要透明无边框窗口。"); return false;
         }
         if ((hasInsets || hasHitRegions) && (!declaration->transparent || !declaration->frameless)) {
@@ -427,8 +429,11 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         for (const auto& key : {QStringLiteral("anchorX"), QStringLiteral("anchorY")})
             if (options.contains(key)) window->setProperty((QStringLiteral("plugin") + key.left(1).toUpper() + key.mid(1)).toUtf8().constData(), options.value(key));
         if (hasHitRegions) surface->setHitRegions(parsedHitRegions);
-        if (options.contains("nativeBlur") || options.contains("cornerRadius"))
-            surface->configureSurface(options.value("nativeBlur", surface->nativeBlur()).toBool(), options.value("cornerRadius", surface->cornerRadius()).toInt());
+        if (options.contains("nativeBlur") || options.contains("liquidGlass") || options.contains("cornerRadius"))
+            surface->configureSurface(
+                options.value("nativeBlur", surface->nativeBlur()).toBool(),
+                options.value("cornerRadius", surface->cornerRadius()).toInt(),
+                options.value("liquidGlass", surface->liquidGlass()).toBool());
         updateAnchors();
     } else { error_ = tr("不支持此窗口操作。"); return false; }
     remember(id);
@@ -472,6 +477,11 @@ void PluginWindows::updateAnchors() {
             continue;
         }
         if (anchor == windows_.end()) continue;
+        // 锚定在液态玻璃主窗上的伴生窗口（如锁定按钮）同步排除出桌面采集，避免在主窗右端产生自采样重影。
+        if (auto* anchorSurface = static_cast<PluginWindowSurface*>(anchor->second)) {
+            if (auto* childSurface = static_cast<PluginWindowSurface*>(window))
+                childSurface->setExcludeFromCapture(anchorSurface->liquidGlass());
+        }
         const QPoint offset(window->property("pluginAnchorX").toInt(), window->property("pluginAnchorY").toInt());
         constrain(window, QRect(anchor->second->position() + offset, window->size()), anchor->second->screen());
     }
@@ -537,6 +547,8 @@ QVariantList PluginWindows::presentation() const {
             {"focusable", declaration.focusable}, {"modal", declaration.modal},
             {"x", window ? window->x() : 0}, {"y", window ? window->y() : 0},
             {"blurActive", window && window->property("pluginSurfaceBlurActive").toBool()},
+            {"liquidGlassActive", window && static_cast<const PluginWindowSurface*>(window)->liquidGlass()
+                && static_cast<const PluginWindowSurface*>(window)->backdropReady()},
             {"width", window ? window->width() : declaration.width},
             {"height", window ? window->height() : declaration.height}});
     }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/plugins/PluginManifest.h"
+#include "PluginBackdropProvider.h"
 #include "PluginNetworkFactory.h"
 #include "PluginPageContext.h"
 #include "QmlIconProvider.h"
@@ -14,6 +15,7 @@ namespace Plugins {
 inline void configureQmlEngine(QQmlEngine* engine, QObject* api) {
     PluginNetworkFactory::install(engine);
     engine->addImageProvider(QStringLiteral("app-icons"), new QmlIconProvider);
+    engine->addImageProvider(QStringLiteral("window-backdrop"), new PluginBackdropProvider);
     QQmlEngine::setObjectOwnership(api, QQmlEngine::CppOwnership);
     engine->rootContext()->setContextProperty(QStringLiteral("appView"), api);
 }

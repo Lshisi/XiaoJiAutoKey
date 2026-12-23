@@ -1,9 +1,11 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import XiaoJi.UI
 import "PetCharacters.js" as Characters
 import "PetCenterApi.js" as Api
+import "PetSize.js" as Size
 
 ColumnLayout {
     id: root
@@ -14,9 +16,7 @@ ColumnLayout {
     property var candidateBundle: null
     property var candidatePreview: null
     property string candidateCode: ""
-    property bool expanded: false
-    property bool showPlaza: false
-    property bool showSubmit: false
+    property bool importExpanded: false
     property bool busy: false
     property string queryId: ""
     property bool listening: false
@@ -25,12 +25,21 @@ ColumnLayout {
     property string connectionError: ""
     readonly property bool running: root.pluginApi.runtime.backgroundRunning === true
 
+    // 丢弃尚未确认的领养预览，不改变本地角色库。
     function clearCandidate() {
         root.candidateBundle = null
         root.candidatePreview = null
         root.candidateCode = ""
     }
 
+    // 收起导入区时释放预览，只保留输入框原有的文字。
+    function closeImport() {
+        root.importExpanded = false
+        root.clearCandidate()
+        root.notice = ""
+    }
+
+    // 分享当前自定义角色，内置门派用可独立导入的角色配置表示。
     function currentCharacterItem() {
         const current = Characters.resolve(root.pluginApi.settings.character)
         return root.book.selected || {
@@ -55,7 +64,7 @@ ColumnLayout {
     // 智能识别官网短码（XJP-XXXXXX）与自包含离线包（XJPB- / JSON），先预览再由用户确认领养。
     function inspect(text) {
         if (root.busy) return
-        root.expanded = true
+        root.importExpanded = true
         root.clearCandidate()
         try {
             const parsed = Api.decodeShareInput(text)
@@ -106,103 +115,70 @@ ColumnLayout {
             const onlineCode = root.candidateCode
             root.book.importBundle(root.candidateBundle, false, true)
             if (onlineCode) root.centerClient.notifyAdopt(onlineCode)
-            root.clearCandidate()
             code.clear()
+            root.closeImport()
             root.notice = qsTr("已领养并切换角色")
         } catch (error) {
             root.notice = String(error)
         }
     }
 
-    // 复制完整自包含离线角色包（含所有像素素材），彻底解决跨机丢素材问题。
-    function copyOfflineBundle() {
+    // 使用独立的剪贴板输入控件，避免导出的长文本挤占领养输入框。
+    function copyShareText(text) {
+        shareClipboard.text = text
+        shareClipboard.selectAll()
+        shareClipboard.copy()
+        shareClipboard.clear()
+    }
+
+    // 导出全部引用素材；官网投稿复用同一角色包，由网页完成审核表单。
+    function copyOfflineBundle(openWebsite) {
         if (root.busy) return
+        root.closeImport()
         try {
             const bundle = root.book.exportBundle(root.currentCharacterItem())
-            const encoded = Api.encodeOfflineBundle(bundle)
-            if (encoded.length > code.maximumLength) {
-                root.notice = qsTr("当前角色离线包较大，建议改用「生成在线短码」分享")
+            const limit = openWebsite ? shareClipboard.maximumLength : code.maximumLength
+            let encoded = Api.encodeOfflineBundle(bundle)
+            // 两端都支持原始 JSON，省去 URI 编码的额外体积。
+            if (encoded.length > limit) encoded = JSON.stringify(bundle)
+            if (encoded.length > limit) {
+                root.notice = openWebsite ? qsTr("角色包超过官网 8 MB 粘贴上限，可使用 AI 投稿接口。")
+                    : qsTr("角色包较大，请使用在线短码分享。")
                 return
             }
-            code.text = encoded
-            code.selectAll()
-            code.copy()
-            root.notice = qsTr("已复制完整离线包（含全部像素素材），断网也可领养或去官网投稿")
+            root.copyShareText(encoded)
+            if (openWebsite) {
+                const opened = Qt.openUrlExternally(Api.plazaPageUrl + "?tab=submit")
+                root.notice = opened ? qsTr("已复制角色包，请在官网粘贴后提交。")
+                    : qsTr("已复制角色包，请打开官网桌宠中心投稿。")
+            } else root.notice = qsTr("已复制完整离线角色包。")
         } catch (error) {
             root.notice = String(error)
         }
     }
 
-    // 离屏截取透明封面并上传素材，换取 10 位私有短码 XJP-XXXXXX。
+    // 校验完整角色包并上传引用素材，官网接受无封面的私有短码注册。
     function shareOnline() {
         if (root.busy) return
+        root.closeImport()
         try {
-            const item = root.currentCharacterItem()
-            const bundle = root.book.exportBundle(item)
-            const resolved = root.book.resolveBundle(bundle)
+            const bundle = root.book.exportBundle(root.currentCharacterItem())
+            root.book.resolveBundle(bundle)
             root.busy = true
-            root.notice = qsTr("正在生成封面预览…")
-            captureHelper.capture(resolved, item.base, previewPng => {
-                root.centerClient.registerPrivate(
-                    bundle,
-                    previewPng,
-                    status => { root.notice = status },
-                    (ok, data, error) => {
-                        root.busy = false
-                        if (!ok || !data || !data.code) {
-                            root.notice = error || qsTr("生成在线短码失败")
-                            return
-                        }
-                        code.text = data.code
-                        code.selectAll()
-                        code.copy()
-                        root.notice = qsTr("已生成并复制在线短码 %1，好友粘贴即可直接领养").arg(data.code)
+            root.notice = qsTr("正在生成在线短码…")
+            root.centerClient.registerPrivate(
+                bundle,
+                status => { root.notice = status },
+                (ok, data, error) => {
+                    root.busy = false
+                    if (!ok || !data || !data.code) {
+                        root.notice = error || qsTr("生成在线短码失败")
+                        return
                     }
-                )
-            })
-        } catch (error) {
-            root.busy = false
-            root.notice = String(error)
-        }
-    }
-
-    function submitToPlaza(author, summary, licenseName, challengeToken, challengeAnswer) {
-        if (root.busy) return
-        try {
-            const item = root.currentCharacterItem()
-            const bundle = root.book.exportBundle(item)
-            const resolved = root.book.resolveBundle(bundle)
-            root.busy = true
-            root.notice = qsTr("正在生成封面预览…")
-            captureHelper.capture(resolved, item.base, previewPng => {
-                root.centerClient.submitPublic(
-                    bundle,
-                    {
-                        author: author,
-                        summary: summary,
-                        license: licenseName,
-                        challengeToken: challengeToken,
-                        challengeAnswer: challengeAnswer
-                    },
-                    previewPng,
-                    status => { root.notice = status },
-                    (ok, data, error) => {
-                        root.busy = false
-                        if (!ok || !data || !data.code) {
-                            root.notice = error || qsTr("投稿失败")
-                            if (submitLoader.status === Loader.Ready && submitLoader.item) {
-                                submitLoader.item.refreshChallenge()
-                            }
-                            return
-                        }
-                        root.showSubmit = false
-                        code.text = data.code
-                        code.selectAll()
-                        code.copy()
-                        root.notice = qsTr("已投稿审核并复制短码 %1，审核通过后将在官网桌宠广场公开展示").arg(data.code)
-                    }
-                )
-            })
+                    root.copyShareText(data.code)
+                    root.notice = qsTr("已复制分享码 %1。").arg(data.code)
+                }
+            )
         } catch (error) {
             root.busy = false
             root.notice = String(error)
@@ -226,16 +202,10 @@ ColumnLayout {
     }
     Component.onCompleted: root.queryService()
 
-    Item {
-        Layout.preferredWidth: 0
-        Layout.preferredHeight: 0
-        Layout.maximumHeight: 0
-        clip: true
-        Accessible.ignored: true
-        PetCaptureHelper {
-            id: captureHelper
-            theme: root.pluginApi.theme
-        }
+    TextInput {
+        id: shareClipboard
+        visible: false
+        maximumLength: 8000000
     }
 
     RowLayout {
@@ -287,103 +257,105 @@ ColumnLayout {
         Layout.fillWidth: true
         QuietLabel { text: qsTr("角色分享与领养"); Layout.fillWidth: true }
         ActionButton {
-            text: root.showPlaza ? qsTr("收起广场") : qsTr("桌宠广场")
+            text: qsTr("桌宠广场 ↗")
             compact: true
-            onClicked: root.showPlaza = !root.showPlaza
+            onClicked: Qt.openUrlExternally(Api.plazaPageUrl)
         }
         ActionButton {
-            text: root.expanded ? qsTr("收起") : qsTr("分享与领养")
-            onClicked: root.expanded = !root.expanded
+            text: root.importExpanded ? qsTr("收起") : qsTr("导入")
+            compact: true
+            accented: root.importExpanded
+            enabled: !root.busy
+            onClicked: {
+                if (root.importExpanded) root.closeImport()
+                else {
+                    root.notice = ""
+                    root.importExpanded = true
+                    code.forceActiveFocus()
+                }
+            }
+        }
+        ActionButton {
+            id: shareButton
+            text: qsTr("分享")
+            compact: true
+            enabled: !root.busy
+            onClicked: shareMenu.open()
+            Menu {
+                id: shareMenu
+                x: shareButton.width - width
+                y: shareButton.height + 4
+                width: 180
+                padding: 4
+                margins: 8
+                popupType: Popup.Item
+                background: Rectangle {
+                    color: Theme.surface
+                    radius: Theme.inputRadius
+                    border.color: Theme.border
+                }
+                QuietMenuItem { text: qsTr("复制在线短码"); onTriggered: root.shareOnline() }
+                QuietMenuItem { text: qsTr("复制离线包"); onTriggered: root.copyOfflineBundle(false) }
+                QuietMenuItem { text: qsTr("投稿到官网 ↗"); onTriggered: root.copyOfflineBundle(true) }
+            }
         }
     }
 
-    ColumnLayout {
-        visible: root.expanded
+    RowLayout {
+        visible: root.importExpanded
         Layout.fillWidth: true
-        spacing: 8
-        RowLayout {
+        spacing: 6
+        QuietTextField {
+            id: code
             Layout.fillWidth: true
-            spacing: 6
-            QuietTextField {
-                id: code
+            Layout.minimumWidth: 0
+            maximumLength: 6000000
+            readOnly: root.busy
+            placeholderText: qsTr("粘贴桌宠领养码或离线包")
+            onTextEdited: { root.clearCandidate(); root.notice = "" }
+            onAccepted: root.inspect(code.text)
+        }
+        ActionButton {
+            text: root.busy ? qsTr("处理中…") : qsTr("预览")
+            enabled: !root.busy && code.text.trim().length > 0
+            onClicked: root.inspect(code.text)
+        }
+    }
+
+    QuietLabel {
+        Layout.fillWidth: true
+        visible: text.length > 0 && !root.candidateBundle
+        wrapMode: Text.WrapAnywhere
+        color: Theme.muted
+        text: root.notice
+    }
+
+    Loader {
+        active: root.importExpanded && !!root.candidateBundle
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: RowLayout {
+            spacing: 8
+            PetSprite {
+                Layout.preferredWidth: 112
+                Layout.preferredHeight: Size.heightFor(112)
+                theme: root.pluginApi.theme
+                design: root.candidatePreview
+                characterId: root.candidatePreview?.base || "chunyang"
+                displayMode: "normal"
+                motionEnabled: false
+                physicalInput: false
+                outputInput: false
+                showKeyBubbles: false
+            }
+            QuietLabel {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
-                maximumLength: 6000000
-                placeholderText: qsTr("粘贴 XJP 短码、XJPB 离线包或角色 JSON")
-                onTextEdited: { root.clearCandidate(); root.notice = "" }
-                onAccepted: root.inspect(code.text)
+                wrapMode: Text.WrapAnywhere
+                text: root.notice
             }
             ActionButton {
-                text: root.busy ? qsTr("处理中…") : qsTr("查看")
-                enabled: !root.busy && code.text.trim().length > 0
-                onClicked: root.inspect(code.text)
-            }
-        }
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 6
-            ActionButton {
-                text: qsTr("生成在线短码")
-                compact: true
-                enabled: !root.busy
-                onClicked: root.shareOnline()
-            }
-            ActionButton {
-                text: qsTr("复制离线包")
-                compact: true
-                enabled: !root.busy
-                onClicked: root.copyOfflineBundle()
-            }
-            ActionButton {
-                text: root.showSubmit ? qsTr("收起投稿") : qsTr("投稿到官网")
-                compact: true
-                enabled: !root.busy
-                onClicked: root.showSubmit = !root.showSubmit
-            }
-            Item { Layout.fillWidth: true }
-        }
-        Loader {
-            id: submitLoader
-            active: root.expanded && root.showSubmit
-            Layout.fillWidth: true
-            sourceComponent: Component {
-                PetSubmitForm {
-                    client: root.centerClient
-                    busy: root.busy
-                    onSubmitted: (author, summary, licenseName, token, answer) => {
-                        root.submitToPlaza(author, summary, licenseName, token, answer)
-                    }
-                    onCancelled: root.showSubmit = false
-                }
-            }
-        }
-        QuietLabel {
-            Layout.fillWidth: true
-            wrapMode: Text.WrapAnywhere
-            text: root.notice
-            visible: text.length > 0
-        }
-        Loader {
-            active: !!root.candidatePreview
-            Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: 144
-            Layout.preferredHeight: 148
-            sourceComponent: Component {
-                PetSprite {
-                    anchors.fill: parent
-                    theme: root.pluginApi.theme
-                    design: root.candidatePreview
-                    characterId: root.candidatePreview?.base || "chunyang"
-                    displayMode: "normal"
-                    motionEnabled: false
-                }
-            }
-        }
-        RowLayout {
-            visible: !!root.candidateBundle
-            spacing: 8
-            ActionButton {
-                text: qsTr("确认领养并切换")
+                text: qsTr("确认领养")
                 primary: true
                 enabled: !root.busy
                 onClicked: root.adopt()
@@ -396,18 +368,4 @@ ColumnLayout {
         }
     }
 
-    Loader {
-        active: root.showPlaza
-        Layout.fillWidth: true
-        sourceComponent: Component {
-            PetPlazaPanel {
-                client: root.centerClient
-                onSelectCode: chosen => {
-                    root.expanded = true
-                    code.text = chosen
-                    root.inspect(chosen)
-                }
-            }
-        }
-    }
 }

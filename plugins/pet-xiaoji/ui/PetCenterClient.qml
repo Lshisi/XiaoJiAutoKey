@@ -172,7 +172,8 @@ QtObject {
         next(0)
     }
 
-    function registerPrivate(bundle, previewPng, onProgress, onComplete) {
+    // 私有短码只需角色配置和引用素材，服务端负责缺省封面。
+    function registerPrivate(bundle, onProgress, onComplete) {
         root.uploadBundleAssets(bundle, onProgress, (ok, character, error) => {
             if (!ok) { onComplete(false, null, error); return }
             onProgress(qsTr("正在生成在线短码…"))
@@ -180,38 +181,8 @@ QtObject {
                 character: character,
                 source: "client"
             }
-            if (previewPng) payload.previewPng = previewPng
             root.send("POST", Api.apiBase + "/pets/register", payload, onComplete)
         })
-    }
-
-    function submitPublic(bundle, meta, previewPng, onProgress, onComplete) {
-        root.uploadBundleAssets(bundle, onProgress, (ok, character, error) => {
-            if (!ok) { onComplete(false, null, error); return }
-            onProgress(qsTr("正在提交审核…"))
-            const payload = {
-                character: character,
-                author: meta.author,
-                summary: meta.summary,
-                license: meta.license,
-                challengeToken: meta.challengeToken,
-                challengeAnswer: meta.challengeAnswer,
-                source: "client"
-            }
-            if (previewPng) payload.previewPng = previewPng
-            root.send("POST", Api.apiBase + "/pets/submit", payload, onComplete)
-        })
-    }
-
-    function fetchChallenge(onComplete) {
-        root.send("GET", Api.apiBase + "/challenge", null, onComplete)
-    }
-
-    function fetchPlaza(query, base, onComplete) {
-        const parts = ["pageSize=18"]
-        if (query && query.trim()) parts.push("q=" + encodeURIComponent(query.trim()))
-        if (base) parts.push("base=" + encodeURIComponent(base))
-        root.send("GET", Api.apiBase + "/pets?" + parts.join("&"), null, onComplete)
     }
 
     function notifyAdopt(code) {

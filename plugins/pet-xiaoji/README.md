@@ -95,15 +95,15 @@
 ## 角色分享、离线包与官网桌宠中心联动
 
 - **统一短码与离线包领养（`PetWorkshop.qml`、`PetCollection.qml`、`PetCenterApi.js`、`PetCenterClient.qml`）**：
-  - 在设置页「角色分享与领养」粘贴 10 位官网短码（`XJP-XXXXXX`）时，自动从 `https://helloxiaoji.com/api/v1/pets/<code>` 拉取角色配置与引用素材，在内存中展开像素供 `PetSprite` 领养前真实预览；用户确认后按像素内容自动去重写入本机素材库（节约宿主每插件 32 份数据文件配额），并静默上报领养计数。
-  - 「复制离线包」导出自包含角色包（`XJPB-` 前缀 JSON，内含 `character` 与全部引用 `assets`），修复旧版仅复制 `asset:<id>` 引用导致跨机找不到素材和无法预览的问题；同时兼容官网导出的 `.xjpet` 文件内容。
-  - 「生成在线短码」与「投稿到官网」会通过 `PetCaptureHelper.qml` 离屏截取 240×240 透明 PNG 封面，逐张上传去重素材后向官网换取私有短码或提交免登录公开审核（含一次性算术验证，人工审核通过后上架）。
-  - 可展开内置「桌宠广场」（`PetPlazaPanel.qml`）按名称、作者、短码或门派浏览官网过审社区作品并一键预览领养，默认折叠且不随页面加载自动联网。
+  - 设置页「角色分享与领养」默认只显示一行入口。「桌宠广场」打开官网，官网负责作品浏览、试玩、创作及投稿审核。
+  - 点击「导入」后粘贴官网短码（`XJP-XXXXXX`）或离线角色包，短码从官网拉取配置与像素素材，在内存中展开真实预览；确认领养后按像素内容复用已有素材，并切换当前角色，在线领养静默上报计数。收起导入区立即释放预览和布局空间。
+  - 「分享 → 复制在线短码」校验角色配置并上传引用素材，直接生成私有短码，封面由官网生成备用缩略图，避免 Qt 离屏 Canvas 在释放命令缓冲区时引发崩溃。「分享 → 复制离线包」复制包含完整引用素材的 `XJPB-` 角色包，也兼容原始 JSON。
+  - 「分享 → 投稿到官网」复制当前角色包并打开官网「投稿与短码」页，由网页完成预览、作者、授权声明、人机验证和公开审核。角色包超过网页粘贴上限时仍可直接在线短码分享或使用官网 AI 投稿接口。
 
 ## 目录结构
 
 - `plugin.json`、`Main.qml`、`Background.qml`、`Pet.qml`、`Menu.qml`、`Toast.qml`：插件清单、设置页、常驻后台、无边框透明桌面窗口、右键状态菜单与穿透提示浮层。
-- `ui/`：`PetSprite.qml`、`PetCaption.qml`、`PetMotion.js`、`PetNormal.js`、`PetAnatomy.js`、`PetSize.js`、`PetFrameRate.js`、`PetRig.js`、`DeskReach.js`、`PetExpression.js`、`PetAmbient.js`、`PetCharacters.js`、`PetOverview.qml`、`PetSettings.qml`、`PetWindowSettings.qml`、`PetDockSettings.qml`、`PetDock.js`、`PetController.qml`、`PetSession.qml`、`PetWorkshop.qml`、`PetCollection.qml`、`PetCenterApi.js`、`PetCenterClient.qml`、`PetCaptureHelper.qml`、`PetSubmitForm.qml`、`PetPlazaPanel.qml`、`PetBodyBack.qml`、`PetBodyFront.qml`、`PetEyes.qml`、`PetHand.qml`、`PetPaint.qml`、`PetLayer.qml`、`PetKeyboard.qml`、`PetMouse.qml`、`PetKeyBubbles.qml`、`PetSleepMarks.qml`、`PetNormalBackdrop.qml`、`PetNormalCanvas.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`、`CapeFold.qml`、`ScarfFold.qml`、`KeyboardLayout.js`、`KeyboardArtwork.js`、`KeyBubbles.js`。
+- `ui/`：`PetSprite.qml`、`PetCaption.qml`、`PetMotion.js`、`PetNormal.js`、`PetAnatomy.js`、`PetSize.js`、`PetFrameRate.js`、`PetRig.js`、`DeskReach.js`、`PetExpression.js`、`PetAmbient.js`、`PetCharacters.js`、`PetOverview.qml`、`PetSettings.qml`、`PetWindowSettings.qml`、`PetDockSettings.qml`、`PetDock.js`、`PetController.qml`、`PetSession.qml`、`PetWorkshop.qml`、`PetCollection.qml`、`PetCenterApi.js`、`PetCenterClient.qml`、`PetBodyBack.qml`、`PetBodyFront.qml`、`PetEyes.qml`、`PetHand.qml`、`PetPaint.qml`、`PetLayer.qml`、`PetKeyboard.qml`、`PetMouse.qml`、`PetKeyBubbles.qml`、`PetSleepMarks.qml`、`PetNormalBackdrop.qml`、`PetNormalCanvas.qml`、`PetNormalProp.qml`、`PetNormalEffects.qml`、`CapeFold.qml`、`ScarfFold.qml`、`KeyboardLayout.js`、`KeyboardArtwork.js`、`KeyBubbles.js`。
 - `ui/normal/`：正常模式公共引擎（`NormalState.js`、`NormalFormEngine.js`、`NormalStrokeKit.js`、`NormalRegistry.js`）。
 - `ui/sects/<门派>/`：21 门派各自独立目录，含 `data.js`（外观、骨骼、领饰翻折与状态文案）、`index.js` 总装配、`practice.js` 连发演练以及三式招牌技能独立文件。
 - `skins/<门派>/hd/`、`skins/keyboard/kurocat-mouse.svg`、`icons/pet.svg`：21 门派像素皮肤与兵器图、鼠标底图及导航图标。

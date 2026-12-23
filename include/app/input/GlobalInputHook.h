@@ -26,7 +26,9 @@ public:
     bool start();
     void stop();
 
-    void setControlHotkey(std::optional<KeyDescriptor> key);
+    // 同步全部运行时输入组合及启停键，钩子线程仅使用配置快照。
+    void setRuntimeShortcuts(std::optional<KeyDescriptor> controlKey, std::vector<KeyDescriptor> combinations);
+    [[nodiscard]] KeyDescriptor resolveRuntimeKey(KeyDescriptor event) const;
     void setCaptureActive(bool active);
     void setCaptureStartedTick(ULONGLONG tick);
     void setDialogOpen(bool open);
@@ -77,6 +79,7 @@ private:
 
     mutable std::mutex stateMutex_;
     std::optional<KeyDescriptor> controlHotkey_;
+    std::vector<KeyDescriptor> inputCombinations_;
     std::uint8_t physicalKeyboardModifiers_ = 0;
     std::function<bool(const KeyDescriptor&, bool)> selfInjectedFilter_;
     std::function<bool(int)> selfInjectedWheelFilter_;

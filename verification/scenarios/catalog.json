@@ -12852,7 +12852,7 @@
     {
       "id": "S-independent-combo-select",
       "group": "single",
-      "description": "Combo press selects the bare independent item and never toggles it off",
+      "description": "Unconfigured modifier input follows the bare independent binding",
       "modes": [
         "independent"
       ],
@@ -12949,7 +12949,7 @@
         {
           "op": "state",
           "expect": {
-            "independent": "K:65"
+            "independent": null
           }
         },
         {
@@ -12961,6 +12961,28 @@
           "op": "up",
           "key": "K:160",
           "target": "repeat"
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        },
+        {
+          "op": "tap",
+          "key": "K:65",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "independent": "K:65"
+          }
         },
         {
           "op": "observe",
@@ -13245,6 +13267,381 @@
               "maxDown": 0,
               "held": false
             },
+            {
+              "key": "K:66",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S-input-fallback-hold-mouse",
+      "group": "single",
+      "description": "Unconfigured Alt+side button triggers bare hold; configured Ctrl+side button pauses",
+      "modes": [
+        "hold",
+        "toggle"
+      ],
+      "tags": [
+        "single",
+        "hold",
+        "toggle"
+      ],
+      "profile": {
+        "id": 10000,
+        "pauseKeys": [
+          "M:5+Ctrl"
+        ],
+        "bindings": [
+          {
+            "id": 1,
+            "mode": "hold",
+            "key": "M:5",
+            "delayMs": 90
+          },
+          {
+            "id": 2,
+            "mode": "toggle",
+            "key": "K:66",
+            "delayMs": 90
+          }
+        ]
+      },
+      "steps": [
+        {
+          "op": "start"
+        },
+        {
+          "op": "down",
+          "key": "K:164",
+          "target": "repeat"
+        },
+        {
+          "op": "down",
+          "key": "M:5+Alt",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "paused": false,
+            "holds": 1
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "M:5",
+              "minDown": 2
+            },
+            {
+              "key": "K:66",
+              "minDown": 2
+            },
+            {
+              "key": "K:164",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        },
+        {
+          "op": "up",
+          "key": "K:164",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "holds": 1
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "M:5",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "up",
+          "key": "M:5",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "holds": 0
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "M:5",
+              "maxDown": 0,
+              "held": false
+            },
+            {
+              "key": "K:66",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "down",
+          "key": "K:162",
+          "target": "repeat"
+        },
+        {
+          "op": "down",
+          "key": "M:5+Ctrl",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "paused": true,
+            "holds": 0
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "M:5",
+              "maxDown": 0,
+              "held": false
+            },
+            {
+              "key": "K:66",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        },
+        {
+          "op": "up",
+          "key": "M:5",
+          "target": "repeat"
+        },
+        {
+          "op": "up",
+          "key": "K:162",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "paused": false,
+            "holds": 0
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "M:5",
+              "maxDown": 0,
+              "held": false
+            },
+            {
+              "key": "K:66",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "stop"
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "M:5",
+              "maxDown": 0,
+              "held": false
+            },
+            {
+              "key": "K:66",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "S-input-fallback-switch-pause",
+      "group": "single",
+      "description": "Unconfigured Alt modifier leaves bare sequence switch and pause usable",
+      "modes": [
+        "sequence"
+      ],
+      "tags": [
+        "single",
+        "sequence"
+      ],
+      "profile": {
+        "id": 10000,
+        "pauseKeys": [
+          "M:6"
+        ],
+        "bindings": [
+          {
+            "id": 1,
+            "mode": "sequence",
+            "key": "K:65",
+            "delayMs": 90
+          },
+          {
+            "id": 2,
+            "mode": "sequence",
+            "key": "K:66",
+            "delayMs": 90
+          }
+        ],
+        "sequenceSwitchKey": "M:5"
+      },
+      "steps": [
+        {
+          "op": "start"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "sequence": 1
+          }
+        },
+        {
+          "op": "down",
+          "key": "K:164",
+          "target": "repeat"
+        },
+        {
+          "op": "down",
+          "key": "M:5+Alt",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "sequence": 2
+          }
+        },
+        {
+          "op": "up",
+          "key": "M:5",
+          "target": "repeat"
+        },
+        {
+          "op": "up",
+          "key": "K:164",
+          "target": "repeat"
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "maxDown": 0,
+              "held": false
+            },
+            {
+              "key": "K:66",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "down",
+          "key": "K:164",
+          "target": "repeat"
+        },
+        {
+          "op": "down",
+          "key": "M:6+Alt",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "paused": true
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:66",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        },
+        {
+          "op": "up",
+          "key": "K:164",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "paused": true
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:66",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        },
+        {
+          "op": "up",
+          "key": "M:6",
+          "target": "repeat"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "paused": false
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:66",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "stop"
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
             {
               "key": "K:66",
               "maxDown": 0,
@@ -33169,6 +33566,179 @@
           "id": 1,
           "triggerMode": "hold",
           "triggerKey": "K:120+Ctrl",
+          "steps": [
+            {
+              "action": "click",
+              "key": "K:65",
+              "delayAfterMs": 90
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "M-hold-trigger-unconfigured-side",
+      "group": "single",
+      "description": "Unconfigured Alt modifier leaves bare side-button macro trigger and pause usable",
+      "modes": [
+        "macro:hold"
+      ],
+      "tags": [
+        "single",
+        "macro:hold",
+        "trigger-release"
+      ],
+      "profile": {
+        "id": 10000,
+        "pauseKeys": [
+          "K:80"
+        ],
+        "bindings": []
+      },
+      "steps": [
+        {
+          "op": "down",
+          "key": "K:164",
+          "target": "macro"
+        },
+        {
+          "op": "down",
+          "key": "M:5+Alt",
+          "target": "macro"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "macro": {
+              "id": 1,
+              "running": true
+            }
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "minDown": 2
+            },
+            {
+              "key": "K:164",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        },
+        {
+          "op": "down",
+          "key": "M:6+Alt",
+          "target": "macro"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "macro": {
+              "id": 1,
+              "paused": true
+            }
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        },
+        {
+          "op": "up",
+          "key": "K:164",
+          "target": "macro"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "macro": {
+              "id": 1,
+              "paused": true
+            }
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        },
+        {
+          "op": "up",
+          "key": "M:6",
+          "target": "macro"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "macro": {
+              "id": 1,
+              "running": true,
+              "paused": false
+            }
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "minDown": 2
+            }
+          ]
+        },
+        {
+          "op": "up",
+          "key": "M:5",
+          "target": "macro"
+        },
+        {
+          "op": "state",
+          "expect": {
+            "macro": {
+              "id": 1,
+              "running": false
+            }
+          }
+        },
+        {
+          "op": "observe",
+          "ms": 260,
+          "outputs": [
+            {
+              "key": "K:65",
+              "maxDown": 0,
+              "held": false
+            }
+          ]
+        }
+      ],
+      "macros": [
+        {
+          "id": 1,
+          "triggerMode": "hold",
+          "triggerKey": "M:5",
+          "pauseKeys": [
+            "M:6"
+          ],
           "steps": [
             {
               "action": "click",

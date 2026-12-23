@@ -87,8 +87,11 @@ public:
     void InvalidateLongPressForeground() noexcept;
     void RefreshLongPressForeground(HWND window, bool allowed);
 
-    void OnPhysicalDown(const KeyDescriptor& key);
-    void OnPhysicalUp(const KeyDescriptor& key);
+    // 返回当前启用的输入组合，供宿主在所有快捷键之间统一判定。
+    [[nodiscard]] std::vector<KeyDescriptor> GetInputCombinations() const;
+    // 宿主传入已统一判定的事件；直接调用引擎时按本引擎配置判定。
+    void OnPhysicalDown(KeyDescriptor key, bool shortcutResolved = false);
+    void OnPhysicalUp(KeyDescriptor key, bool shortcutResolved = false);
     bool InterceptPauseInput(const KeyDescriptor& key, bool pressed, bool allowStart);
     bool InterceptPauseWheel(int delta);
     [[nodiscard]] bool UsesHookModifierState(const KeyDescriptor& key) const;
@@ -160,6 +163,7 @@ private:
 
     std::unordered_set<KeyDescriptor, KeyDescriptorHash> holdPhysicalDown_;
     std::unordered_map<std::uint64_t, int> holdUpIgnoreCount_;
+    [[nodiscard]] std::vector<KeyDescriptor> GetInputCombinationsLocked() const;
     bool IsHoldBinding(const KeyDescriptor& key) const;
     const TaskConfig* FindIndependentBinding(const KeyDescriptor& key) const;
     bool IsHoldActive() const;

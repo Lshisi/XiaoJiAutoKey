@@ -42,8 +42,31 @@ void MacroEngine::UpdateMacros(const std::vector<MacroConfig>& macros) {
     SyncSourceActiveKeysLocked();
     waiter_.Wake();
 }
-void MacroEngine::OnTriggerDown(const KeyDescriptor& key) {
+// 只收集已启用循环的输入组合，输出步骤不参与输入快捷键选择。
+std::vector<KeyDescriptor> MacroEngine::GetInputCombinationsLocked() const {
+    std::vector<KeyDescriptor> combinations;
+    for (const auto& rt : macros_) {
+        if (!rt.config.enabled) continue;
+        if (rt.config.triggerKey && rt.config.triggerKey->modifiers != 0)
+            combinations.push_back(*rt.config.triggerKey);
+        for (const auto& key : rt.config.pauseKeys) {
+            if (key.modifiers != 0) combinations.push_back(key);
+        }
+    }
+    return combinations;
+}
+
+// 在配置锁下读取快照，供宿主同步全部输入快捷键。
+std::vector<KeyDescriptor> MacroEngine::GetInputCombinations() const {
     std::lock_guard lock(mutex_);
+    return GetInputCombinationsLocked();
+}
+
+// 未配置的物理组合按单键触发或暂停；已由宿主判定的组合保持原样。
+void MacroEngine::OnTriggerDown(KeyDescriptor key, bool shortcutResolved) {
+    std::lock_guard lock(mutex_);
+    if (!shortcutResolved && key.modifiers != 0)
+        key = ResolveInputShortcut(key, GetInputCombinationsLocked());
     if (std::any_of(triggerKeysDown_.begin(), triggerKeysDown_.end(),
         [&key](const auto& down) { return SamePrimaryKey(down, key); })) return;
     triggerKeysDown_.push_back(key);

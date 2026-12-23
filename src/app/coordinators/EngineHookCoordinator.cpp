@@ -46,9 +46,17 @@ bool EngineHookCoordinator::start() {
     return context_.hook->start();
 }
 
+// 方案或循环变更时同步全局输入组合，防止一个组合同时回退到另一功能的单键。
 void EngineHookCoordinator::refreshState() {
     if (!context_.hook) return;
-    context_.hook->setControlHotkey(context_.controlHotkey ? context_.controlHotkey() : std::nullopt);
+    std::vector<KeyDescriptor> combinations;
+    if (context_.repeaterEngine) combinations = context_.repeaterEngine->GetInputCombinations();
+    if (context_.macroEngine) {
+        const auto macroCombinations = context_.macroEngine->GetInputCombinations();
+        combinations.insert(combinations.end(), macroCombinations.begin(), macroCombinations.end());
+    }
+    context_.hook->setRuntimeShortcuts(context_.controlHotkey ? context_.controlHotkey() : std::nullopt,
+        std::move(combinations));
     context_.hook->setCaptureActive(context_.captureActive ? context_.captureActive() : false);
     context_.hook->setRepeatRunning(context_.repeatRunning ? context_.repeatRunning() : false);
     syncInputModes();
@@ -70,6 +78,7 @@ void EngineHookCoordinator::syncInputModes() {
     }
 }
 
+// 保留物理状态的原始事件，所有运行时功能共用同一次快捷键判定。
 void EngineHookCoordinator::handleRawInputChanged(const KeyDescriptor& key, bool pressed) {
     if (context_.notePhysicalKey) context_.notePhysicalKey(key, pressed);
     if (context_.captureActive && context_.captureActive()) {
@@ -79,29 +88,31 @@ void EngineHookCoordinator::handleRawInputChanged(const KeyDescriptor& key, bool
         return;
     }
 
+    const auto event = context_.hook ? context_.hook->resolveRuntimeKey(key) : key;
     const auto controlHotkey = context_.controlHotkey ? context_.controlHotkey() : std::nullopt;
-    if (!pressed && controlHotkey.has_value() && KeyReleasedByEvent(*controlHotkey, key)) {
+    if (!pressed && controlHotkey.has_value() && KeyReleasedByEvent(*controlHotkey, event)) {
         rawControlHotkeyPressed_ = false;
     }
-    if (pressed && controlHotkey.has_value() && KeyMatchesEvent(*controlHotkey, key)) {
+    if (pressed && controlHotkey.has_value() && KeyMatchesEvent(*controlHotkey, event)) {
         if (!rawControlHotkeyPressed_) {
             rawControlHotkeyPressed_ = true;
             handleControlHotkeyPressed();
         }
     } else {
-        handlePhysicalChanged(key, pressed);
+        handlePhysicalChanged(event, pressed);
     }
 
-    handleMacroTriggerChanged(key, pressed);
+    handleMacroTriggerChanged(event, pressed);
 }
 
+// 钩子和 Raw Input 均已判定完整组合，连发引擎沿用同一事件。
 void EngineHookCoordinator::handlePhysicalChanged(const KeyDescriptor& key, bool pressed) {
     if (context_.notePhysicalKey) context_.notePhysicalKey(key, pressed);
     if (!context_.repeaterEngine) return;
     if (context_.repeatRunning && !context_.repeatRunning()) return;
     const auto before = context_.repeaterEngine->GetStatus();
-    if (pressed) context_.repeaterEngine->OnPhysicalDown(key);
-    else context_.repeaterEngine->OnPhysicalUp(key);
+    if (pressed) context_.repeaterEngine->OnPhysicalDown(key, true);
+    else context_.repeaterEngine->OnPhysicalUp(key, true);
     if (context_.repeatInputChanged) context_.repeatInputChanged(before, context_.repeaterEngine->GetStatus());
 }
 
@@ -126,6 +137,7 @@ void EngineHookCoordinator::handleControlHotkeyPressed() {
     if (context_.toggleRepeatRunning) context_.toggleRepeatRunning();
 }
 
+// 校验与宏触发使用已统一判定的快捷键，避免单键回退绕过现有校验。
 void EngineHookCoordinator::handleMacroTriggerChanged(const KeyDescriptor& key, bool pressed) {
     if (context_.notePhysicalKey) context_.notePhysicalKey(key, pressed);
     if (!context_.macroEngine) return;
@@ -150,7 +162,7 @@ void EngineHookCoordinator::handleMacroTriggerChanged(const KeyDescriptor& key, 
                 return;
             }
         }
-        context_.macroEngine->OnTriggerDown(key);
+        context_.macroEngine->OnTriggerDown(key, true);
         if (context_.macroStateChanged) context_.macroStateChanged();
     }
     else {

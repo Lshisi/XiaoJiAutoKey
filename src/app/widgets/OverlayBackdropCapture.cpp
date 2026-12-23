@@ -24,6 +24,9 @@ struct Output {
     ComPtr<IDXGIOutputDuplication> duplication;
     ComPtr<ID3D11Texture2D> frame;
     ComPtr<ID3D11Texture2D> staging;
+    UINT frameWidth = 0;
+    UINT frameHeight = 0;
+    std::vector<unsigned char> metadata;
     QElapsedTimer retry;
 
     void release() {
@@ -32,6 +35,8 @@ struct Output {
         duplication.Reset();
         context.Reset();
         device.Reset();
+        frameWidth = 0;
+        frameHeight = 0;
     }
 
     bool initialize() {
@@ -49,8 +54,42 @@ struct Output {
         return true;
     }
 
-    bool update(bool* desktopChanged = nullptr) {
-        if (desktopChanged) *desktopChanged = false;
+    QRect rawRectFor(const QRect& desktopArea, int* outAngle = nullptr) const {
+        const QRect local = desktopArea.translated(-bounds.topLeft());
+        const int w = static_cast<int>(frameWidth);
+        const int h = static_cast<int>(frameHeight);
+        if (rotation == DXGI_MODE_ROTATION_ROTATE90) {
+            if (outAngle) *outAngle = 90;
+            return QRect(local.y(), h - local.x() - local.width(), local.height(), local.width());
+        }
+        if (rotation == DXGI_MODE_ROTATION_ROTATE180) {
+            if (outAngle) *outAngle = 180;
+            return QRect(w - local.x() - local.width(), h - local.y() - local.height(), local.width(), local.height());
+        }
+        if (rotation == DXGI_MODE_ROTATION_ROTATE270) {
+            if (outAngle) *outAngle = 270;
+            return QRect(w - local.y() - local.height(), local.x(), local.height(), local.width());
+        }
+        if (outAngle) *outAngle = 0;
+        return local;
+    }
+
+    void copyClampedBox(ID3D11Texture2D* dst, ID3D11Texture2D* src, const RECT& rc) const {
+        const int left = std::clamp<int>(rc.left, 0, static_cast<int>(frameWidth));
+        const int top = std::clamp<int>(rc.top, 0, static_cast<int>(frameHeight));
+        const int right = std::clamp<int>(rc.right, left, static_cast<int>(frameWidth));
+        const int bottom = std::clamp<int>(rc.bottom, top, static_cast<int>(frameHeight));
+        if (left >= right || top >= bottom) return;
+        const D3D11_BOX box{
+            static_cast<UINT>(left), static_cast<UINT>(top), 0,
+            static_cast<UINT>(right), static_cast<UINT>(bottom), 1
+        };
+        context->CopySubresourceRegion(dst, 0, static_cast<UINT>(left), static_cast<UINT>(top), 0, src, 0, &box);
+    }
+
+    // 仅将 DXGI 脏矩形与移动目标区增量同步进缓存帧，并精确判断目标采集框是否有像素变化，避免无关区域闪烁触发整屏 4K 拷贝与 CPU 回读。
+    bool update(const QRect& intersectedDesktopArea, bool* regionChanged = nullptr) {
+        if (regionChanged) *regionChanged = false;
         if (!initialize()) return false;
         DXGI_OUTDUPL_FRAME_INFO info{};
         ComPtr<IDXGIResource> resource;
@@ -60,63 +99,160 @@ struct Output {
             release();
             return false;
         }
+        auto releaseGuard = [this]() { return SUCCEEDED(duplication->ReleaseFrame()); };
+
+        // 仅鼠标指针形状或位置变化而无桌面像素提交时，直接释放帧并跳过所有拷贝。
+        if (frame && info.LastPresentTime.QuadPart == 0 && info.TotalMetadataBufferSize == 0) {
+            if (!releaseGuard()) {
+                release();
+                return false;
+            }
+            return true;
+        }
+
         ComPtr<ID3D11Texture2D> acquired;
         bool valid = SUCCEEDED(resource.As(&acquired));
-        if (valid && !frame) {
+        const bool firstFrame = (frame == nullptr);
+        if (valid && firstFrame) {
             D3D11_TEXTURE2D_DESC description{};
             acquired->GetDesc(&description);
+            frameWidth = description.Width;
+            frameHeight = description.Height;
             description.Usage = D3D11_USAGE_DEFAULT;
             description.BindFlags = 0;
             description.CPUAccessFlags = 0;
             description.MiscFlags = 0;
             valid = SUCCEEDED(device->CreateTexture2D(&description, nullptr, frame.GetAddressOf()));
         }
-        if (valid) context->CopyResource(frame.Get(), acquired.Get());
-        const HRESULT released = duplication->ReleaseFrame();
-        if (!valid || FAILED(released)) {
+
+        bool targetTouched = firstFrame;
+        if (valid) {
+            if (firstFrame || info.TotalMetadataBufferSize == 0) {
+                context->CopyResource(frame.Get(), acquired.Get());
+                targetTouched = true;
+            } else {
+                if (metadata.size() < info.TotalMetadataBufferSize)
+                    metadata.resize(info.TotalMetadataBufferSize);
+                UINT moveBytes = static_cast<UINT>(metadata.size());
+                auto* movePtr = reinterpret_cast<DXGI_OUTDUPL_MOVE_RECT*>(metadata.data());
+                const HRESULT hrMove = duplication->GetFrameMoveRects(moveBytes, movePtr, &moveBytes);
+                UINT dirtyCap = static_cast<UINT>(metadata.size()) > moveBytes
+                    ? static_cast<UINT>(metadata.size()) - moveBytes : 0;
+                auto* dirtyPtr = reinterpret_cast<RECT*>(metadata.data() + moveBytes);
+                UINT dirtyBytes = 0;
+                const HRESULT hrDirty = !SUCCEEDED(hrMove)
+                    ? E_FAIL
+                    : (dirtyCap > 0 ? duplication->GetFrameDirtyRects(dirtyCap, dirtyPtr, &dirtyBytes) : S_OK);
+
+                if (SUCCEEDED(hrMove) && SUCCEEDED(hrDirty)) {
+                    const QRect rawTarget = rawRectFor(intersectedDesktopArea);
+                    const UINT moveCount = moveBytes / sizeof(DXGI_OUTDUPL_MOVE_RECT);
+                    for (UINT i = 0; i < moveCount; ++i) {
+                        const RECT& rc = movePtr[i].DestinationRect;
+                        copyClampedBox(frame.Get(), acquired.Get(), rc);
+                        if (!targetTouched && QRect(rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top).intersects(rawTarget))
+                            targetTouched = true;
+                    }
+                    const UINT dirtyCount = dirtyBytes / sizeof(RECT);
+                    for (UINT i = 0; i < dirtyCount; ++i) {
+                        const RECT& rc = dirtyPtr[i];
+                        copyClampedBox(frame.Get(), acquired.Get(), rc);
+                        if (!targetTouched && QRect(rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top).intersects(rawTarget))
+                            targetTouched = true;
+                    }
+                } else {
+                    context->CopyResource(frame.Get(), acquired.Get());
+                    targetTouched = true;
+                }
+            }
+        }
+
+        if (!valid || !releaseGuard()) {
             release();
             return false;
         }
-        if (desktopChanged) *desktopChanged = true;
+        if (regionChanged) *regionChanged = targetTouched;
+        return true;
+    }
+
+    bool ensureStaging(int width, int height) {
+        D3D11_TEXTURE2D_DESC previous{};
+        if (staging) staging->GetDesc(&previous);
+        if (staging && previous.Width == static_cast<UINT>(width) && previous.Height == static_cast<UINT>(height))
+            return true;
+        staging.Reset();
+        D3D11_TEXTURE2D_DESC desc{};
+        frame->GetDesc(&desc);
+        desc.Width = static_cast<UINT>(width);
+        desc.Height = static_cast<UINT>(height);
+        desc.Usage = D3D11_USAGE_STAGING;
+        desc.BindFlags = 0;
+        desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+        desc.MiscFlags = 0;
+        return SUCCEEDED(device->CreateTexture2D(&desc, nullptr, staging.GetAddressOf()));
+    }
+
+    // 单屏无旋转零循环直拷快路径：直接写入目标 QImage 并按几何偏移复制越界边缘像素，省去二次 QImage、QPainter 与逐像素扫描。
+    bool cropDirectUnrotated(const QRect& intersectedArea, const QRect& fullPhysicalRect, QImage& target) {
+        if (!frame || rotation != DXGI_MODE_ROTATION_IDENTITY) return false;
+        const QRect raw = rawRectFor(intersectedArea);
+        if (raw.isEmpty() || !QRect(0, 0, static_cast<int>(frameWidth), static_cast<int>(frameHeight)).contains(raw))
+            return false;
+        if (!ensureStaging(raw.width(), raw.height())) return false;
+
+        const D3D11_BOX box{
+            static_cast<UINT>(raw.left()), static_cast<UINT>(raw.top()), 0,
+            static_cast<UINT>(raw.x() + raw.width()), static_cast<UINT>(raw.y() + raw.height()), 1
+        };
+        context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, frame.Get(), 0, &box);
+        D3D11_MAPPED_SUBRESOURCE mapped{};
+        if (FAILED(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped))) {
+            release();
+            return false;
+        }
+
+        if (target.size() != fullPhysicalRect.size() || target.format() != QImage::Format_RGB32)
+            target = QImage(fullPhysicalRect.size(), QImage::Format_RGB32);
+
+        const int dstX = intersectedArea.left() - fullPhysicalRect.left();
+        const int dstY = intersectedArea.top() - fullPhysicalRect.top();
+        const int copyW = raw.width();
+        const int copyH = raw.height();
+        const int fullW = fullPhysicalRect.width();
+        const int fullH = fullPhysicalRect.height();
+
+        for (int y = 0; y < copyH; ++y) {
+            const auto* srcRow = static_cast<const unsigned char*>(mapped.pData) + y * mapped.RowPitch;
+            auto* dstRow = reinterpret_cast<QRgb*>(target.scanLine(dstY + y));
+            std::memcpy(dstRow + dstX, srcRow, static_cast<size_t>(copyW) * 4);
+            if (dstX > 0) std::fill(dstRow, dstRow + dstX, dstRow[dstX]);
+            if (dstX + copyW < fullW) std::fill(dstRow + dstX + copyW, dstRow + fullW, dstRow[dstX + copyW - 1]);
+        }
+        context->Unmap(staging.Get(), 0);
+
+        if (dstY > 0) {
+            const auto* firstValid = target.constScanLine(dstY);
+            for (int y = 0; y < dstY; ++y)
+                std::memcpy(target.scanLine(y), firstValid, static_cast<size_t>(target.bytesPerLine()));
+        }
+        if (dstY + copyH < fullH) {
+            const auto* lastValid = target.constScanLine(dstY + copyH - 1);
+            for (int y = dstY + copyH; y < fullH; ++y)
+                std::memcpy(target.scanLine(y), lastValid, static_cast<size_t>(target.bytesPerLine()));
+        }
         return true;
     }
 
     QImage cropCurrentFrame(const QRect& area) {
         if (!frame) return {};
-        const QRect local = area.translated(-bounds.topLeft());
-        D3D11_TEXTURE2D_DESC description{};
-        frame->GetDesc(&description);
-        QRect raw = local;
         int angle = 0;
-        if (rotation == DXGI_MODE_ROTATION_ROTATE90) {
-            raw = QRect(local.y(), static_cast<int>(description.Height) - local.x() - local.width(),
-                local.height(), local.width());
-            angle = 90;
-        } else if (rotation == DXGI_MODE_ROTATION_ROTATE180) {
-            raw.moveTopLeft(QPoint(static_cast<int>(description.Width) - local.x() - local.width(),
-                static_cast<int>(description.Height) - local.y() - local.height()));
-            angle = 180;
-        } else if (rotation == DXGI_MODE_ROTATION_ROTATE270) {
-            raw = QRect(static_cast<int>(description.Width) - local.y() - local.height(), local.x(),
-                local.height(), local.width());
-            angle = 270;
-        }
-        if (!QRect(0, 0, description.Width, description.Height).contains(raw)) return {};
-        D3D11_TEXTURE2D_DESC previous{};
-        if (staging) staging->GetDesc(&previous);
-        if (!staging || previous.Width != static_cast<UINT>(raw.width())
-            || previous.Height != static_cast<UINT>(raw.height())) {
-            staging.Reset();
-            description.Width = raw.width();
-            description.Height = raw.height();
-            description.Usage = D3D11_USAGE_STAGING;
-            description.BindFlags = 0;
-            description.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
-            description.MiscFlags = 0;
-            if (FAILED(device->CreateTexture2D(&description, nullptr, staging.GetAddressOf()))) return {};
-        }
-        const D3D11_BOX box{static_cast<UINT>(raw.left()), static_cast<UINT>(raw.top()), 0,
-            static_cast<UINT>(raw.x() + raw.width()), static_cast<UINT>(raw.y() + raw.height()), 1};
+        const QRect raw = rawRectFor(area, &angle);
+        if (!QRect(0, 0, static_cast<int>(frameWidth), static_cast<int>(frameHeight)).contains(raw)) return {};
+        if (!ensureStaging(raw.width(), raw.height())) return {};
+        const D3D11_BOX box{
+            static_cast<UINT>(raw.left()), static_cast<UINT>(raw.top()), 0,
+            static_cast<UINT>(raw.x() + raw.width()), static_cast<UINT>(raw.y() + raw.height()), 1
+        };
         context->CopySubresourceRegion(staging.Get(), 0, 0, 0, 0, frame.Get(), 0, &box);
         D3D11_MAPPED_SUBRESOURCE mapped{};
         if (FAILED(context->Map(staging.Get(), 0, D3D11_MAP_READ, 0, &mapped))) {
@@ -198,6 +334,18 @@ struct OverlayBackdropCapture::State {
 OverlayBackdropCapture::OverlayBackdropCapture() : state_(std::make_unique<State>()) {}
 OverlayBackdropCapture::~OverlayBackdropCapture() = default;
 
+void OverlayBackdropCapture::invalidateFrame() {
+    if (!state_) return;
+    for (auto& output : state_->outputs) {
+        output.frame.Reset();
+        output.duplication.Reset();
+        output.retry.invalidate();
+        if (output.device && output.output)
+            output.output->DuplicateOutput(output.device.Get(), output.duplication.GetAddressOf());
+    }
+    state_->hasValidFrame = false;
+}
+
 void OverlayBackdropCapture::reset() {
     state_ = std::make_unique<State>();
 }
@@ -211,8 +359,11 @@ OverlayBackdropCapture::GrabResult OverlayBackdropCapture::grabIfChanged(const Q
         state_->hasValidFrame = false;
         return {GrabStatus::Failed, {}};
     }
-    bool anyDesktopChanged = false;
-    bool anyIntersected = false;
+    bool anyTargetChanged = false;
+    int intersectedCount = 0;
+    Output* singleOutput = nullptr;
+    QRect singleArea;
+
     for (auto& output : state_->outputs) {
         const QRect area = physicalRect.intersected(output.bounds);
         if (area.isEmpty()) {
@@ -220,21 +371,31 @@ OverlayBackdropCapture::GrabResult OverlayBackdropCapture::grabIfChanged(const Q
             output.retry.invalidate();
             continue;
         }
-        anyIntersected = true;
-        bool outputChanged = false;
-        if (!output.update(&outputChanged)) {
+        ++intersectedCount;
+        singleOutput = &output;
+        singleArea = area;
+        bool regionChanged = false;
+        if (!output.update(area, &regionChanged)) {
             state_->hasValidFrame = false;
             return {GrabStatus::Failed, {}};
         }
-        anyDesktopChanged = anyDesktopChanged || outputChanged;
+        anyTargetChanged = anyTargetChanged || regionChanged;
     }
-    if (!anyIntersected) {
+    if (intersectedCount == 0) {
         state_->hasValidFrame = false;
         return {GrabStatus::Failed, {}};
     }
-    // 桌面像素与窗口区域均未变化时直接跳过 Staging 拷贝与 QImage 分配，降低待机开销。
-    if (!forceRefresh && !anyDesktopChanged && state_->hasValidFrame && state_->lastRect == physicalRect) {
+    if (!forceRefresh && !anyTargetChanged && state_->hasValidFrame && state_->lastRect == physicalRect) {
         return {GrabStatus::Unchanged, {}};
+    }
+
+    if (intersectedCount == 1 && singleOutput && singleOutput->rotation == DXGI_MODE_ROTATION_IDENTITY) {
+        QImage fastImage;
+        if (singleOutput->cropDirectUnrotated(singleArea, physicalRect, fastImage)) {
+            state_->lastRect = physicalRect;
+            state_->hasValidFrame = true;
+            return {GrabStatus::Updated, std::move(fastImage)};
+        }
     }
 
     QImage image(physicalRect.size(), QImage::Format_ARGB32_Premultiplied);

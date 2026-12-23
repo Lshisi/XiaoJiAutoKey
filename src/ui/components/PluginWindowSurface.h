@@ -20,13 +20,16 @@ class PluginWindowSurface final : public QQuickWindow {
     Q_PROPERTY(QString backdropUrl READ backdropUrl NOTIFY backdropChanged)
     Q_PROPERTY(bool backdropReady READ backdropReady NOTIFY backdropChanged)
     Q_PROPERTY(int backdropMargin READ backdropMargin CONSTANT)
+    Q_PROPERTY(QPointF cursorLocalPos READ cursorLocalPos NOTIFY cursorTrackChanged)
+    Q_PROPERTY(bool cursorNear READ cursorNear NOTIFY cursorTrackChanged)
 public:
     PluginWindowSurface();
     ~PluginWindowSurface() override;
     void setDragHandColor(const QColor& color);
     bool beginMove();
     void configureSurface(bool blur, int radius, bool liquidGlass = false);
-    void setExcludeFromCapture(bool excluded);
+    bool setExcludeFromCapture(bool excluded);
+    void scheduleBackdropResync();
     void setGlobalClickThrough(bool enabled);
     void setAltUnlockClickThrough(bool enabled);
     void setHitRegions(const QList<QRectF>& regions);
@@ -38,9 +41,12 @@ public:
     QString backdropUrl() const;
     bool backdropReady() const { return backdropReady_; }
     int backdropMargin() const { return 28; }
+    QPointF cursorLocalPos() const { return cursorLocalPos_; }
+    bool cursorNear() const { return cursorNear_; }
 
 signals:
     void backdropChanged();
+    void cursorTrackChanged();
 
 protected:
     bool event(QEvent* event) override;
@@ -54,6 +60,7 @@ private:
 #endif
     void applySurface();
     void refreshBackdrop(bool forceRefresh);
+    void updateCursorTrack(bool forceReset = false);
     void stopBackdropCapture();
     void updateHitWatch();
     void updateHitPassThrough();
@@ -80,6 +87,11 @@ private:
     bool backdropReady_ = false;
     QString backdropKey_;
     quint64 backdropRevision_ = 0;
+    QPointF cursorLocalPos_;
+    bool cursorNear_ = false;
+    bool hasLastCursorScreen_ = false;
+    QPoint lastCursorScreen_;
+    QElapsedTimer cursorActiveTimer_;
     int radius_ = 0;
     bool globalClickThrough_ = false;
     bool altUnlockClickThrough_ = false;

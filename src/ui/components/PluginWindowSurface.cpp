@@ -253,7 +253,10 @@ PluginWindowSurface::PluginWindowSurface() {
     hitTimer_.setInterval(40);
     connect(&hitTimer_, &QTimer::timeout, this, [this] { updateHitPassThrough(); });
     backdropTimer_.setInterval(33);
-    connect(&backdropTimer_, &QTimer::timeout, this, [this] { refreshBackdrop(false); });
+    connect(&backdropTimer_, &QTimer::timeout, this, [this] {
+        updateCursorTrack(false);
+        refreshBackdrop(false);
+    });
 }
 
 // 在 Qt 释放窗口句柄之前解除合成目标并清理背景采集纹理。
@@ -267,11 +270,25 @@ QString PluginWindowSurface::backdropUrl() const {
     return QStringLiteral("image://window-backdrop/%1?v=%2").arg(backdropKey_).arg(backdropRevision_);
 }
 
-void PluginWindowSurface::setExcludeFromCapture(bool excluded) {
-    if (externalCaptureExclude_ == excluded) return;
+bool PluginWindowSurface::setExcludeFromCapture(bool excluded) {
+    const bool newlyExcluded = excluded && !externalCaptureExclude_;
+    if (externalCaptureExclude_ == excluded && (!excluded || captureExcluded_)) return false;
     externalCaptureExclude_ = excluded;
 #ifdef _WIN32
+    if (excluded && !handle()) create();
     applyCaptureExclusion(liquidGlass_ && isVisible() && opacity() > 0);
+#endif
+    return newlyExcluded;
+}
+
+void PluginWindowSurface::scheduleBackdropResync() {
+#ifdef _WIN32
+    if (!liquidGlass_) return;
+    QTimer::singleShot(40, this, [this] {
+        if (!liquidGlass_ || !isVisible() || opacity() <= 0) return;
+        if (backdropCapture_) backdropCapture_->invalidateFrame();
+        refreshBackdrop(true);
+    });
 #endif
 }
 
@@ -303,10 +320,70 @@ void PluginWindowSurface::stopBackdropCapture() {
     backdropCapture_.reset();
 #endif
     PluginBackdropStore::instance().remove(backdropKey_);
+    updateCursorTrack(true);
     if (backdropReady_) {
         backdropReady_ = false;
         emit backdropChanged();
     }
+}
+
+void PluginWindowSurface::updateCursorTrack(bool forceReset) {
+    if (forceReset || !liquidGlass_ || !isVisible() || opacity() <= 0 || !handle()) {
+        hasLastCursorScreen_ = false;
+        if (backdropTimer_.interval() != 33) backdropTimer_.setInterval(33);
+        if (cursorNear_) {
+            cursorNear_ = false;
+            emit cursorTrackChanged();
+        }
+        return;
+    }
+#ifdef _WIN32
+    POINT pt{};
+    RECT rect{};
+    const auto hwnd = reinterpret_cast<HWND>(winId());
+    if (!GetCursorPos(&pt) || !GetWindowRect(hwnd, &rect)) return;
+    const QPoint screenPt(pt.x, pt.y);
+    if (hasLastCursorScreen_ && lastCursorScreen_ == screenPt) {
+        // 指针静止超过 140ms 后自动退回 33ms 低频守候，保持空闲零重绘开销。
+        if (backdropTimer_.interval() != 33 && (!cursorActiveTimer_.isValid() || cursorActiveTimer_.elapsed() > 140))
+            backdropTimer_.setInterval(33);
+        return;
+    }
+    hasLastCursorScreen_ = true;
+    lastCursorScreen_ = screenPt;
+
+    const double dpr = std::max(0.5, static_cast<double>(devicePixelRatio()));
+    const QPointF rawLocal((pt.x - rect.left) / dpr, (pt.y - rect.top) / dpr);
+    const auto insetMap = property("pluginContentInsets").toMap();
+    const double left = static_cast<double>(std::clamp(insetMap.value("left").toInt(), 0, 1024));
+    const double top = static_cast<double>(std::clamp(insetMap.value("top").toInt(), 0, 1024));
+    const double right = std::max<double>(left + 1.0, static_cast<double>(width() - std::clamp(insetMap.value("right").toInt(), 0, 1024)));
+    const double bottom = std::max<double>(top + 1.0, static_cast<double>(height() - std::clamp(insetMap.value("bottom").toInt(), 0, 1024)));
+
+    const double dx = rawLocal.x() < left ? (left - rawLocal.x()) : (rawLocal.x() > right ? (rawLocal.x() - right) : 0.0);
+    const double dy = rawLocal.y() < top ? (top - rawLocal.y()) : (rawLocal.y() > bottom ? (rawLocal.y() - bottom) : 0.0);
+    const double dist = std::hypot(dx, dy);
+    const bool isNear = dist <= 240.0;
+
+    if (!isNear && !cursorNear_) {
+        if (backdropTimer_.interval() != 33) backdropTimer_.setInterval(33);
+        return;
+    }
+
+    if (isNear) {
+        cursorActiveTimer_.restart();
+        if (backdropTimer_.interval() != 16) backdropTimer_.setInterval(16);
+    } else if (backdropTimer_.interval() != 33) {
+        backdropTimer_.setInterval(33);
+    }
+
+    const QPointF quantized(std::round(rawLocal.x() * 2.0) * 0.5, std::round(rawLocal.y() * 2.0) * 0.5);
+    if (cursorNear_ != isNear || (isNear && cursorLocalPos_ != quantized)) {
+        cursorNear_ = isNear;
+        if (isNear) cursorLocalPos_ = quantized;
+        emit cursorTrackChanged();
+    }
+#endif
 }
 
 void PluginWindowSurface::refreshBackdrop(bool forceRefresh) {
@@ -663,6 +740,8 @@ bool PluginWindowSurface::event(QEvent* event) {
         || (type == QEvent::MouseButtonRelease && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton))
         moving_ = false;
     const bool result = QQuickWindow::event(event);
+    if (liquidGlass_ && (type == QEvent::MouseMove || type == QEvent::Enter || type == QEvent::Leave))
+        updateCursorTrack(false);
     if (handColor_.isValid()) {
         if (type == QEvent::DevicePixelRatioChange) refreshHand();
         else if (type == QEvent::Enter || type == QEvent::MouseMove || type == QEvent::MouseButtonRelease
@@ -681,6 +760,10 @@ bool PluginWindowSurface::event(QEvent* event) {
         if (type == QEvent::Show) {
             lastNativeClickThrough_.reset();
             captureExcludeDirty_ = true;
+#ifdef _WIN32
+            if (liquidGlass_ || externalCaptureExclude_)
+                applyCaptureExclusion(liquidGlass_ && opacity() > 0);
+#endif
         }
         QTimer::singleShot(0, this, [this] {
             applySurface();

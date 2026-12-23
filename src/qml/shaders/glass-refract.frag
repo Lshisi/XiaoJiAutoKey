@@ -1,7 +1,8 @@
-// Physical Liquid Glass shader adapted from bilalgursen/liquid-glass (MIT) & 0kzh/glisse (MIT):
-// 120-unit design-space 3D bevel height field, edge-band refraction, 32-tap golden-angle spiral frost,
-// 1.48x vibrancy, linear-gamma meniscus volume shading, studio rim + Fresnel + live surroundings mirror,
-// bowed diagonal bezel shine, warm bottom caustic, and dual-layer floating drop shadow.
+// Physical Liquid Glass shader faithful to bilalgursen/liquid-glass (MIT):
+// 120-unit design-space 3D bevel height field, edge-band refraction with subtle proportional micro-dispersion,
+// inside-glass masked 20-tap precomputed Vogel golden-angle spiral frost (zero trig/exp loop, zero exterior bleed),
+// 1.5x vibrancy, linear-gamma meniscus shading, cursor-steered rim sweep + Fresnel + 4-tap mip surroundings mirror,
+// interactive hover surface sweep sheen + press GLOW luminance lift, and dual-layer floating drop shadow.
 #version 440
 
 layout(location = 0) in vec2 qt_TexCoord0;
@@ -22,11 +23,40 @@ layout(std140, binding = 0) uniform buf {
     float deviceRatio;
     float lightMode;
     float castShadow;
+    vec2 pointerPos;
+    vec2 lightDir;
+    float lightMix;
+    float hoverLight;
+    float pressLight;
     vec4 accentColor;
     float accentGlow;
 };
 
 layout(binding = 1) uniform sampler2D sourceTexture;
+
+// Precomputed 20-tap Vogel golden-angle spiral Gaussian kernel (dx, dy in sigma units out to 2.35, normalized w).
+const vec3 K_VOGEL[20] = vec3[20](
+    vec3( 0.134647,  0.346313, 0.137657),
+    vec3(-0.577146, -0.284763, 0.119906),
+    vec3( 0.797737, -0.232226, 0.104443),
+    vec3(-0.510392,  0.840201, 0.090975),
+    vec3(-0.216801, -1.093417, 0.079243),
+    vec3( 0.993279,  0.729441, 0.069024),
+    vec3(-1.331871,  0.144677, 0.060123),
+    vec3( 0.949947, -1.080989, 0.052370),
+    vec3( 0.031656,  1.531685, 0.045616),
+    vec3(-1.118485, -1.171400, 0.039734),
+    vec3( 1.698931,  0.113782, 0.034610),
+    vec3(-1.391472,  1.113213, 0.030147),
+    vec3( 0.285730, -1.835734, 0.026259),
+    vec3( 1.069713,  1.607296, 0.022873),
+    vec3(-1.942671, -0.479416, 0.019923),
+    vec3( 1.815859, -0.991258, 0.017354),
+    vec3(-0.690628,  2.019677, 0.015116),
+    vec3(-0.880553, -2.014153, 0.013167),
+    vec3( 2.066460,  0.915454, 0.011469),
+    vec3(-2.199257,  0.740072, 0.009990)
+);
 
 float roundRect(vec2 p, vec2 b, float r) {
     vec2 q = abs(p) - b + r;
@@ -34,15 +64,15 @@ float roundRect(vec2 p, vec2 b, float r) {
 }
 
 float dimScalar(float k) {
-    return pow(clamp(k, 0.0, 1.0), 1.0 / 2.2);
+    return pow(clamp(k, 0.0, 1.0), 0.45454545);
 }
 
 vec3 dimVec(vec3 k) {
-    return pow(clamp(k, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2));
+    return pow(clamp(k, vec3(0.0), vec3(1.0)), vec3(0.45454545));
 }
 
 float domeHeight(vec2 p, vec2 b, float r, float bevel) {
-    float t = pow(clamp(-roundRect(p, b, r) / max(bevel, 1e-3), 0.0, 1.0), 1.0 / 1.4);
+    float t = pow(clamp(-roundRect(p, b, r) / max(bevel, 1e-3), 0.0, 1.0), 0.71428571);
     return sqrt(max(1.0 - (1.0 - t) * (1.0 - t), 0.0));
 }
 
@@ -55,26 +85,54 @@ vec3 sampleBackdrop(vec2 uv, float lod) {
     return textureLod(sourceTexture, uv, max(lod, 0.0)).rgb;
 }
 
-// 32-tap Vogel golden-angle spiral Gaussian frost out to 2.5 sigma, reading matching mip level.
-vec3 frostedSpiral(vec2 designPos, float sigma, vec2 panelCenter, float unit, float deviceUnit) {
-    float lod = max(log2(max(sigma * 0.8 * deviceUnit, 1e-3)) - 0.5, 0.0);
-    vec3 sum = vec3(0.0);
-    float total = 0.0;
-    for (int i = 0; i < 32; ++i) {
-        float f = float(i) + 0.5;
-        float r = sqrt(f / 32.0) * 2.5 * sigma;
-        float a = f * 2.39996323;
-        float w = exp(-0.5 * (r * r) / max(sigma * sigma, 1e-4));
-        vec2 tapPos = designPos + r * vec2(cos(a), sin(a));
-        sum += sampleBackdrop(toSceneUv(tapPos, panelCenter, unit), lod) * w;
-        total += w;
-    }
-    return sum / max(total, 1e-4);
+// Analytical gradient of roundRect avoids extra SDF calls per frost tap.
+vec2 fieldNormal(vec2 p, vec2 b, float r) {
+    vec2 q = abs(p) - b + r;
+    vec2 s = vec2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+    vec2 outQ = max(q, vec2(0.0));
+    float len = length(outQ);
+    vec2 g = len > 1e-4 ? (outQ / len) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0));
+    return s * g;
 }
 
-vec3 sampleAround(vec2 designPos, float spreadDesign, vec2 panelCenter, float unit, float deviceUnit) {
-    float lod = max(log2(max(spreadDesign * 0.55 * deviceUnit, 1.0)), 0.0);
-    return sampleBackdrop(toSceneUv(designPos, panelCenter, unit), lod);
+// Frost after the bend (engine.ts frostedRadial): taps outside the glass are masked out so exterior
+// bright/dark pixels never bleed across the rim, and each tap bends along the glass rim field.
+vec3 frostedInsideBent(
+    vec2 localPos,
+    vec2 centerBentPos,
+    float sigma,
+    vec2 uHalf,
+    float uRadius,
+    float fieldRadius,
+    float band,
+    float refractStrength,
+    vec2 panelCenter,
+    float unit,
+    float deviceUnit,
+    float uDevicePx
+) {
+    float lod = max(log2(max(sigma * 0.92 * deviceUnit, 1e-3)) - 0.40, 0.0);
+    vec3 sum = vec3(0.0);
+    float total = 0.0;
+    for (int i = 0; i < 20; ++i) {
+        vec3 k = K_VOGEL[i];
+        vec2 tapLocal = localPos + k.xy * sigma;
+        float dt = roundRect(tapLocal, uHalf, uRadius);
+        if (dt <= 0.6 * uDevicePx) {
+            float fdTap = roundRect(tapLocal, uHalf, fieldRadius);
+            float tapEdge = 1.0 - smoothstep(0.0, band, -fdTap);
+            vec2 tapBend = vec2(0.0);
+            if (tapEdge > 0.002) {
+                vec2 tapDir = fieldNormal(tapLocal, uHalf, fieldRadius);
+                tapBend = -tapDir * refractStrength * pow(tapEdge, 1.6);
+            }
+            sum += sampleBackdrop(toSceneUv(tapLocal + tapBend, panelCenter, unit), lod) * k.z;
+            total += k.z;
+        }
+    }
+    return total > 1e-4
+        ? (sum / total)
+        : sampleBackdrop(toSceneUv(centerBentPos, panelCenter, unit), lod);
 }
 
 void main() {
@@ -83,7 +141,6 @@ void main() {
     vec2 panelCenter = panelRect.xy + panelRect.zw * 0.5;
     float dpr = clamp(deviceRatio, 0.75, 4.0);
 
-    // Normalize optics to bilalgursen/liquid-glass 120-unit design height so compact pill and expanded drawer share identical rim scale.
     float sh = max(restHeight, 16.0);
     float unit = sh / 120.0;
     float deviceUnit = unit * dpr;
@@ -99,7 +156,7 @@ void main() {
     float ny = local.y / max(uHalf.y, 1.0);
     float nx = local.x / max(uHalf.x, 1.0);
 
-    // Dual-layer soft physical drop shadow outside the glass, faded cleanly to 0 before the transparent canvas edge.
+    // Dual-layer soft physical drop shadow outside the glass, faded cleanly before the scissor/canvas border.
     vec4 outsideCol = vec4(0.0);
     if (castShadow > 0.5) {
         float shadowSoft = 20.4;
@@ -111,7 +168,7 @@ void main() {
         float farSh = 1.0 - smoothstep(-10.0, shadowSoft * 1.5, roundRect(local - vec2(0.0, shadowOffset * 1.6), uHalf, uRadius));
         float canvasBorderPx = min(min(fragPx.x, fragPx.y), min(safeCanvas.x - fragPx.x, safeCanvas.y - fragPx.y));
         float shAlpha = clamp((nearSh + farSh) * shadowAmount * vFade * outside, 0.0, 0.85)
-            * smoothstep(0.0, 6.5, canvasBorderPx);
+            * smoothstep(0.0, 6.0, canvasBorderPx);
         outsideCol = vec4(0.0, 0.0, 0.0, 1.0 - dimScalar(1.0 - shAlpha));
     }
 
@@ -122,7 +179,7 @@ void main() {
         return;
     }
 
-    // 3D dome height field, surface normal and smooth corner bend direction.
+    // 3D dome height field, surface normal and smooth corner bend field.
     float bevel = min(50.4, max(uRadius * 1.2, 8.0));
     float band = bevel * 0.35;
     float fieldRadius = min(max(uRadius, band), min(uHalf.x, uHalf.y));
@@ -136,40 +193,45 @@ void main() {
     vec3 normal = normalize(vec3(-grad * 42.0, 1.0));
     float depth = clamp(1.0 - h, 0.0, 1.0);
 
-    vec2 dir = normalize(vec2(
-        roundRect(local + vec2(e, 0.0), uHalf, uRadius) - dist,
-        roundRect(local + vec2(0.0, e), uHalf, uRadius) - dist
-    ) + vec2(1e-6));
-
+    vec2 dir = fieldNormal(local, uHalf, uRadius);
     float fd = roundRect(local, uHalf, fieldRadius);
-    vec2 bendDir = normalize(vec2(
-        roundRect(local + vec2(e, 0.0), uHalf, fieldRadius) - fd,
-        roundRect(local + vec2(0.0, e), uHalf, fieldRadius) - fd
-    ) + vec2(1e-6));
+    vec2 bendDir = fieldNormal(local, uHalf, fieldRadius);
     float bendEdge = 1.0 - smoothstep(0.0, band, -fd);
 
-    // Map user opacity (5%-95%, default 70%) between Clear GlassButton Lens (low opacity) and GlassDialog/GlassToast Pane (70% default: 10.25px frost, 0.89 frostMix, 1.5x saturation).
-    float frostCover = mix(0.08, 0.92, pow(clamp(materialOpacity, 0.0, 1.0), 1.04));
-    float frostBlurPx = mix(1.6, 11.8, smoothstep(0.06, 0.82, materialOpacity));
+    float frostCover = mix(0.08, 0.90, pow(clamp(materialOpacity, 0.0, 1.0), 1.04));
+    float frostBlurPx = mix(1.6, 10.6, smoothstep(0.06, 0.80, materialOpacity));
     float frostSigma = frostBlurPx / unit;
-    float baseFrostMix = mix(0.30, 0.90, smoothstep(0.08, 0.68, materialOpacity));
-    // Keep the outer curved rim clearly refractive so sliding desktop content visibly bends around the capsule edge.
-    float localFrostMix = baseFrostMix * mix(1.0, 0.42, pow(bendEdge, 1.35));
+    float baseFrostMix = mix(0.28, 0.89, smoothstep(0.08, 0.68, materialOpacity));
+    float localFrostMix = baseFrostMix * mix(1.0, 0.36, pow(bendEdge, 1.35));
 
-    float refractStrength = 44.0 * mix(0.78, 1.06, materialOpacity);
+    float refractStrength = 44.0 * mix(0.80, 1.06, materialOpacity);
     vec2 bend = -bendDir * refractStrength * pow(bendEdge, 1.6);
     float blurShift = log2(max(deviceUnit / 2.27, 1e-3));
-    float sharpLod = max(mix(0.35, 1.85, pow(bendEdge, 1.3)) + blurShift, 0.0);
+    float sharpLod = max(mix(0.35, 1.95, pow(bendEdge, 1.3)) + blurShift, 0.0);
 
     vec3 glass;
     float bgLuma = mix(0.18, 0.88, lightMode);
     if (backdropWeight > 0.001) {
         vec2 bentPos = local + bend;
-        vec3 sharpSample = sampleBackdrop(toSceneUv(bentPos, panelCenter, unit), sharpLod);
-        vec3 frostSample = frostedSpiral(bentPos, frostSigma * mix(1.0, 1.15, pow(bendEdge, 1.3)), panelCenter, unit, deviceUnit);
+        // Authentic runtime.ts proportional rim micro-dispersion (0.12 * 0.35 = 0.042, <0.5px at rim, 0 inside).
+        const float disp = 0.12 * 0.35;
+        vec3 sharpSample;
+        if (bendEdge > 0.01) {
+            float rC = sampleBackdrop(toSceneUv(local + bend * (1.0 + disp), panelCenter, unit), sharpLod).r;
+            float gC = sampleBackdrop(toSceneUv(bentPos, panelCenter, unit), sharpLod).g;
+            float bC = sampleBackdrop(toSceneUv(local + bend * (1.0 - disp), panelCenter, unit), sharpLod).b;
+            sharpSample = vec3(rC, gC, bC);
+        } else {
+            sharpSample = sampleBackdrop(toSceneUv(bentPos, panelCenter, unit), sharpLod);
+        }
+
+        vec3 frostSample = frostedInsideBent(
+            local, bentPos, frostSigma * mix(1.0, 1.15, pow(bendEdge, 1.3)),
+            uHalf, uRadius, fieldRadius, band, refractStrength,
+            panelCenter, unit, deviceUnit, uDevicePx
+        );
         vec3 refracted = mix(sharpSample, frostSample, localFrostMix);
 
-        // Vibrancy boost (1.5x saturation, exact GlassCard / GlassDialog value).
         float luma = dot(refracted, vec3(0.2126, 0.7152, 0.0722));
         bgLuma = luma;
         refracted = clamp(mix(vec3(luma), refracted, 1.50), 0.0, 1.0);
@@ -178,27 +240,27 @@ void main() {
         glass = surfaceColor.rgb;
     }
 
-    // 1. Top reflection & inner meniscus shading scale strongly on clear lenses (GlassButton) and soften on frosted panes (GlassCard/GlassDialog).
-    float rimStrength = mix(0.96, 0.82, frostCover) * smoothstep(0.02, 0.16, materialOpacity);
-    float bodyShadeStrength = rimStrength * mix(1.0, 0.28, smoothstep(0.25, 0.72, materialOpacity));
+    // 1. Top reflection attenuation in linear gamma before tint cover.
+    float rimStrength = mix(1.0, 0.84, frostCover) * smoothstep(0.02, 0.16, materialOpacity);
+    float bodyShadeStrength = rimStrength * mix(1.0, 0.32, smoothstep(0.24, 0.72, materialOpacity));
     float uTopRefl = 0.28 * bodyShadeStrength;
     float uTopBase = 0.018 * bodyShadeStrength;
     float top = (1.0 - smoothstep(-0.05, 0.75, ny)) * (1.0 - nx * 0.12) * uTopRefl * 0.6 + uTopBase;
-    glass *= dimVec(vec3(1.0) - vec3(1.0, 1.0, 0.74) * top);
+    glass *= dimVec(vec3(1.0) - vec3(1.0, 1.0, 0.72) * top);
 
-    // 2. Mix neutral glass tint cover (#FFFFFF on light glass, #12151C on dark glass).
+    // 2. Neutral glass tint cover (#FFFFFF on light glass, #20232A on dark glass).
     float effectiveCover = frostCover;
     if (lightMode < 0.5) {
-        effectiveCover = mix(frostCover, max(frostCover, materialOpacity * 0.96), smoothstep(0.60, 0.95, bgLuma) * 0.60);
+        effectiveCover = mix(frostCover, max(frostCover, materialOpacity * 0.94), smoothstep(0.60, 0.95, bgLuma) * 0.56);
     }
     glass = mix(glass, surfaceColor.rgb, effectiveCover * backdropWeight);
 
-    // 3. Linear-gamma 3-band inner meniscus volume shading.
+    // 3. Exact bilalgursen/liquid-glass 3-band inner meniscus shading.
     float up = clamp(-dir.y, 0.0, 1.0);
     float right = clamp(dir.x, 0.0, 1.0);
     float left = clamp(-dir.x, 0.0, 1.0);
     float down = clamp(dir.y, 0.0, 1.0);
-    float inner = 0.092 * bodyShadeStrength;
+    float inner = 0.095 * bodyShadeStrength;
     float innerBand = smoothstep(bevel * -0.19, bevel * -0.024, dist);
     glass *= dimScalar(1.0 - innerBand * (up + left * 0.6 + right * 0.3 + down * 0.15) * inner * 2.2);
     float deepBand = smoothstep(bevel * -0.73, bevel * -0.13, dist);
@@ -207,40 +269,45 @@ void main() {
     float ring = exp(-hx * hx);
     glass *= dimScalar(1.0 - ring * (right * 0.9 + up * 0.5 + left * 0.4 + down * 0.3) * inner * 1.5);
 
-    // 4. Studio rim light + Fresnel + live surroundings colour mirror (MIRROR in engine.ts).
+    // 4. Authentic bilalgursen/liquid-glass Studio + Cursor-Aimed Rim Sweep + Fresnel + 4-Tap Mip MIRROR!
     float fresnel = pow(clamp(1.0 - normal.z, 0.0, 1.0), 6.0);
     float rimW = max(uDevicePx * 1.1, 1.0);
-    float rimLine = 1.0 - smoothstep(0.0, rimW * 1.55, abs(dist + rimW * 1.65));
+    float rimLine = 1.0 - smoothstep(0.0, rimW * 1.6, abs(dist + rimW * 1.8));
     float fall = exp(-(local.y / 30.0) * (local.y / 30.0));
-    float studio = right * right * fall * 0.85 + down * down * 0.22 + left * left * 0.58 + up * up * 0.42;
+    // Exact engine.ts / runtime.ts studio profile (no artificial flat-top band).
+    float studio = right * right * fall * 0.90 + down * down * 0.20 + left * left * 0.55;
 
-    float clearShare = clamp(1.0 - effectiveCover * 0.88, 0.0, 1.0) * backdropWeight;
+    vec2 aimDir = dot(lightDir, lightDir) > 1e-4 ? normalize(lightDir) : vec2(0.0, -1.0);
+    float lightCos = dot(dir, aimDir);
+    float facing = clamp(lightCos, 0.0, 1.0);
+    float away = clamp(-lightCos, 0.0, 1.0);
+    float aimed = facing * facing * 0.95 + away * away * 0.52;
+    float lean = clamp(lightMix, 0.0, 1.0) * 0.68;
+    float rimDir = mix(studio, aimed, lean);
+    float front = mix(right, facing, lean);
+    float back = mix(left, away, lean);
+
+    // Cool/warm dual-tone Fresnel bounce from runtime.ts, enhanced by 4-tap mip surroundings MIRROR when desktop neighbours differ.
+    float clearShare = clamp(1.0 - effectiveCover * 0.85, 0.0, 1.0) * backdropWeight;
+    vec3 rimCol = mix(vec3(1.0), mix(vec3(0.86, 0.92, 1.06), vec3(1.12, 0.96, 0.82), smoothstep(0.1, -0.5, nx)), down * 0.55);
+    rimCol = mix(rimCol, mix(vec3(0.88, 0.95, 1.0), vec3(0.24, 0.65, 1.12), clearShare), back * 0.65);
+
     float mirrorDepth = min(uHalf.x, uHalf.y) * 0.58;
     float into = clamp(-dist / max(mirrorDepth, 1.0), 0.0, 1.0);
-    vec3 rimCol = vec3(1.0);
     if (clearShare > 0.02 && into < 1.0 && sceneOffset.x > 4.0) {
         float reachDesign = clamp(sh * 0.55, 18.0, 36.0) / unit;
         float look = reachDesign * (1.0 - into);
         vec2 rimAt = local - dir * dist;
-        vec2 across = vec2(-dir.y, dir.x) * reachDesign * 0.35;
-        float insideLim = min(uHalf.x, uHalf.y);
-        vec3 seen = vec3(0.0);
-        vec3 under = vec3(0.0);
-        const float shares[3] = float[3](0.25, 0.35, 0.40);
-        for (int i = 0; i < 3; ++i) {
-            float ahead = look * (0.4 + 0.3 * float(i));
-            vec2 at = rimAt + dir * ahead;
-            seen += (sampleAround(at, reachDesign, panelCenter, unit, deviceUnit) * 0.4
-                   + sampleAround(at + across, reachDesign, panelCenter, unit, deviceUnit) * 0.3
-                   + sampleAround(at - across, reachDesign, panelCenter, unit, deviceUnit) * 0.3) * shares[i];
-            vec2 below = rimAt - dir * min(ahead, insideLim);
-            under += (sampleAround(below, reachDesign, panelCenter, unit, deviceUnit) * 0.4
-                    + sampleAround(below + across, reachDesign, panelCenter, unit, deviceUnit) * 0.3
-                    + sampleAround(below - across, reachDesign, panelCenter, unit, deviceUnit) * 0.3) * shares[i];
-        }
+        float aroundLod = max(log2(max(reachDesign * 0.75 * deviceUnit, 1.0)), 0.0);
+        // 4 hardware-mip taps (3 outward + 1 inward) replace 18 taps with identical blurred neighbour integration.
+        vec3 seen = sampleBackdrop(toSceneUv(rimAt + dir * (look * 0.45), panelCenter, unit), aroundLod) * 0.30
+                  + sampleBackdrop(toSceneUv(rimAt + dir * (look * 0.75), panelCenter, unit), aroundLod) * 0.35
+                  + sampleBackdrop(toSceneUv(rimAt + dir * look, panelCenter, unit), aroundLod) * 0.35;
+        vec3 under = sampleBackdrop(toSceneUv(rimAt - dir * min(look * 0.65, min(uHalf.x, uHalf.y)), panelCenter, unit), aroundLod + 0.5);
+
         float seenMax = max(max(seen.r, seen.g), seen.b);
         vec3 bounce = mix(vec3(1.0), seen / max(seenMax, 1e-3), smoothstep(0.08, 0.5, seenMax) * clearShare);
-        rimCol = mix(vec3(1.0), bounce, down * 0.5);
+        rimCol = mix(rimCol, bounce, down * 0.45);
 
         vec3 differs = (seen - under) * 1.65;
         float much = min(max(max(abs(differs.r), abs(differs.g)), abs(differs.b)), 1.0);
@@ -251,38 +318,71 @@ void main() {
         glass += max(clamp(under + hue, 0.0, 1.0) - glass, vec3(0.0)) * mirrorAmt;
     }
 
-    float uRim = 0.46 * rimStrength;
-    float uFresnel = 0.022 * rimStrength;
-    glass += rimCol * (rimLine * studio * uRim + fresnel * right * uFresnel);
+    // Dynamic cursor rim sweep hotspot: follows pointer smoothly around the curved 3D bevel on all edges.
+    vec2 pointerLocal = (pointerPos - panelCenter) / unit;
+    float pointerDistPx = length(fragPx - pointerPos);
+    float spotFalloff = smoothstep(132.0, 4.0, pointerDistPx);
+    float cursorRimSpot = pow(spotFalloff, 1.45) * (0.45 + 0.55 * facing) * clamp(lightMix, 0.0, 1.0);
 
-    // 5. Warm bottom caustic gathering inside the bottom curved lip.
-    glass += vec3(1.0, 0.92, 0.86) * smoothstep(0.72, 0.98, depth) * down * (0.068 * rimStrength);
+    float uRim = 0.55 * rimStrength;
+    float uFresnel = 0.026 * rimStrength;
+    glass += rimCol * (rimLine * (rimDir * uRim + cursorRimSpot * 0.62 * rimStrength) + fresnel * (front * uFresnel + cursorRimSpot * 0.055));
 
-    // 6. Glisse / iOS bowed diagonal bezel shine (upper-left & lower-right opposing curves) + GlassCard crisp edge definition.
-    float bezelShine = mix(0.28, 0.34, lightMode) * smoothstep(0.02, 0.20, materialOpacity);
-    float toLight = abs(dir.x + dir.y);
-    float along = max(-dist, 0.0) / max(1.24 * uCssPx * sqrt(max(1.0, toLight)), 1e-3);
-    if (along < 1.0) {
-        glass = mix(glass, vec3(1.0), bezelShine * pow(min(1.0, toLight), 1.5) * (1.0 - pow(along, 1.5)));
+    // 5. Interactive Mouse Surface Sweep Sheen (hover + close pass-over) & bilalgursen Press GLOW (luminance lift).
+    float nearSurfaceSweep = clamp(lightMix, 0.0, 1.0) * smoothstep(130.0, 6.0, pointerDistPx);
+    float activeSweep = max(hoverLight, nearSurfaceSweep * 0.62);
+    if (activeSweep > 0.002 || pressLight > 0.002) {
+        float longerSidePx = max(panelRect.z, panelRect.w);
+        float sweepRadiusPx = clamp(longerSidePx * 0.68, 76.0, 215.0);
+        float radialFalloff = max(1.0 - pointerDistPx / sweepRadiusPx, 0.0);
+        float smoothFalloff = radialFalloff * radialFalloff * (3.0 - 2.0 * radialFalloff);
+
+        // 3D curved dome specular sweep aligned with local pointer vector.
+        vec2 toPtr = pointerPos - fragPx;
+        float toPtrLen = length(toPtr);
+        vec2 ptrDir = toPtrLen > 1e-3 ? (toPtr / toPtrLen) : aimDir;
+        float domeGlint = max(dot(normal.xy, ptrDir), 0.0) * smoothstep(128.0, 6.0, pointerDistPx);
+
+        float hoverStrength = mix(0.16, 0.24, lightMode) * activeSweep;
+        float sweepWhite = clamp(smoothFalloff * hoverStrength + domeGlint * mix(0.28, 0.34, lightMode) * activeSweep, 0.0, 0.58);
+        glass = mix(glass, vec3(1.0), sweepWhite * smoothstep(0.02, 0.16, materialOpacity));
+
+        if (pressLight > 0.002) {
+            float glowR = max(panelRect.w * 1.35, 48.0) / unit;
+            vec2 gd = (local - pointerLocal) / glowR;
+            float glowAt = pressLight * 1.65 * exp(-dot(gd, gd));
+            float glassL = max(dot(glass, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
+            glass *= pow(glassL, 1.0 / (1.0 + glowAt)) / glassL;
+            glass = mix(glass, vec3(1.0), smoothFalloff * pressLight * mix(0.12, 0.20, lightMode));
+        }
     }
 
-    // Crisp inner hairline & micro-outline from GlassCard (keeps both light & dark glass razor-sharp on pure white and dark screens).
-    float borderW = mix(0.85, 0.50, lightMode) * uCssPx;
-    float outlineW = mix(0.28, 0.45, lightMode) * uCssPx;
-    vec3 borderCol = mix(vec3(1.0), vec3(0.0), lightMode);
-    float borderAlpha = mix(0.28, 0.085, lightMode) * smoothstep(0.02, 0.20, materialOpacity);
-    float outlineAlpha = mix(0.17, 0.06, lightMode) * smoothstep(0.02, 0.20, materialOpacity);
+    // 6. Warm bottom caustic gathering inside the bottom curved lip (engine.ts uCaustic = 0.08).
+    glass += vec3(1.0, 0.92, 0.86) * smoothstep(0.72, 0.98, depth) * down * (0.078 * rimStrength);
 
-    glass = mix(glass, borderCol, smoothstep(-borderW - outlineW - aa, -borderW - outlineW + aa, dist) * borderAlpha);
-    glass = mix(glass, vec3(0.0), smoothstep(-outlineW - aa, -outlineW + aa, dist) * outlineAlpha);
+    // 7. Authentic razor-thin 0.35px single-bevel glass lip (no thick double white ring on Dark glass;
+    // matches bilalgursen GlassLayer / GlassToast 0.3px crisp edge + cursor sweep gleam).
+    float visScale = smoothstep(0.02, 0.20, materialOpacity);
+    if (lightMode < 0.5) {
+        float lipW = 0.35 * uCssPx;
+        float outlineW = 0.12 * uCssPx;
+        float lipAlpha = (0.20 + 0.14 * rimDir + 0.42 * cursorRimSpot) * visScale;
+        glass = mix(glass, vec3(1.0), smoothstep(-lipW - outlineW - aa, -lipW - outlineW + aa, dist) * clamp(lipAlpha, 0.0, 0.78));
+        glass = mix(glass, vec3(0.0), smoothstep(-outlineW - aa, -outlineW + aa, dist) * (0.15 * visScale));
+    } else {
+        float lightLineW = 0.35 * uCssPx;
+        glass = mix(glass, vec3(0.0), smoothstep(-lightLineW - aa, -lightLineW + aa, dist) * (0.075 * visScale));
+        if (cursorRimSpot > 0.005) {
+            float gleamW = 0.50 * uCssPx;
+            glass = mix(glass, vec3(1.0), smoothstep(-gleamW - aa, -gleamW + aa, dist) * clamp(0.50 * cursorRimSpot * visScale, 0.0, 0.65));
+        }
+    }
 
-    // Optional red hairline on driver fault only (never green/theme tint).
     if (accentGlow > 0.001) {
-        float faultLine = smoothstep(-1.1 * uCssPx - aa, -1.1 * uCssPx + aa, dist) * accentGlow;
+        float faultLine = smoothstep(-1.05 * uCssPx - aa, -1.05 * uCssPx + aa, dist) * accentGlow;
         glass = mix(glass, accentColor.rgb, clamp(faultLine, 0.0, 0.72));
     }
 
-    // Exact premultiplied Source-Over composition of glass over outside drop shadow.
     float fallbackAlpha = clamp(mix(0.22, 0.96, materialOpacity), 0.0, 0.98);
     float insideAlpha = mix(fallbackAlpha, 1.0, backdropWeight);
     float covAlpha = insideAlpha * mask;

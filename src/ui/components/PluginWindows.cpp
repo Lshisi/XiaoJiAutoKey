@@ -260,6 +260,15 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
             surface->setGlobalClickThrough(false);
             constrain(window);
         }
+        if (!menu) {
+            const auto anchorName = window->property("pluginAnchorWindow").toString();
+            const auto anchor = anchorName.isEmpty() ? windows_.end() : windows_.find(anchorName);
+            if (anchor != windows_.end()) {
+                auto* anchorSurface = static_cast<PluginWindowSurface*>(anchor->second);
+                if (surface->setExcludeFromCapture(anchorSurface->liquidGlass()))
+                    anchorSurface->scheduleBackdropResync();
+            }
+        }
         window->show();
         updateAnchors();
         constrain(window);
@@ -470,18 +479,21 @@ void PluginWindows::updateAnchors() {
     if (movingAnchors_ || constraining_ || closing_) return;
     const QScopedValueRollback<bool> guard(movingAnchors_, true);
     for (const auto& [id, window] : windows_) {
-        const auto anchor = windows_.find(window->property("pluginAnchorWindow").toString());
-        if (!window->isVisible()) continue;
+        const auto anchorName = window->property("pluginAnchorWindow").toString();
+        const auto anchor = anchorName.isEmpty() ? windows_.end() : windows_.find(anchorName);
+        // 锚定在液态玻璃主窗上的伴生窗口（如锁定按钮）在隐藏配置期即提前排除出桌面采集，避免首次显示时产生自采样残影。
+        if (auto* childSurface = static_cast<PluginWindowSurface*>(window)) {
+            auto* anchorSurface = anchor != windows_.end()
+                ? static_cast<PluginWindowSurface*>(anchor->second) : nullptr;
+            const bool anchorLiquid = anchorSurface && anchorSurface->liquidGlass();
+            if (childSurface->setExcludeFromCapture(anchorLiquid) && anchorSurface)
+                anchorSurface->scheduleBackdropResync();
+        }
         if (window->property("pluginMenuOwner").isValid()) {
-            constrain(window);
+            if (window->isVisible()) constrain(window);
             continue;
         }
         if (anchor == windows_.end()) continue;
-        // 锚定在液态玻璃主窗上的伴生窗口（如锁定按钮）同步排除出桌面采集，避免在主窗右端产生自采样重影。
-        if (auto* anchorSurface = static_cast<PluginWindowSurface*>(anchor->second)) {
-            if (auto* childSurface = static_cast<PluginWindowSurface*>(window))
-                childSurface->setExcludeFromCapture(anchorSurface->liquidGlass());
-        }
         const QPoint offset(window->property("pluginAnchorX").toInt(), window->property("pluginAnchorY").toInt());
         constrain(window, QRect(anchor->second->position() + offset, window->size()), anchor->second->screen());
     }

@@ -20,6 +20,7 @@ public:
     ~OverlayBackdropCapture();
     QImage grab(const QRect& physicalRect);
     GrabResult grabIfChanged(const QRect& physicalRect, bool forceRefresh = false);
+    void invalidateFrame();
     void reset();
 
 private:

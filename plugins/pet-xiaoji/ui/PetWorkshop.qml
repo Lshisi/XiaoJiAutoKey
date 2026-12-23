@@ -157,32 +157,28 @@ ColumnLayout {
         }
     }
 
-    // 离屏截取透明封面并上传素材，换取 10 位私有短码 XJP-XXXXXX。
+    // 校验完整角色包并上传引用素材，官网接受无封面的私有短码注册。
     function shareOnline() {
         if (root.busy) return
         root.closeImport()
         try {
-            const item = root.currentCharacterItem()
-            const bundle = root.book.exportBundle(item)
-            const resolved = root.book.resolveBundle(bundle)
+            const bundle = root.book.exportBundle(root.currentCharacterItem())
+            root.book.resolveBundle(bundle)
             root.busy = true
-            root.notice = qsTr("正在生成封面预览…")
-            captureHelper.capture(resolved, item.base, previewPng => {
-                root.centerClient.registerPrivate(
-                    bundle,
-                    previewPng,
-                    status => { root.notice = status },
-                    (ok, data, error) => {
-                        root.busy = false
-                        if (!ok || !data || !data.code) {
-                            root.notice = error || qsTr("生成在线短码失败")
-                            return
-                        }
-                        root.copyShareText(data.code)
-                        root.notice = qsTr("已复制分享码 %1。").arg(data.code)
+            root.notice = qsTr("正在生成在线短码…")
+            root.centerClient.registerPrivate(
+                bundle,
+                status => { root.notice = status },
+                (ok, data, error) => {
+                    root.busy = false
+                    if (!ok || !data || !data.code) {
+                        root.notice = error || qsTr("生成在线短码失败")
+                        return
                     }
-                )
-            })
+                    root.copyShareText(data.code)
+                    root.notice = qsTr("已复制分享码 %1。").arg(data.code)
+                }
+            )
         } catch (error) {
             root.busy = false
             root.notice = String(error)
@@ -210,20 +206,6 @@ ColumnLayout {
         id: shareClipboard
         visible: false
         maximumLength: 8000000
-    }
-
-    Item {
-        // 只有生成封面时才参与布局，平时也不留下空行间距。
-        visible: !!captureHelper.pendingCallback
-        Layout.preferredWidth: 0
-        Layout.preferredHeight: 0
-        Layout.maximumHeight: 0
-        clip: true
-        Accessible.ignored: true
-        PetCaptureHelper {
-            id: captureHelper
-            theme: root.pluginApi.theme
-        }
     }
 
     RowLayout {

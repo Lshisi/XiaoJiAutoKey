@@ -172,7 +172,8 @@ QtObject {
         next(0)
     }
 
-    function registerPrivate(bundle, previewPng, onProgress, onComplete) {
+    // 私有短码只需角色配置和引用素材，服务端负责缺省封面。
+    function registerPrivate(bundle, onProgress, onComplete) {
         root.uploadBundleAssets(bundle, onProgress, (ok, character, error) => {
             if (!ok) { onComplete(false, null, error); return }
             onProgress(qsTr("正在生成在线短码…"))
@@ -180,7 +181,6 @@ QtObject {
                 character: character,
                 source: "client"
             }
-            if (previewPng) payload.previewPng = previewPng
             root.send("POST", Api.apiBase + "/pets/register", payload, onComplete)
         })
     }

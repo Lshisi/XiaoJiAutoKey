@@ -9,6 +9,7 @@ Canvas {
     required property var sceneBox
     property var tracks: []
     property real lastTime: -1
+    property bool canvasDirty: false
     readonly property real resolution: Math.min(1, 960 / Math.max(1, sceneBox.width, sceneBox.height))
     width: Math.ceil(sceneBox.width * resolution)
     height: Math.ceil(sceneBox.height * resolution)
@@ -17,8 +18,29 @@ Canvas {
     scale: 1 / (pose.art.scale * resolution)
     transformOrigin: Item.TopLeft
     smooth: false
-    onPoseChanged: requestPaint()
-    onVisibleChanged: if (visible) requestPaint()
+
+    function hasActiveWork() {
+        for (let i = 0; i < root.tracks.length; ++i) {
+            const state = root.tracks[i]
+            if (state && ((state.drops && state.drops.length > 0) || (state.points && state.points.length > 0)))
+                return true
+        }
+        for (let i = 0; i < root.layers.count; ++i) {
+            const node = root.layers.itemAt(i)
+            if (node && node.visible && (node.part.emitter || node.part.trail))
+                return true
+        }
+        return false
+    }
+
+    onPoseChanged: {
+        if (root.visible && (root.hasActiveWork() || root.canvasDirty))
+            requestPaint()
+    }
+    onVisibleChanged: {
+        if (visible && (root.hasActiveWork() || root.canvasDirty))
+            requestPaint()
+    }
 
     // 按每秒发射量积累余数，低帧率下将粒子均摊到两次采样之间。
     function emitDrops(state, source, spec, now, dt, begin, unit) {
@@ -114,5 +136,14 @@ Canvas {
             if (part.trail) root.drawTrail(ctx, state.points, now, part.trail, part.color, unit)
             if (part.emitter) root.drawDrops(ctx, state, now, part.emitter.color ?? part.color)
         }
+        let anyRemaining = false
+        for (let i = 0; i < root.tracks.length; ++i) {
+            const state = root.tracks[i]
+            if (state && ((state.drops && state.drops.length > 0) || (state.points && state.points.length > 0) || state.previous !== null)) {
+                anyRemaining = true
+                break
+            }
+        }
+        root.canvasDirty = anyRemaining
     }
 }

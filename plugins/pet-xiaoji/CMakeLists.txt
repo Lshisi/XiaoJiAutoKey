@@ -11,7 +11,11 @@ xiaoji_add_plugin(XiaoJiPluginPet MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/plugin.j
         "${CMAKE_CURRENT_SOURCE_DIR}/skins" "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
 target_compile_features(XiaoJiPluginPet PRIVATE cxx_std_20)
 # Windows SDK 19041 的 C++/WinRT 头仍依赖 experimental/coroutine。
-if(MSVC AND CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION VERSION_LESS "10.0.20348.0")
+set(_pet_win_sdk "${CMAKE_VS_WINDOWS_TARGET_PLATFORM_VERSION}")
+if(NOT _pet_win_sdk AND DEFINED ENV{WindowsSDKVersion})
+    string(REGEX REPLACE "\\\\$" "" _pet_win_sdk "$ENV{WindowsSDKVersion}")
+endif()
+if(MSVC AND _pet_win_sdk AND _pet_win_sdk VERSION_LESS "10.0.20348.0")
     # 旧投影的异步模板在定义后才声明 wait_for，需保留旧版模板查找行为。
     target_compile_options(XiaoJiPluginPet PRIVATE /await /Zc:twoPhase-)
 endif()

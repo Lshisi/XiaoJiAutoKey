@@ -12,6 +12,11 @@ Rectangle {
     property bool active: true
     property bool activated: active
     readonly property bool hasSource: source.toString().length > 0
+    readonly property bool readyToLoad: activated && hasSource && width > 0 && height > 0
+    readonly property real deviceScale: Screen.devicePixelRatio || 1
+    readonly property size targetSourceSize: Qt.size(
+        Math.max(1, Math.ceil((width > 0 ? width : (implicitWidth > 0 ? implicitWidth : 96)) * deviceScale)),
+        Math.max(1, Math.ceil((height > 0 ? height : (implicitHeight > 0 ? implicitHeight : 96)) * deviceScale)))
     readonly property bool loaded: image.status === Image.Ready
     readonly property bool failed: image.status === Image.Error
     readonly property bool loading: activated && hasSource && !loaded && !failed
@@ -64,8 +69,8 @@ Rectangle {
     Image {
         id: image
         anchors.fill: parent
-        source: picture.activated ? picture.source : ""
-        sourceSize: Qt.size(Math.max(1, Math.ceil(width * Screen.devicePixelRatio)), Math.max(1, Math.ceil(height * Screen.devicePixelRatio)))
+        source: picture.readyToLoad ? picture.source : ""
+        sourceSize: picture.targetSourceSize
         asynchronous: true
         cache: true
         fillMode: Image.PreserveAspectCrop

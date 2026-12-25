@@ -93,7 +93,7 @@ QML 后台在 GUI 线程运行，适合状态、短任务和普通定时器，�
 | --- | --- |
 | `showWindow(windowId)` | 创建或显示清单中的窗口，页面关闭后继续存在 |
 | `showContextMenu(menuId, ownerId)` | 在可见来源窗口旁显示同插件声明的可聚焦、非模态无边框窗口。菜单自动置顶并接收输入，优先放在来源内容左侧，空间不足时改用右侧或上下方。失焦、Esc、来源隐藏或关闭时收起 |
-| `hideWindow(windowId)` | 隐藏并保留内容，动画应根据窗口可见状态暂停 |
+| `hideWindow(windowId)` | 隐藏并保留内容，动画应根据窗口可见状态暂停；持续隐藏 15 秒后宿主自动释放原生图形与场景图资源，下次 `showWindow` 自动重建 |
 | `closeWindow(windowId)` | 销毁窗口内容，再打开时重新创建 |
 | `configureWindow(windowId, options)` | 修改已打开窗口的位置、尺寸、置顶、穿透、材质或同插件锚点；`resetPosition: true` 默认找回到主屏工作区右下方 |
 | `startWindowMove(windowId)` | 在拖动手势中请求移动窗口，默认使用系统拖动 |

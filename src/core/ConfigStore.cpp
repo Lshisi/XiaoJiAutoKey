@@ -711,6 +711,7 @@ AppConfig ConfigStore::Load() const {
     return config;
 }
 
+// 普通保存允许跳过重复写入，磁盘内容在写锁内核对，不能只看上次保存的缓存。
 bool ConfigStore::Save(
     const AppConfig& config, std::wstring& error, std::uint32_t lockTimeoutMs) const {
     jsonlite::Object root;
@@ -866,22 +867,10 @@ bool ConfigStore::Save(
     root.emplace("profiles", std::move(profilesArr));
 
     const std::string content = jsonlite::Stringify(root) + "\n";
-    if (hasSavedContent_ && content == lastSavedContent_) {
-        std::error_code ec;
-        if (std::filesystem::exists(configPath_, ec) && !ec) {
-            error.clear();
-            return true;
-        }
-    }
-
-    if (!WriteAtomically(content, error, lockTimeoutMs)) {
-        return false;
-    }
-    lastSavedContent_ = content;
-    hasSavedContent_ = true;
-    return true;
+    return WriteAtomically(content, error, lockTimeoutMs);
 }
 
+// 恢复只接受有效配置，与普通保存共用写锁和备份流程。
 bool ConfigStore::RestoreFrom(const std::filesystem::path& sourcePath, std::wstring& error) const {
     std::string content;
     if (!ReadFileContent(sourcePath, content) || !IsValidConfigText(content)) {
@@ -889,13 +878,7 @@ bool ConfigStore::RestoreFrom(const std::filesystem::path& sourcePath, std::wstr
         return false;
     }
     if (content.empty() || content.back() != '\n') content.push_back('\n');
-    if (!WriteAtomically(content, error)) {
-        hasSavedContent_ = false;
-        return false;
-    }
-    lastSavedContent_ = content;
-    hasSavedContent_ = true;
-    return true;
+    return WriteAtomically(content, error);
 }
 
 bool ConfigStore::IsValidConfigText(const std::string& content) {
@@ -912,6 +895,7 @@ bool ConfigStore::IsValidConfigFile(const std::filesystem::path& path) {
     return IsValidConfigText(content.str());
 }
 
+// 在同一把写锁下核对磁盘、备份和替换。恢复用的临时文件必须保留到新主文件就位。
 bool ConfigStore::WriteAtomically(
     const std::string& content, std::wstring& error, std::uint32_t lockTimeoutMs) const {
     ConfigWriteLock writeLock(lockTimeoutMs);
@@ -941,6 +925,23 @@ bool ConfigStore::WriteAtomically(
         error = L"\u914d\u7f6e\u5185\u5bb9\u683c\u5f0f\u65e0\u6548";
         return false;
     }
+    const auto recoveryPath = tempPath;
+    const bool preserveRecovery = std::filesystem::exists(recoveryPath, ec);
+    if (ec) {
+        error = L"无法检查配置临时文件";
+        return false;
+    }
+    std::string previousContent;
+    const bool hasMain = std::filesystem::exists(configPath_, ec);
+    if (ec || (hasMain && !ReadFileContent(configPath_, previousContent))) {
+        error = L"无法读取现有配置，已保留原文件";
+        return false;
+    }
+    if (!preserveRecovery && hasMain && previousContent == content) {
+        error.clear();
+        return true;
+    }
+    if (preserveRecovery) tempPath += L".tmp";
     if (!WriteFileDurably(tempPath, content)) {
         error = L"\u65e0\u6cd5\u5199\u5165\u914d\u7f6e\u4e34\u65f6\u6587\u4ef6";
         std::filesystem::remove(tempPath, ec);
@@ -952,10 +953,8 @@ bool ConfigStore::WriteAtomically(
         return false;
     }
 
-    if (IsValidConfigFile(configPath_)) {
-        std::string previousContent;
-        if (!ReadFileContent(configPath_, previousContent) ||
-            !WriteFileDurably(backupTempPath, previousContent) ||
+    if (hasMain && IsValidConfigText(previousContent)) {
+        if (!WriteFileDurably(backupTempPath, previousContent) ||
             !IsValidConfigFile(backupTempPath) ||
             !::MoveFileExW(backupTempPath.c_str(), backupPath.c_str(),
                 MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
@@ -974,6 +973,8 @@ bool ConfigStore::WriteAtomically(
         std::filesystem::remove(tempPath, ec);
         return false;
     }
+    if (preserveRecovery) std::filesystem::remove(recoveryPath, ec);
+    error.clear();
     return true;
 }
 
@@ -981,8 +982,7 @@ const std::filesystem::path& ConfigStore::GetPath() const noexcept {
     return configPath_;
 }
 
+// 切换后直接以新路径的实际文件为准。
 void ConfigStore::SetPath(std::filesystem::path newPath) {
     configPath_ = std::move(newPath);
-    lastSavedContent_.clear();
-    hasSavedContent_ = false;
 }

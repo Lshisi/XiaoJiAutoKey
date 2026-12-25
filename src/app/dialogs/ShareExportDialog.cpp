@@ -31,7 +31,7 @@ QString PayloadSummary(const SharePayload& payload) {
     }
     if (!names.empty()) {
         summary += QString::fromWCharArray(L"\uff1a") + names.join(QString::fromWCharArray(L"\u3001"));
-        if (payload.profiles.size() + payload.macros.size() > names.size()) {
+        if (payload.profiles.size() + payload.macros.size() > static_cast<std::size_t>(names.size())) {
             summary += QString::fromWCharArray(L" \u7b49");
         }
     }

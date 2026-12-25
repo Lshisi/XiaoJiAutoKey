@@ -14,6 +14,7 @@ void CloseCoordinator::bind(Context context) {
     context_ = std::move(context);
 }
 
+// 最小化仍保留进程，只有真正退出才询问是否放弃未保存的配置。
 void CloseCoordinator::handleClose(QCloseEvent* event) {
     if (!context_.config || !context_.view || !context_.inputHook) {
         event->accept();
@@ -30,7 +31,10 @@ void CloseCoordinator::handleClose(QCloseEvent* event) {
         return;
     }
     if (context_.config->closeAction == CloseAction::Exit) {
-        if (context_.saveConfig) context_.saveConfig();
+        if (!context_.saveForExit || !context_.saveForExit()) {
+            event->ignore();
+            return;
+        }
         context_.view->hideTrayIcon();
         event->accept();
         return;
@@ -46,15 +50,20 @@ void CloseCoordinator::handleClose(QCloseEvent* event) {
     context_.inputHook->setDialogOpen(false);
 
     const auto decision = dialog.decision();
+    const auto previousAction = context_.config->closeAction;
     if (decision.remember) {
         context_.config->closeAction = decision.exit ? CloseAction::Exit : CloseAction::Minimize;
     }
-    if (context_.saveConfig) context_.saveConfig();
-
     if (decision.exit) {
+        if (!context_.saveForExit || !context_.saveForExit()) {
+            context_.config->closeAction = previousAction;
+            event->ignore();
+            return;
+        }
         context_.view->hideTrayIcon();
         event->accept();
     } else {
+        if (context_.saveConfig) context_.saveConfig();
         if (auto* window = qobject_cast<QMainWindow*>(context_.parent)) {
             context_.view->initializeTray(window);
         }

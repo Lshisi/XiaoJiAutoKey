@@ -124,7 +124,8 @@ void MainWindowView::showTrayMenu(QMainWindow* window) {
     };
     prepare(menu);
     auto* show = menu->addAction(trayIcon_->icon(), tr("显示主窗口"));
-    connect(show, &QAction::triggered, window, [window] {
+    connect(show, &QAction::triggered, window, [this, window] {
+        if (!ensureQuickView()) return;
         window->showNormal();
         window->raise();
         window->activateWindow();

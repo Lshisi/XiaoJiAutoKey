@@ -21,6 +21,7 @@ public:
     bool connected() const noexcept { return connected_.load(); }
     void setEnabled(bool enabled) noexcept { enabled_.store(enabled); }
     QString text(uint32_t kind, const KeyDescriptor* key = nullptr) const;
+    bool hasControl() const noexcept { return api_.control != nullptr; }
     bool control(uint32_t operation, const QString& argument = {});
     QString providerId() const { return providerId_; }
     bool hardwareOutput() const { return (capabilities() & XJ_CAP_HARDWARE_OUTPUT) != 0; }

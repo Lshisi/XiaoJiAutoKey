@@ -30,6 +30,8 @@ void MainWindow::prepareForApplicationExit() {
     view_.hideTrayIcon();
     usbHeartbeatTimer_.stop();
     usbDeviceRefreshTimer_.stop();
+    engineStatePollTimer_.stop();
+    trayUiReleaseTimer_.stop();
     if (pluginService_) pluginService_->hideAllWindows();
     // Let the last in-flight UI Automation call finish during plugin cleanup.
     if (inputActivityMonitor_) inputActivityMonitor_->requestStop();
@@ -53,9 +55,7 @@ void MainWindow::prepareForApplicationExit() {
 
 void MainWindow::showToastActivation(const QString& pageId) {
     // Only plugin pages resolve through selectPage; an unknown or host-internal id just surfaces the window.
-    showNormal();
-    raise();
-    activateWindow();
+    presentWindow();
     if (!pageId.isEmpty()) view_.selectPage(pageId);
 }
 
@@ -101,7 +101,7 @@ void MainWindow::initializePlugins() {
     ToastService::registerActivator([this](const QString& pageId) { showToastActivation(pageId); });
     connect(pluginService_.get(), &Plugins::PluginService::navigationRequested, this, [this](const QString& id) {
         view_.selectPage(id);
-        showNormal(); raise(); activateWindow();
+        presentWindow();
     });
     connect(pluginService_.get(), &Plugins::PluginService::driverSelectionRequested, this, [this](const QString& id) { (void)switchPluginDriver(id); });
     connect(pluginService_.get(), &Plugins::PluginService::dialogStateChanged, this, [this](bool open) { inputHook_.setDialogOpen(open); });
@@ -117,6 +117,7 @@ void MainWindow::initializePlugins() {
         inputDriver_.ReleaseAll();
         inputDriver_.ClearAllStates();
         inputDriver_.SetDriver(nullptr);
+        syncDriverHeartbeatTimer();
         driverStatusNote_ = tr("当前驱动插件已停用或被禁用，请在插件中心查看。 ").toStdWString();
         engineHookCoordinator_.refreshState();
         refreshPluginState();
@@ -128,6 +129,7 @@ void MainWindow::initializePlugins() {
         inputDriver_.ClearAllStates();
         inputDriver_.SetDriver(nullptr);
         if (auto* driver = pluginService_->activeDriver()) driver->disconnect();
+        syncDriverHeartbeatTimer();
         driverStatusNote_ = message.toStdWString();
         engineHookCoordinator_.refreshState();
         refreshPluginState();
@@ -183,6 +185,7 @@ void MainWindow::initializePlugins() {
         macroEngine_.StopAll();
         inputDriver_.ReleaseAll(); inputDriver_.ClearAllStates(); inputDriver_.SetDriver(nullptr);
         pluginService_->disconnectDrivers();
+        syncDriverHeartbeatTimer();
         if (providerId == builtinId(DriverMode::Legacy)) config_.ddDriverUninstalledByUser = true;
         else if (providerId == builtinId(DriverMode::Xiaoji)) config_.xiaojiDriverUninstalledByUser = true;
     });
@@ -250,6 +253,7 @@ void MainWindow::syncPluginInventory() {
     view_.driverPage()->setPluginManagement(ui.value("repair").toBool(), ui.value("uninstall").toBool());
     view_.driverPage()->setDiagnosticsActions(ui.value("diagnostics").toBool(), ui.value("selfCheck").toBool());
     if (selectionChanged || previous.value("providers").toList() != providers) refreshDriverStatusUi();
+    syncDriverHeartbeatTimer();
     refreshPluginState(true);
 }
 
@@ -260,6 +264,7 @@ bool MainWindow::activeDriverUninstalledByUser() const {
 }
 
 bool MainWindow::loadPluginDriver() {
+    const auto syncHeartbeat = qScopeGuard([this] { syncDriverHeartbeatTimer(); });
     driverStatusNote_.clear();
     inputDriver_.SetDriver(nullptr);
     pluginService_->disconnectDrivers();

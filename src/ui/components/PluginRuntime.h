@@ -23,6 +23,7 @@ public:
     void startBackground(const QString& reason = QStringLiteral("user"));
     void stopBackground(const QString& reason = QStringLiteral("user"));
     void hideWindows();
+    bool hasActiveQmlObjects() const;
     bool hasVisibleModalWindow() const;
     void beginShutdown();
     void shutdown(const QString& reason);

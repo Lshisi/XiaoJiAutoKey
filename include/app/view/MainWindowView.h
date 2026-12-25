@@ -1,14 +1,20 @@
 #pragma once
 
+#include "ui/components/HostQmlEngine.h"
+
 #include <QIcon>
+#include <QMetaObject>
 #include <QObject>
 #include <QPointer>
 #include <QSystemTrayIcon>
 #include <QVariantMap>
+#include <vector>
 
 class QMainWindow;
 class QMenu;
 class QQuickWidget;
+class QVBoxLayout;
+class QWidget;
 class AboutPageModel;
 class KeyPageModel;
 class MacroPageModel;
@@ -30,6 +36,11 @@ class MainWindowView : public QObject {
 public:
     ~MainWindowView() override;
     bool setup(QMainWindow* window, QObject* onboarding);
+    bool ensureQuickView();
+    bool releaseQuickView();
+    bool hasQuickView() const { return quickWidget_ != nullptr; }
+    void bindWindowScreenSignals(QMainWindow* window);
+    void syncTheme();
     void initializeTray(QMainWindow* window);
     void showTrayNotification(QMainWindow* window, const QString& title, const QString& message);
     void navigateTo(const QString& pageId);
@@ -74,8 +85,13 @@ signals:
     void factionSelected(const QString& factionId);
 
 private:
+    HostQmlEngine::Lease engineLease_;
     QQuickWidget* quickWidget_ = nullptr;
     QPointer<QMainWindow> window_;
+    QPointer<QObject> onboarding_;
+    QPointer<QWidget> central_;
+    QPointer<QVBoxLayout> centralLayout_;
+    std::vector<QMetaObject::Connection> screenSignalConnections_;
     ShareImportBannerModel* shareBanner_ = nullptr;
     KeyPageModel* keyPage_ = nullptr;
     MacroPageModel* macroPage_ = nullptr;

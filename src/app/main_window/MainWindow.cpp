@@ -32,6 +32,7 @@
 #include <QDropEvent>
 #include <QEvent>
 #include <QFont>
+#include <QHideEvent>
 #include <QMimeData>
 #include <QProcess>
 #include <QScreen>
@@ -102,6 +103,8 @@ QStringList explorerPackages(HDROP drop) {
 constexpr int kBaseWindowWidth = 780;
 constexpr int kBaseWindowHeight = 560;
 constexpr int kBaseDpi = 96;
+constexpr int kTrayUiReleaseDelayMs = 30 * 1000;
+constexpr wchar_t kNativeMessageWindowClass[] = L"XiaoJiAutoKey_NativeMessageHost";
 constexpr wchar_t kXiaoJiUsbVidPid[] = L"vid_1209&pid_584a";
 constexpr wchar_t kBundledUsbDriverVersion[] = L"XiaoJi USB V1.1.4";
 constexpr GUID kGuidDevInterfaceUsbDevice = {
@@ -278,6 +281,8 @@ MainWindow::MainWindow(QWidget* parent)
     connect(&usbHeartbeatTimer_, &QTimer::timeout, this, [this] {
         if (pluginService_) pluginService_->pollActiveDriver();
     });
+    trayUiReleaseTimer_.setSingleShot(true);
+    connect(&trayUiReleaseTimer_, &QTimer::timeout, this, &MainWindow::releaseMainUiIfHiddenInTray);
 }
 
 MainWindow::~MainWindow() {
@@ -288,14 +293,17 @@ MainWindow::~MainWindow() {
     gameWatcher_.SetWindowChangeCallback(nullptr);
     gameWatcher_.Stop();
     inputHook_.stop();
+    rawInput_.unregisterWindow();
     engineStateCoordinator_.stopThreads();
     inputDriver_.ReleaseAll();
     inputDriver_.ClearAllStates();
     if (pluginService_) pluginService_->shutdownRuntimes();
+    destroyNativeMessageWindow();
 }
 
 bool MainWindow::Initialize() {
     if (!setupUi()) return false;
+    createNativeMessageWindow();
     registerUsbDeviceNotifications();
     std::wstring agentError;
     if (!AgentService::Uninstall(&agentError)) {
@@ -346,7 +354,7 @@ bool MainWindow::Initialize() {
             pendingSelfCheckPrompt_ = true;
         }
     }
-    usbHeartbeatTimer_.start();
+    syncDriverHeartbeatTimer();
     try {
         setupHooks();
     } catch (const std::exception&) {
@@ -381,23 +389,155 @@ bool MainWindow::Initialize() {
     return true;
 }
 
-void MainWindow::ShowForStartup(bool forToast) {
+bool MainWindow::ShowForStartup(bool forToast) {
     if (!forToast && config_.startupAction == StartupAction::Tray) {
         view_.initializeTray(this);
-        hide();
-        return;
+        return true;
     }
+    if (!view_.ensureQuickView()) return false;
     show();
+    return true;
+}
+
+void MainWindow::presentWindow() {
+    trayUiReleaseTimer_.stop();
+    if (!view_.ensureQuickView()) return;
+    showNormal();
+    raise();
+    activateWindow();
 }
 
 bool MainWindow::loadConfiguredDriver() {
     return pluginService_ && loadPluginDriver();
 }
 
+bool MainWindow::createNativeMessageWindow() {
+#ifdef Q_OS_WIN
+    if (nativeMessageWindow_) return true;
+    const HINSTANCE instance = GetModuleHandleW(nullptr);
+    WNDCLASSEXW windowClass{};
+    windowClass.cbSize = sizeof(windowClass);
+    windowClass.lpfnWndProc = &MainWindow::nativeMessageWindowProc;
+    windowClass.hInstance = instance;
+    windowClass.lpszClassName = kNativeMessageWindowClass;
+    if (!RegisterClassExW(&windowClass) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+        return false;
+    }
+    // 独立的隐藏顶层 Win32 窗口：生命周期固定与进程一致，不受 QQuickWidget 挂载、DPI 重建或托盘图形缓冲释放影响。
+    nativeMessageWindow_ = CreateWindowExW(
+        0,
+        kNativeMessageWindowClass,
+        L"XiaoJiAutoKeyMessageHost",
+        WS_POPUP,
+        0, 0, 0, 0,
+        nullptr, nullptr, instance, this);
+    return nativeMessageWindow_ != nullptr;
+#else
+    return false;
+#endif
+}
+
+void MainWindow::destroyNativeMessageWindow() {
+#ifdef Q_OS_WIN
+    if (!nativeMessageWindow_) return;
+    SetWindowLongPtrW(nativeMessageWindow_, GWLP_USERDATA, 0);
+    DestroyWindow(nativeMessageWindow_);
+    nativeMessageWindow_ = nullptr;
+#endif
+}
+
+HWND MainWindow::nativeMessageHwnd() const {
+    return nativeMessageWindow_ ? nativeMessageWindow_ : reinterpret_cast<HWND>(winId());
+}
+
+LRESULT CALLBACK MainWindow::nativeMessageWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+#ifdef Q_OS_WIN
+    if (message == WM_NCCREATE) {
+        const auto* createStruct = reinterpret_cast<const CREATESTRUCTW*>(lParam);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(createStruct->lpCreateParams));
+        return DefWindowProcW(hwnd, message, wParam, lParam);
+    }
+    if (message == WM_NCDESTROY) {
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
+        return DefWindowProcW(hwnd, message, wParam, lParam);
+    }
+    auto* self = reinterpret_cast<MainWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    if (self) {
+        MSG msg{};
+        msg.hwnd = hwnd;
+        msg.message = message;
+        msg.wParam = wParam;
+        msg.lParam = lParam;
+        qintptr result = 0;
+        if (self->handleNativeSystemMessage(&msg, &result)) {
+            return static_cast<LRESULT>(result);
+        }
+    }
+    return DefWindowProcW(hwnd, message, wParam, lParam);
+#else
+    Q_UNUSED(hwnd) Q_UNUSED(message) Q_UNUSED(wParam) Q_UNUSED(lParam)
+    return 0;
+#endif
+}
+
+bool MainWindow::handleNativeSystemMessage(MSG* msg, qintptr* result) {
+#ifdef Q_OS_WIN
+    if (!msg) return false;
+    if (msg->message == WM_INPUT || msg->message == WM_INPUT_DEVICE_CHANGE) {
+        rawInput_.handleNativeMessage(msg, result);
+        return false;
+    }
+    switch (msg->message) {
+    case WM_POWERBROADCAST:
+        if (msg->wParam == PBT_APMSUSPEND) {
+            if (pluginService_) pluginService_->setSystemSuspended(true);
+        } else if (msg->wParam == PBT_APMRESUMEAUTOMATIC || msg->wParam == PBT_APMRESUMESUSPEND) {
+            if (pluginService_) pluginService_->setSystemSuspended(false);
+        }
+        return false;
+    case WM_QUERYENDSESSION:
+        systemShutdownRequested_ = true;
+        prepareForSystemShutdown();
+        if (result) *result = TRUE;
+        return true;
+    case WM_ENDSESSION:
+        if (msg->wParam != FALSE) {
+            systemShutdownRequested_ = true;
+            prepareForSystemShutdown();
+            quitApplication();
+        } else {
+            systemShutdownRequested_ = false;
+            systemShutdownSaveAttempted_ = false;
+        }
+        if (result) *result = 0;
+        return true;
+    case WM_DEVICECHANGE:
+        if (pluginService_) {
+            pluginService_->notifyDeviceChange();
+            if (pluginService_->activeDriverHeartbeatIntervalMs() > 0) {
+                pluginService_->pollActiveDriver();
+            }
+        }
+        if (isXiaoJiUsbDeviceChange(msg->wParam, msg->lParam)) {
+            usbHeartbeatReconnectPending_ = false;
+            usbDeviceRefreshTimer_.start(650);
+        } else if (msg->wParam == DBT_DEVNODES_CHANGED && config_.driverMode == DriverMode::Xiaoji) {
+            refreshDriverStatusUi();
+        }
+        return false;
+    default:
+        return false;
+    }
+#else
+    Q_UNUSED(msg) Q_UNUSED(result)
+    return false;
+#endif
+}
+
 void MainWindow::registerUsbDeviceNotifications() {
 #ifdef Q_OS_WIN
     unregisterUsbDeviceNotifications();
-    const HWND hwnd = reinterpret_cast<HWND>(winId());
+    const HWND hwnd = nativeMessageHwnd();
     usbDeviceNotification_ = registerDeviceInterfaceNotification(hwnd, kGuidDevInterfaceUsbDevice);
     usbComPortNotification_ = registerDeviceInterfaceNotification(hwnd, kGuidDevInterfaceComPort);
 #endif
@@ -690,6 +830,7 @@ void MainWindow::refreshDriverStatusUi() {
             inputDriver_.ReleaseAll();
             inputDriver_.SetDriver(nullptr);
             if (pluginService_) pluginService_->disconnectDrivers();
+            syncDriverHeartbeatTimer();
             driverStatusNote_ = tr("小叽驱动设备或输入配置已发生变化，请重新连接或安装/修复。").toStdWString();
             engineHookCoordinator_.refreshState();
             refreshPluginState();
@@ -817,6 +958,7 @@ bool MainWindow::prepareDriverUninstall(DriverRemovalTarget target) {
     inputDriver_.ClearAllStates();
     inputDriver_.SetDriver(nullptr);
     if (pluginService_) pluginService_->disconnectDrivers();
+    syncDriverHeartbeatTimer();
     return true;
 }
 
@@ -937,6 +1079,9 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
 
 // 窗口跨屏重建后也要注册新句柄，首次启动流程仍只执行一次。
 void MainWindow::showEvent(QShowEvent* event) {
+    trayUiReleaseTimer_.stop();
+    (void)view_.ensureQuickView();
+    mainSurfaceActive_ = true;
     QMainWindow::showEvent(event);
     enableExplorerDrops(reinterpret_cast<HWND>(winId()));
     if (onboardingStartupScheduled_) return;
@@ -961,8 +1106,101 @@ void MainWindow::showEvent(QShowEvent* event) {
     });
 }
 
+void MainWindow::hideEvent(QHideEvent* event) {
+    QMainWindow::hideEvent(event);
+    if (!exitRequested_ && !systemShutdownRequested_ && !isMinimized() && (view_.hasQuickView() || mainSurfaceActive_)) {
+        trayUiReleaseTimer_.start(kTrayUiReleaseDelayMs);
+    }
+}
+
+bool MainWindow::hasVisibleChildDialog() const {
+    if (QApplication::activeModalWidget() != nullptr) return true;
+    for (const auto* dialog : findChildren<QDialog*>()) {
+        if (dialog && dialog->isVisible()) return true;
+    }
+    return false;
+}
+
+void MainWindow::releaseMainUiIfHiddenInTray() {
+    if (exitRequested_ || systemShutdownRequested_ || isVisible() || isMinimized()) {
+        return;
+    }
+    if (!view_.hasQuickView() && !mainSurfaceActive_) {
+        return;
+    }
+    if (hasVisibleChildDialog() || captureCoordinator_.captureActive()) {
+        trayUiReleaseTimer_.start(kTrayUiReleaseDelayMs);
+        return;
+    }
+    if (view_.hasQuickView()) {
+        view_.releaseQuickView();
+        if (pluginService_) {
+            pluginService_->releaseIdlePageEngines();
+        }
+    }
+    if (!mainSurfaceActive_) {
+        return;
+    }
+    // 仅销毁主窗口原生的 QBackingStore / QRhi (D3D11) 资源；RawInput 与设备通知由独立常驻消息窗口持有。
+    const QRect savedGeometry = geometry();
+    mainSurfaceActive_ = false;
+    destroy(true, true);
+    if (savedGeometry.isValid()) {
+        setGeometry(savedGeometry);
+    }
+    createWinId();
+    if (!nativeMessageWindow_) {
+        rawInput_.registerWindow(reinterpret_cast<HWND>(winId()));
+        registerUsbDeviceNotifications();
+        engineHookCoordinator_.refreshState();
+    }
+    bindDpiRefreshSignals();
+    view_.bindWindowScreenSignals(this);
+}
+
+void MainWindow::syncEnginePollTimer(bool active) {
+    if (exitRequested_ || systemShutdownRequested_) {
+        engineStatePollTimer_.stop();
+        return;
+    }
+    if (active && !engineStatePollTimer_.isActive()) {
+        engineStatePollTimer_.start(100);
+    }
+}
+
+void MainWindow::syncDriverHeartbeatTimer() {
+    if (exitRequested_ || systemShutdownRequested_ || !pluginService_) {
+        usbHeartbeatTimer_.stop();
+        return;
+    }
+    const int interval = pluginService_->activeDriverHeartbeatIntervalMs();
+    if (interval <= 0) {
+        usbHeartbeatTimer_.stop();
+        return;
+    }
+    if (usbHeartbeatTimer_.interval() != interval) {
+        usbHeartbeatTimer_.setInterval(interval);
+    }
+    if (!usbHeartbeatTimer_.isActive()) {
+        usbHeartbeatTimer_.start();
+    }
+}
+
 bool MainWindow::event(QEvent* event) {
     switch (event->type()) {
+    case QEvent::WinIdChange:
+        if (const auto id = internalWinId()) {
+            const HWND hwnd = reinterpret_cast<HWND>(id);
+            enableExplorerDrops(hwnd);
+            if (!nativeMessageWindow_) {
+                rawInput_.registerWindow(hwnd);
+                registerUsbDeviceNotifications();
+                engineHookCoordinator_.refreshState();
+            }
+            bindDpiRefreshSignals();
+            view_.bindWindowScreenSignals(this);
+        }
+        break;
     case QEvent::ScreenChangeInternal:
         refreshIfScreenDpiChanged();
         break;
@@ -1037,8 +1275,8 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
 #ifdef Q_OS_WIN
     auto* msg = static_cast<MSG*>(message);
     if (msg) {
-        if (msg->message == WM_INPUT || msg->message == WM_INPUT_DEVICE_CHANGE) {
-            rawInput_.handleNativeMessage(msg, result);
+        if (!nativeMessageWindow_ && handleNativeSystemMessage(msg, result)) {
+            return true;
         }
         switch (msg->message) {
         case WM_DROPFILES:
@@ -1068,15 +1306,6 @@ bool MainWindow::nativeEvent(const QByteArray& eventType, void* message, qintptr
             }
             if (result) *result = 0;
             return true;
-        case WM_DEVICECHANGE:
-            if (pluginService_) pluginService_->notifyDeviceChange();
-            if (isXiaoJiUsbDeviceChange(msg->wParam, msg->lParam)) {
-                usbHeartbeatReconnectPending_ = false;
-                usbDeviceRefreshTimer_.start(650);
-            } else if (msg->wParam == DBT_DEVNODES_CHANGED && config_.driverMode == DriverMode::Xiaoji) {
-                refreshDriverStatusUi();
-            }
-            break;
         case WM_THEMECHANGED:
             Fluent::Theme::refreshDarkModeCache();
             scheduleRuntimeVisualRefresh(false, true);
@@ -1174,6 +1403,23 @@ void MainWindow::applyRuntimeVisualRefresh() {
         --runtimeVisualRefreshPassesRemaining_;
     }
 
+    if (!isVisible()) {
+        if (themeChanged) {
+            QFont globalFont = Fluent::Typography::body();
+            qApp->setFont(globalFont);
+            qApp->setPalette(Fluent::Theme::applicationPalette());
+            view_.updateFactionVisuals(this);
+            pageRefreshCoordinator_.refreshAll();
+            refreshPluginState();
+        }
+        runtimeVisualRefreshPassesRemaining_ = 0;
+        runtimeDpiRefreshActive_ = false;
+        runtimeDpiSyncWaitsRemaining_ = 0;
+        runtimeDpiOverride_ = 0;
+        applyingRuntimeVisualRefresh_ = false;
+        return;
+    }
+
     QFont globalFont = Fluent::Typography::body();
     qApp->setFont(globalFont);
 
@@ -1209,7 +1455,15 @@ void MainWindow::applyRuntimeVisualRefresh() {
 }
 
 void MainWindow::bindDpiRefreshSignals() {
+    for (const auto& connection : dpiSignalConnections_) {
+        disconnect(connection);
+    }
+    dpiSignalConnections_.clear();
     QTimer::singleShot(0, this, [this]() {
+        for (const auto& connection : dpiSignalConnections_) {
+            disconnect(connection);
+        }
+        dpiSignalConnections_.clear();
         auto* handle = windowHandle();
         if (!handle) {
             return;
@@ -1219,24 +1473,25 @@ void MainWindow::bindDpiRefreshSignals() {
             if (!screen) {
                 return;
             }
-            connect(screen, &QScreen::logicalDotsPerInchChanged, this, [this](qreal dpi) {
+            dpiSignalConnections_.push_back(connect(screen, &QScreen::logicalDotsPerInchChanged, this, [this](qreal dpi) {
                 runtimeDpiOverride_ = qMax(qMax(kBaseDpi, qRound(dpi)), currentScreenDpi());
                 runtimeDpiSyncWaitsRemaining_ = 0;
                 scheduleRuntimeVisualRefresh(true, false);
-            }, Qt::UniqueConnection);
-            connect(screen, &QScreen::physicalDotsPerInchChanged, this, [this](qreal dpi) {
+            }));
+            dpiSignalConnections_.push_back(connect(screen, &QScreen::physicalDotsPerInchChanged, this, [this](qreal dpi) {
                 Q_UNUSED(dpi)
                 runtimeDpiOverride_ = currentScreenDpi();
                 runtimeDpiSyncWaitsRemaining_ = 0;
                 scheduleRuntimeVisualRefresh(true, false);
-            }, Qt::UniqueConnection);
+            }));
         };
 
         bindScreen(handle->screen());
-        connect(handle, &QWindow::screenChanged, this, [this, bindScreen](QScreen* screen) {
-            bindScreen(screen);
+        dpiSignalConnections_.push_back(connect(handle, &QWindow::screenChanged, this, [this](QScreen* screen) {
+            Q_UNUSED(screen)
             refreshIfScreenDpiChanged();
-        }, Qt::UniqueConnection);
+            bindDpiRefreshSignals();
+        }));
     });
 }
 
@@ -1320,7 +1575,7 @@ void MainWindow::enforceNativeWindowSizeForDpi(int dpi) {
 }
 
 void MainWindow::recreateWindowSurfaceAfterDpiChange(int dpi) {
-    if (dpi <= kBaseDpi || dpi % kBaseDpi == 0 || isMinimized()) {
+    if (dpi <= kBaseDpi || dpi % kBaseDpi == 0 || isMinimized() || !isVisible()) {
         return;
     }
 
@@ -1347,9 +1602,13 @@ void MainWindow::recreateWindowSurfaceAfterDpiChange(int dpi) {
         destroy(true, true);
         setGeometry(originalGeometry);
         createWinId();
-        rawInput_.registerWindow(reinterpret_cast<HWND>(winId()));
-        registerUsbDeviceNotifications();
-        engineHookCoordinator_.refreshState();
+        if (!nativeMessageWindow_) {
+            rawInput_.registerWindow(reinterpret_cast<HWND>(winId()));
+            registerUsbDeviceNotifications();
+            engineHookCoordinator_.refreshState();
+        }
+        bindDpiRefreshSignals();
+        view_.bindWindowScreenSignals(this);
 
         if (wasVisible) {
             show();
@@ -1417,6 +1676,7 @@ void MainWindow::refreshPluginState(bool force) {
         }
     }
     const bool engineInspectors = pluginService_ && pluginService_->hasEngineInspectors();
+    syncEnginePollTimer(repeatRunning || anyMacroRunning);
     const bool driverReady = activeInputDriverReady();
     const auto counters = inputDriver_.GetOutputCounters();
     PluginStatePollCache snapshot{

@@ -77,6 +77,11 @@ void PluginRuntime::hideWindows() {
     if (windows_) windows_->hideAll();
 }
 
+bool PluginRuntime::hasActiveQmlObjects() const {
+    return background_ != nullptr || backgroundComponent_ != nullptr
+        || (windows_ && windows_->hasOpenWindows());
+}
+
 bool PluginRuntime::hasVisibleModalWindow() const {
     return windows_ && windows_->hasVisibleModalWindow();
 }

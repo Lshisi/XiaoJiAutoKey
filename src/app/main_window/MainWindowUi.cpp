@@ -383,12 +383,17 @@ bool MainWindow::setupUi() {
         [this]() { hide(); }
     });
 
-    auto* macroStateTimer = new QTimer(this);
-    connect(macroStateTimer, &QTimer::timeout, this, [this]() {
+    engineStatePollTimer_.setInterval(100);
+    connect(&engineStatePollTimer_, &QTimer::timeout, this, [this]() {
         macroCoordinator_.pollRunningState();
         refreshPluginState(false);
+        if (pluginService_ && pluginService_->activeDriverHeartbeatIntervalMs() <= 0) {
+            pluginService_->pollActiveDriver();
+        }
+        if (!engine_.IsToolRunning() && !macroEngine_.HasActiveMacro()) {
+            engineStatePollTimer_.stop();
+        }
     });
-    macroStateTimer->start(100);
     onboardingCoordinator_.bind(OnboardingCoordinator::Context{
         this,
         &config_,

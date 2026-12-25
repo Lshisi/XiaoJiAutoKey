@@ -57,6 +57,7 @@ set(MOC_HEADERS
     include/core/plugins/NativePluginModule.h
     src/ui/models/PluginCenterModel.h
     src/ui/models/SidebarModel.h
+    src/ui/components/HostQmlEngine.h
     src/ui/components/PluginPageContext.h
     src/ui/components/PluginPageHost.h
     src/ui/components/PluginPageStack.h
@@ -143,6 +144,7 @@ set(CORE_SOURCES
 )
 
 set(UI_COMPONENT_SOURCES
+    src/ui/components/HostQmlEngine.cpp
     src/ui/components/PluginNetworkFactory.cpp
     src/ui/components/PluginPageContext.cpp
     src/ui/components/PluginPageHost.cpp
@@ -169,6 +171,7 @@ set(UI_MODEL_SOURCES
 )
 
 set(UI_COMPONENT_HEADERS
+    src/ui/components/HostQmlEngine.h
     src/ui/components/PluginBackdropProvider.h
     src/ui/components/PluginWindowSurface.h
     src/ui/components/QmlIconProvider.h

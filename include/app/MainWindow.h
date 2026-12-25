@@ -37,6 +37,7 @@
 #include "services/PluginService.h"
 
 #include <QMainWindow>
+#include <QMetaObject>
 #include <QStringList>
 #include <QTimer>
 #include <cstdint>
@@ -55,11 +56,13 @@ public:
 
     bool Initialize();
     // `forToast` keeps the window visible even when the user normally starts in the tray: a toast click asked to see it.
-    void ShowForStartup(bool forToast = false);
+    bool ShowForStartup(bool forToast = false);
+    void presentWindow();
 
 protected:
     void closeEvent(QCloseEvent *event) override;
     void showEvent(QShowEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dragMoveEvent(QDragMoveEvent* event) override;
     void dropEvent(QDropEvent* event) override;
@@ -116,6 +119,15 @@ private:
     void unregisterUsbDeviceNotifications();
     void prepareForSystemShutdown();
     void applyStagedUpdateAndRestart(const QString& stagingDir);
+    bool createNativeMessageWindow();
+    void destroyNativeMessageWindow();
+    HWND nativeMessageHwnd() const;
+    bool handleNativeSystemMessage(MSG* msg, qintptr* result);
+    static LRESULT CALLBACK nativeMessageWindowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
+    void releaseMainUiIfHiddenInTray();
+    bool hasVisibleChildDialog() const;
+    void syncEnginePollTimer(bool active);
+    void syncDriverHeartbeatTimer();
 
     // 前台门控（仅游戏客户端前台时生效）
     void applyGameGateSettings();
@@ -176,7 +188,12 @@ private:
     QTimer runtimeVisualRefreshTimer_;
     QTimer usbDeviceRefreshTimer_;
     QTimer usbHeartbeatTimer_;
+    QTimer engineStatePollTimer_;
+    QTimer trayUiReleaseTimer_;
+    std::vector<QMetaObject::Connection> dpiSignalConnections_;
+    bool mainSurfaceActive_ = false;
     bool usbHeartbeatReconnectPending_ = false;
+    HWND nativeMessageWindow_ = nullptr;
     void* usbDeviceNotification_ = nullptr;
     void* usbComPortNotification_ = nullptr;
     bool runtimeDpiRefreshPending_ = false;

@@ -1,10 +1,10 @@
 #include "dialogs/QmlDialog.h"
 #include "dialogs/DialogChrome.h"
 #include "ui/styles/QmlTheme.h"
-#include "ui/components/QmlIconProvider.h"
 
 #include <QCloseEvent>
 #include <QKeyEvent>
+#include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
 #include <QQmlError>
@@ -21,13 +21,13 @@
 #include <QWindow>
 #include <cmath>
 
-QmlDialog::QmlDialog(QWidget* parent) : QDialog(parent) {
+QmlDialog::QmlDialog(QWidget* parent)
+    : QDialog(parent), engineLease_(HostQmlEngine::instance().acquire()) {
     DialogChrome::apply(this);
     setModal(true);
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    quick_ = new QQuickWidget(this);
-    quick_->engine()->addImageProvider(QStringLiteral("app-icons"), new QmlIconProvider);
+    quick_ = new QQuickWidget(engineLease_.get(), this);
     quick_->setObjectName(QStringLiteral("dialogQuickView"));
     QSurfaceFormat format = quick_->format();
     format.setAlphaBufferSize(8);
@@ -35,12 +35,16 @@ QmlDialog::QmlDialog(QWidget* parent) : QDialog(parent) {
     quick_->setClearColor(Qt::transparent);
     quick_->setResizeMode(QQuickWidget::SizeRootObjectToView);
     quick_->setFocusPolicy(Qt::StrongFocus);
-    quick_->rootContext()->setContextProperty(QStringLiteral("appView"), this);
-    quick_->rootContext()->setContextProperty(QStringLiteral("dialogModel"), this);
     layout->addWidget(quick_);
 }
 
-QmlDialog::~QmlDialog() { delete quick_; }
+QmlDialog::~QmlDialog() {
+    delete quick_;
+    quick_ = nullptr;
+    delete context_;
+    context_ = nullptr;
+    engineLease_.reset();
+}
 QVariantMap QmlDialog::button(const QString& id, const QString& text, bool primary, bool danger) {
     return {{"id", id}, {"text", text}, {"primary", primary}, {"danger", danger}, {"enabled", true}};
 }
@@ -53,8 +57,24 @@ void QmlDialog::present(const QString& page, QVariantMap state, const QSize& siz
     fitContent_ = fitContent;
     fitWidth_ = fitWidth;
     resize(size);
-    quick_->setSource(QUrl(QStringLiteral("qrc:/qt/qml/XiaoJi/UI/DialogShell.qml")));
-    if (quick_->status() != QQuickWidget::Ready) {
+    auto* engine = engineLease_.get();
+    if (!context_) {
+        context_ = new QQmlContext(engine->rootContext(), this);
+        context_->setContextProperty(QStringLiteral("dialogModel"), this);
+    }
+    const QUrl url(QStringLiteral("qrc:/qt/qml/XiaoJi/UI/DialogShell.qml"));
+    auto* component = new QQmlComponent(engine, url, QQmlComponent::PreferSynchronous, quick_);
+    QObject* object = component->isReady() ? component->create(context_) : nullptr;
+    if (component->isError() || !object) {
+        QStringList errors;
+        for (const auto& error : component->errors()) errors << error.toString();
+        delete object;
+        qFatal("QML dialog failed: %s", qPrintable(errors.join(QLatin1Char('\n'))));
+    }
+    QQmlEngine::setObjectOwnership(object, QQmlEngine::CppOwnership);
+    object->setParent(quick_);
+    quick_->setContent(url, component, object);
+    if (quick_->status() != QQuickWidget::Ready || !quick_->rootObject()) {
         QStringList errors;
         for (const auto& error : quick_->errors()) errors << error.toString();
         qFatal("QML dialog failed: %s", qPrintable(errors.join(QLatin1Char('\n'))));
@@ -82,6 +102,7 @@ void QmlDialog::startWindowResize(int edges) {
     if (value("resizable").toBool() && windowHandle()) windowHandle()->startSystemResize(Qt::Edges(edges));
 }
 void QmlDialog::refreshVisuals() {
+    HostQmlEngine::instance().refreshTheme();
     emit themeChanged();
     fitToContent();
     quick_->update();

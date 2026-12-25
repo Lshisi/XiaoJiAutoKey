@@ -60,6 +60,7 @@ private:
     bool applyCaptureExclusion(bool wantExclude);
 #endif
     void applySurface();
+    void releaseHiddenGraphics();
     void refreshBackdrop(bool forceRefresh);
     void updateCursorTrack(bool forceReset = false);
     void stopBackdropCapture();
@@ -76,6 +77,7 @@ private:
     bool moving_ = false;
     QTimer hitTimer_;
     QTimer backdropTimer_;
+    QTimer hiddenReleaseTimer_;
     QElapsedTimer dragBackdropThrottle_;
     QList<QRectF> hitRegions_;
     bool blur_ = false;

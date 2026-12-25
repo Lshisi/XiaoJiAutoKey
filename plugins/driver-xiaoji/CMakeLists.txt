@@ -4,15 +4,23 @@ set(XIAOJI_PLUGIN_SDK "${CMAKE_CURRENT_SOURCE_DIR}/../../sdk" CACHE PATH "XiaoJi
 if(NOT TARGET XiaoJi::PluginSDK)
     add_subdirectory("${XIAOJI_PLUGIN_SDK}" "${CMAKE_CURRENT_BINARY_DIR}/sdk")
 endif()
-add_library(XiaoJiPluginNative STATIC third_party/xiaoji/xiaoji_native.cpp)
-target_include_directories(XiaoJiPluginNative PUBLIC third_party/xiaoji)
-target_compile_features(XiaoJiPluginNative PUBLIC cxx_std_20)
-target_compile_definitions(XiaoJiPluginNative PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
-target_link_libraries(XiaoJiPluginNative PUBLIC setupapi cfgmgr32 newdev advapi32 shell32 ole32)
-set_target_properties(XiaoJiPluginNative PROPERTIES AUTOMOC OFF AUTORCC OFF AUTOUIC OFF)
-if(MSVC)
-    target_compile_options(XiaoJiPluginNative PRIVATE /utf-8 /W4 /permissive-)
-    set_property(TARGET XiaoJiPluginNative PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+# 同一份设备实现按调用方的运行库分别编译，独立插件及管理工具始终使用静态运行库。
+function(xiaoji_add_native_library target runtime)
+    set(native_dir "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/third_party/xiaoji")
+    add_library(${target} STATIC "${native_dir}/xiaoji_native.cpp")
+    target_include_directories(${target} PUBLIC "${native_dir}")
+    target_compile_features(${target} PUBLIC cxx_std_20)
+    target_compile_definitions(${target} PRIVATE UNICODE _UNICODE)
+    target_link_libraries(${target} PUBLIC setupapi cfgmgr32 newdev advapi32 shell32 ole32)
+    set_target_properties(${target} PROPERTIES AUTOMOC OFF AUTORCC OFF AUTOUIC OFF)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /utf-8 /W4 /permissive-)
+        set_property(TARGET ${target} PROPERTY MSVC_RUNTIME_LIBRARY "${runtime}")
+    endif()
+endfunction()
+xiaoji_add_native_library(XiaoJiPluginNative "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+if(DEFINED xiaoji_host_runtime AND NOT xiaoji_host_runtime STREQUAL "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    xiaoji_add_native_library(XiaoJiHostNative "${xiaoji_host_runtime}")
 endif()
 xiaoji_add_plugin(XiaoJiPluginXiaoji MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/plugin.json"
     OUTPUT_NAME xiaoji-plugin-xiaoji
@@ -24,7 +32,7 @@ target_include_directories(XiaoJiPluginXiaoji PRIVATE src)
 add_executable(XiaoJiPluginManager third_party/xiaoji/management_cli.cpp)
 target_link_libraries(XiaoJiPluginManager PRIVATE XiaoJiPluginNative wintrust crypt32)
 set_target_properties(XiaoJiPluginManager PROPERTIES OUTPUT_NAME xiaoji AUTOMOC OFF AUTORCC OFF AUTOUIC OFF)
-target_compile_definitions(XiaoJiPluginManager PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_compile_definitions(XiaoJiPluginManager PRIVATE UNICODE _UNICODE)
 if(MSVC)
     target_compile_options(XiaoJiPluginManager PRIVATE /utf-8 /W4 /permissive-)
     set_property(TARGET XiaoJiPluginManager PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -32,7 +40,8 @@ endif()
 find_program(XIAOJI_PLUGIN_POWERSHELL NAMES powershell.exe REQUIRED)
 set(XIAOJI_PLUGIN_INSTALLER "${CMAKE_CURRENT_BINARY_DIR}/installer/xiaoji-setup.exe")
 add_custom_command(OUTPUT "${XIAOJI_PLUGIN_INSTALLER}"
-    COMMAND "${XIAOJI_PLUGIN_POWERSHELL}" -NoProfile -NonInteractive -ExecutionPolicy Bypass
+    # 安装器仅引用 .NET 框架，不继承 MSBuild 生成的本机 C++ 库搜索路径。
+    COMMAND "${CMAKE_COMMAND}" -E env --unset=LIB "${XIAOJI_PLUGIN_POWERSHELL}" -NoProfile -NonInteractive -ExecutionPolicy Bypass
         -File "${CMAKE_CURRENT_SOURCE_DIR}/scripts/build-xiaoji-installer.ps1" -OutputPath "${XIAOJI_PLUGIN_INSTALLER}"
     DEPENDS scripts/build-xiaoji-installer.ps1 third_party/xiaoji/LocalInstaller.cs
         third_party/xiaoji/LocalSetup.cs third_party/xiaoji/DriverStore.cs

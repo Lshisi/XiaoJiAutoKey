@@ -21,7 +21,7 @@ set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTORCC ON)
 
 include(cmake/LocalBuild.cmake)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Concurrent Gui Network Widgets Svg Xml Qml Quick QuickWidgets QuickControls2 ShaderTools)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Concurrent Gui Network Widgets Svg Qml Quick QuickWidgets QuickControls2 ShaderTools)
 qt_standard_project_setup(REQUIRES 6.8)
 set(XIAOJI_SIGNED_DRIVER_DIR "" CACHE PATH "Optional trusted signed XiaojiDriver INF/DLL/CAT package")
 # Migrate only the previous built-in defaults in existing build trees.
@@ -397,7 +397,6 @@ target_link_libraries(XiaoJiAutoKey PRIVATE
     Qt6::Concurrent
     Qt6::Network
     Qt6::Svg
-    Qt6::Xml
     Qt6::Qml
     Qt6::Quick
     Qt6::QuickWidgets

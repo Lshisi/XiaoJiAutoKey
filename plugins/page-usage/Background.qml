@@ -13,10 +13,11 @@ QtObject {
     property bool started: false
     property bool ready: false
     property bool active: false
+    property bool hasPending: false
     property Timer timer: Timer {
         interval: 1000
         repeat: true
-        running: root.started
+        running: root.started && (!root.ready || root.active || root.hasPending)
         onTriggered: root.tick()
     }
 
@@ -69,7 +70,7 @@ QtObject {
             }
         }
         lastSaveMs = pluginApi.clock().monotonicMs
-        if (result.ok) { revision = result.revision; pendingMs = ({}); error = "" }
+        if (result.ok) { revision = result.revision; pendingMs = ({}); hasPending = false; error = "" }
         else error = result.error || qsTr("保存统计失败，尚未保存的时长暂存于当前后台。")
     }
 
@@ -79,7 +80,9 @@ QtObject {
             const days = Object.assign({}, document.dailyUsageMs)
             const delta = UsageData.addInterval(days, lastSample.wallTimeMs, now.monotonicMs - lastSample.monotonicMs)
             document = Object.assign({}, document, {dailyUsageMs: days})
-            Object.keys(delta).forEach(key => pendingMs[key] = (pendingMs[key] || 0) + delta[key])
+            const changedDays = Object.keys(delta)
+            changedDays.forEach(key => pendingMs[key] = (pendingMs[key] || 0) + delta[key])
+            if (changedDays.length > 0) hasPending = true
         }
         lastSample = now
         const wasActive = active

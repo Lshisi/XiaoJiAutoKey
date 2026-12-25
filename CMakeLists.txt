@@ -20,6 +20,7 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTORCC ON)
 
+include(cmake/LocalBuild.cmake)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Core Concurrent Gui Network Widgets Svg Xml Qml Quick QuickWidgets QuickControls2 ShaderTools)
 qt_standard_project_setup(REQUIRES 6.8)
 set(XIAOJI_SIGNED_DRIVER_DIR "" CACHE PATH "Optional trusted signed XiaojiDriver INF/DLL/CAT package")
@@ -42,6 +43,12 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/registry/public-key.txt" XIAOJI_RELEASE_PUBLIC_KEY)
 string(STRIP "${XIAOJI_RELEASE_PUBLIC_KEY}" XIAOJI_RELEASE_PUBLIC_KEY)
 set(XIAOJI_PLUGIN_CATALOG_PUBLIC_KEY "${XIAOJI_RELEASE_PUBLIC_KEY}" CACHE STRING "Trusted catalog P-256 public key in Base64 (never a private key)")
+# 在引入插件前决定宿主运行库，动态版单独编译设备实现，避免与静态插件混用。
+get_target_property(xiaoji_qt_type Qt6::Core TYPE)
+set(xiaoji_host_runtime "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+if(MSVC AND xiaoji_qt_type STREQUAL "SHARED_LIBRARY")
+    string(APPEND xiaoji_host_runtime "DLL")
+endif()
 include(cmake/Plugins.cmake)
 
 set(MOC_HEADERS
@@ -323,110 +330,7 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     app.rc
 )
 
-set(QML_FILES
-    src/qml/SidebarEntry.qml
-    src/qml/PluginCenterPage.qml
-    src/qml/PluginDetails.qml
-    src/qml/PluginRow.qml
-    src/qml/PluginCard.qml
-    src/qml/PluginTransfer.qml
-    src/qml/PluginIdentity.qml
-    src/qml/PluginPage.qml
-    src/qml/PluginPanelSlot.qml
-    src/qml/Main.qml
-    src/qml/Theme.qml
-    src/qml/Typography.qml
-    src/qml/AppShell.qml
-    src/qml/OnboardingOverlay.qml
-    src/qml/GuideHint.qml
-    src/qml/TitleBar.qml
-    src/qml/CaptionButton.qml
-    src/qml/ShareImportBanner.qml
-    src/qml/QuietLabel.qml
-    src/qml/QuietHeading.qml
-    src/qml/QuietIcon.qml
-    src/qml/QuietToolTip.qml
-    src/qml/ActionButton.qml
-    src/qml/IconButton.qml
-    src/qml/QuietCheck.qml
-    src/qml/QuietSwitch.qml
-    src/qml/QuietSegmented.qml
-    src/qml/QuietRadio.qml
-    src/qml/QuietCombo.qml
-    src/qml/QuietNumber.qml
-    src/qml/QuietScrollBar.qml
-    src/qml/QuietScrollView.qml
-    src/qml/QuietCard.qml
-    src/qml/FactionPicker.qml
-    src/qml/FactionSymbol.qml
-    src/qml/FactionMenuEntry.qml
-    src/qml/CrispyThemeReceipt.qml
-    src/qml/CrispyStripes.qml
-    src/qml/CrispyBucketSticker.qml
-    src/qml/CrispyEffects.qml
-    src/qml/CrispyClickBurst.qml
-    src/qml/CrispyControlFeedback.qml
-    src/qml/CrispyReceiptDivider.qml
-    src/qml/CrispyReceiptPaper.qml
-    src/qml/CrispyReceiptContent.qml
-    src/qml/CrispyReceiptReward.qml
-    src/qml/CrispyReceiptAction.qml
-    src/qml/CrispyReceiptLabel.qml
-    src/qml/NavIcon.qml
-    src/qml/SidebarNavigation.qml
-    src/qml/ProfileToolbar.qml
-    src/qml/ProfileMoreMenu.qml
-    src/qml/NameCell.qml
-    src/qml/RunPanel.qml
-    src/qml/HotkeyPanel.qml
-    src/qml/RepeatOptions.qml
-    src/qml/MacroOptions.qml
-    src/qml/ShortcutBar.qml
-    src/qml/ShortcutTag.qml
-    src/qml/PauseKeyList.qml
-    src/qml/BindingRow.qml
-    src/qml/KeyCell.qml
-    src/qml/MacroStepRow.qml
-    src/qml/MacroStepMenu.qml
-    src/qml/WorkspaceRows.qml
-    src/qml/WorkspaceTable.qml
-    src/qml/MacroTimingSummary.qml
-    src/qml/WorkspaceEnabledCell.qml
-    src/qml/KeyWorkspace.qml
-    src/qml/KeyPage.qml
-    src/qml/MacroPage.qml
-    src/qml/DriverPage.qml
-    src/qml/SettingsPage.qml
-    src/qml/AboutPage.qml
-    src/qml/OverlayGlass.qml
-    src/qml/DialogShell.qml
-    src/qml/DialogKeyOverview.qml
-    src/qml/KeyOverviewKeyboard.qml
-    src/qml/KeyOverviewKey.qml
-    src/qml/KeyOverviewDetails.qml
-    src/qml/KeyOverviewPopup.qml
-    src/qml/DialogMessage.qml
-    src/qml/DialogName.qml
-    src/qml/DialogClose.qml
-    src/qml/DialogMacroRecording.qml
-    src/qml/DialogMacroParameters.qml
-    src/qml/DialogKeyEditor.qml
-    src/qml/DialogBatchEdit.qml
-    src/qml/DialogSound.qml
-    src/qml/SoundEventList.qml
-    src/qml/DialogProcesses.qml
-    src/qml/GameWindowIcon.qml
-    src/qml/GameWindowPicker.qml
-    src/qml/DialogShare.qml
-    src/qml/DialogReport.qml
-    src/qml/PointPicker.qml
-    src/qml/QuietTextField.qml
-    src/qml/QuietTextArea.qml
-    src/qml/TextEditMenu.qml
-    src/qml/QuietMenuItem.qml
-    src/qml/QuietSlider.qml
-    src/qml/QuietProgress.qml
-)
+include(cmake/UiFiles.cmake)
 foreach(qml_file IN LISTS QML_FILES)
     get_filename_component(qml_name "${qml_file}" NAME)
     set_source_files_properties("${qml_file}" PROPERTIES QT_RESOURCE_ALIAS "${qml_name}")
@@ -479,9 +383,13 @@ target_compile_definitions(XiaoJiAutoKey PRIVATE
     XIAOJI_RELEASE_PUBLIC_KEY="${XIAOJI_RELEASE_PUBLIC_KEY}"
 )
 
+set(xiaoji_native_target XiaoJiPluginNative)
+if(TARGET XiaoJiHostNative)
+    set(xiaoji_native_target XiaoJiHostNative)
+endif()
 target_link_libraries(XiaoJiAutoKey PRIVATE
     XiaoJi::PluginSDK
-    XiaoJiPluginNative
+    ${xiaoji_native_target}
     Qt6::Widgets
     Qt6::Concurrent
     Qt6::Network
@@ -512,7 +420,15 @@ target_link_libraries(XiaoJiAutoKey PRIVATE
 
 if(MSVC)
     target_compile_options(XiaoJiAutoKey PRIVATE /W4 /permissive- /utf-8)
-    set_property(TARGET XiaoJiAutoKey PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    xiaoji_enable_parallel_compile(XiaoJiAutoKey)
+    set_property(TARGET XiaoJiAutoKey PROPERTY MSVC_RUNTIME_LIBRARY "${xiaoji_host_runtime}")
+    # 仅对 miniz 的常量分支及 Qt 生成的 QML 缓存代码关闭对应告警，业务代码保留 /W4。
+    set_property(SOURCE third_party/miniz/miniz_zip.c APPEND PROPERTY COMPILE_OPTIONS /wd4127)
+    get_target_property(qml_cache_sources XiaoJiAutoKey SOURCES)
+    list(FILTER qml_cache_sources INCLUDE REGEX "/[.]rcc/qmlcache/.*_qml[.]cpp$")
+    if(qml_cache_sources)
+        set_property(SOURCE ${qml_cache_sources} APPEND PROPERTY COMPILE_OPTIONS /wd4702)
+    endif()
     target_link_options(XiaoJiAutoKey PRIVATE
         "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'"
         "/MANIFESTINPUT:${CMAKE_SOURCE_DIR}/assets/app.manifest"
@@ -549,4 +465,12 @@ add_custom_command(TARGET XiaoJiAutoKey POST_BUILD
     COMMENT "Removing legacy DD DLLs from the executable root directory"
 )
 
+if(WIN32 AND xiaoji_qt_type STREQUAL "SHARED_LIBRARY")
+    # 仅动态版需要 Qt DLL、平台插件与 QML 模块，输出到当前配置的程序目录。
+    add_custom_command(TARGET XiaoJiAutoKey POST_BUILD
+        COMMAND Qt6::windeployqt "$<IF:$<CONFIG:Debug>,--debug,--release>"
+            --no-compiler-runtime --qmldir "${CMAKE_CURRENT_SOURCE_DIR}/src/qml"
+            "$<TARGET_FILE:XiaoJiAutoKey>"
+        VERBATIM)
+endif()
 qt_finalize_executable(XiaoJiAutoKey)

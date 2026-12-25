@@ -3,7 +3,8 @@ project(XiaoJiPreview LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-find_package(Qt6 6.8.3 EXACT REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Svg ShaderTools)
+include(../cmake/LocalBuild.cmake)
+find_package(Qt6 ${XIAOJI_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 Svg ShaderTools)
 qt_standard_project_setup(REQUIRES 6.8)
 
 set(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
@@ -68,7 +69,8 @@ qt_add_executable(XiaoJiPreview MACOSX_BUNDLE WIN32
     ${PROJECT_ROOT}/src/ui/components/QmlIconProvider.cpp
 )
 
-file(GLOB PREVIEW_QML_FILES CONFIGURE_DEPENDS "${PROJECT_ROOT}/src/qml/*.qml")
+include(../cmake/UiFiles.cmake)
+list(TRANSFORM QML_FILES PREPEND "${PROJECT_ROOT}/" OUTPUT_VARIABLE PREVIEW_QML_FILES)
 list(APPEND PREVIEW_QML_FILES PreviewWindow.qml PreviewDialogWindow.qml PreviewPickerWindow.qml)
 foreach(qml_file IN LISTS PREVIEW_QML_FILES)
     get_filename_component(qml_name "${qml_file}" NAME)
@@ -111,6 +113,7 @@ string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" PREVIEW_APP_VERSION "${APP_PROJECT
 target_compile_definitions(XiaoJiPreview PRIVATE APP_VERSION="${PREVIEW_APP_VERSION}" NOMINMAX WIN32_LEAN_AND_MEAN)
 if(MSVC)
     target_compile_options(XiaoJiPreview PRIVATE /utf-8 /W4 /permissive-)
+    xiaoji_enable_parallel_compile(XiaoJiPreview)
 endif()
 file(GLOB FACTION_ICONS CONFIGURE_DEPENDS "${PROJECT_ROOT}/assets/factions/*.svg")
 file(GLOB CONTROL_ICONS CONFIGURE_DEPENDS "${PROJECT_ROOT}/assets/icons/*.svg")

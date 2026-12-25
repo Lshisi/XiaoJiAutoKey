@@ -1,13 +1,13 @@
-param(
-    [string] $QtVersion = "6.8.3",
-    [string] $QtRoot = "D:\Qt",
+﻿param(
+    [string] $QtVersion = "",
+    [string] $QtRoot = "",
     [string] $QtSourceDir = "",
     [string] $InstallDir = "",
     [string] $BuildDir = "",
-    [string] $CMakePath = "D:\software\cmake-3.31.6\bin\cmake.exe",
+    [string] $CMakePath = "",
     [string] $PythonPath = "",
     [string] $NinjaPath = "",
-    [string] $VcVarsAll = "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvarsall.bat",
+    [string] $VcVarsAll = "",
     [string] $Proxy = "",
     [int] $Parallel = 0,
     [switch] $Ltcg,
@@ -16,6 +16,10 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot 'local-build.ps1')
+if (!$QtVersion) { $QtVersion = Get-XiaojiQtVersion }
+if (!$QtRoot) { $QtRoot = Get-XiaojiQtRoot }
+$CMakePath = Get-XiaojiCMake $CMakePath
 
 function Get-FullPath {
     param([Parameter(Mandatory = $true)][string] $Path)
@@ -76,6 +80,7 @@ if ($Parallel -le 0) {
 
 # Enter the MSVC x64 environment when the script was not started from Native Tools.
 if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
+    if (!$VcVarsAll) { $VcVarsAll = Get-XiaojiVcVars }
     if (-not (Test-Path -LiteralPath $VcVarsAll -PathType Leaf)) {
         throw "cl.exe not found and vcvarsall.bat not found: $VcVarsAll"
     }

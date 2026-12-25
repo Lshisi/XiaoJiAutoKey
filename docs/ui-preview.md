@@ -79,14 +79,14 @@ python3 -m venv ~/.local/share/xiao-ji-auto-key/qt-installer
 ./scripts/preview-macos.sh
 ```
 
-首次执行会编译预览程序，产物为 `build-qml-preview/XiaoJiPreview.app`。
+首次执行会编译预览程序，产物为 `build-qt6/preview-macos/XiaoJiPreview.app`。
 仅编译而不打开窗口：
 
 ```bash
 ./scripts/preview-macos.sh --build-only
 ```
 
-脚本默认使用本机已安装的 `/Library/Developer/CommandLineTools/SDKs/MacOSX14.4.sdk`。
+脚本优先使用显式指定的 SDK，否则从当前开发工具和 Command Line Tools 中查找含 AGL 的 SDK，找不到时使用当前 SDK。
 Qt 6.8.3 的 AGL 链接依赖需要使用保留该框架的 SDK。
 Qt 或 SDK 位于其他位置时，分别通过 `QT_PREFIX_PATH`、`MACOS_SDK_PATH` 指定。
 
@@ -98,9 +98,10 @@ Qt 或 SDK 位于其他位置时，分别通过 `QT_PREFIX_PATH`、`MACOS_SDK_PA
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\preview-windows.ps1
 ```
 
-脚本默认使用 `D:\Qt\6.8.3\msvc2022_64` 和 `D:\software\cmake-3.31.6\bin\cmake.exe`。
+脚本按[本地构建设置](build-environment.md)查找动态 Qt 和独立版 CMake，`-Parallel` 默认值为 2。仅编译也可在 `preview` 目录使用 `cmake --preset preview` 和 `cmake --build --preset preview`。
+正式程序和预览共用 `cmake/UiFiles.cmake`，新增宿主 QML 文件时在这份清单登记。预览专用窗口仍由预览工程单独添加。
 可用 `-QtPrefixPath`、`-CMakePath` 指定实际安装位置；`-BuildOnly` 表示仅编译。
-产物为 `build-qml-preview-windows\Release\XiaoJiPreview.exe`。
+产物为 `build-qt6\preview-windows\Release\XiaoJiPreview.exe`。
 
 宿主控件与导航图标使用项目自带 SVG；插件页面图标复用 SDK 示例包内的 SVG。正式程序和预览使用同一套资源与图标提供器，插件自带 SVG / PNG 的声明和着色规则见 [插件页面](plugin-development.md#qml-页面)。
 普通操作图标为 16 个逻辑像素，紧凑图标为 12；按钮点击区域保持原有尺寸。共用图标提供器按当前 DPI 请求尺寸的两倍绘制后平滑缩回，避免 100% 缩放下的小尺寸 SVG 直接栅格化丢失细节。

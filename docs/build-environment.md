@@ -5,7 +5,7 @@
 ## 工具与 Qt 版本
 
 - Windows 使用 Visual Studio 2022 的 MSVC v143 x64 和 Windows SDK。
-- 使用官方独立版 CMake：`D:\software\cmake-3.31.6\bin\cmake.exe`。
+- 使用支持 VS 2022 的独立版 CMake（3.21 或更高）。Windows 本地构建脚本优先采用 `-CMakePath`、`XIAOJI_CMAKE`，再查找常规安装位置、仓库所在盘的 `software/cmake-*/bin` 和 PATH。直接运行 `cmake` 时使用当前终端 PATH 中的版本。
 - **不要使用 VS BuildTools 自带的 CMake**，即 `...\Common7\IDE\CommonExtensions\Microsoft\CMake\...`。本机该版本执行 `cmake -E cmake_autogen` 会在 AUTOMOC 阶段崩溃，表现为 MSBuild 报 `系统找不到指定的批处理标签 - VCEnd` / MSB8066。
 - 正式程序使用 Qt 6.8+，依赖 Core、Concurrent、Gui、Network、Widgets、SVG、XML、QML、Quick、Quick Widgets、Quick Controls 2 和 Shader Tools。侧栏插件页通过 Qt Concurrent 在工作线程校验包内容。Windows 登录任务通过系统 Task Scheduler COM 接口登记，Qt XML 用于读取任务定义。正式程序与预览当前共同使用 Qt 6.8.3。
 - Windows 通知使用 SDK 自带的 WRL 与 WinRT ABI 头文件（`windows.ui.notifications.h`、`roapi.h`），避免 C++/WinRT 引入 `<coroutine>` 与静态 Qt 产生 `_COROUTINE_ABI` 冲突，不需要第三方库；主程序链接 `runtimeobject`、`propsys`。预览不包含通知代码。
@@ -14,9 +14,19 @@
 
 | 用途 | Qt 安装目录 | 项目构建目录 | 输出 |
 | --- | --- | --- | --- |
-| 动态版，供用户本地确认 | `D:\Qt\6.8.3\msvc2022_64` | `build-qt6-dyn` | `build-qt6-dyn\Release` |
+| 动态版，供用户本地确认 | `D:\Qt\6.8.3\msvc2022_64` | `build-qt6/dynamic` | `build-qt6\dynamic\Release` |
 | 静态版，应用发布 | `D:\Qt\6.8.3-static` | `build-qt6` | `build-qt6\Release` |
-| 共用界面预览 | 与正式程序相同 Qt 版本 | 由预览脚本维护 | 见 [预览说明](ui-preview.md) |
+| 共用界面预览 | 与正式程序相同 Qt 版本 | `build-qt6/preview-windows` 或 `build-qt6/preview-macos` | 见 [预览说明](ui-preview.md) |
+
+## 本地构建预设
+
+宿主和预览共用一个顶层目录 `build-qt6/`，各自保留独立的 CMake 缓存。全量重编时在原构建命令末尾加 `--clean-first`，例如 `cmake --build --preset dev --clean-first`。不要删除整个构建目录，程序旁可能有用户配置和插件数据。
+
+在仓库根目录使用 `cmake --preset dev` 和 `cmake --build --preset dev` 构建动态版。将两处 `dev` 换为 `static` 可使用已安装的静态 Qt，仅构建程序，不执行发布。进入 `preview` 目录后使用同样的两条命令，将预设名换为 `preview`。
+
+默认版本来自 `cmake/QtVersion.txt`。首次配置时可用 `-DQt6_DIR=<套件目录>/lib/cmake/Qt6` 或本机 `CMakeUserPresets.json` 指定套件。否则按 `XIAOJI_QT_DYNAMIC` 或 `XIAOJI_QT_STATIC`、`XIAOJI_QT_ROOT`、仓库所在盘和系统盘根目录及用户目录下的 Qt 依次查找。已有构建目录优先使用缓存的 `Qt6_DIR`，切换套件请另用构建目录，保留原目录下的用户配置。
+
+预设默认同时构建两个工程，每个工程最多并行编译四个宿主或预览 C++ 文件。配置时用 `-DXIAOJI_MP=2` 调低文件并行数，设为 1 关闭。构建时用 `--parallel 1` 调低工程并行数。
 
 ## Path / PATH 重复
 
@@ -27,14 +37,14 @@
 ```powershell
 [System.Environment]::SetEnvironmentVariable('PATH', $null, 'Process')
 [System.Environment]::SetEnvironmentVariable('Path', 'C:\Windows\System32;C:\Windows;C:\Windows\System32\Wbem;C:\Windows\System32\WindowsPowerShell\v1.0', 'Process')
-& 'D:\software\cmake-3.31.6\bin\cmake.exe' -S . -B build-qt6-dyn -G 'Visual Studio 17 2022' -A x64 -DCMAKE_PREFIX_PATH='D:/Qt/6.8.3/msvc2022_64'
-& 'D:\software\cmake-3.31.6\bin\cmake.exe' --build build-qt6-dyn --config Release --target XiaoJiAutoKey
+& 'D:\software\cmake-3.31.6\bin\cmake.exe' -S . -B build-qt6/dynamic -G 'Visual Studio 17 2022' -A x64 -DCMAKE_PREFIX_PATH='D:/Qt/6.8.3/msvc2022_64'
+& 'D:\software\cmake-3.31.6\bin\cmake.exe' --build build-qt6/dynamic --config Release --target XiaoJiAutoKey
 ```
 
-动态版产物需要 Qt DLL 和插件，用户启动前使用对应 kit 的部署工具：
+动态版使用与 Qt 一致的动态 MSVC 运行库，链接后自动调用当前套件的 `windeployqt` 部署 Qt DLL、平台插件和 QML 模块。本机需已安装对应的 MSVC 运行库。静态版仍使用静态运行库，不执行这一步。若需要手工补齐动态版依赖，可运行以下命令。
 
 ```powershell
-& 'D:\Qt\6.8.3\msvc2022_64\bin\windeployqt.exe' --release --qmldir src\qml build-qt6-dyn\Release\XiaoJiAutoKey.exe
+& 'D:\Qt\6.8.3\msvc2022_64\bin\windeployqt.exe' --release --qmldir src\qml build-qt6\dynamic\Release\XiaoJiAutoKey.exe
 ```
 
 ## 静态 Qt

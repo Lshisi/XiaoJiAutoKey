@@ -20,7 +20,7 @@ Qt 静态安装目录需要长期保留；源码压缩包、源码目录和 Qt �
 ## 前置条件
 
 - Visual Studio 2022 Build Tools：MSVC v143 x64 编译工具和 Windows 10/11 SDK。
-- 官方独立版 CMake：默认使用 `D:\software\cmake-3.31.6\bin\cmake.exe`。
+- 独立版 CMake 和 Qt 根目录按[本地构建设置](build-environment.md)查找。首次安装可用 `-QtRoot` 指定新目录。默认版本读取 `cmake/QtVersion.txt`，仍可用 `-QtVersion` 覆盖。没有加载 MSVC 环境时，依次使用 `-VcVarsAll`、`XIAOJI_VCVARSALL` 或 VS Installer 的 `vswhere` 定位 VS 2022。
 - Python 3：可在 `PATH` 中，或用 `-PythonPath` 指定。
 - Ninja：脚本会在缺失时自动下载到 `D:\Qt\tools\ninja\ninja.exe`。
 - 磁盘空间：Qt 源码、中间目录和安装目录合计建议预留 25 GB 以上。

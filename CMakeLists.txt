@@ -550,3 +550,24 @@ add_custom_command(TARGET XiaoJiAutoKey POST_BUILD
 )
 
 qt_finalize_executable(XiaoJiAutoKey)
+
+# 仅保留 Basic 控件样式插件，在静态 Qt 构建下剔除 qmlimportscanner 额外带入的其余内置样式静态库与资源。
+get_target_property(_xiaoji_link_libs XiaoJiAutoKey LINK_LIBRARIES)
+if(_xiaoji_link_libs)
+    list(REMOVE_ITEM _xiaoji_link_libs
+        Qt6::qtquickcontrols2fusionstyleplugin
+        Qt6::qtquickcontrols2fusionstyleimplplugin
+        Qt6::qtquickcontrols2imaginestyleplugin
+        Qt6::qtquickcontrols2imaginestyleimplplugin
+        Qt6::qtquickcontrols2materialstyleplugin
+        Qt6::qtquickcontrols2materialstyleimplplugin
+        Qt6::qtquickcontrols2universalstyleplugin
+        Qt6::qtquickcontrols2universalstyleimplplugin
+        Qt6::qtquickcontrols2fluentwinui3styleplugin
+        Qt6::qtquickcontrols2fluentwinui3styleimplplugin
+        Qt6::qtquickcontrols2windowsstyleplugin
+        Qt6::qtquickcontrols2windowsstyleimplplugin
+        Qt6::qtquicknativestyleplugin
+    )
+    set_property(TARGET XiaoJiAutoKey PROPERTY LINK_LIBRARIES "${_xiaoji_link_libs}")
+endif()

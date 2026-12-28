@@ -1,5 +1,6 @@
+pragma ComponentBehavior: Bound
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import XiaoJi.UI
 
@@ -8,8 +9,8 @@ Item {
     required property QtObject page
     required property var entry
     required property QtObject columns
-    readonly property bool selectionActive: root.page.state.selectedBindingIds.length > 0
-    readonly property bool selected: root.page.state.selectedBindingIds.indexOf(root.entry.id) >= 0
+    property bool selectionActive: root.page.state.selectedBindingIds.length > 0
+    property bool selected: root.page.state.selectedBindingIds.indexOf(root.entry.id) >= 0
     implicitHeight: Theme.tableRowHeight
     HoverHandler { id: rowHover }
     MouseArea {

@@ -14,6 +14,7 @@ KeyOverviewDialog::KeyOverviewDialog(PageModel& page, bool macroMode, QWidget* p
     overview_ = KeyOverviewData::build(page_.state(), macroMode_, selectedId_);
     present(QStringLiteral("DialogKeyOverview.qml"), {{"overview", overview_}, {"resizable", true}}, QSize(1100, 440), true);
     connect(&page_, &PageModel::stateChanged, this, &KeyOverviewDialog::refreshOverview);
+    connect(&page_, &PageModel::overviewRuntimeChanged, this, &KeyOverviewDialog::refreshOverview);
 }
 
 void KeyOverviewDialog::refreshOverview() {

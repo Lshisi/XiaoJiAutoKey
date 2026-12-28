@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import XiaoJi.UI
 
@@ -14,6 +14,14 @@ Item {
     readonly property var sourceRows: table.macroMode ? table.page.state.steps : table.page.state.bindings
     readonly property var selectedIds: table.macroMode
         ? table.page.state.selectedStepIds : table.page.state.selectedBindingIds
+    readonly property bool selectionActive: table.selectedIds.length > 0
+    readonly property var selectedMap: {
+        const lookup = Object.create(null)
+        const ids = table.selectedIds
+        for (let i = 0; i < ids.length; ++i)
+            lookup[ids[i]] = true
+        return lookup
+    }
     readonly property bool allRowsSelected: table.sourceRows.length > 0
         && table.selectedIds.length === table.sourceRows.length
     property string lastFocusKey: ""
@@ -85,7 +93,7 @@ Item {
                         anchors.centerIn: parent
                         spacing: 0
                         checked: table.allRowsSelected
-                        enabled: !table.page.state.running && table.sourceRows.length > 0
+                        enabled: !table.page.running && table.sourceRows.length > 0
                         Accessible.name: table.macroMode ? qsTr("选择全部步骤") : qsTr("选择全部按键")
                         onClicked: table.macroMode
                             ? table.page.setAllStepsSelected(checked)
@@ -106,29 +114,46 @@ Item {
                 QuietLabel { Layout.minimumWidth: tableColumns.actionWidth; Layout.maximumWidth: tableColumns.actionWidth; text: qsTr("操作"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted }
             }
         }
+        Component {
+            id: bindingDelegate
+            BindingRow {
+                required property var rowData
+                width: tableColumns.rowWidth
+                height: Theme.tableRowHeight
+                page: table.page
+                entry: rowData
+                columns: tableColumns
+                selectionActive: table.selectionActive
+                selected: table.selectedMap[rowData.id] === true
+                enabled: !table.page.running
+            }
+        }
+        Component {
+            id: stepDelegate
+            MacroStepRow {
+                required property var rowData
+                required property int index
+                width: tableColumns.rowWidth
+                height: Theme.tableRowHeight
+                page: table.page
+                entry: rowData
+                columns: tableColumns
+                rowIndex: index
+                rowCount: list.count
+                selectionActive: table.selectionActive
+                selected: table.selectedMap[rowData.id] === true
+                enabled: !table.page.running
+            }
+        }
         ListView {
             id: list
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
+            reuseItems: true
             boundsBehavior: Flickable.StopAtBounds
             model: rowModel.replacing ? null : rowModel
-            delegate: Loader {
-                id: rowLoader
-                required property var rowData
-                required property int index
-                width: tableColumns.rowWidth
-                height: Theme.tableRowHeight
-                sourceComponent: table.macroMode ? stepDelegate : bindingDelegate
-                Component {
-                    id: bindingDelegate
-                    BindingRow { page: table.page; entry: rowLoader.rowData; columns: tableColumns; enabled: !table.page.state.running }
-                }
-                Component {
-                    id: stepDelegate
-                    MacroStepRow { page: table.page; entry: rowLoader.rowData; columns: tableColumns; rowIndex: rowLoader.index; rowCount: list.count; enabled: !table.page.state.running }
-                }
-            }
+            delegate: table.macroMode ? stepDelegate : bindingDelegate
             add: Transition {
                 enabled: table.animateRows
                 OpacityAnimator { from: 0; to: 1; duration: Theme.fadeDuration; easing.type: Easing.OutCubic }
@@ -149,7 +174,7 @@ Item {
         const ids = page.state.focusStepIds || []
         if (!ids.length) return
         for (let index = 0; index < rowModel.count; ++index) {
-            if (ids.indexOf(rowModel.get(index).rowData.id) >= 0) {
+            if (ids.indexOf(rowModel.rowIdAt(index)) >= 0) {
                 list.currentIndex = index
                 list.positionViewAtIndex(index, ListView.Contain)
                 return

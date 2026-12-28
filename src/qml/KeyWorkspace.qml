@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Controls
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import XiaoJi.UI
 
@@ -66,7 +66,7 @@ Item {
                         text: qsTr("修改参数")
                         compact: true
                         quiet: true
-                        enabled: !workspace.page.state.running
+                        enabled: !workspace.page.running
                         onClicked: workspace.page.batchEditRequested()
                     }
                     ActionButton {
@@ -74,7 +74,7 @@ Item {
                         text: qsTr("复制")
                         compact: true
                         quiet: true
-                        enabled: !workspace.page.state.running
+                        enabled: !workspace.page.running
                         onClicked: workspace.page.batchDuplicateRequested()
                     }
                     ActionButton {
@@ -82,7 +82,7 @@ Item {
                         text: qsTr("删除")
                         compact: true
                         quiet: true
-                        enabled: !workspace.page.state.running
+                        enabled: !workspace.page.running
                         onClicked: workspace.page.batchDeleteRequested()
                     }
                     ActionButton {
@@ -98,7 +98,7 @@ Item {
                         visible: workspace.macroMode && !workspace.hasSelection
                         text: qsTr("录制一轮")
                         compact: true
-                        enabled: !workspace.page.state.running
+                        enabled: !workspace.page.running
                         onClicked: workspace.page.recordMacroRequested()
                     }
                     ActionButton {
@@ -107,7 +107,7 @@ Item {
                         text: workspace.macroMode ? qsTr("添加步骤") : qsTr("添加按键")
                         leadingIcon: "add"
                         compact: true
-                        enabled: !workspace.page.state.running
+                        enabled: !workspace.page.running
                         onClicked: Qt.callLater(() => {
                             if (workspace.macroMode) workspace.page.addStepRequested()
                             else workspace.page.addRequested()

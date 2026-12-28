@@ -122,7 +122,7 @@ void KeyPageModel::setPauseKeys(const std::vector<KeyDescriptor>& keys) {
 }
 
 void KeyPageModel::setControlKey(std::optional<KeyDescriptor> key) {
-    setValue("controlKey", key ? KeyOverviewData::key(*key, QString::fromStdWString(GetKeyDisplayName(*key))) : QVariantMap{});
+    setValueIfChanged("controlKey", key ? KeyOverviewData::key(*key, QString::fromStdWString(GetKeyDisplayName(*key))) : QVariantMap{});
 }
 
 void KeyPageModel::setOverviewRuntime(const RepeaterStatus& status, bool gamePaused) {
@@ -132,7 +132,7 @@ void KeyPageModel::setOverviewRuntime(const RepeaterStatus& status, bool gamePau
         {"holdPriority", status.holdPriorityActive}, {"holdKeys", holdKeys},
         {"independentKey", status.independentKey ? KeyOverviewData::key(*status.independentKey, {}) : QVariantMap{}},
         {"sequenceId", status.sequenceTaskId ? QString::number(*status.sequenceTaskId) : QString()}};
-    if (state_.value("overviewRuntime").toMap() != runtime) setValue("overviewRuntime", runtime);
+    setOverviewRuntimeValue(runtime);
 }
 
 void KeyPageModel::setProfiles(const std::vector<std::pair<std::uint64_t, QString>>& profiles, std::uint64_t activeId) {

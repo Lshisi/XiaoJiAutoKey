@@ -7,7 +7,7 @@ find_package(Qt6 6.8.3 EXACT REQUIRED COMPONENTS Core Gui Qml Quick QuickControl
 qt_standard_project_setup(REQUIRES 6.8)
 
 set(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
-qt_add_executable(XiaoJiPreview MACOSX_BUNDLE WIN32
+qt_add_executable(XiaoJiPreview MANUAL_FINALIZATION MACOSX_BUNDLE WIN32
     main.cpp
     PreviewController.h
     PreviewController.cpp
@@ -216,3 +216,25 @@ qt_add_shaders(XiaoJiPreview preview_shaders
     PREFIX /shaders BASE "${PROJECT_ROOT}/src/qml/shaders"
     FILES "${PROJECT_ROOT}/src/qml/shaders/glass-refract.frag"
 )
+
+qt_finalize_executable(XiaoJiPreview)
+
+get_target_property(_preview_link_libs XiaoJiPreview LINK_LIBRARIES)
+if(_preview_link_libs)
+    list(REMOVE_ITEM _preview_link_libs
+        Qt6::qtquickcontrols2fusionstyleplugin
+        Qt6::qtquickcontrols2fusionstyleimplplugin
+        Qt6::qtquickcontrols2imaginestyleplugin
+        Qt6::qtquickcontrols2imaginestyleimplplugin
+        Qt6::qtquickcontrols2materialstyleplugin
+        Qt6::qtquickcontrols2materialstyleimplplugin
+        Qt6::qtquickcontrols2universalstyleplugin
+        Qt6::qtquickcontrols2universalstyleimplplugin
+        Qt6::qtquickcontrols2fluentwinui3styleplugin
+        Qt6::qtquickcontrols2fluentwinui3styleimplplugin
+        Qt6::qtquickcontrols2windowsstyleplugin
+        Qt6::qtquickcontrols2windowsstyleimplplugin
+        Qt6::qtquicknativestyleplugin
+    )
+    set_property(TARGET XiaoJiPreview PROPERTY LINK_LIBRARIES "${_preview_link_libs}")
+endif()

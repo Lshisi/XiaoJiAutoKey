@@ -38,6 +38,7 @@ public:
     void SetWindowChangeCallback(WindowChangeCallback callback);
 
     [[nodiscard]] bool IsGameForeground() const noexcept;
+    [[nodiscard]] bool MatchesConfiguredProcess(const std::wstring& lowerExeName) const;
 
     // 内置进程前缀：覆盖 JX3ClientX / JX3ClientX64 / JX3ClientX3DX64(无界 PC)
     // / JX3Client(缘起) 等现役及历史客户端命名。
@@ -46,12 +47,19 @@ public:
         const std::wstring& lowerExeName, const std::vector<std::string>& customProcesses);
 
 private:
+    struct CompiledRule {
+        std::wstring pattern;
+        bool prefix = false;
+    };
+
     void ThreadMain();
     void EvaluateForeground(bool force = false);
     void NotifyWindowChange(HWND foregroundWindow);
     void SetResult(bool gameForeground);
     void ArmLeaveDebounceTimer();
     void CancelLeaveDebounceTimer();
+    [[nodiscard]] static bool MatchesCompiledRules(
+        const std::wstring& lowerExeName, const std::vector<CompiledRule>& compiledRules);
 
     static void CALLBACK WinEventProc(HWINEVENTHOOK hook, DWORD event, HWND hwnd,
         LONG idObject, LONG idChild, DWORD eventThread, DWORD eventTime);
@@ -62,8 +70,9 @@ private:
     std::atomic<bool> exit_{false};
     std::atomic<bool> gameForeground_{false};
 
-    std::mutex rulesMutex_;
+    mutable std::mutex rulesMutex_;
     Rules rules_;
+    std::vector<CompiledRule> compiledRules_;
     std::atomic<std::uint64_t> rulesVersion_{1};
 
     std::mutex callbackMutex_;
@@ -73,7 +82,6 @@ private:
     HWND lastForegroundWindow_ = nullptr;
     HWND evaluatedForegroundWindow_ = nullptr;
     std::uint64_t evaluatedRulesVersion_ = 0;
-    std::vector<std::wstring> cachedCustomPatterns_;
     DWORD pendingLeaveTick_ = 0;
     std::atomic<DWORD> threadId_{0};
     HWINEVENTHOOK winEventHook_ = nullptr;

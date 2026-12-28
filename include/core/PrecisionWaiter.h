@@ -1,13 +1,67 @@
 #pragma once
 
 #include <Windows.h>
+#include <mmsystem.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <iterator>
+#include <mutex>
 #include <optional>
 #include <thread>
+
+// 按活跃输入调度源（连发、循环、宏录制）引用计数管理系统 1ms 定时器粒度，
+// 引擎与录制全部空闲时立即归还系统默认时钟周期，降低后台驻托盘待机功耗。
+class HighResolutionTimerLease final {
+public:
+    HighResolutionTimerLease() = default;
+    ~HighResolutionTimerLease() { setActive(false); }
+
+    HighResolutionTimerLease(const HighResolutionTimerLease&) = delete;
+    HighResolutionTimerLease& operator=(const HighResolutionTimerLease&) = delete;
+
+    void setActive(bool active) noexcept {
+        if (active_ == active) return;
+        active_ = active;
+        if (active) acquireGlobal();
+        else releaseGlobal();
+    }
+
+    [[nodiscard]] bool isActive() const noexcept { return active_; }
+
+private:
+    static void acquireGlobal() noexcept {
+        std::lock_guard<std::mutex> lock(globalMutex());
+        if (refCount()++ == 0) {
+            periodBegun() = (::timeBeginPeriod(1) == TIMERR_NOERROR);
+        }
+    }
+
+    static void releaseGlobal() noexcept {
+        std::lock_guard<std::mutex> lock(globalMutex());
+        if (refCount() <= 0) return;
+        if (--refCount() == 0 && periodBegun()) {
+            ::timeEndPeriod(1);
+            periodBegun() = false;
+        }
+    }
+
+    static std::mutex& globalMutex() noexcept {
+        static std::mutex mutex;
+        return mutex;
+    }
+    static int& refCount() noexcept {
+        static int count = 0;
+        return count;
+    }
+    static bool& periodBegun() noexcept {
+        static bool begun = false;
+        return begun;
+    }
+
+    bool active_ = false;
+};
 
 class PrecisionWaiter final {
 public:

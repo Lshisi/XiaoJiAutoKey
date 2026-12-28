@@ -54,6 +54,7 @@ void RepeaterEngine::StopThread() {
     if (worker_.joinable()) worker_.join();
     ReleaseAll();
     pauseModifierGate_.Cancel();
+    timerLease_.setActive(false);
 }
 
 bool RepeaterEngine::IsToolRunning() const noexcept {
@@ -172,6 +173,8 @@ bool RepeaterEngine::IsPausedByInputLocked() const {
 void RepeaterEngine::SetToolRunning(bool running) {
     std::lock_guard lock(mutex_);
     const bool wasRunning = toolRunning_;
+    // 在唤醒工作线程进入首个等待周期前同步开启 1ms 时钟精度，停机后立即释放。
+    timerLease_.setActive(running);
     waiter_.Wake();
     toolRunning_ = running;
     running_.store(running);

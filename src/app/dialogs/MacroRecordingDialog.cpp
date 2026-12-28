@@ -16,6 +16,7 @@ MacroRecordingDialog::MacroRecordingDialog(GlobalInputHook& hook, bool supportsP
     connect(&countdown_, &QTimer::timeout, this, [this] {
         if (--seconds_ > 0) { setValue("seconds", seconds_); return; }
         countdown_.stop();
+        timerLease_.setActive(true);
         recordingActive_ = true;
         const auto dialog = reinterpret_cast<HWND>(winId());
         if (auto* window = windowHandle()) window->installEventFilter(this);
@@ -33,7 +34,10 @@ MacroRecordingDialog::MacroRecordingDialog(GlobalInputHook& hook, bool supportsP
     connect(&hook_, &GlobalInputHook::recordingStopRequested, this, &MacroRecordingDialog::stopRecording);
 }
 // 异常关闭也不能让钩子继续使用已销毁的窗口句柄。
-MacroRecordingDialog::~MacroRecordingDialog() { hook_.setRecordingWindow(nullptr); }
+MacroRecordingDialog::~MacroRecordingDialog() {
+    timerLease_.setActive(false);
+    hook_.setRecordingWindow(nullptr);
+}
 
 // 钩子已记录按键，阻止 Esc、回车等再次触发本弹窗的取消或停止操作。
 bool MacroRecordingDialog::eventFilter(QObject* watched, QEvent* event) {
@@ -50,6 +54,7 @@ void MacroRecordingDialog::reject() {
     countdown_.stop();
     const bool wasRecording = recordingActive_;
     recordingActive_ = false;
+    timerLease_.setActive(false);
     hook_.setRecordingWindow(nullptr);
     if (wasRecording) emit recordingStateChanged(false);
     QmlDialog::reject();
@@ -61,6 +66,7 @@ void MacroRecordingDialog::editField(const QString& field, const QVariant& value
 void MacroRecordingDialog::stopRecording() {
     if (!recordingActive_) return;
     recordingActive_ = false;
+    timerLease_.setActive(false);
     hook_.setRecordingWindow(nullptr);
     emit recordingStateChanged(false);
     steps_ = recording_.finish(GetTickCount64());

@@ -104,6 +104,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\preview-windows.ps
 产物为 `build-qt6\preview-windows\Release\XiaoJiPreview.exe`。
 
 宿主控件与导航图标使用项目自带 SVG；插件页面图标复用 SDK 示例包内的 SVG。正式程序和预览使用同一套资源与图标提供器，插件自带 SVG / PNG 的声明和着色规则见 [插件页面](plugin-development.md#qml-页面)。
-普通操作图标为 16 个逻辑像素，紧凑图标为 12；按钮点击区域保持原有尺寸。共用图标提供器按当前 DPI 请求尺寸的两倍绘制后平滑缩回，避免 100% 缩放下的小尺寸 SVG 直接栅格化丢失细节。
+普通操作图标为 16 个逻辑像素，紧凑图标为 12；按钮点击区域保持原有尺寸。共用图标提供器按 4 MB 字节预算缓存栅格结果：小尺寸请求（短边 < 32px）按两倍尺寸绘制后平滑缩回以保留 100% 缩放下的细节，高分屏与大图标请求（短边 ≥ 32px 且不小于源尺寸）直接按目标物理尺寸一次矢量栅格化。
 主界面、弹窗、浮窗和坐标提示均使用 QML 的 Qt 文本渲染；字体、字号与字重由通用控件及 `Typography.qml` 统一设置，预览入口沿用正式程序的默认文本渲染方式。
 Mac 与 Windows 的正文字体和系统材质仍存在差异；正式按键、驱动与更新流程在 Windows 程序中运行。

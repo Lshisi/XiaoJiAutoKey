@@ -40,19 +40,26 @@ void InputActivityMonitor::stop() {
 void InputActivityMonitor::refreshInterest() {
     if (stopping_.load()) return;
     const bool interested = plugins_.hasInputObservers();
+    const bool physicalInterested = interested && plugins_.hasPhysicalInputObservers();
     publishNext_ = true; // A newly visible observer needs the current state even while another is subscribed.
     if (plugins_.systemSuspended()) activity_.ResetPhysical();
+    bool stateChanged = false;
     {
         std::lock_guard lock(mutex_);
-        if (observing_.exchange(interested) == interested) return;
-        privacyAvailable_.store(false);
+        const bool prevInterested = observing_.exchange(interested);
+        const bool prevPhysical = observingPhysical_.exchange(physicalInterested);
+        if (prevInterested == interested && prevPhysical == physicalInterested) return;
+        stateChanged = (prevInterested != interested);
         cursorKnown_ = false;
         cursorPublishClock_.invalidate();
-        heldKeys_.clear();
-        activity_.SetPrivacy(true);
+        if (stateChanged || (!prevPhysical && physicalInterested)) {
+            privacyAvailable_.store(false);
+            heldKeys_.clear();
+            activity_.SetPrivacy(true);
+        }
         activity_.SetEnabled(interested);
     }
-    changed_.notify_all();
+    if (stateChanged) changed_.notify_all();
     if (interested) timer_.start();
     else timer_.stop();
 }
@@ -60,6 +67,7 @@ void InputActivityMonitor::refreshInterest() {
 void InputActivityMonitor::publishFrame() {
     const auto revision = activity_.KeyRevision();
     const bool available = privacyAvailable_.load();
+    const bool samplePhysicalCursor = observingPhysical_.load();
     const bool keysChanged = revision != lastKeyRevision_ || available != lastAvailable_;
     QVariantList keys = heldKeys_;
     bool physicalHits = false, outputHits = false;
@@ -83,28 +91,36 @@ void InputActivityMonitor::publishFrame() {
         lastKeyRevision_ = revision;
         lastAvailable_ = available;
     }
-    const auto cursor = QCursor::pos();
-    const bool wasCursorKnown = cursorKnown_;
-    const bool cursorMoved = wasCursorKnown && (cursor - lastCursor_).manhattanLength() > 3;
-    lastCursor_ = cursor;
-    cursorKnown_ = true;
+    QPoint cursor = lastCursor_;
+    bool cursorMoved = false;
+    bool pureCursorReady = false;
+    if (samplePhysicalCursor) {
+        cursor = QCursor::pos();
+        const bool wasCursorKnown = cursorKnown_;
+        cursorMoved = wasCursorKnown && (cursor - lastCursor_).manhattanLength() > 3;
+        lastCursor_ = cursor;
+        cursorKnown_ = true;
+        pureCursorReady = !wasCursorKnown || !cursorPublishClock_.isValid()
+            || ((cursor - lastPublishedCursor_).manhattanLength() >= 4 && cursorPublishClock_.elapsed() >= 32);
+    }
     const bool privacy = !available || activity_.Privacy();
     if (privacy) { keys.clear(); heldKeys_.clear(); }
     const int physicalWheel = activity_.TakePhysicalWheel();
     const int outputWheel = activity_.TakeOutputWheel();
-    const bool physicalActivity = activity_.TakePhysicalActivity() || cursorMoved || physicalHits;
+    const bool rawPhysicalActivity = activity_.TakePhysicalActivity();
+    const bool physicalActivity = samplePhysicalCursor && (rawPhysicalActivity || cursorMoved || physicalHits);
     const bool outputActivity = activity_.TakeOutputActivity() || outputHits;
     const bool pointerMoved = activity_.TakePointerMoved();
-    const bool pulse = physicalActivity || outputActivity || physicalWheel || outputWheel;
-    const bool pureCursorReady = !wasCursorKnown || !cursorPublishClock_.isValid()
-        || ((cursor - lastPublishedCursor_).manhattanLength() >= 4 && cursorPublishClock_.elapsed() >= 32);
+    const bool pulse = physicalActivity || outputActivity || (samplePhysicalCursor && physicalWheel != 0) || outputWheel != 0;
     if (!publishNext_ && !keysChanged && !pulse && !pointerMoved && !pureCursorReady) return;
     publishNext_ = pulse || pointerMoved; // Clear transient flags and hits on the following frame.
-    lastPublishedCursor_ = cursor;
-    cursorPublishClock_.restart();
+    if (samplePhysicalCursor) {
+        lastPublishedCursor_ = cursor;
+        cursorPublishClock_.restart();
+    }
     plugins_.setInputActivity({{"keys", keys}, {"privacy", privacy},
         {"available", available}, {"cursorX", cursor.x()}, {"cursorY", cursor.y()},
-        {"physicalWheel", physicalWheel}, {"outputWheel", outputWheel},
+        {"physicalWheel", samplePhysicalCursor ? physicalWheel : 0}, {"outputWheel", outputWheel},
         {"physicalActivity", physicalActivity}, {"outputActivity", outputActivity},
         {"sequence", pulse ? ++sequence_ : qulonglong(0)},
         {"pointerMoved", pointerMoved},

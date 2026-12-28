@@ -54,6 +54,7 @@ private:
     void RefreshPauseLocked();
     bool SyncOutputsLocked();
     void SyncSourceActiveKeysLocked();
+    void SyncTimerLeaseLocked();
     void AdvanceStepLocked(MacroRuntime& runtime);
     void ExecuteStepLocked(MacroRuntime& runtime);
     static std::chrono::steady_clock::time_point Now();
@@ -62,6 +63,7 @@ private:
     bool suspended_ = false;
     std::thread worker_;
     PrecisionWaiter waiter_;
+    HighResolutionTimerLease timerLease_;
     mutable std::mutex mutex_;
     std::vector<MacroRuntime> macros_;
     std::vector<KeyDescriptor> outputs_;

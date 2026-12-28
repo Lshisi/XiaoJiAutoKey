@@ -39,6 +39,7 @@ private:
     void refreshOverview();
     QPointer<PageModel> overviewPage_;
     QMetaObject::Connection overviewConnection_;
+    QMetaObject::Connection overviewRuntimeConnection_;
     QString overviewSelection_;
     bool overviewMacroMode_ = false;
     std::function<void(const QVariantMap&)> overviewNavigation_;

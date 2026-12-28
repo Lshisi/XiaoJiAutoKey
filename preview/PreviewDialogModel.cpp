@@ -34,6 +34,7 @@ PreviewDialogModel::PreviewDialogModel(QObject* parent) : QObject(parent) {
 void PreviewDialogModel::present(const QString& page, const QString& title, QVariantMap fields,
     std::function<void(const QVariantMap&)> accepted, int width, bool danger) {
     disconnect(overviewConnection_);
+    disconnect(overviewRuntimeConnection_);
     overviewPage_.clear();
     overviewSelection_.clear();
     overviewNavigation_ = {};
@@ -209,6 +210,7 @@ void PreviewDialogModel::dispatch(const QString& action, const QVariant& argumen
         if (action == "accept") dismissEditorGuide();
         recordingCountdown_.stop();
         disconnect(overviewConnection_);
+        disconnect(overviewRuntimeConnection_);
         overviewPage_.clear();
         auto accepted = std::move(accepted_);
         visible_ = false;
@@ -256,6 +258,7 @@ void PreviewDialogModel::presentOverview(PageModel& page, bool macroMode, std::f
     overviewSelection_ = selected;
     overviewNavigation_ = std::move(navigation);
     overviewConnection_ = connect(&page, &PageModel::stateChanged, this, &PreviewDialogModel::refreshOverview);
+    overviewRuntimeConnection_ = connect(&page, &PageModel::overviewRuntimeChanged, this, &PreviewDialogModel::refreshOverview);
 }
 
 void PreviewDialogModel::refreshOverview() {

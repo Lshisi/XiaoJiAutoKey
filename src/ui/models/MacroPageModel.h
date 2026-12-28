@@ -79,7 +79,6 @@ signals:
 private:
     static QVariantList idList(const std::vector<std::uint64_t>& ids);
     void updateTimingSummary();
-    void setValueIfChanged(const QString& name, const QVariant& value);
     std::uint64_t stepsMacroId_ = 0;
     std::vector<MacroStep> steps_;
     MacroTriggerMode triggerMode_ = MacroTriggerMode::Toggle;

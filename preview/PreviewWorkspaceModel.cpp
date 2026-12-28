@@ -268,7 +268,7 @@ void PreviewWorkspaceModel::refreshOverviewRuntime() {
             if (value.toMap().value("enabled").toBool()) { currentStepId = value.toMap().value("id").toString(); break; }
         }
     }
-    setValue("overviewRuntime", QVariantMap{{"paused", state_.value("overviewPaused")}, {"gamePaused", false}, {"holdPriority", false},
+    setOverviewRuntimeValue(QVariantMap{{"paused", state_.value("overviewPaused")}, {"gamePaused", false}, {"holdPriority", false},
         {"holdKeys", QVariantList{}}, {"independentKey", QVariantMap{}},
         {"sequenceId", sequenceSelectedBindingId_}, {"currentStepId", currentStepId}});
 }

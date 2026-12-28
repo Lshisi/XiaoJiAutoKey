@@ -110,7 +110,7 @@ void MacroPageModel::setControlKey(std::optional<KeyDescriptor> key) {
 void MacroPageModel::setOverviewRuntime(bool paused, int currentStep) {
     const QString id = currentStep >= 0 && currentStep < static_cast<int>(steps_.size())
         ? QString::number(steps_[currentStep].id) : QString();
-    setValueIfChanged("overviewRuntime", QVariantMap{{"paused", paused}, {"currentStepId", id}});
+    setOverviewRuntimeValue(QVariantMap{{"paused", paused}, {"currentStepId", id}});
 }
 
 void MacroPageModel::setMacroProfiles(const std::vector<std::pair<std::uint64_t, QString>>& macros, std::uint64_t activeId) {
@@ -130,10 +130,4 @@ void MacroPageModel::updateTimingSummary() {
     macro.triggerMode = triggerMode_;
     macro.loopCount = loopCount_;
     setValueIfChanged("timingText", QString::fromStdWString(FormatMacroTimingSummary(macro)));
-}
-
-void MacroPageModel::setValueIfChanged(const QString& name, const QVariant& value) {
-    if (state_.value(name) == value) return;
-    state_.insert(name, value);
-    emit stateChanged();
 }

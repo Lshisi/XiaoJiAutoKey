@@ -15,6 +15,7 @@ void MacroEngine::StopThread() {
     waiter_.Wake();
     if (worker_.joinable()) worker_.join();
     StopAll();
+    timerLease_.setActive(false);
 }
 void MacroEngine::ResetRuntime(MacroRuntime& rt) {
     rt.active = false;
@@ -177,7 +178,12 @@ MacroStatus MacroEngine::GetStatus(std::uint64_t macroId) const {
     return {it->active, it->active && it->paused, it->active ? it->currentStep : -1,
         it->active ? it->loopsCompleted : 0, it->error, it->active && !pauseKeysDown_.empty()};
 }
+void MacroEngine::SyncTimerLeaseLocked() {
+    const bool anyActive = std::any_of(macros_.begin(), macros_.end(), [](const auto& rt) { return rt.active; });
+    timerLease_.setActive(anyActive);
+}
 void MacroEngine::SyncSourceActiveKeysLocked() {
+    SyncTimerLeaseLocked();
     std::vector<KeyDescriptor> keys;
     for (const auto& rt : macros_) {
         if (!rt.active) continue;

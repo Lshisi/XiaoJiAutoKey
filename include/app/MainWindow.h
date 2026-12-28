@@ -257,5 +257,25 @@ private:
         bool operator==(const PluginStatePollCache&) const = default;
     };
     std::optional<PluginStatePollCache> lastPluginStatePoll_;
+    struct EngineDetailsPollCache {
+        std::uint64_t configRevision = 0;
+        std::uint64_t profileId = 0;
+        bool profileEnabled = false;
+        std::uint64_t macroId = 0;
+        bool macroEnabled = false;
+        bool repeatRunning = false;
+        bool repeatPaused = false;
+        bool holdPriorityActive = false;
+        std::optional<std::uint64_t> sequenceTaskId;
+        std::optional<KeyDescriptor> independentKey;
+        std::vector<KeyDescriptor> holdKeys;
+        bool macroRunning = false;
+        bool macroPaused = false;
+        int macroCurrentStep = -1;
+        int macroLoopsCompleted = 0;
+        bool operator==(const EngineDetailsPollCache&) const = default;
+    };
+    std::uint64_t engineDetailsConfigRev_ = 1;
+    std::optional<EngineDetailsPollCache> lastEngineDetailsPoll_;
 
 };

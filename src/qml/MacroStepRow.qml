@@ -1,3 +1,4 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -11,8 +12,15 @@ Item {
     required property int rowIndex
     required property int rowCount
     property real dragOffset: 0
-    readonly property bool selectionActive: root.page.state.selectedStepIds.length > 0
-    readonly property bool selected: root.page.state.selectedStepIds.indexOf(root.entry.id) >= 0
+    property bool selectionActive: root.page.state.selectedStepIds.length > 0
+    property bool selected: root.page.state.selectedStepIds.indexOf(root.entry.id) >= 0
+    ListView.onPooled: {
+        dragOffset = 0
+        stepMenu.closePopup()
+    }
+    ListView.onReused: {
+        dragOffset = 0
+    }
     implicitHeight: Theme.tableRowHeight
     HoverHandler { id: rowHover }
     z: dragHandler.active ? 2 : 0
@@ -107,6 +115,7 @@ Item {
                 visible: !root.selectionActive
                 spacing: 0
                 MacroStepMenu {
+                    id: stepMenu
                     page: root.page
                     stepId: root.entry.id
                     actionsEnabled: root.enabled

@@ -355,7 +355,6 @@ int main(int argc, char *argv[]) {
     HANDLE activateEvent = CreateEventW(nullptr, FALSE, FALSE, kActivateWindowEventName);
 
     PreserveTimerResolution();
-    timeBeginPeriod(1);
 
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QQuickStyle::setStyle(QStringLiteral("Basic"));
@@ -372,7 +371,6 @@ int main(int argc, char *argv[]) {
 
     MainWindow window;
     if (!window.Initialize() || !window.ShowForStartup(toastActivation)) {
-        timeEndPeriod(1);
         if (activateEvent) CloseHandle(activateEvent);
         if (hMutex) CloseHandle(hMutex);
         return 0;
@@ -390,8 +388,10 @@ int main(int argc, char *argv[]) {
 
     const int result = app.exec();
 
-    activationNotifier.reset();
-    timeEndPeriod(1);
+    if (activationNotifier) {
+        activationNotifier->setEnabled(false);
+        activationNotifier.reset();
+    }
     if (activateEvent) CloseHandle(activateEvent);
     if (hMutex) CloseHandle(hMutex);
     return result;

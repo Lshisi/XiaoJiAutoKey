@@ -16,6 +16,10 @@ IconButton {
     enabled: root.actionsEnabled
     onClicked: morePopup.open()
 
+    function closePopup() {
+        if (morePopup.opened) morePopup.close()
+    }
+
     Popup {
         id: morePopup
         y: root.height + 4

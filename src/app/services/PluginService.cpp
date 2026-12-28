@@ -1167,6 +1167,13 @@ bool PluginService::hasInputObservers() const {
     return false;
 }
 
+bool PluginService::hasPhysicalInputObservers() const {
+    if (shuttingDown_ || systemSuspended_) return false;
+    for (const auto& [id, context] : contexts_)
+        if (context->wantsPhysicalInputActivity()) return true;
+    return false;
+}
+
 void PluginService::setInputActivity(const QVariantMap& activity) {
     if (shuttingDown_) return;
     for (auto& [id, context] : contexts_) context->setInputActivity(activity);

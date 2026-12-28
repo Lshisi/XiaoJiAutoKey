@@ -23,13 +23,29 @@ struct CachedIcon {
     QSize intrinsicSize;
 };
 
+// Guard against non-positive requested dimensions (e.g. QSize(0, 0) when QML Image.sourceSize
+// binds before layout completes); normalize against intrinsicSize.
+QSize ResolveTargetSize(const QSize& intrinsicSize, const QSize& requestedSize) {
+    if (requestedSize.width() > 0 && requestedSize.height() > 0) return requestedSize;
+    if (requestedSize.width() > 0 && intrinsicSize.width() > 0) {
+        return QSize(requestedSize.width(),
+            qMax(1, qRound(static_cast<double>(intrinsicSize.height()) * requestedSize.width() / intrinsicSize.width())));
+    }
+    if (requestedSize.height() > 0 && intrinsicSize.height() > 0) {
+        return QSize(qMax(1, qRound(static_cast<double>(intrinsicSize.width()) * requestedSize.height() / intrinsicSize.height())),
+            requestedSize.height());
+    }
+    return intrinsicSize;
+}
+
 QMutex& iconCacheMutex() {
     static QMutex mutex;
     return mutex;
 }
 
 QCache<QString, CachedIcon>& iconCache() {
-    static QCache<QString, CachedIcon> cache(512);
+    // 按字节容量（4096 KB）限制图标缓存上限，防止高分屏多尺寸切换无限膨胀。
+    static QCache<QString, CachedIcon> cache(4096);
     return cache;
 }
 
@@ -109,11 +125,18 @@ QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize
         image = NativeWindowIcon(id);
 #endif
         if (size) *size = image.size();
-        return !image.isNull() && requestedSize.isValid()
-            ? image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation) : image;
+        if (!image.isNull()) {
+            const QSize targetSize = ResolveTargetSize(image.size(), requestedSize);
+            if (targetSize.width() > 0 && targetSize.height() > 0 && targetSize != image.size()) {
+                return image.scaled(targetSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            }
+        }
+        return image;
     }
+    const int cacheW = requestedSize.width() > 0 ? requestedSize.width() : 0;
+    const int cacheH = requestedSize.height() > 0 ? requestedSize.height() : 0;
     const QString cacheKey = id + QLatin1Char('@')
-        + QString::number(requestedSize.width()) + QLatin1Char('x') + QString::number(requestedSize.height());
+        + QString::number(cacheW) + QLatin1Char('x') + QString::number(cacheH);
     {
         QMutexLocker locker(&iconCacheMutex());
         if (const auto* cached = iconCache().object(cacheKey)) {
@@ -183,18 +206,22 @@ QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize
         return {};
     }
     if (size) *size = intrinsicSize;
-    const QSize imageSize = requestedSize.isValid() ? requestedSize : intrinsicSize;
+    const QSize imageSize = ResolveTargetSize(intrinsicSize, requestedSize);
+    // 低/中物理像素尺寸保留 2× 超采样抗锯齿；高分屏或大尺寸请求（已不小于原始尺寸且边长 ≥ 32px）直接按目标物理分辨率一次光栅化，省去 4× 临时缓冲区与软件缩放。
+    const bool directHighRes = qMin(imageSize.width(), imageSize.height()) >= 32
+        && imageSize.width() >= intrinsicSize.width()
+        && imageSize.height() >= intrinsicSize.height();
+    const QSize renderSize = directHighRes ? imageSize : (imageSize * 2);
     QImage raster;
     if (png) {
-        pngReader.setScaledSize(intrinsicSize.scaled(imageSize * 2, Qt::KeepAspectRatio));
+        pngReader.setScaledSize(intrinsicSize.scaled(renderSize, Qt::KeepAspectRatio));
         raster = pngReader.read();
         if (raster.isNull()) {
             qWarning() << "Invalid plugin page PNG:" << path << pngReader.errorString();
             return {};
         }
     }
-    // Supersample small icon strokes even on screens with a device pixel ratio of 1.
-    QImage image(imageSize * 2, QImage::Format_ARGB32_Premultiplied);
+    QImage image(renderSize, QImage::Format_ARGB32_Premultiplied);
     image.fill(Qt::transparent);
     {
         QPainter painter(&image);
@@ -211,10 +238,13 @@ QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize
             painter.fillRect(image.rect(), color);
         }
     }
-    QImage result = image.scaled(imageSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    QImage result = directHighRes
+        ? image
+        : image.scaled(imageSize, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
     if (!result.isNull()) {
+        const int costKb = qMax(1, static_cast<int>((result.sizeInBytes() + 1023) / 1024));
         QMutexLocker locker(&iconCacheMutex());
-        iconCache().insert(cacheKey, new CachedIcon{result, intrinsicSize}, 1);
+        iconCache().insert(cacheKey, new CachedIcon{result, intrinsicSize}, costKb);
     }
     return result;
 }

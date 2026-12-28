@@ -60,6 +60,7 @@ public:
     void setEngineDetails(const QVariantMap& details);
     bool hasEngineInspectors() const;
     bool hasInputObservers() const;
+    bool hasPhysicalInputObservers() const;
     bool systemSuspended() const { return systemSuspended_; }
     void setInputActivity(const QVariantMap& activity);
     void setSystemSuspended(bool suspended);

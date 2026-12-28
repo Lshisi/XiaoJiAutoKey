@@ -47,6 +47,7 @@ public:
     void setRuntime(const QVariantMap& runtime);
     QVariantMap inputActivity() const { return inputActivity_; }
     bool wantsInputActivity() const;
+    bool wantsPhysicalInputActivity() const { return wantsInputActivity() && observePhysical_; }
     void setInputActivity(const QVariantMap& activity);
     Q_INVOKABLE bool setInputActivitySources(bool physical, bool output);
     void setDataHostDirectory(const QString& directory) { dataHostDirectory_ = directory; }

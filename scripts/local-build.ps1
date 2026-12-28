@@ -54,13 +54,16 @@ function Get-XiaojiCMake {
     throw 'Standalone CMake not found. Specify -CMakePath or XIAOJI_CMAKE. VS bundled CMake is unsupported.'
 }
 
-# 仅在尚未进入开发者命令行时调用，限定 VS 2022 的 x64 C++ 工具链。
+# 仅在尚未进入开发者命令行时调用，优先定位 VS 2022，未安装时回退到更新版本的 MSVC x64 工具链。
 function Get-XiaojiVcVars {
     if ($env:XIAOJI_VCVARSALL) { return $env:XIAOJI_VCVARSALL }
     $finder = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
     if (Test-Path -LiteralPath $finder) {
-        $install = & $finder -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-        if ($install) { return Join-Path $install 'VC\Auxiliary\Build\vcvarsall.bat' }
+        $install = & $finder -latest -products '*' -version '[17.0,18.0)' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+        if (!$install) {
+            $install = & $finder -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1
+        }
+        if ($install) { return Join-Path $install.Trim() 'VC\Auxiliary\Build\vcvarsall.bat' }
     }
-    throw 'VS 2022 C++ tools not found. Specify -VcVarsAll or XIAOJI_VCVARSALL.'
+    throw 'MSVC x64 C++ tools not found. Specify -VcVarsAll or XIAOJI_VCVARSALL.'
 }

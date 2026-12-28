@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.25)
 
 project(XiaoJiAutoKey VERSION 1.2.1 LANGUAGES C CXX)
 
@@ -21,8 +21,8 @@ set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTORCC ON)
 
 include(cmake/LocalBuild.cmake)
-find_package(Qt6 6.8 REQUIRED COMPONENTS Core Concurrent Gui Network Widgets Svg Qml Quick QuickWidgets QuickControls2 ShaderTools)
-qt_standard_project_setup(REQUIRES 6.8)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Core Concurrent Gui Network Widgets Svg Qml Quick QuickWidgets QuickControls2 ShaderTools)
+qt_standard_project_setup(REQUIRES 6.12)
 set(XIAOJI_SIGNED_DRIVER_DIR "" CACHE PATH "Optional trusted signed XiaojiDriver INF/DLL/CAT package")
 # Migrate only the previous built-in defaults in existing build trees.
 if(XIAOJI_PLUGIN_CATALOG_URL STREQUAL "https://github.com/Lshisi/XiaoJiAutoKey/releases/download/catalog/catalog.json")
@@ -379,6 +379,7 @@ target_compile_definitions(XiaoJiAutoKey PRIVATE
     _UNICODE
     WIN32_LEAN_AND_MEAN
     NOMINMAX
+    QT_DISABLE_DEPRECATED_UP_TO=0x060C00
     APP_VERSION="${XIAOJI_APP_VERSION}"
     XIAOJI_PLUGIN_CATALOG_URL="${XIAOJI_PLUGIN_CATALOG_URL}"
     XIAOJI_PLUGIN_CATALOG_FALLBACK_URL="${XIAOJI_PLUGIN_CATALOG_FALLBACK_URL}"
@@ -472,6 +473,7 @@ if(WIN32 AND xiaoji_qt_type STREQUAL "SHARED_LIBRARY")
     add_custom_command(TARGET XiaoJiAutoKey POST_BUILD
         COMMAND Qt6::windeployqt "$<IF:$<CONFIG:Debug>,--debug,--release>"
             --no-compiler-runtime --qmldir "${CMAKE_CURRENT_SOURCE_DIR}/src/qml"
+            --qmldir "${CMAKE_CURRENT_SOURCE_DIR}/plugins/page-overlay"
             "$<TARGET_FILE:XiaoJiAutoKey>"
         VERBATIM)
 endif()

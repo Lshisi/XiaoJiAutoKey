@@ -1,6 +1,6 @@
 # 界面预览
 
-预览程序独立于 Windows 按键引擎，可在 Mac 和 Windows 上使用 Qt 6.8.3 构建。
+预览程序独立于 Windows 按键引擎，可在 Mac 和 Windows 上使用 Qt 6.12.1 构建。
 直接加载正式程序的 `AppShell.qml`、全部页面和通用控件，并使用原有图标、门派素材和主题。
 不同平台使用各自的 Qt SDK 和启动脚本。
 
@@ -60,8 +60,8 @@ Qt 预览中的江湖啾伴加载正式插件，复用两种模式的统一场�
 
 ## Mac
 
-需要 Xcode 开发工具、CMake，以及 Qt 6.8.3 的 Core、Gui、QML/Quick、Quick Controls、SVG 和 Shader Tools。
-本机 Qt 安装目录是 `~/Qt/6.8.3/macos`。
+需要 Xcode 开发工具、CMake（3.25+），以及 Qt 6.12.1 的 Core、Gui、QML/Quick、Quick Controls、SVG、Shader Tools 和 TaskTree。
+本机 Qt 安装目录是 `~/Qt/6.12.1/macos`。
 
 安装 Qt 的命令：
 
@@ -69,8 +69,8 @@ Qt 预览中的江湖啾伴加载正式插件，复用两种模式的统一场�
 python3 -m venv ~/.local/share/xiao-ji-auto-key/qt-installer
 ~/.local/share/xiao-ji-auto-key/qt-installer/bin/python -m pip install aqtinstall
 ~/.local/share/xiao-ji-auto-key/qt-installer/bin/python -m aqt install-qt \
-    mac desktop 6.8.3 clang_64 --outputdir ~/Qt \
-    --archives qtbase qtdeclarative qtsvg --modules qtshadertools
+    mac desktop 6.12.1 clang_64 --outputdir ~/Qt \
+    --archives qtbase qtdeclarative qtsvg --modules qtshadertools qttasktree
 ```
 
 在仓库目录执行：
@@ -86,19 +86,18 @@ python3 -m venv ~/.local/share/xiao-ji-auto-key/qt-installer
 ./scripts/preview-macos.sh --build-only
 ```
 
-脚本优先使用显式指定的 SDK，否则从当前开发工具和 Command Line Tools 中查找含 AGL 的 SDK，找不到时使用当前 SDK。
-Qt 6.8.3 的 AGL 链接依赖需要使用保留该框架的 SDK。
+Qt 6.12 要求 macOS 14.4+ 部署目标与 Xcode 16 / macOS 15+ SDK，已移除旧版 AGL 框架依赖；脚本默认使用当前命令行工具的默认 SDK。
 Qt 或 SDK 位于其他位置时，分别通过 `QT_PREFIX_PATH`、`MACOS_SDK_PATH` 指定。
 
 ## Windows
 
-使用项目已有的动态 Qt 6.8.3 和官方独立版 CMake：
+使用项目已有的动态 Qt 6.12.1 和官方独立版 CMake：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\preview-windows.ps1
 ```
 
-脚本按[本地构建设置](build-environment.md)查找动态 Qt 和独立版 CMake，`-Parallel` 默认值为 2。仅编译也可在 `preview` 目录使用 `cmake --preset preview` 和 `cmake --build --preset preview`。
+脚本按[本地构建设置](build-environment.md)查找动态 Qt（默认 `cmake/QtVersion.txt` 中的 `6.12.1`）和独立版 CMake，`-Parallel` 默认值为 2；未安装 VS 2022 时自动回退 `Ninja Multi-Config`。仅编译也可在 `preview` 目录使用 `cmake --preset preview` 和 `cmake --build --preset preview`。
 正式程序和预览共用 `cmake/UiFiles.cmake`，新增宿主 QML 文件时在这份清单登记。预览专用窗口仍由预览工程单独添加。
 可用 `-QtPrefixPath`、`-CMakePath` 指定实际安装位置；`-BuildOnly` 表示仅编译。
 产物为 `build-qt6\preview-windows\Release\XiaoJiPreview.exe`。

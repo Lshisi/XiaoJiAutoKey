@@ -25,8 +25,11 @@ Rectangle {
             if (appView.currentPage !== "plugins") importResult.show(message)
         }
     }
+    property real bottomCornerRadius: 10
     color: Theme.surfaceTint
     radius: 10
+    bottomLeftRadius: bottomCornerRadius
+    bottomRightRadius: bottomCornerRadius
     readonly property bool themeCrossFading: themeTransitionFade.running
 
     Behavior on color {
@@ -163,7 +166,7 @@ Rectangle {
             Layout.fillWidth: true
             implicitHeight: Theme.statusBarHeight
             color: Theme.surfaceTint
-            radius: 10
+            radius: shell.bottomCornerRadius
             topLeftRadius: 0
             topRightRadius: 0
             Behavior on color {

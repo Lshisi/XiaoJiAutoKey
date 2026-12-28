@@ -7,6 +7,9 @@ Item {
     required property int pixelSize
     property bool preserveColors: false
     readonly property string imagePath: (name.startsWith("plugin-pages/") || name.startsWith("plugin-inline/")) ? name : "icons/" + name + ".svg"
+    readonly property int rasterSide: Math.max(
+        1,
+        Math.ceil((pixelSize > 0 ? pixelSize : (width > 0 ? width : 16)) * (Screen.devicePixelRatio || 1)))
     implicitWidth: pixelSize
     implicitHeight: pixelSize
     Accessible.ignored: true
@@ -16,7 +19,7 @@ Item {
         height: icon.pixelSize
         source: "image://app-icons/" + icon.imagePath + "/"
             + (icon.preserveColors ? "original" : icon.color.toString().substring(1))
-        sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
+        sourceSize: Qt.size(icon.rasterSide, icon.rasterSide)
         asynchronous: icon.imagePath.startsWith("plugin-")
         fillMode: Image.PreserveAspectFit
         smooth: true

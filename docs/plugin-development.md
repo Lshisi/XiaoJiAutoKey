@@ -95,7 +95,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 
 最小示例为 [native-driver](../sdk/examples/native-driver)。示例仅支持普通 Windows 键盘键，明确拒绝组合键和鼠标动作；正式提供方应实现自己的完整语义。官方后端在 `plugins/driver-dd/src/`、`plugins/driver-xiaoji/src/`、`plugins/driver-usb/src/`，其中 `NativeInput.hpp` 只用于 DLL 内部实现。目录与标识约定见 [项目目录](project-layout.md)。
 
-独立构建示例与打包：
+独立构建示例与打包（若仅安装更高版本 Visual Studio 而无 VS 2022，可在初始化 MSVC x64 环境后将 `-G 'Visual Studio 17 2022' -A x64` 替换为 `-G 'Ninja Multi-Config'`）：
 
 ```powershell
 & 'D:\software\cmake-3.31.6\bin\cmake.exe' -S sdk/examples/native-driver -B build-native-example -G 'Visual Studio 17 2022' -A x64

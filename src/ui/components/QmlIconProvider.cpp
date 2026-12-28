@@ -23,8 +23,8 @@ struct CachedIcon {
     QSize intrinsicSize;
 };
 
-// Guard against non-positive requested dimensions (e.g. QSize(0, 0) when QML Image.sourceSize
-// binds before layout completes); normalize against intrinsicSize.
+// Qt 6.12 passes QSize(0, 0) (which is isValid() == true, isEmpty() == true) when QML Image.sourceSize
+// binds to 0x0 before layout; normalize non-positive dimensions against intrinsicSize.
 QSize ResolveTargetSize(const QSize& intrinsicSize, const QSize& requestedSize) {
     if (requestedSize.width() > 0 && requestedSize.height() > 0) return requestedSize;
     if (requestedSize.width() > 0 && intrinsicSize.width() > 0) {

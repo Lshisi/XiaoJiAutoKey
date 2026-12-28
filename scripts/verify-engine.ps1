@@ -85,12 +85,90 @@ $guardPaths += @(Get-ChildItem -LiteralPath $fixtures -File | ForEach-Object { $
 $before = Get-HashMap $guardPaths
 New-Item -ItemType Directory -Path $BuildDirectory -Force | Out-Null
 $originalPath = [Environment]::GetEnvironmentVariable('Path','Process')
+if (!$originalPath) { $originalPath = [Environment]::GetEnvironmentVariable('PATH','Process') }
 $originalPathExt = [Environment]::GetEnvironmentVariable('PATHEXT','Process')
 try {
     [Environment]::SetEnvironmentVariable('PATH',$null,'Process')
-    [Environment]::SetEnvironmentVariable('Path',"$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem;$PSHOME",'Process')
+    $cleanPath = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem;$PSHOME"
+    [Environment]::SetEnvironmentVariable('Path',$cleanPath,'Process')
     [Environment]::SetEnvironmentVariable('PATHEXT',".COM;.EXE;.BAT;.CMD;$originalPathExt",'Process')
-    Invoke-CMake @('-S',$source,'-B',$BuildDirectory,'-G','Visual Studio 17 2022','-A','x64',"-DCMAKE_PREFIX_PATH=$QtPrefixPath") 'configure'
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    $hasVs2022 = $false
+    if (Test-Path -LiteralPath $vswhere -PathType Leaf) {
+        $vs2022Path = (& $vswhere -version '[17.0,18.0)' -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
+        $hasVs2022 = -not [string]::IsNullOrWhiteSpace($vs2022Path)
+    }
+    $generatorArgs = @('-G','Visual Studio 17 2022','-A','x64')
+    if (!$hasVs2022) {
+        if (Test-Path -LiteralPath $vswhere -PathType Leaf) {
+            $vcVars = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Auxiliary\Build\vcvarsall.bat' | Select-Object -First 1)
+            if ($vcVars) {
+                $envDump = & cmd.exe /d /c "`"$($vcVars.Trim())`" x64 >NUL 2>&1 && set"
+                if ($LASTEXITCODE -ne 0) { throw 'Failed to initialize MSVC x64 environment.' }
+                foreach ($line in $envDump) {
+                    if ($line -match '^([^=]+)=(.*)$') {
+                        if ($Matches[1] -ieq 'Path') { $cleanPath = $Matches[2] }
+                        else { [Environment]::SetEnvironmentVariable($Matches[1],$Matches[2],'Process') }
+                    }
+                }
+                [Environment]::SetEnvironmentVariable('PATH',$null,'Process')
+                [Environment]::SetEnvironmentVariable('Path',$cleanPath,'Process')
+            }
+        }
+        $clCmd = Get-Command cl.exe -ErrorAction SilentlyContinue
+        if (!$clCmd) {
+            throw 'MSVC cl.exe not found after environment setup.'
+        }
+        $ninjaCmd = Get-Command ninja.exe -ErrorAction SilentlyContinue
+        if (!$ninjaCmd) {
+            $ninjaCandidates = @()
+            if (Test-Path -LiteralPath $vswhere -PathType Leaf) {
+                $vsNinja = (& $vswhere -latest -products * -find 'Common7\IDE\CommonExtensions\Microsoft\CMake\Ninja\ninja.exe' | Select-Object -First 1)
+                if ($vsNinja) { $ninjaCandidates += $vsNinja.Trim() }
+            }
+            $qtParent = Split-Path -Parent $QtPrefixPath
+            if ($qtParent) {
+                $ninjaCandidates += (Join-Path $qtParent 'tools\ninja\ninja.exe')
+                $qtGrandParent = Split-Path -Parent $qtParent
+                if ($qtGrandParent) {
+                    $ninjaCandidates += (Join-Path $qtGrandParent 'tools\ninja\ninja.exe')
+                }
+            }
+            foreach ($dir in @($originalPath -split ';')) {
+                if ($dir) { $ninjaCandidates += (Join-Path $dir.Trim() 'ninja.exe') }
+            }
+            $resolvedNinja = $ninjaCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -First 1
+            if ($resolvedNinja) {
+                $cleanPath = "$cleanPath;$(Split-Path -Parent $resolvedNinja)"
+                [Environment]::SetEnvironmentVariable('PATH',$null,'Process')
+                [Environment]::SetEnvironmentVariable('Path',$cleanPath,'Process')
+                $ninjaCmd = Get-Command ninja.exe -ErrorAction SilentlyContinue
+            }
+        }
+        if (!$ninjaCmd) {
+            throw 'ninja.exe not found. Install Ninja or the Visual Studio CMake Ninja component.'
+        }
+        $clCompilerPath = $clCmd.Source.Replace('\','/')
+        $ninjaProgramPath = $ninjaCmd.Source.Replace('\','/')
+        $cachePath = Join-Path $BuildDirectory 'CMakeCache.txt'
+        if (Test-Path -LiteralPath $cachePath -PathType Leaf) {
+            $cacheText = Get-Content -LiteralPath $cachePath -Raw
+            if ($cacheText -match '(?m)^CMAKE_CXX_COMPILER:[^=]+=(.+)$') {
+                $cachedCl = $Matches[1].Trim()
+                if ([string]::Equals($cachedCl.Replace('\','/'), $clCompilerPath, [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $clCompilerPath = $cachedCl
+                }
+            }
+        }
+        $generatorArgs = @(
+            '-G','Ninja Multi-Config',
+            "-DCMAKE_MAKE_PROGRAM=$ninjaProgramPath",
+            "-DCMAKE_C_COMPILER=$clCompilerPath",
+            "-DCMAKE_CXX_COMPILER=$clCompilerPath"
+        )
+    }
+    $qt6ConfigDir = Join-Path $QtPrefixPath 'lib\cmake\Qt6'
+    Invoke-CMake (@('-S',$source,'-B',$BuildDirectory) + $generatorArgs + @("-DCMAKE_PREFIX_PATH=$QtPrefixPath","-DQt6_DIR=$qt6ConfigDir")) 'configure'
     Invoke-CMake @('--build',$BuildDirectory,'--config','Release','--target','engine-checks','--parallel','8') 'build'
 } finally {
     [Environment]::SetEnvironmentVariable('PATH',$null,'Process')
@@ -156,8 +234,18 @@ try {
                 Start-Sleep -Seconds 3
             }
             $argumentLine = ($arguments | ForEach-Object { Quote-NativeArgument $_ }) -join ' '
+            $processPathWithQt = [Environment]::GetEnvironmentVariable('Path','Process')
+            $qtBinDir = Join-Path $QtPrefixPath 'bin'
+            if (Test-Path -LiteralPath $qtBinDir -PathType Container) {
+                [Environment]::SetEnvironmentVariable('PATH',$null,'Process')
+                [Environment]::SetEnvironmentVariable('Path',"$qtBinDir;$processPathWithQt",'Process')
+            }
             $process = Start-Process -FilePath $exe -ArgumentList $argumentLine -WorkingDirectory $output -WindowStyle Hidden -PassThru `
                 -RedirectStandardOutput (Join-Path $output 'console.log') -RedirectStandardError (Join-Path $output 'stderr.log')
+            if (Test-Path -LiteralPath $qtBinDir -PathType Container) {
+                [Environment]::SetEnvironmentVariable('PATH',$null,'Process')
+                [Environment]::SetEnvironmentVariable('Path',$processPathWithQt,'Process')
+            }
             # Windows PowerShell 5.1 otherwise loses ExitCode after WaitForExit on a detached child.
             $null = $process.Handle
             $timedOut = !$process.WaitForExit(($TimeoutSeconds+10)*1000)

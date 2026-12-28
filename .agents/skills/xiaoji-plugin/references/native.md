@@ -37,14 +37,14 @@ xiaoji_add_plugin(MyNativePlugin MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/plugin.js
 
 `xiaoji_add_plugin` 从 `plugin.json` 读取 `id` 和 `version`，生成 `XIAOJI_PLUGIN_ID`、`XIAOJI_PLUGIN_VERSION` 宏，避免二进制和清单版本不一致；`OUTPUT_NAME` 要和清单的 `native` 一致。它另外生成 `<目标>Package` 目标，把清单、`RESOURCES` 目录和 `LICENSE` 复制到 DLL 旁边，DLL 没有重新链接时也会刷新。它不编译 QML，也不执行插件。需要系统库时加 `LIBRARIES user32` 这类参数。
 
-用 Visual Studio 2022 生成并构建：
+用 Visual Studio 2022（或更高版本 MSVC x64 环境）生成并构建：
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --target MyNativePluginPackage
 ```
 
-输出在 `build/Release`，把它交给 `scripts/package-plugin.ps1 -SourceDirectory build/Release` 打包。
+若本机安装了更高版本 Visual Studio 而无 VS 2022，先通过 `vcvarsall.bat x64` 初始化 MSVC x64 环境，再改用 `cmake -S . -B build -G "Ninja Multi-Config"` 配置。输出在 `build/Release`，把它交给 `scripts/package-plugin.ps1 -SourceDirectory build/Release` 打包。
 
 ## 导出与加载
 

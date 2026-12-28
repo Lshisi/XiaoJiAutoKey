@@ -53,7 +53,7 @@
 发布使用静态 Qt，环境和已知问题见 [本机构建环境](build-environment.md)，重建 Qt 的细节见 [静态 Qt](build-qt6-static.md)。用户自行执行的打包入口：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-release.ps1 -QtPrefixPath D:\Qt\6.8.3-static -CMakePath D:\software\cmake-3.31.6\bin\cmake.exe -PluginCatalogPublicKey ((Get-Content -LiteralPath .\registry\public-key.txt -Raw).Trim())
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-release.ps1 -QtPrefixPath D:\Qt\6.12.1-static -CMakePath D:\software\cmake-3.31.6\bin\cmake.exe -PluginCatalogPublicKey ((Get-Content -LiteralPath .\registry\public-key.txt -Raw).Trim())
 ```
 
 `-XiaojiSignedDriverDir` 可指定完整的可信 `xiaoji.inf`、`xiaoji.dll`、`xiaoji.cat`；`-PluginCatalogPublicKey` 只传目录公钥，不传私钥。显式读取仓库公钥可避免旧构建缓存仍保留空值；目录公钥配置见 [插件发布](plugin-release.md#线上配置与首次初始化)。

@@ -9,7 +9,7 @@ metadata:
   author: xiaoji-auto-key
   version: "1.0"
   plugin-api: "1"
-  host-version: "1.1.9"
+  host-version: "1.2.1"
 ---
 
 # 小叽按键插件开发

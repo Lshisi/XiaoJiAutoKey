@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <mutex>
 #include <string>
 
 class ConfigStore {
@@ -11,6 +12,9 @@ public:
     explicit ConfigStore(std::filesystem::path configPath);
 
     [[nodiscard]] AppConfig Load() const;
+    [[nodiscard]] std::string Serialize(const AppConfig& config) const;
+    bool SaveSerialized(const std::string& content, std::wstring& error,
+        std::uint32_t lockTimeoutMs = 30000) const;
     bool Save(const AppConfig& config, std::wstring& error,
         std::uint32_t lockTimeoutMs = 30000) const;
     bool RestoreFrom(const std::filesystem::path& sourcePath, std::wstring& error) const;
@@ -23,6 +27,7 @@ public:
 private:
     bool WriteAtomically(const std::string& content, std::wstring& error,
         std::uint32_t lockTimeoutMs = 30000) const;
+    mutable std::mutex stateMutex_;
     std::filesystem::path configPath_;
     mutable std::string lastSavedContent_;
     mutable bool hasSavedContent_ = false;

@@ -28,8 +28,10 @@ void MainWindow::prepareForApplicationExit() {
     // Hide host/plugin UI and stop polling timers first so shutdown feels instantaneous.
     hide();
     view_.hideTrayIcon();
+    macroStateTimer_.stop();
     usbHeartbeatTimer_.stop();
     usbDeviceRefreshTimer_.stop();
+    configCoordinator_.flushPending(false, 2000);
     if (pluginService_) pluginService_->hideAllWindows();
     // Let the last in-flight UI Automation call finish during plugin cleanup.
     if (inputActivityMonitor_) inputActivityMonitor_->requestStop();
@@ -87,7 +89,7 @@ void MainWindow::initializePlugins() {
         return {};
     });
     connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &MainWindow::prepareForApplicationExit);
-    connect(pluginService_.get(), &Plugins::PluginService::saveRequested, this, [this] { configCoordinator_.save(); });
+    connect(pluginService_.get(), &Plugins::PluginService::saveRequested, this, [this] { configCoordinator_.requestSave(); });
     connect(pluginService_.get(), &Plugins::PluginService::inventoryChanged, this, &MainWindow::syncPluginInventory);
     connect(pluginService_.get(), &Plugins::PluginService::notificationRequested, this, [this](const QString& title, const QString& message, const QString& pageId) {
         QString error;

@@ -70,6 +70,7 @@ protected:
 private:
     bool setupUi();
     void setupHooks();
+    void syncEnginePollTimer(bool active);
     void refreshPluginState(bool force = true);
     bool loadConfiguredDriver();
     void initializePlugins();
@@ -176,6 +177,7 @@ private:
     QTimer runtimeVisualRefreshTimer_;
     QTimer usbDeviceRefreshTimer_;
     QTimer usbHeartbeatTimer_;
+    QTimer macroStateTimer_;
     bool usbHeartbeatReconnectPending_ = false;
     void* usbDeviceNotification_ = nullptr;
     void* usbComPortNotification_ = nullptr;
@@ -240,5 +242,25 @@ private:
         bool operator==(const PluginStatePollCache&) const = default;
     };
     std::optional<PluginStatePollCache> lastPluginStatePoll_;
+    struct EngineDetailsPollCache {
+        std::uint64_t configRevision = 0;
+        std::uint64_t profileId = 0;
+        bool profileEnabled = false;
+        std::uint64_t macroId = 0;
+        bool macroEnabled = false;
+        bool repeatRunning = false;
+        bool repeatPaused = false;
+        bool holdPriorityActive = false;
+        std::optional<std::uint64_t> sequenceTaskId;
+        std::optional<KeyDescriptor> independentKey;
+        std::vector<KeyDescriptor> holdKeys;
+        bool macroRunning = false;
+        bool macroPaused = false;
+        int macroCurrentStep = -1;
+        int macroLoopsCompleted = 0;
+        bool operator==(const EngineDetailsPollCache&) const = default;
+    };
+    std::uint64_t engineDetailsConfigRev_ = 1;
+    std::optional<EngineDetailsPollCache> lastEngineDetailsPoll_;
 
 };

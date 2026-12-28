@@ -1,14 +1,37 @@
 #include "ForegroundWatcher.h"
 
 #include <algorithm>
+#include <array>
 #include <cwctype>
 
 namespace {
 
-constexpr UINT kPollIntervalMs = 200;
+constexpr UINT kFallbackPollIntervalMs = 200;
+constexpr UINT kHookedSafetyPollIntervalMs = 1500;
 // 离开游戏时的确认窗口：切换动画、登录器弹窗等造成的短暂失焦不算。
 // 前台变化已由 WinEvent 事件即时通知，这里只容忍极短的焦点抖动。
 constexpr DWORD kLeaveDebounceMs = 100;
+
+struct ProcessNameCacheEntry {
+    HWND hwnd = nullptr;
+    DWORD processId = 0;
+    std::wstring lowerName;
+};
+
+std::mutex& processNameCacheMutex() {
+    static std::mutex mutex;
+    return mutex;
+}
+
+std::array<ProcessNameCacheEntry, 8>& processNameCache() {
+    static std::array<ProcessNameCacheEntry, 8> cache{};
+    return cache;
+}
+
+std::size_t& processNameCacheCursor() {
+    static std::size_t cursor = 0;
+    return cursor;
+}
 
 std::wstring ToLowerWide(std::wstring text) {
     std::transform(text.begin(), text.end(), text.begin(),
@@ -21,6 +44,27 @@ std::wstring ExtractFileName(const std::wstring& path) {
     return pos == std::wstring::npos ? path : path.substr(pos + 1);
 }
 
+bool DecodeUtf8LowerRule(const std::string& custom, std::wstring& outPattern, bool& outPrefix) {
+    if (custom.empty()) return false;
+    const int length = ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+        custom.data(), static_cast<int>(custom.size()), nullptr, 0);
+    if (length <= 0) return false;
+    std::wstring pattern(static_cast<std::size_t>(length), L'\0');
+    ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
+        custom.data(), static_cast<int>(custom.size()), pattern.data(), length);
+    pattern = ToLowerWide(std::move(pattern));
+    if (!pattern.empty() && pattern.back() == L'*') {
+        pattern.pop_back();
+        if (pattern.empty()) return false;
+        outPattern = std::move(pattern);
+        outPrefix = true;
+        return true;
+    }
+    outPattern = std::move(pattern);
+    outPrefix = false;
+    return !outPattern.empty();
+}
+
 }  // namespace
 
 std::wstring QueryForegroundProcessName(HWND foregroundWindow) {
@@ -28,6 +72,15 @@ std::wstring QueryForegroundProcessName(HWND foregroundWindow) {
     if (foregroundWindow == nullptr ||
         ::GetWindowThreadProcessId(foregroundWindow, &processId) == 0 || processId == 0) {
         return {};
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(processNameCacheMutex());
+        for (const auto& entry : processNameCache()) {
+            if (entry.hwnd == foregroundWindow && entry.processId == processId && !entry.lowerName.empty()) {
+                return entry.lowerName;
+            }
+        }
     }
 
     HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId);
@@ -42,6 +95,21 @@ std::wstring QueryForegroundProcessName(HWND foregroundWindow) {
         name = ToLowerWide(ExtractFileName(std::wstring(buffer, size)));
     }
     ::CloseHandle(process);
+
+    if (!name.empty()) {
+        std::lock_guard<std::mutex> lock(processNameCacheMutex());
+        auto& cache = processNameCache();
+        for (auto& entry : cache) {
+            if (entry.hwnd == foregroundWindow) {
+                entry.processId = processId;
+                entry.lowerName = name;
+                return name;
+            }
+        }
+        auto& cursor = processNameCacheCursor();
+        cache[cursor] = ProcessNameCacheEntry{foregroundWindow, processId, name};
+        cursor = (cursor + 1) % cache.size();
+    }
     return name;
 }
 
@@ -49,29 +117,39 @@ bool ForegroundWatcher::MatchesBuiltInProcessName(const std::wstring& lowerExeNa
     return lowerExeName.rfind(L"jx3client", 0) == 0;
 }
 
-bool ForegroundWatcher::MatchesCustomProcess(
-    const std::wstring& lowerExeName, const std::vector<std::string>& customProcesses) {
-    for (const auto& custom : customProcesses) {
-        if (custom.empty()) continue;
-        const int length = ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
-            custom.data(), static_cast<int>(custom.size()), nullptr, 0);
-        if (length <= 0) continue;
-        std::wstring pattern(static_cast<std::size_t>(length), L'\0');
-        ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS,
-            custom.data(), static_cast<int>(custom.size()), pattern.data(), length);
-        pattern = ToLowerWide(pattern);
-        if (!pattern.empty() && pattern.back() == L'*') {
-            const std::wstring prefix = pattern.substr(0, pattern.size() - 1);
-            if (!prefix.empty() && lowerExeName.rfind(prefix, 0) == 0) {
-                return true;
-            }
-            continue;
-        }
-        if (lowerExeName == pattern) {
+bool ForegroundWatcher::MatchesCompiledRules(
+    const std::wstring& lowerExeName, const std::vector<CompiledRule>& compiledRules) {
+    if (lowerExeName.empty()) return false;
+    for (const auto& rule : compiledRules) {
+        if (rule.prefix) {
+            if (lowerExeName.rfind(rule.pattern, 0) == 0) return true;
+        } else if (lowerExeName == rule.pattern) {
             return true;
         }
     }
     return false;
+}
+
+bool ForegroundWatcher::MatchesCustomProcess(
+    const std::wstring& lowerExeName, const std::vector<std::string>& customProcesses) {
+    if (lowerExeName.empty()) return false;
+    for (const auto& custom : customProcesses) {
+        std::wstring pattern;
+        bool prefix = false;
+        if (!DecodeUtf8LowerRule(custom, pattern, prefix)) continue;
+        if (prefix) {
+            if (lowerExeName.rfind(pattern, 0) == 0) return true;
+        } else if (lowerExeName == pattern) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool ForegroundWatcher::MatchesConfiguredProcess(const std::wstring& lowerExeName) const {
+    if (MatchesBuiltInProcessName(lowerExeName)) return true;
+    std::lock_guard lock(rulesMutex_);
+    return MatchesCompiledRules(lowerExeName, compiledRules_);
 }
 
 ForegroundWatcher::~ForegroundWatcher() {
@@ -102,8 +180,17 @@ void ForegroundWatcher::Stop() {
 }
 
 void ForegroundWatcher::SetRules(Rules rules) {
+    std::vector<CompiledRule> compiled;
+    compiled.reserve(rules.customProcesses.size());
+    for (const auto& item : rules.customProcesses) {
+        CompiledRule rule;
+        if (DecodeUtf8LowerRule(item, rule.pattern, rule.prefix)) {
+            compiled.push_back(std::move(rule));
+        }
+    }
     std::lock_guard lock(rulesMutex_);
     rules_ = std::move(rules);
+    compiledRules_ = std::move(compiled);
 }
 
 void ForegroundWatcher::SetCallback(ChangeCallback callback) {
@@ -133,10 +220,11 @@ void ForegroundWatcher::ThreadMain() {
         &ForegroundWatcher::WinEventProc, 0, 0, WINEVENT_OUTOFCONTEXT);
     EvaluateForeground();
 
-    // 轮询只作为安全网：事件钩子安装失败或个别全屏切换漏发事件时兜底。
+    // 轮询只作为安全网：WinEvent 钩子已生效时采用低频（1500ms）兜底，钩子安装失败时回退 200ms。
     // 注意：hwnd 为 NULL 时 Windows 会忽略传入的定时器 ID、自行分配新 ID，
     // 匹配 WM_TIMER 和 KillTimer 都必须用 SetTimer 的返回值。
-    pollTimerId_ = ::SetTimer(nullptr, 0, kPollIntervalMs, nullptr);
+    const UINT pollMs = winEventHook_ != nullptr ? kHookedSafetyPollIntervalMs : kFallbackPollIntervalMs;
+    pollTimerId_ = ::SetTimer(nullptr, 0, pollMs, nullptr);
     debounceTimerId_ = 0;
 
     MSG message{};
@@ -194,15 +282,7 @@ void ForegroundWatcher::EvaluateForeground() {
     if (foreground == nullptr) return;
 
     const std::wstring processName = QueryForegroundProcessName(foreground);
-
-    Rules rules;
-    {
-        std::lock_guard lock(rulesMutex_);
-        rules = rules_;
-    }
-
-    const bool matched = MatchesBuiltInProcessName(processName)
-        || MatchesCustomProcess(processName, rules.customProcesses);
+    const bool matched = MatchesConfiguredProcess(processName);
     if (matched) {
         pendingLeaveTick_ = 0;
         CancelLeaveDebounceTimer();

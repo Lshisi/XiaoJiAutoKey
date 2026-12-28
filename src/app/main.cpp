@@ -29,6 +29,7 @@
 #include <QJsonDocument>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QWinEventNotifier>
 
 #include <Windows.h>
 #include <mmsystem.h>
@@ -354,7 +355,6 @@ int main(int argc, char *argv[]) {
     HANDLE activateEvent = CreateEventW(nullptr, FALSE, FALSE, kActivateWindowEventName);
 
     PreserveTimerResolution();
-    timeBeginPeriod(1);
 
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QQuickStyle::setStyle(QStringLiteral("Basic"));
@@ -371,32 +371,29 @@ int main(int argc, char *argv[]) {
 
     MainWindow window;
     if (!window.Initialize()) {
-        timeEndPeriod(1);
         if (activateEvent) CloseHandle(activateEvent);
         if (hMutex) CloseHandle(hMutex);
         return 0;
     }
     window.ShowForStartup(toastActivation);
 
-    // A second launch signals the activation event instead of showing a
-    // message box; poll it here and bring the window back to the foreground,
-    // also when it is currently hidden in the tray.
-    QTimer activationTimer(&window);
-    activationTimer.setInterval(150);
-    QObject::connect(&activationTimer, &QTimer::timeout, &window, [&window, activateEvent]() {
-        if (!activateEvent || WaitForSingleObject(activateEvent, 0) != WAIT_OBJECT_0) {
-            return;
-        }
-        window.showNormal();
-        window.raise();
-        window.activateWindow();
-    });
-    activationTimer.start();
+    // 二次启动通过命名事件唤醒已运行实例：采用内核事件通知替代 150ms 永久轮询，空闲零唤醒。
+    std::unique_ptr<QWinEventNotifier> activationNotifier;
+    if (activateEvent) {
+        activationNotifier = std::make_unique<QWinEventNotifier>(activateEvent, &window);
+        QObject::connect(activationNotifier.get(), &QWinEventNotifier::activated, &window, [&window](HANDLE) {
+            window.showNormal();
+            window.raise();
+            window.activateWindow();
+        });
+    }
 
     const int result = app.exec();
 
-    activationTimer.stop();
-    timeEndPeriod(1);
+    if (activationNotifier) {
+        activationNotifier->setEnabled(false);
+        activationNotifier.reset();
+    }
     if (activateEvent) CloseHandle(activateEvent);
     if (hMutex) CloseHandle(hMutex);
     return result;

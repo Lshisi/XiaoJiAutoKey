@@ -38,6 +38,7 @@ private:
     bool publishNext_ = true;
     qulonglong sequence_ = 0;
     std::atomic<bool> observing_{false};
+    std::atomic<bool> observingPhysical_{false};
     std::atomic<bool> stopping_{false};
     std::atomic<bool> privacyAvailable_{false};
     std::mutex mutex_;

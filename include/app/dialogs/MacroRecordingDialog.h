@@ -1,6 +1,7 @@
 #pragma once
 #include "dialogs/QmlDialog.h"
 #include "MacroRecording.h"
+#include "PrecisionWaiter.h"
 #include <QTimer>
 class GlobalInputHook;
 class MacroRecordingDialog final : public QmlDialog {
@@ -22,6 +23,7 @@ private:
     MacroRecording recording_;
     std::vector<MacroStep> steps_;
     QTimer countdown_;
+    HighResolutionTimerLease timerLease_;
     int seconds_ = 3;
     bool recordingActive_ = false;
 };

@@ -133,6 +133,7 @@ private:
     std::atomic<bool> suspended_{false};
     std::thread worker_;
     PrecisionWaiter waiter_;
+    HighResolutionTimerLease timerLease_;
     PauseModifierGate pauseModifierGate_;
 
     mutable std::mutex mutex_;

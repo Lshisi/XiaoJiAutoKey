@@ -711,8 +711,7 @@ AppConfig ConfigStore::Load() const {
     return config;
 }
 
-bool ConfigStore::Save(
-    const AppConfig& config, std::wstring& error, std::uint32_t lockTimeoutMs) const {
+std::string ConfigStore::Serialize(const AppConfig& config) const {
     jsonlite::Object root;
 
     const char* onboardingStatus = "completed";
@@ -865,7 +864,12 @@ bool ConfigStore::Save(
     }
     root.emplace("profiles", std::move(profilesArr));
 
-    const std::string content = jsonlite::Stringify(root) + "\n";
+    return jsonlite::Stringify(root) + "\n";
+}
+
+bool ConfigStore::SaveSerialized(
+    const std::string& content, std::wstring& error, std::uint32_t lockTimeoutMs) const {
+    std::lock_guard<std::mutex> lock(stateMutex_);
     if (hasSavedContent_ && content == lastSavedContent_) {
         std::error_code ec;
         if (std::filesystem::exists(configPath_, ec) && !ec) {
@@ -882,7 +886,13 @@ bool ConfigStore::Save(
     return true;
 }
 
+bool ConfigStore::Save(
+    const AppConfig& config, std::wstring& error, std::uint32_t lockTimeoutMs) const {
+    return SaveSerialized(Serialize(config), error, lockTimeoutMs);
+}
+
 bool ConfigStore::RestoreFrom(const std::filesystem::path& sourcePath, std::wstring& error) const {
+    std::lock_guard<std::mutex> lock(stateMutex_);
     std::string content;
     if (!ReadFileContent(sourcePath, content) || !IsValidConfigText(content)) {
         error = L"\u914d\u7f6e\u6062\u590d\u6587\u4ef6\u65e0\u6548";
@@ -982,6 +992,7 @@ const std::filesystem::path& ConfigStore::GetPath() const noexcept {
 }
 
 void ConfigStore::SetPath(std::filesystem::path newPath) {
+    std::lock_guard<std::mutex> lock(stateMutex_);
     configPath_ = std::move(newPath);
     lastSavedContent_.clear();
     hasSavedContent_ = false;

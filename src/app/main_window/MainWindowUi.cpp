@@ -99,7 +99,7 @@ bool MainWindow::setupUi() {
         view_.keyPage(),
         &updateService_,
         &config_,
-        [this]() { configCoordinator_.save(); },
+        [this]() { configCoordinator_.requestSave(); },
         [this](const QString& stagingDir) { applyStagedUpdateAndRestart(stagingDir); },
         [this]() {
             view_.navigateTo(QStringLiteral("about"));
@@ -129,7 +129,7 @@ bool MainWindow::setupUi() {
         [this]() { captureCoordinator_.startMainHotkeyCapture(); },
         [this](bool running) { engineStateCoordinator_.setRepeatRunning(running); },
         [this]() { engineStateCoordinator_.applyBindings(); },
-        [this]() { configCoordinator_.save(); },
+        [this]() { configCoordinator_.requestSave(); },
         [this]() {
             pageRefreshCoordinator_.refreshAll();
             refreshPluginState();
@@ -174,7 +174,7 @@ bool MainWindow::setupUi() {
         [this](bool running) { engineStateCoordinator_.setRepeatRunning(running); },
         [this]() { engineStateCoordinator_.applyBindings(); },
         [this]() { engineStateCoordinator_.applyMacros(); },
-        [this]() { configCoordinator_.save(); },
+        [this]() { configCoordinator_.requestSave(); },
         [this]() {
             pageRefreshCoordinator_.refreshAll();
             refreshPluginState();
@@ -199,7 +199,7 @@ bool MainWindow::setupUi() {
             captureCoordinator_.runKeyCaptureDialog(dialog);
         },
         [this]() { engineStateCoordinator_.applyMacros(); },
-        [this]() { configCoordinator_.save(); },
+        [this]() { configCoordinator_.requestSave(); },
         [this]() {
             pageRefreshCoordinator_.refreshMacro();
             refreshPluginState();
@@ -213,7 +213,7 @@ bool MainWindow::setupUi() {
         [this](bool running) { soundCoordinator_.playToggleSound(running, true); },
         [this](bool enabled) {
             config_.macroBeepEnabled = enabled;
-            configCoordinator_.save();
+            configCoordinator_.requestSave();
         },
         [this]() { return profileController_.activeProfile(); },
         [this]() {
@@ -231,7 +231,7 @@ bool MainWindow::setupUi() {
         view_.settingsPage(),
         &config_,
         this,
-        [this]() { configCoordinator_.save(); },
+        [this]() { configCoordinator_.requestSave(); },
         [this]() {
             view_.updateFactionVisuals(this);
             refreshPluginState();
@@ -290,7 +290,7 @@ bool MainWindow::setupUi() {
         [this](DriverRemovalTarget target, bool succeeded) { finalizeDriverUninstall(target, succeeded); },
         [this]() { return rebootComputer(); },
         [this]() { refreshDriverStatusUi(); },
-        [this]() { configCoordinator_.save(); },
+        [this]() { configCoordinator_.requestSave(); },
         [this](bool open) { inputHook_.setDialogOpen(open); },
         [this]() { driverSelfCheckCoordinator_.open(); },
         [this]() { driverSelfCheckCoordinator_.openDiagnostic(); }
@@ -337,7 +337,7 @@ bool MainWindow::setupUi() {
         &rawInput_,
         [this]() { engineStateCoordinator_.applyBindings(); },
         [this]() { engineStateCoordinator_.applyMacros(); },
-        [this]() { configCoordinator_.save(); },
+        [this]() { configCoordinator_.requestSave(); },
         [this]() {
             pageRefreshCoordinator_.refreshAll();
             refreshPluginState();
@@ -362,7 +362,7 @@ bool MainWindow::setupUi() {
         &config_,
         &soundService_,
         &inputHook_,
-        [this]() { configCoordinator_.save(); }
+        [this]() { configCoordinator_.requestSave(); }
     });
 
     closeCoordinator_.bind(CloseCoordinator::Context{
@@ -370,16 +370,15 @@ bool MainWindow::setupUi() {
         &view_,
         &config_,
         &inputHook_,
-        [this]() { configCoordinator_.save(); },
+        [this]() { configCoordinator_.requestSave(); },
         [this]() { hide(); }
     });
 
-    auto* macroStateTimer = new QTimer(this);
-    connect(macroStateTimer, &QTimer::timeout, this, [this]() {
+    macroStateTimer_.setInterval(100);
+    connect(&macroStateTimer_, &QTimer::timeout, this, [this]() {
         macroCoordinator_.pollRunningState();
         refreshPluginState(false);
     });
-    macroStateTimer->start(100);
     onboardingCoordinator_.bind(OnboardingCoordinator::Context{
         this,
         &config_,
@@ -387,7 +386,7 @@ bool MainWindow::setupUi() {
         [this]() { return engine_.IsToolRunning() || macroEngine_.HasActiveMacro(); },
         [this]() { return captureCoordinator_.captureActive(); },
         [this]() { return activeInputDriverReady(); },
-        [this]() { configCoordinator_.save(); },
+        [this]() { configCoordinator_.requestSave(); },
         [this]() { driverSelfCheckCoordinator_.open(); }
     });
     return true;

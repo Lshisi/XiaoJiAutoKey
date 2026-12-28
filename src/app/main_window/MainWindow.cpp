@@ -323,7 +323,7 @@ bool MainWindow::Initialize() {
     connect(view_.sidebar(), &SidebarModel::pageOrderChanged, this, [this] {
         config_.sidebarPageOrder.clear();
         for (const auto& id : view_.sidebar()->pageOrder()) config_.sidebarPageOrder.push_back(id.toStdString());
-        configCoordinator_.save();
+        configCoordinator_.requestSave();
     });
     initializePlugins();
     updateCoordinator_.restoreBadgeFromConfig();
@@ -1397,7 +1397,16 @@ void MainWindow::syncQtGeometryWithNativeWindow() {
     }
 }
 
+void MainWindow::syncEnginePollTimer(bool active) {
+    if (active && !exitRequested_ && !systemShutdownRequested_) {
+        if (!macroStateTimer_.isActive()) macroStateTimer_.start();
+    } else if (macroStateTimer_.isActive()) {
+        macroStateTimer_.stop();
+    }
+}
+
 void MainWindow::refreshPluginState(bool force) {
+    if (force) ++engineDetailsConfigRev_;
     auto* profile = profileController_.activeProfile();
     auto* macro = macroController_.activeMacro();
     const auto repeatStatus = engine_.GetStatus();
@@ -1409,13 +1418,12 @@ void MainWindow::refreshPluginState(bool force) {
     const bool repeatActive = repeatRunning && (!repeatStatus.paused || !repeatStatus.holdKeys.empty());
     bool anyMacroRunning = false;
     bool anyMacroActive = false;
-    if (pluginService_) {
-        for (const auto& entry : config_.macros) {
-            const auto status = macro && entry.id == macro->id ? macroStatus : macroEngine_.GetStatus(entry.id);
-            anyMacroRunning = anyMacroRunning || status.running;
-            anyMacroActive = anyMacroActive || (status.running && !status.paused);
-        }
+    for (const auto& entry : config_.macros) {
+        const auto status = macro && entry.id == macro->id ? macroStatus : macroEngine_.GetStatus(entry.id);
+        anyMacroRunning = anyMacroRunning || status.running;
+        anyMacroActive = anyMacroActive || (status.running && !status.paused);
     }
+    syncEnginePollTimer(repeatRunning || anyMacroRunning);
     const bool engineInspectors = pluginService_ && pluginService_->hasEngineInspectors();
     const bool driverReady = activeInputDriverReady();
     const auto counters = inputDriver_.GetOutputCounters();
@@ -1475,7 +1483,30 @@ void MainWindow::refreshPluginState(bool force) {
             {"macroSession", QVariant::fromValue(qulonglong(counters.macroSession))},
             {"macroSessionActions", QVariant::fromValue(qulonglong(counters.macroSessionActions))}});
         if (engineInspectors) {
-            pluginService_->setEngineDetails(pluginEngineDetails(profile, repeatStatus, macro, macroStatus));
+            EngineDetailsPollCache detailsSnapshot{
+                engineDetailsConfigRev_,
+                profile ? profile->id : 0,
+                profile && profile->enabled,
+                macro ? macro->id : 0,
+                macro && macro->enabled,
+                repeatRunning,
+                repeatStatus.paused,
+                repeatStatus.holdPriorityActive,
+                repeatStatus.sequenceTaskId,
+                repeatStatus.independentKey,
+                repeatStatus.holdKeys,
+                macroRunning,
+                macroStatus.paused,
+                macroStatus.currentStep,
+                macroStatus.loopsCompleted,
+            };
+            if (force || !lastEngineDetailsPoll_.has_value() || *lastEngineDetailsPoll_ != detailsSnapshot) {
+                lastEngineDetailsPoll_ = std::move(detailsSnapshot);
+                pluginService_->setEngineDetails(
+                    pluginEngineDetails(profile, repeatStatus, macro, macroStatus, engineDetailsConfigRev_));
+            }
+        } else {
+            lastEngineDetailsPoll_.reset();
         }
     }
     if (auto* keyPage = view_.keyPage()) {
@@ -1515,8 +1546,7 @@ void MainWindow::onForegroundWindowChanged(HWND foregroundWindow) {
     bool allowed = foregroundWindow != nullptr;
     if (allowed && config_.gameGateEnabled) {
         const auto processName = QueryForegroundProcessName(foregroundWindow);
-        allowed = ForegroundWatcher::MatchesBuiltInProcessName(processName)
-            || ForegroundWatcher::MatchesCustomProcess(processName, config_.gameGateProcesses);
+        allowed = gameWatcher_.MatchesConfiguredProcess(processName);
     }
     engine_.RefreshLongPressForeground(foregroundWindow, allowed);
 }
@@ -1654,7 +1684,7 @@ void MainWindow::applyImportedSharePayload(const SharePayload& payload) {
         return;
     }
 
-    configCoordinator_.save();
+    configCoordinator_.requestSave();
     engineStateCoordinator_.applyBindings();
     engineStateCoordinator_.applyMacros();
     pageRefreshCoordinator_.refreshAll();

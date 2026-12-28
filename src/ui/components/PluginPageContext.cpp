@@ -1,13 +1,14 @@
 #include "PluginPageContext.h"
 #include "PluginBackdropProvider.h"
 #include "PluginQml.h"
+#include "SharedQmlEngine.h"
 #include "core/plugins/PluginDataStore.h"
 #include "ui/styles/QmlTheme.h"
 #include <QDateTime>
 #include <QJSValue>
 #include <QJsonDocument>
+#include <QQmlContext>
 #include <QQmlEngine>
-#include <QQmlIncubationController>
 #include <QRegularExpression>
 #include <QScopedValueRollback>
 #include <QSet>
@@ -15,27 +16,6 @@
 #include <QUuid>
 
 namespace {
-class ContextIncubationController final : public QQmlIncubationController {
-public:
-    ContextIncubationController() {
-        timer_.setInterval(8);
-        QObject::connect(&timer_, &QTimer::timeout, &timer_, [this] { incubateFor(foreground_ ? 12 : 2); });
-    }
-    void setForeground(bool foreground) {
-        if (foreground_ == foreground) return;
-        foreground_ = foreground;
-        timer_.setInterval(foreground_ ? 1 : 8);
-    }
-protected:
-    void incubatingObjectCountChanged(int count) override {
-        if (count == 0) timer_.stop();
-        else if (!timer_.isActive()) timer_.start();
-    }
-private:
-    QTimer timer_;
-    bool foreground_ = false;
-};
-
 bool validMessageName(const QString& name) {
     static const QRegularExpression pattern(QStringLiteral("^[a-z0-9][a-z0-9_.-]{0,79}$"));
     return pattern.match(name).hasMatch();
@@ -106,39 +86,46 @@ bool PluginPageContext::canCaptureBackdrop() const {
     return active_ && hasPermission(QStringLiteral("ui.window")) && hasPermission(QStringLiteral("screen.backdrop"));
 }
 
-// 每个插件复用自己的引擎，只有具备采集权限的引擎才注册背景图片源。
-QQmlEngine* PluginPageContext::ensureQmlEngine() {
-    if (!qmlEngine_) {
-        qmlEngine_ = std::make_unique<QQmlEngine>();
-        Plugins::configureQmlEngine(qmlEngine_.get(), this);
-        if (canCaptureBackdrop()) {
-            backdropStore_ = std::make_shared<Plugins::PluginBackdropStore>();
-            qmlEngine_->addImageProvider(QStringLiteral("window-backdrop"), new Plugins::PluginBackdropProvider(backdropStore_));
-        }
-        incubationController_ = std::make_unique<ContextIncubationController>();
-        qmlEngine_->setIncubationController(incubationController_.get());
+// 所有插件共用单一 QQmlEngine，按各自隔离的子 QQmlContext 承载实例，能力令牌隔离桌面采集帧。
+QQmlContext* PluginPageContext::ensureQmlContext() {
+    auto* engine = SharedQmlEngine::engine();
+    if (!qmlContext_) {
+        QQmlEngine::setObjectOwnership(this, QQmlEngine::CppOwnership);
+        qmlContext_ = std::make_unique<QQmlContext>(engine->rootContext());
     }
-    return qmlEngine_.get();
+    if (canCaptureBackdrop() && !backdropStore_) {
+        backdropStore_ = SharedQmlEngine::createBackdropStore();
+    }
+    return qmlContext_.get();
+}
+
+QQmlEngine* PluginPageContext::ensureQmlEngine() {
+    auto* ctx = ensureQmlContext();
+    return ctx ? ctx->engine() : nullptr;
 }
 
 QQmlEngine* PluginPageContext::qmlEngine() const {
-    return qmlEngine_.get();
+    return qmlContext_ ? qmlContext_->engine() : nullptr;
 }
 
-// 引擎释放时丢弃旧画面，重建引擎时重新分配缓存。
+// 释放插件子上下文时同步撤销背景令牌并裁剪共享引擎未引用类型缓存，确保纯 QML 热更新重新读取磁盘文件。
 void PluginPageContext::releaseQmlEngine() {
-    backdropStore_.reset();
-    if (qmlEngine_) {
-        qmlEngine_->setIncubationController(nullptr);
-        qmlEngine_.reset();
+    SharedQmlEngine::setForegroundIncubation(this, false);
+    if (backdropStore_) {
+        const QString token = backdropStore_->token();
+        backdropStore_->clear();
+        backdropStore_.reset();
+        SharedQmlEngine::revokeBackdropStore(token);
     }
-    incubationController_.reset();
+    const bool hadContext = qmlContext_ != nullptr;
+    qmlContext_.reset();
+    if (hadContext) {
+        SharedQmlEngine::trimCache();
+    }
 }
 
 void PluginPageContext::setIncubationForeground(bool foreground) {
-    if (incubationController_) {
-        static_cast<ContextIncubationController*>(incubationController_.get())->setForeground(foreground);
-    }
+    SharedQmlEngine::setForegroundIncubation(this, foreground);
 }
 
 QVariantMap PluginPageContext::theme() const { return theme_; }
@@ -236,11 +223,17 @@ bool PluginPageContext::setInputActivitySources(bool physical, bool output) {
     return true;
 }
 
-// 停用时先撤回背景缓存，再通知仍在退出的页面和窗口。
+// 停用时先撤回背景缓存令牌，再通知仍在退出的页面和窗口。
 void PluginPageContext::deactivate() {
     if (!active_) return;
     active_ = false;
-    backdropStore_.reset();
+    SharedQmlEngine::setForegroundIncubation(this, false);
+    if (backdropStore_) {
+        const QString token = backdropStore_->token();
+        backdropStore_->clear();
+        backdropStore_.reset();
+        SharedQmlEngine::revokeBackdropStore(token);
+    }
     trayMenu_.clear();
     emit activeChanged();
     state_.clear();

@@ -1,5 +1,5 @@
 #include "dialogs/DriverSelfCheckDialog.h"
-DriverSelfCheckDialog::DriverSelfCheckDialog(QWidget* parent) : QmlDialog(parent) {
+DriverSelfCheckDialog::DriverSelfCheckDialog(QObject* parent) : QmlDialog(parent) {
     setWindowTitle(tr("驱动自检"));
     present("DialogReport.qml", {{"heading", QString()}, {"body", QString()}, {"bodyRich", true}, {"status", QString()},
         {"severity", 0}, {"progressVisible", false}, {"progressIndeterminate", true}, {"progressValue", 0}, {"progressText", QString()}},

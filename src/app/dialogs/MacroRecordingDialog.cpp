@@ -6,7 +6,7 @@
 #include <QWindow>
 #include <Windows.h>
 // 倒计时结束后才接入全局钩子，弹窗与外部窗口共用同一份录制顺序。
-MacroRecordingDialog::MacroRecordingDialog(GlobalInputHook& hook, bool supportsPosition, std::size_t stepLimit, QWidget* parent)
+MacroRecordingDialog::MacroRecordingDialog(GlobalInputHook& hook, bool supportsPosition, std::size_t stepLimit, QObject* parent)
     : QmlDialog(parent), hook_(hook), recording_(stepLimit) {
     setWindowTitle(tr("录制一轮"));
     present("DialogMacroRecording.qml", {{"stage", "ready"}, {"seconds", 3}, {"globalInput", true},

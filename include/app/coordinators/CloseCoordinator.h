@@ -8,14 +8,13 @@
 class GlobalInputHook;
 class MainWindowView;
 class QCloseEvent;
-class QWidget;
 
 class CloseCoordinator : public QObject {
     Q_OBJECT
 
 public:
     struct Context {
-        QWidget* parent = nullptr;
+        QObject* parent = nullptr;
         MainWindowView* view = nullptr;
         AppConfig* config = nullptr;
         GlobalInputHook* inputHook = nullptr;

@@ -1,5 +1,5 @@
 #include "dialogs/CloseConfirmDialog.h"
-CloseConfirmDialog::CloseConfirmDialog(QWidget* parent) : QmlDialog(parent) {
+CloseConfirmDialog::CloseConfirmDialog(QObject* parent) : QmlDialog(parent) {
     setWindowTitle(tr("关闭确认"));
     present("DialogClose.qml", {{"remember", false},
         {"actions", QVariantList{button("exit", tr("退出程序")), button("tray", tr("最小化到托盘"), false)}}},

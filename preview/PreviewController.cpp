@@ -1,6 +1,7 @@
 #include "PreviewController.h"
 
 #include "FactionTheme.h"
+#include "ui/components/SharedQmlEngine.h"
 #include "ui/styles/QmlTheme.h"
 #include <QDate>
 #include <QGuiApplication>
@@ -276,6 +277,11 @@ void PreviewController::navigate(const QString& page) {
     if (currentPage_ == page) return;
     currentPage_ = page;
     emit currentPageChanged();
+    SharedQmlEngine::scheduleTrimCache();
+}
+
+void PreviewController::requestTrimCache() {
+    SharedQmlEngine::scheduleTrimCache();
 }
 
 void PreviewController::selectPage(const QString& page) {

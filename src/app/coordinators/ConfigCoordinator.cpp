@@ -9,10 +9,10 @@ public:
     enum { Discard = 2 };
 
     // 共用消息页，关闭窗口和 Esc 均取消退出，只有显式点击才放弃修改。
-    ExitSaveDialog(QWidget* parent, const QString& error) : QmlDialog(parent) {
-        setWindowTitle(tr("保存配置失败"));
-        setWindowFlag(Qt::WindowStaysOnTopHint, true);
-        setWindowModality(Qt::ApplicationModal);
+    ExitSaveDialog(QObject* parent, const QString& error) : QmlDialog(parent) {
+        setTitle(tr("保存配置失败"));
+        setFlags(flags() | Qt::WindowStaysOnTopHint);
+        setModality(Qt::ApplicationModal);
         present("DialogMessage.qml", {{"message", error + tr("。放弃修改将丢失尚未保存的设置。")}, {"warning", true},
             {"actions", QVariantList{button("retry", tr("重试")), button("cancel", tr("取消退出"), false),
                 button("discard", tr("放弃修改并退出"), false, true)}}}, QSize(480, 180), true);
@@ -68,7 +68,7 @@ bool ConfigCoordinator::saveForExit() {
     while (!save(false, 30000, &failure)) {
         ExitSaveDialog dialog(context_.parent, failure);
         const int choice = dialog.exec();
-        if (choice == QDialog::Accepted) continue;
+        if (choice == QmlDialog::Accepted) continue;
         discardOnExit_ = choice == ExitSaveDialog::Discard;
         return discardOnExit_;
     }

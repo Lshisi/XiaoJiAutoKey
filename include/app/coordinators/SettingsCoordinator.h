@@ -8,7 +8,6 @@
 #include <functional>
 #include <optional>
 
-class QMainWindow;
 class SettingsPageModel;
 
 class SettingsCoordinator : public QObject {
@@ -18,7 +17,7 @@ public:
     struct Context {
         SettingsPageModel* page = nullptr;
         AppConfig* config = nullptr;
-        QMainWindow* window = nullptr;
+        QObject* window = nullptr;
         std::function<void()> saveConfig;
         std::function<void()> refreshFactionVisuals;
         std::function<void()> editHotkey;

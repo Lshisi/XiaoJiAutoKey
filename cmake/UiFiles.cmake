@@ -102,4 +102,5 @@ set(QML_FILES
     src/qml/QuietMenuItem.qml
     src/qml/QuietSlider.qml
     src/qml/QuietProgress.qml
+    src/qml/TrayMenuPopup.qml
 )

@@ -12,14 +12,13 @@ class MacroController;
 class MacroEngine;
 class ProfileController;
 class RepeaterEngine;
-class QWidget;
 
 class ProfileCoordinator : public QObject {
     Q_OBJECT
 
 public:
     struct Context {
-        QWidget* parent = nullptr;
+        QObject* parent = nullptr;
         KeyPageModel* page = nullptr;
         AppConfig* config = nullptr;
         ProfileController* profileController = nullptr;

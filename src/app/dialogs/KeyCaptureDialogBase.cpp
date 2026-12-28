@@ -6,7 +6,7 @@
 #include <QGuiApplication>
 #include <QScreen>
 #include <algorithm>
-KeyCaptureDialogBase::KeyCaptureDialogBase(QWidget* parent) : QmlDialog(parent) {}
+KeyCaptureDialogBase::KeyCaptureDialogBase(QObject* parent) : QmlDialog(parent) {}
 void KeyCaptureDialogBase::prepareEditor(QVariantMap fields, std::function<bool()> supportsMouseMove,
     const QSize& initialSize) {
     supportsMouseMove_ = std::move(supportsMouseMove);

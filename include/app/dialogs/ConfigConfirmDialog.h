@@ -2,10 +2,10 @@
 #include "dialogs/QmlDialog.h"
 class ConfigConfirmDialog : public QmlDialog {
 public:
-    ConfigConfirmDialog(const QString& title, const QString& message, const QString& confirmText, QWidget* parent = nullptr,
+    ConfigConfirmDialog(const QString& title, const QString& message, const QString& confirmText, QObject* parent = nullptr,
         const QString& optionText = {}, bool optionChecked = true);
-    static bool confirm(QWidget* parent, const QString& title, const QString& message, const QString& confirmText);
-    static bool confirmWithOption(QWidget* parent, const QString& title, const QString& message,
+    static bool confirm(QObject* parent, const QString& title, const QString& message, const QString& confirmText);
+    static bool confirmWithOption(QObject* parent, const QString& title, const QString& message,
         const QString& confirmText, const QString& optionText, bool* checked);
 protected:
     void handleAction(const QString& action, const QVariant& value) override;

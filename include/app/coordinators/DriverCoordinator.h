@@ -8,7 +8,6 @@
 #include <functional>
 
 class DriverPageModel;
-class QWidget;
 
 class DriverCoordinator : public QObject {
     Q_OBJECT
@@ -25,7 +24,7 @@ public:
         AppConfig* config = nullptr;
         DdRuntimeService* runtimeService = nullptr;
         XiaojiRuntimeService* xiaojiRuntimeService = nullptr;
-        QWidget* parentWidget = nullptr;
+        QObject* parentWidget = nullptr;
         std::function<SwitchResult(DriverMode)> switchDriverMode;
         std::function<bool(DriverRemovalTarget)> prepareDriverUninstall;
         std::function<void(DriverRemovalTarget, bool)> finalizeDriverUninstall;

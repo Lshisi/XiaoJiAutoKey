@@ -15,7 +15,6 @@ class MacroPageModel;
 class ProfileController;
 class RawInputManager;
 class SettingsPageModel;
-class QWidget;
 
 class CaptureCoordinator : public QObject {
     Q_OBJECT
@@ -24,7 +23,7 @@ public:
     enum class Target { MainHotkey, DialogKey, MacroHotkey };
 
     struct Context {
-        QWidget* parent = nullptr;
+        QObject* parent = nullptr;
         KeyPageModel* keyPage = nullptr;
         MacroPageModel* macroPage = nullptr;
         SettingsPageModel* settingsPage = nullptr;

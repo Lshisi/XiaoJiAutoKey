@@ -16,6 +16,7 @@ PluginRuntime::PluginRuntime(Manifest manifest, PluginPageContext* api, const QV
       windows_(new PluginWindows(manifest_, api, windowState, this)) {
     connect(windows_, &PluginWindows::changed, this, &PluginRuntime::update);
     connect(windows_, &PluginWindows::stateSaved, this, &PluginRuntime::windowStateSaved);
+    connect(windows_, &PluginWindows::windowClosed, this, &PluginRuntime::windowClosed);
     connect(api_, &PluginPageContext::requestIssued, this, &PluginRuntime::request, Qt::QueuedConnection);
     connect(api_, &PluginPageContext::replyIssued, this, [this](const QString& id, bool ok, const QVariantMap& result, const QString& error) {
         if (active_) finish(id, QStringLiteral("background"), ok, result, error);
@@ -86,6 +87,10 @@ bool PluginRuntime::hasVisibleModalWindow() const {
     return windows_ && windows_->hasVisibleModalWindow();
 }
 
+bool PluginRuntime::hasVisibleFocusableWindow() const {
+    return windows_ && windows_->hasVisibleFocusableWindow();
+}
+
 void PluginRuntime::startBackground(const QString& reason) {
     if (!active_ || !manifest_.hasBackground() || status_ == QStringLiteral("running")
         || status_ == QStringLiteral("starting") || status_ == QStringLiteral("stopping")) return;
@@ -146,13 +151,13 @@ void PluginRuntime::finishBackgroundQml() {
         failStart(error.isEmpty() ? tr("无法创建插件后台。") : error);
         return;
     }
-    auto* engine = api_->qmlEngine();
-    if (!engine) {
+    auto* context = api_->qmlContext();
+    if (!context) {
         failStart(tr("无法创建插件后台。"));
         return;
     }
     QObject* object = component->createWithInitialProperties(
-        {{QStringLiteral("pluginApi"), QVariant::fromValue(api_)}}, engine->rootContext());
+        {{QStringLiteral("pluginApi"), QVariant::fromValue(api_)}}, context);
     if (!object) {
         QStringList messages;
         for (const auto& item : component->errors()) messages.append(item.toString());

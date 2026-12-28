@@ -11,16 +11,25 @@
 #include "ui/models/SettingsPageModel.h"
 #include "services/ToastService.h"
 
-#include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
 #include <QDesktopServices>
+#include <QGuiApplication>
 #include <QTimer>
 #include <QUrl>
 
 // 绑定界面与各协调器。触摸板调整须由用户开启，驱动自检只读当前状态。
 bool MainWindow::setupUi() {
     if (!view_.setup(this, &onboardingCoordinator_)) return false;
+    connect(&view_, &MainWindowView::showWindowRequested, this, [this]() { presentMainWindow(); });
+    connect(&view_, &MainWindowView::closeRequested, this, &MainWindow::handleWindowCloseRequest);
+    connect(&view_, &MainWindowView::windowShown, this, &MainWindow::handleFirstWindowShown);
+    connect(&view_, &MainWindowView::windowActivated, this, &MainWindow::handleWindowActivated);
+    connect(&view_, &MainWindowView::windowMousePressed, this, [this]() {
+        if (captureCoordinator_.captureActive()) captureCoordinator_.cancelCapture();
+    });
+    connect(&view_, &MainWindowView::packagesDropped, this, &MainWindow::importDroppedPackages);
+    connect(&view_, &MainWindowView::shareTextDropped, this, &MainWindow::openImportDialog);
     const auto showOverview = [this](bool macroMode) {
         const QString objectName = macroMode ? QStringLiteral("macroKeyOverview") : QStringLiteral("repeatKeyOverview");
         if (auto* existing = findChild<KeyOverviewDialog*>(objectName)) {
@@ -98,7 +107,7 @@ bool MainWindow::setupUi() {
         &macroEngine_,
         [this]() { return profileController_.activeProfile(); },
         [this]() { return macroController_.activeMacro(); },
-        [this]() { view_.updateFactionVisuals(this); }
+        [this]() { view_.updateFactionVisuals(); }
     });
 
     updateCoordinator_.bind(UpdateCoordinator::Context{
@@ -163,12 +172,11 @@ bool MainWindow::setupUi() {
         [this](const QString& text) { openImportDialog(text); });
     connect(view_.shareBanner(), &ShareImportBannerModel::dismissed, this,
         [this](const QString& text) { suppressShareText(text); });
-    connect(QApplication::clipboard(), &QClipboard::dataChanged, this, [this]() {
-        if (isActiveWindow()) {
+    connect(QGuiApplication::clipboard(), &QClipboard::dataChanged, this, [this]() {
+        if (view_.isWindowActive()) {
             checkClipboardForShareText();
         }
     });
-    setAcceptDrops(true);
 
     profileCoordinator_.bind(ProfileCoordinator::Context{
         this,
@@ -241,7 +249,7 @@ bool MainWindow::setupUi() {
         this,
         [this]() { configCoordinator_.save(); },
         [this]() {
-            view_.updateFactionVisuals(this);
+            view_.updateFactionVisuals();
             refreshPluginState();
         },
         [this]() { captureCoordinator_.startMainHotkeyCapture(); },
@@ -380,18 +388,18 @@ bool MainWindow::setupUi() {
         &inputHook_,
         [this]() { configCoordinator_.save(); },
         saveForExit,
-        [this]() { hide(); }
+        [this]() { unloadMainWindowToTray(); }
     });
 
-    engineStatePollTimer_.setInterval(100);
-    connect(&engineStatePollTimer_, &QTimer::timeout, this, [this]() {
+    macroStateTimer_.setInterval(100);
+    connect(&macroStateTimer_, &QTimer::timeout, this, [this]() {
         macroCoordinator_.pollRunningState();
         refreshPluginState(false);
         if (pluginService_ && pluginService_->activeDriverHeartbeatIntervalMs() <= 0) {
             pluginService_->pollActiveDriver();
         }
         if (!engine_.IsToolRunning() && !macroEngine_.HasActiveMacro()) {
-            engineStatePollTimer_.stop();
+            macroStateTimer_.stop();
         }
     });
     onboardingCoordinator_.bind(OnboardingCoordinator::Context{
@@ -407,11 +415,12 @@ bool MainWindow::setupUi() {
     return true;
 }
 
-void MainWindow::closeEvent(QCloseEvent* event) {
+void MainWindow::handleWindowCloseRequest(QCloseEvent* event) {
     if (systemShutdownRequested_) {
         prepareForSystemShutdown();
         view_.hideTrayIcon();
         event->accept();
+        quitApplication();
         return;
     }
     if (exitRequested_) {

@@ -1,12 +1,12 @@
 #include "dialogs/SoundSettingsDialog.h"
 
 #include "dialogs/AppMessageDialog.h"
+#include "services/NativeFileDialog.h"
 #include "services/SoundService.h"
 #include "ui/models/SoundSettingsData.h"
-#include <QFileDialog>
 
 // 沿用事件编辑和保存流程，取消弹窗时不切换任何已生效音效。
-SoundSettingsDialog::SoundSettingsDialog(SoundService& service, const AppConfig& config, SoundGroup group, QWidget* parent)
+SoundSettingsDialog::SoundSettingsDialog(SoundService& service, const AppConfig& config, SoundGroup group, QObject* parent)
     : QmlDialog(parent), soundService_(service), initialSettings_(config.sounds) {
     setWindowTitle(group == SoundGroup::Repeat ? tr("按键连发提示音设置") : tr("循环连发提示音设置"));
     auto state = SoundSettingsData::build(config.sounds, group, service.soundPacks());
@@ -58,8 +58,11 @@ void SoundSettingsDialog::handleAction(const QString& action, const QVariant& ar
     if (!definition) return;
     soundService_.closeAlias(L"autokey_preview_sound");
     if (action == "chooseSound") {
-        const QString path = QFileDialog::getOpenFileName(this, tr("选择%1提示音").arg(selected.value("title").toString()),
-            {}, tr("音频文件 (*.mp3 *.wav *.wma *.mid *.midi)"));
+        const QString path = NativeFileDialog::getOpenFileName(
+            this,
+            tr("选择%1提示音").arg(selected.value("title").toString()),
+            tr("音频文件 (*.mp3;*.wav;*.wma;*.mid;*.midi)"),
+            QStringLiteral("*.mp3;*.wav;*.wma;*.mid;*.midi"));
         if (path.isEmpty()) return;
         if (!soundService_.isValidAudioFile(path)) {
             AppMessageDialog::warning(this, tr("格式不支持"), tr("请选择 mp3、wav、wma、mid、midi 格式的音频文件。"));

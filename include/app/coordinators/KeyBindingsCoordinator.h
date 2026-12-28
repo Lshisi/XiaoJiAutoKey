@@ -13,14 +13,13 @@ class GlobalInputHook;
 class KeyPageModel;
 class ProfileController;
 class RepeaterEngine;
-class QWidget;
 
 class KeyBindingsCoordinator : public QObject {
     Q_OBJECT
 
 public:
     struct Context {
-        QWidget* parent = nullptr;
+        QObject* parent = nullptr;
         KeyPageModel* page = nullptr;
         ProfileController* controller = nullptr;
         RepeaterEngine* engine = nullptr;
@@ -41,7 +40,7 @@ public:
     explicit KeyBindingsCoordinator(QObject* parent = nullptr);
 
     void bind(Context context);
-    void editFromOverview(const QVariantMap& target, QWidget* parent);
+    void editFromOverview(const QVariantMap& target, QObject* parent);
 
 private:
     void onAddBinding();

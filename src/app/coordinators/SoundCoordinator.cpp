@@ -7,8 +7,6 @@
 #include "ui/models/MacroPageModel.h"
 #include "RepeaterEngine.h"
 
-#include <QDialog>
-
 SoundCoordinator::SoundCoordinator(QObject* parent) : QObject(parent) {}
 
 void SoundCoordinator::bind(Context context) {
@@ -52,7 +50,7 @@ void SoundCoordinator::openSettings(SoundGroup group) {
     context_.inputHook->setDialogOpen(false);
     context_.service->closeAlias(L"autokey_preview_sound");
 
-    if (result != QDialog::Accepted) return;
+    if (result != QmlDialog::Accepted) return;
 
     context_.config->sounds = dialog.settings();
     // 保存后按新的文件与音量重新安排启停音预热，取消设置时不触发。

@@ -11,11 +11,43 @@ Rectangle {
         x: Math.round((shell.width - width) / 2)
         y: shell.height - Theme.statusBarHeight - height - 8
     }
+    Timer {
+        id: keyPageUnloadTimer
+        interval: 4000
+        repeat: false
+        onTriggered: {
+            if (appView.currentPage !== "keys") {
+                keyPageLoader.retained = false
+                appView.requestTrimCache()
+            }
+        }
+    }
+    Timer {
+        id: macroPageUnloadTimer
+        interval: 4000
+        repeat: false
+        onTriggered: {
+            if (appView.currentPage !== "macro") {
+                macroPageLoader.retained = false
+                appView.requestTrimCache()
+            }
+        }
+    }
     Connections {
         target: appView
         function onCurrentPageChanged() {
-            if (appView.currentPage === "keys") keyPageLoader.everOpened = true
-            else if (appView.currentPage === "macro") macroPageLoader.everOpened = true
+            if (appView.currentPage === "keys") {
+                keyPageUnloadTimer.stop()
+                keyPageLoader.retained = true
+            } else if (keyPageLoader.retained) {
+                keyPageUnloadTimer.restart()
+            }
+            if (appView.currentPage === "macro") {
+                macroPageUnloadTimer.stop()
+                macroPageLoader.retained = true
+            } else if (macroPageLoader.retained) {
+                macroPageUnloadTimer.restart()
+            }
         }
     }
     Connections {
@@ -42,7 +74,7 @@ Rectangle {
         if (mode === Theme.themeMode) return
         const willFlipDark = (mode === 2) || (mode === 0 && Theme.systemDark)
         const effectiveChanges = willFlipDark !== Theme.dark
-        if (!Theme.motionEnabled || !effectiveChanges || !shell.visible || shell.width <= 0 || shell.height <= 0) {
+        if (!Theme.motionEnabled || Theme.performanceMode || !effectiveChanges || !shell.visible || shell.width <= 0 || shell.height <= 0) {
             appView.selectThemeMode(mode)
             return
         }
@@ -122,17 +154,17 @@ Rectangle {
                 }
                 Loader {
                     id: keyPageLoader
-                    property bool everOpened: appView.currentPage === "keys"
+                    property bool retained: appView.currentPage === "keys"
                     anchors.fill: parent
-                    active: everOpened
+                    active: retained || appView.currentPage === "keys"
                     visible: appView.currentPage === "keys"
                     source: "KeyPage.qml"
                 }
                 Loader {
                     id: macroPageLoader
-                    property bool everOpened: appView.currentPage === "macro"
+                    property bool retained: appView.currentPage === "macro"
                     anchors.fill: parent
-                    active: everOpened
+                    active: retained || appView.currentPage === "macro"
                     visible: appView.currentPage === "macro"
                     source: "MacroPage.qml"
                 }

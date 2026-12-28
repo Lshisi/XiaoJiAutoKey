@@ -21,7 +21,7 @@ set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTORCC ON)
 
 include(cmake/LocalBuild.cmake)
-find_package(Qt6 6.12 REQUIRED COMPONENTS Core Concurrent Gui Network Widgets Svg Qml Quick QuickWidgets QuickControls2 ShaderTools)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Core Concurrent Gui GuiPrivate Network Svg Qml Quick QuickControls2 ShaderTools)
 qt_standard_project_setup(REQUIRES 6.12)
 set(XIAOJI_SIGNED_DRIVER_DIR "" CACHE PATH "Optional trusted signed XiaojiDriver INF/DLL/CAT package")
 # Migrate only the previous built-in defaults in existing build trees.
@@ -57,7 +57,7 @@ set(MOC_HEADERS
     include/core/plugins/NativePluginModule.h
     src/ui/models/PluginCenterModel.h
     src/ui/models/SidebarModel.h
-    src/ui/components/HostQmlEngine.h
+    src/ui/components/SharedQmlEngine.h
     src/ui/components/PluginPageContext.h
     src/ui/components/PluginPageHost.h
     src/ui/components/PluginPageStack.h
@@ -66,6 +66,7 @@ set(MOC_HEADERS
     include/app/dialogs/KeyOverviewDialog.h
     include/app/dialogs/QmlDialog.h
     include/app/view/MainWindowView.h
+    include/app/win32/NativeTrayIcon.h
     src/ui/models/PageModel.h
     include/app/MainWindow.h
     include/app/input/GlobalInputHook.h
@@ -144,7 +145,7 @@ set(CORE_SOURCES
 )
 
 set(UI_COMPONENT_SOURCES
-    src/ui/components/HostQmlEngine.cpp
+    src/ui/components/SharedQmlEngine.cpp
     src/ui/components/PluginNetworkFactory.cpp
     src/ui/components/PluginPageContext.cpp
     src/ui/components/PluginPageHost.cpp
@@ -171,7 +172,6 @@ set(UI_MODEL_SOURCES
 )
 
 set(UI_COMPONENT_HEADERS
-    src/ui/components/HostQmlEngine.h
     src/ui/components/PluginBackdropProvider.h
     src/ui/components/PluginWindowSurface.h
     src/ui/components/QmlIconProvider.h
@@ -223,7 +223,10 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     include/app/services/DdRuntimeService.h
     include/app/services/XiaojiRuntimeService.h
     include/app/services/SoundService.h
+    include/app/services/NativeFileDialog.h
     include/app/services/UpdateService.h
+    include/app/win32/NativeTrayIcon.h
+    include/app/win32/Win32SystemEventHost.h
     include/app/dialogs/BindingEditDialog.h
     include/app/dialogs/AppMessageDialog.h
     include/app/dialogs/ConfigConfirmDialog.h
@@ -283,6 +286,8 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     src/app/main_window/MainWindowPlugins.cpp
     src/app/view/MainWindowView.cpp
     src/app/view/TrayMenu.cpp
+    src/app/win32/NativeTrayIcon.cpp
+    src/app/win32/Win32SystemEventHost.cpp
     src/app/controllers/ProfileController.cpp
     src/app/services/AppPaths.cpp
     src/app/services/AutoStartLocation.cpp
@@ -291,6 +296,7 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     src/app/services/CodeIntegrityInspector.cpp
     src/app/services/DdRuntimeService.cpp
     src/app/services/XiaojiRuntimeService.cpp
+    src/app/services/NativeFileDialog.cpp
     src/app/services/SoundService.cpp
     src/app/services/ToastService.cpp
     src/app/services/UpdateService.cpp
@@ -394,13 +400,14 @@ endif()
 target_link_libraries(XiaoJiAutoKey PRIVATE
     XiaoJi::PluginSDK
     ${xiaoji_native_target}
-    Qt6::Widgets
+    Qt6::Core
+    Qt6::Gui
+    Qt6::GuiPrivate
     Qt6::Concurrent
     Qt6::Network
     Qt6::Svg
     Qt6::Qml
     Qt6::Quick
-    Qt6::QuickWidgets
     Qt6::QuickControls2
     shell32
     ole32

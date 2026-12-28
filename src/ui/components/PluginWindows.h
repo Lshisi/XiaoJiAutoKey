@@ -18,10 +18,12 @@ public:
     PluginWindows(Manifest manifest, PluginPageContext* api, QVariantMap saved, QObject* parent);
     ~PluginWindows() override;
     bool dispatch(const QString& operation, const QString& id, const QVariantMap& options = {});
+    void flushState();
     void hideAll();
     void closeAll();
     bool hasOpenWindows() const { return !windows_.empty(); }
     bool hasVisibleModalWindow() const;
+    bool hasVisibleFocusableWindow() const;
     QVariantList presentation() const;
     QVariantList screens() const;
     QString error() const { return error_; }
@@ -29,6 +31,7 @@ public:
 signals:
     void changed();
     void stateSaved(const QVariantMap& state);
+    void windowClosed();
 
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override;

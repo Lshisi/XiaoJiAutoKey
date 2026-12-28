@@ -11,7 +11,6 @@ class GlobalInputHook;
 class MacroEngine;
 class RawInputManager;
 class RepeaterEngine;
-class QWidget;
 struct RepeaterStatus;
 
 class EngineHookCoordinator : public QObject {
@@ -35,7 +34,7 @@ public:
         std::function<bool()> canUseDdDriver;
         std::function<void()> showDdUnavailableMessage;
         std::function<bool()> selfInjectedMouseVisible;
-        QWidget* parent = nullptr;
+        QObject* parent = nullptr;
         std::function<bool()> onboardingActive;
         std::function<void(const RepeaterStatus&, const RepeaterStatus&)> repeatInputChanged;
     };

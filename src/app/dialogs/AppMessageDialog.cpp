@@ -3,7 +3,7 @@
 #include <QTimer>
 
 namespace {
-void bringDialogToFront(QDialog* dialog) {
+void bringDialogToFront(QmlDialog* dialog) {
     dialog->raise();
     dialog->activateWindow();
     const HWND hwnd = reinterpret_cast<HWND>(dialog->winId());
@@ -13,7 +13,7 @@ void bringDialogToFront(QDialog* dialog) {
 }
 
 AppMessageDialog::AppMessageDialog(Kind kind, const QString& title, const QString& message,
-    const QString& primaryButtonText, const QString& secondaryButtonText, QWidget* parent) : QmlDialog(parent) {
+    const QString& primaryButtonText, const QString& secondaryButtonText, QObject* parent) : QmlDialog(parent) {
     setWindowTitle(title);
     setWindowFlag(Qt::WindowStaysOnTopHint, true);
     setWindowModality(Qt::ApplicationModal);
@@ -26,22 +26,22 @@ void AppMessageDialog::handleAction(const QString& action, const QVariant& argum
     if (action == "accept") accept();
     else QmlDialog::handleAction(action, argument);
 }
-void AppMessageDialog::warning(QWidget* parent, const QString& title, const QString& message) {
+void AppMessageDialog::warning(QObject* parent, const QString& title, const QString& message) {
     MessageBeep(MB_ICONWARNING);
     AppMessageDialog dialog(Kind::Warning, title, message, tr("确定"), {}, parent);
     QTimer::singleShot(0, &dialog, [&dialog] { bringDialogToFront(&dialog); });
     dialog.exec();
 }
-void AppMessageDialog::information(QWidget* parent, const QString& title, const QString& message) {
+void AppMessageDialog::information(QObject* parent, const QString& title, const QString& message) {
     MessageBeep(MB_ICONINFORMATION);
     AppMessageDialog dialog(Kind::Information, title, message, tr("确定"), {}, parent);
     QTimer::singleShot(0, &dialog, [&dialog] { bringDialogToFront(&dialog); });
     dialog.exec();
 }
-bool AppMessageDialog::informationWithActions(QWidget* parent, const QString& title, const QString& message,
+bool AppMessageDialog::informationWithActions(QObject* parent, const QString& title, const QString& message,
     const QString& primaryButtonText, const QString& secondaryButtonText) {
     MessageBeep(MB_ICONINFORMATION);
     AppMessageDialog dialog(Kind::Information, title, message, primaryButtonText, secondaryButtonText, parent);
     QTimer::singleShot(0, &dialog, [&dialog] { bringDialogToFront(&dialog); });
-    return dialog.exec() == QDialog::Accepted;
+    return dialog.exec() == QmlDialog::Accepted;
 }

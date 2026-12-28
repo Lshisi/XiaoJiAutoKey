@@ -15,6 +15,6 @@ class BindingEditDialog : public KeyCaptureDialogBase {
     Q_OBJECT
 public:
     BindingEditDialog(std::optional<BindingEditResult> existing, int defaultDelayMs, bool mixedMode,
-        std::function<bool()> driverSupportsMouseMove, QWidget* parent = nullptr);
+        std::function<bool()> driverSupportsMouseMove, QObject* parent = nullptr);
     BindingEditResult editResult() const;
 };

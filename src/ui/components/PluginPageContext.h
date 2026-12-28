@@ -9,8 +9,8 @@
 #include <memory>
 #include <utility>
 
+class QQmlContext;
 class QQmlEngine;
-class QQmlIncubationController;
 namespace Plugins { class PluginBackdropStore; }
 
 class PluginPageContext final : public QObject {
@@ -34,6 +34,8 @@ public:
     bool canCaptureBackdrop() const;
     QQmlEngine* ensureQmlEngine();
     QQmlEngine* qmlEngine() const;
+    QQmlContext* ensureQmlContext();
+    QQmlContext* qmlContext() const { return qmlContext_.get(); }
     void releaseQmlEngine();
     void setIncubationForeground(bool foreground);
     QVariantMap theme() const;
@@ -150,6 +152,5 @@ private:
     std::function<QString()> notificationBlocker_;
     QVariantMap theme_;
     std::shared_ptr<Plugins::PluginBackdropStore> backdropStore_;
-    std::unique_ptr<QQmlEngine> qmlEngine_;
-    std::unique_ptr<QQmlIncubationController> incubationController_;
+    std::unique_ptr<QQmlContext> qmlContext_;
 };

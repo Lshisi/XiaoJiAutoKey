@@ -1,6 +1,6 @@
 #include "dialogs/BatchEditDialog.h"
 
-BatchEditDialog::BatchEditDialog(bool macroMode, int count, QWidget* parent)
+BatchEditDialog::BatchEditDialog(bool macroMode, int count, QObject* parent)
     : QmlDialog(parent), macroMode_(macroMode) {
     setWindowTitle(macroMode ? tr("批量修改步骤") : tr("批量修改按键"));
     QVariantMap fields{{"macroMode", macroMode}, {"count", count},

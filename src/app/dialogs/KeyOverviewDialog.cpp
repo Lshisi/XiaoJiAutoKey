@@ -4,13 +4,13 @@
 #include "ui/models/PageModel.h"
 #include <QTimer>
 
-KeyOverviewDialog::KeyOverviewDialog(PageModel& page, bool macroMode, QWidget* parent)
+KeyOverviewDialog::KeyOverviewDialog(PageModel& page, bool macroMode, QObject* parent)
     : QmlDialog(parent), page_(page), macroMode_(macroMode) {
     setWindowTitle(macroMode ? tr("循环按键总览") : tr("按键总览"));
     setObjectName(macroMode ? QStringLiteral("macroKeyOverview") : QStringLiteral("repeatKeyOverview"));
     setModal(false);
     setWindowModality(Qt::NonModal);
-    setAttribute(Qt::WA_DeleteOnClose);
+    setDeleteOnClose(true);
     overview_ = KeyOverviewData::build(page_.state(), macroMode_, selectedId_);
     present(QStringLiteral("DialogKeyOverview.qml"), {{"overview", overview_}, {"resizable", true}}, QSize(1100, 440), true);
     connect(&page_, &PageModel::stateChanged, this, &KeyOverviewDialog::refreshOverview);

@@ -6,7 +6,7 @@
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
-class QQmlEngine;
+class QQmlContext;
 
 class PluginPageHost : public QQuickItem {
     Q_OBJECT
@@ -44,7 +44,7 @@ private:
     void updateContentSize();
     QUrl source_;
     QPointer<QObject> api_;
-    QQmlEngine* ownedEngine_ = nullptr;
+    QQmlContext* ownedContext_ = nullptr;
     QQuickItem* content_ = nullptr;
     QString error_;
     QVariantMap panelContext_;

@@ -1,20 +1,23 @@
 #pragma once
 
-#include "ui/components/HostQmlEngine.h"
-
 #include <QIcon>
-#include <QMetaObject>
+#include <QList>
 #include <QObject>
+#include <QPoint>
 #include <QPointer>
-#include <QSystemTrayIcon>
+#include <QQuickWindow>
+#include <QRect>
+#include <QString>
+#include <QStringList>
+#include <QUrl>
 #include <QVariantMap>
-#include <vector>
+#include <Windows.h>
 
-class QMainWindow;
-class QMenu;
-class QQuickWidget;
-class QVBoxLayout;
-class QWidget;
+class QCloseEvent;
+class QQmlComponent;
+class QQmlContext;
+class QQuickItem;
+class NativeTrayIcon;
 class AboutPageModel;
 class KeyPageModel;
 class MacroPageModel;
@@ -35,35 +38,48 @@ class MainWindowView : public QObject {
 
 public:
     ~MainWindowView() override;
-    bool setup(QMainWindow* window, QObject* onboarding);
-    bool ensureQuickView();
-    bool releaseQuickView();
-    bool hasQuickView() const { return quickWidget_ != nullptr; }
-    void bindWindowScreenSignals(QMainWindow* window);
-    void syncTheme();
-    void initializeTray(QMainWindow* window);
-    void showTrayNotification(QMainWindow* window, const QString& title, const QString& message);
+    bool setup(QObject* owner, QObject* onboarding);
+    void attachNativeEventHost(HWND hostHwnd);
+    bool handleNativeTrayMessage(UINT message, WPARAM wParam, LPARAM lParam);
+
+    // 按需创建/激活主界面 QQuickWindow；驻托盘时调用 releaseWindowForTray 彻底销毁 QML 树与 SwapChain。
+    bool ensureWindowShown();
+    void releaseWindowForTray(bool immediate = false);
+    [[nodiscard]] QQuickWindow* window() const { return quickWindow_.data(); }
+    [[nodiscard]] bool isWindowVisible() const;
+    [[nodiscard]] bool isWindowMinimized() const;
+    [[nodiscard]] bool isWindowActive() const;
+    [[nodiscard]] QRect currentOrSavedGeometry() const;
+    [[nodiscard]] QString currentOrSavedScreenName() const;
+
+    void initializeTray();
+    void showTrayNotification(const QString& title, const QString& message);
+    void hideTrayIcon();
+
     void navigateTo(const QString& pageId);
     void showRepeatPage();
     void showMacroPage();
-    void updateFactionVisuals(QMainWindow* window);
-    void updateActivityIcons(QMainWindow* window, bool repeatRunning, bool macroRunning);
-    void refreshRuntimeVisuals(QMainWindow* window, bool dpiChanged, bool refreshThemeColors, int nativeDpi = 0);
-    void hideTrayIcon();
+    void updateFactionVisuals();
+    void updateActivityIcons(bool repeatRunning, bool macroRunning);
+    void refreshRuntimeVisuals(bool dpiChanged, bool refreshThemeColors);
 
     QString currentPage() const { return currentPage_; }
     QVariantMap theme() const { return theme_; }
     QVariantList factions() const;
     QString version() const;
-    QString title() const;
+    QString title() const { return windowTitle_; }
     QString activityIcon() const;
     bool isRepeatPageActive() const;
+
     Q_INVOKABLE void selectPage(const QString& pageId);
+    Q_INVOKABLE void requestTrimCache();
     Q_INVOKABLE void selectFaction(const QString& factionId);
     Q_INVOKABLE void selectThemeMode(int mode);
     Q_INVOKABLE void startWindowMove();
     Q_INVOKABLE void minimizeWindow();
     Q_INVOKABLE void closeWindow();
+    Q_INVOKABLE bool canAcceptDrop(const QList<QUrl>& urls, const QString& text) const;
+    Q_INVOKABLE bool handleDrop(const QList<QUrl>& urls, const QString& text);
 
     ShareImportBannerModel* shareBanner() const { return shareBanner_; }
     KeyPageModel* keyPage() const { return keyPage_; }
@@ -73,25 +89,42 @@ public:
     AboutPageModel* aboutPage() const { return aboutPage_; }
     PluginCenterModel* pluginCenter() const { return pluginCenter_; }
     SidebarModel* sidebar() const { return sidebar_; }
-    QSystemTrayIcon* trayIcon() const { return trayIcon_; }
 
 signals:
     void currentPageChanged();
     void themeChanged();
     void titleChanged();
     void activityIconChanged();
+    void showWindowRequested();
     void exitRequested();
     void pageSelected(const QString& pageId);
     void factionSelected(const QString& factionId);
+    void windowShown();
+    void windowActivated();
+    void windowMousePressed();
+    void closeRequested(QCloseEvent* event);
+    void packagesDropped(const QStringList& paths);
+    void shareTextDropped(const QString& text);
 
 private:
-    HostQmlEngine::Lease engineLease_;
-    QQuickWidget* quickWidget_ = nullptr;
-    QPointer<QMainWindow> window_;
+    void showTrayMenu(const QPoint& cursorPos);
+    void flushDetachedWindows();
+
+    struct DetachedWindow {
+        QPointer<QQuickItem> rootItem;
+        QPointer<QQmlComponent> rootComponent;
+        QPointer<QQmlContext> hostContext;
+        QPointer<QQuickWindow> quickWindow;
+    };
+
+    QPointer<QObject> owner_;
     QPointer<QObject> onboarding_;
-    QPointer<QWidget> central_;
-    QPointer<QVBoxLayout> centralLayout_;
-    std::vector<QMetaObject::Connection> screenSignalConnections_;
+    QPointer<QQuickWindow> quickWindow_;
+    QQmlContext* hostContext_ = nullptr;
+    QQmlComponent* rootComponent_ = nullptr;
+    QQuickItem* rootItem_ = nullptr;
+    QList<DetachedWindow> detachedWindows_;
+    QPointer<QQuickWindow> trayMenuWindow_;
     ShareImportBannerModel* shareBanner_ = nullptr;
     KeyPageModel* keyPage_ = nullptr;
     MacroPageModel* macroPage_ = nullptr;
@@ -100,12 +133,14 @@ private:
     AboutPageModel* aboutPage_ = nullptr;
     PluginCenterModel* pluginCenter_ = nullptr;
     SidebarModel* sidebar_ = nullptr;
-    QSystemTrayIcon* trayIcon_ = nullptr;
-    void showTrayMenu(QMainWindow* window);
-    QPointer<QMenu> trayMenu_;
+    NativeTrayIcon* trayIcon_ = nullptr;
+    HWND nativeEventHwnd_ = nullptr;
     QIcon idleIcon_;
     QIcon activeIcon_;
     bool activityIconActive_ = false;
+    QString windowTitle_;
     QString currentPage_ = QStringLiteral("keys");
     QVariantMap theme_;
+    QRect savedGeometry_;
+    QString savedScreenName_;
 };

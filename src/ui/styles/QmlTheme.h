@@ -2,6 +2,7 @@
 
 #include "FactionTheme.h"
 #include "DesignTokens.h"
+#include "ui/components/SharedQmlEngine.h"
 #include <QVariantMap>
 #ifdef Q_OS_WIN
 #include <qt_windows.h>
@@ -75,6 +76,7 @@ inline QVariantMap qmlTheme() {
         {"controlPanelWidth", Fluent::Spacing::controlPanelWidth},
         {"tableHeaderHeight", Fluent::Spacing::tableHeaderH}, {"tableRowHeight", Fluent::Spacing::tableRowH},
         {"motionEnabled", qmlMotionEnabled()},
+        {"performanceMode", SharedQmlEngine::isSoftwareBackend()},
         {"hoverDuration", Fluent::Animation::hoverDuration}, {"fadeDuration", Fluent::Animation::fadeDuration},
         {"slideDuration", Fluent::Animation::slideDuration},
         {"buttonRadius", Fluent::Spacing::buttonRadius}, {"inputRadius", Fluent::Spacing::inputRadius}

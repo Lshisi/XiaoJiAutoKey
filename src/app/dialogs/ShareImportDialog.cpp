@@ -1,7 +1,7 @@
 #include "dialogs/ShareImportDialog.h"
 #include "dialogs/ShareNamePreview.h"
-#include <QApplication>
 #include <QClipboard>
+#include <QGuiApplication>
 #include <QStringList>
 namespace {
 
@@ -44,7 +44,7 @@ QString PayloadSummary(const SharePayload& payload) {
 
 
 
-ShareImportDialog::ShareImportDialog(QWidget* parent) : QmlDialog(parent) {
+ShareImportDialog::ShareImportDialog(QObject* parent) : QmlDialog(parent) {
     setWindowTitle(tr("导入配置"));
     present("DialogShare.qml", {{"exporting", false}, {"format", 0}, {"code", QString()}, {"status", QString()}, {"namePreview", QString()},
         {"canImport", false}, {"actions", QVariantList{button("import", tr("导入")), button("paste", tr("粘贴"), false), button("cancel", tr("取消"), false)}}}, QSize(480, 340));
@@ -74,7 +74,7 @@ void ShareImportDialog::editField(const QString& field, const QVariant& argument
     if (field == "code") setText(argument.toString());
 }
 void ShareImportDialog::handleAction(const QString& action, const QVariant& argument) {
-    if (action == "paste") setText(QApplication::clipboard()->text());
+    if (action == "paste") setText(QGuiApplication::clipboard()->text());
     else if (action == "import") { if (hasImport_) accept(); }
     else QmlDialog::handleAction(action, argument);
 }

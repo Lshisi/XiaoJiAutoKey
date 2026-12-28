@@ -7,7 +7,6 @@
 #include "ui/models/SettingsPageModel.h"
 #include "ui/styles/DesignTokens.h"
 
-#include <QMainWindow>
 #include <QStringList>
 
 SettingsCoordinator::SettingsCoordinator(QObject* parent) : QObject(parent) {}
@@ -82,7 +81,7 @@ void SettingsCoordinator::bind(Context context) {
             initial.push_back(QString::fromStdString(name));
         }
         GameProcessDialog dialog(initial, context_.window);
-        if (dialog.exec() != QDialog::Accepted) {
+        if (dialog.exec() != QmlDialog::Accepted) {
             return;
         }
         std::vector<std::string> updated;

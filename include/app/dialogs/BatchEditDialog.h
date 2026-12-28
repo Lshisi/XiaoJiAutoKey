@@ -7,7 +7,7 @@
 
 class BatchEditDialog final : public QmlDialog {
 public:
-    BatchEditDialog(bool macroMode, int count, QWidget* parent = nullptr);
+    BatchEditDialog(bool macroMode, int count, QObject* parent = nullptr);
 
     [[nodiscard]] std::optional<bool> enabled() const;
     [[nodiscard]] std::optional<RepeatMode> mode() const;

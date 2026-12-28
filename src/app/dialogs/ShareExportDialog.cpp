@@ -1,7 +1,7 @@
 #include "dialogs/ShareExportDialog.h"
 #include "dialogs/ShareNamePreview.h"
-#include <QApplication>
 #include <QClipboard>
+#include <QGuiApplication>
 #include <QStringList>
 namespace {
 
@@ -42,7 +42,7 @@ QString PayloadSummary(const SharePayload& payload) {
 
 
 
-ShareExportDialog::ShareExportDialog(const QString& title, const SharePayload& payload, QWidget* parent,
+ShareExportDialog::ShareExportDialog(const QString& title, const SharePayload& payload, QObject* parent,
     const std::function<void(const QString&)>& onCopied) : QmlDialog(parent), payload_(payload), onCopied_(onCopied) {
     setWindowTitle(title);
     summary_ = PayloadSummary(payload);
@@ -63,7 +63,7 @@ void ShareExportDialog::editField(const QString& field, const QVariant& argument
 void ShareExportDialog::handleAction(const QString& action, const QVariant& argument) {
     if (action == "copy") {
         const QString content = value("code").toString();
-        QApplication::clipboard()->setText(content);
+        QGuiApplication::clipboard()->setText(content);
         setValue("status", tr("已复制到剪贴板"));
         if (onCopied_) onCopied_(content.trimmed());
     } else QmlDialog::handleAction(action, argument);

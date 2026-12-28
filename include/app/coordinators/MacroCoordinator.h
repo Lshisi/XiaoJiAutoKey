@@ -12,7 +12,6 @@ class GlobalInputHook;
 class MacroController;
 class MacroEngine;
 class MacroPageModel;
-class QWidget;
 class KeyCaptureDialogBase;
 
 class MacroCoordinator : public QObject {
@@ -20,7 +19,7 @@ class MacroCoordinator : public QObject {
 
 public:
     struct Context {
-        QWidget* parent = nullptr;
+        QObject* parent = nullptr;
         MacroPageModel* page = nullptr;
         MacroController* controller = nullptr;
         MacroEngine* engine = nullptr;
@@ -45,7 +44,7 @@ public:
     explicit MacroCoordinator(QObject* parent = nullptr);
 
     void bind(Context context);
-    void editFromOverview(const QVariantMap& target, QWidget* parent);
+    void editFromOverview(const QVariantMap& target, QObject* parent);
     void pollRunningState();
 
 private:

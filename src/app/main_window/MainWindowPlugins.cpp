@@ -26,12 +26,12 @@ void MainWindow::prepareForApplicationExit() {
     QElapsedTimer timer;
     timer.start();
     // Hide host/plugin UI and stop polling timers first so shutdown feels instantaneous.
-    hide();
+    view_.releaseWindowForTray(true);
     view_.hideTrayIcon();
+    macroStateTimer_.stop();
     usbHeartbeatTimer_.stop();
     usbDeviceRefreshTimer_.stop();
-    engineStatePollTimer_.stop();
-    trayUiReleaseTimer_.stop();
+    trayIdleTrimTimer_.stop();
     if (pluginService_) pluginService_->hideAllWindows();
     // Let the last in-flight UI Automation call finish during plugin cleanup.
     if (inputActivityMonitor_) inputActivityMonitor_->requestStop();
@@ -55,8 +55,7 @@ void MainWindow::prepareForApplicationExit() {
 
 void MainWindow::showToastActivation(const QString& pageId) {
     // Only plugin pages resolve through selectPage; an unknown or host-internal id just surfaces the window.
-    presentWindow();
-    if (!pageId.isEmpty()) view_.selectPage(pageId);
+    presentMainWindow(pageId);
 }
 
 // 先连接宿主生命周期和设置入口，再让首次清单刷新恢复资源选择。
@@ -88,20 +87,24 @@ void MainWindow::initializePlugins() {
     });
     connect(QCoreApplication::instance(), &QCoreApplication::aboutToQuit, this, &MainWindow::prepareForApplicationExit);
     connect(pluginService_.get(), &Plugins::PluginService::saveRequested, this, [this] { configCoordinator_.save(); });
+    connect(pluginService_.get(), &Plugins::PluginService::pluginWindowClosed, this, [this] {
+        if (!view_.isWindowVisible()) {
+            scheduleTrayIdleMemoryTrim(1500);
+        }
+    });
     connect(pluginService_.get(), &Plugins::PluginService::inventoryChanged, this, &MainWindow::syncPluginInventory);
     connect(pluginService_.get(), &Plugins::PluginService::notificationRequested, this, [this](const QString& title, const QString& message, const QString& pageId) {
         QString error;
         // Native toasts carry the click target; the tray balloon is the fallback when Windows declines one.
         if (!ToastService::show(title, message, pageId, &error)) {
             if (!error.isEmpty()) DiagLog::Write("toast fallback: " + error.toStdString());
-            view_.showTrayNotification(this, title, message);
+            view_.showTrayNotification(title, message);
         }
     });
     // A toast click arrives on the GUI thread whether the process was already running or was started for it.
     ToastService::registerActivator([this](const QString& pageId) { showToastActivation(pageId); });
     connect(pluginService_.get(), &Plugins::PluginService::navigationRequested, this, [this](const QString& id) {
-        view_.selectPage(id);
-        presentWindow();
+        presentMainWindow(id);
     });
     connect(pluginService_.get(), &Plugins::PluginService::driverSelectionRequested, this, [this](const QString& id) { (void)switchPluginDriver(id); });
     connect(pluginService_.get(), &Plugins::PluginService::dialogStateChanged, this, [this](bool open) { inputHook_.setDialogOpen(open); });
@@ -229,7 +232,7 @@ void MainWindow::syncResourcePacks() {
             sounds.insert(pack.id, Plugins::SoundPack{pack.name, pack.directory, pack.soundPack});
     }
     soundService_.setSoundPacks(sounds);
-    if (FactionTheme::instance().setPacks(themes, themeId)) view_.updateFactionVisuals(this);
+    if (FactionTheme::instance().setPacks(themes, themeId)) view_.updateFactionVisuals();
 }
 
 // 同步当前插件清单与管理页，不触发驱动连接或安装。

@@ -528,19 +528,6 @@ void PluginWindows::close(const QString& id) {
     }
 }
 
-void PluginWindows::flushState() {
-    for (const auto& [id, window] : windows_) {
-        constrain(window);
-        remember(id);
-    }
-    const bool dirty = stateDirty_ || saveTimer_.isActive();
-    saveTimer_.stop();
-    stateDirty_ = false;
-    if (dirty) {
-        emit stateSaved(saved_);
-    }
-}
-
 void PluginWindows::hideAll() {
     for (const auto& [id, window] : windows_) {
         Q_UNUSED(id)

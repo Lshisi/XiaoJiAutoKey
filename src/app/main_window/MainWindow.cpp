@@ -1010,7 +1010,11 @@ void MainWindow::applyRuntimeVisualRefresh() {
     runtimeDpiRefreshPending_ = false;
     runtimeThemeRefreshPending_ = false;
 
-    qGuiApp->setFont(Fluent::Typography::body());
+    QFont globalFont = Fluent::Typography::body();
+    if (SharedQmlEngine::isSoftwareBackend()) {
+        globalFont.setHintingPreference(QFont::PreferNoHinting);
+    }
+    qGuiApp->setFont(globalFont);
     qGuiApp->setPalette(Fluent::Theme::applicationPalette());
 
     view_.refreshRuntimeVisuals(dpiChanged, themeChanged);
@@ -1023,9 +1027,9 @@ void MainWindow::applyRuntimeVisualRefresh() {
 
 void MainWindow::syncEnginePollTimer(bool active) {
     if (active && !exitRequested_ && !systemShutdownRequested_) {
-        if (!macroStateTimer_.isActive()) macroStateTimer_.start();
-    } else if (macroStateTimer_.isActive()) {
-        macroStateTimer_.stop();
+        if (!engineStatePollTimer_.isActive()) engineStatePollTimer_.start();
+    } else if (engineStatePollTimer_.isActive()) {
+        engineStatePollTimer_.stop();
     }
 }
 

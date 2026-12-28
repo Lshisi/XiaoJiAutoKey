@@ -7,11 +7,13 @@ FocusScope {
     id: root
     focus: true
 
-    property int hoveredSubmenuIndex: -1
+    property int activeMainIndex: -1
+    property int activeSubIndex: -1
+    property int openSubmenuIndex: -1
     readonly property var entries: trayMenuModel.entries || []
-    readonly property var activeSubmenuItems: (hoveredSubmenuIndex >= 0 && hoveredSubmenuIndex < entries.length
-        && entries[hoveredSubmenuIndex].type === "submenu")
-        ? (entries[hoveredSubmenuIndex].items || [])
+    readonly property var activeSubmenuItems: (openSubmenuIndex >= 0 && openSubmenuIndex < entries.length
+        && entries[openSubmenuIndex].type === "submenu")
+        ? (entries[openSubmenuIndex].items || [])
         : []
     readonly property bool hasSubmenuOpen: activeSubmenuItems.length > 0
     readonly property bool submenuOnLeft: trayMenuModel.submenuOnLeft === true
@@ -23,13 +25,120 @@ FocusScope {
     implicitHeight: Math.max(mainPanel.implicitHeight, hasSubmenuOpen ? (submenuY + subPanel.implicitHeight) : 0)
 
     readonly property int submenuY: {
-        if (!hasSubmenuOpen || hoveredSubmenuIndex < 0 || hoveredSubmenuIndex >= mainRepeater.count) return 0
-        const rowItem = mainRepeater.itemAt(hoveredSubmenuIndex)
+        if (!hasSubmenuOpen || openSubmenuIndex < 0 || openSubmenuIndex >= mainRepeater.count) return 0
+        const rowItem = mainRepeater.itemAt(openSubmenuIndex)
         if (!rowItem) return 0
         return Math.max(0, Math.round(rowItem.y + mainCol.anchors.topMargin - 5))
     }
 
-    Keys.onEscapePressed: trayMenuModel.dismiss()
+    function isMainSelectable(i) {
+        return i >= 0 && i < entries.length
+            && entries[i].type !== "separator"
+            && entries[i].enabled !== false
+    }
+
+    function isSubSelectable(i) {
+        return i >= 0 && i < activeSubmenuItems.length
+            && activeSubmenuItems[i].enabled !== false
+    }
+
+    function moveMain(delta) {
+        const count = entries.length
+        if (count === 0) return
+        let idx = activeMainIndex
+        for (let step = 0; step < count; ++step) {
+            if (idx < 0) idx = delta > 0 ? 0 : count - 1
+            else idx = (idx + delta + count) % count
+            if (isMainSelectable(idx)) {
+                activeMainIndex = idx
+                activeSubIndex = -1
+                if (openSubmenuIndex !== idx) openSubmenuIndex = -1
+                return
+            }
+        }
+    }
+
+    function moveSub(delta) {
+        const count = activeSubmenuItems.length
+        if (count === 0) return
+        let idx = activeSubIndex
+        for (let step = 0; step < count; ++step) {
+            if (idx < 0) idx = delta > 0 ? 0 : count - 1
+            else idx = (idx + delta + count) % count
+            if (isSubSelectable(idx)) {
+                activeSubIndex = idx
+                return
+            }
+        }
+    }
+
+    function openActiveSubmenu() {
+        if (!isMainSelectable(activeMainIndex) || entries[activeMainIndex].type !== "submenu") return
+        openSubmenuIndex = activeMainIndex
+        activeSubIndex = -1
+        for (let i = 0; i < activeSubmenuItems.length; ++i) {
+            if (isSubSelectable(i)) {
+                activeSubIndex = i
+                return
+            }
+        }
+    }
+
+    function closeSubmenu() {
+        activeSubIndex = -1
+        openSubmenuIndex = -1
+    }
+
+    function activateCurrent() {
+        if (activeSubIndex >= 0 && isSubSelectable(activeSubIndex)) {
+            const subItem = activeSubmenuItems[activeSubIndex]
+            trayMenuModel.triggerPlugin(
+                subItem.pluginId || "",
+                subItem.entryId || "",
+                subItem.revision || 0
+            )
+            return
+        }
+        if (!isMainSelectable(activeMainIndex)) return
+        const mainItem = entries[activeMainIndex]
+        if (mainItem.type === "submenu") openActiveSubmenu()
+        else trayMenuModel.triggerMain(mainItem.actionId || "")
+    }
+
+    Keys.onUpPressed: event => {
+        if (activeSubIndex >= 0) moveSub(-1)
+        else moveMain(-1)
+        event.accepted = true
+    }
+    Keys.onDownPressed: event => {
+        if (activeSubIndex >= 0) moveSub(1)
+        else moveMain(1)
+        event.accepted = true
+    }
+    Keys.onRightPressed: event => {
+        if (submenuOnLeft) {
+            if (hasSubmenuOpen) closeSubmenu()
+        } else if (activeSubIndex < 0) {
+            openActiveSubmenu()
+        }
+        event.accepted = true
+    }
+    Keys.onLeftPressed: event => {
+        if (submenuOnLeft) {
+            if (activeSubIndex < 0) openActiveSubmenu()
+        } else if (hasSubmenuOpen) {
+            closeSubmenu()
+        }
+        event.accepted = true
+    }
+    Keys.onReturnPressed: event => { activateCurrent(); event.accepted = true }
+    Keys.onEnterPressed: event => { activateCurrent(); event.accepted = true }
+    Keys.onSpacePressed: event => { activateCurrent(); event.accepted = true }
+    Keys.onEscapePressed: event => {
+        if (activeSubIndex >= 0) closeSubmenu()
+        else trayMenuModel.dismiss()
+        event.accepted = true
+    }
 
     component MenuCard: Rectangle {
         radius: 10
@@ -63,7 +172,7 @@ FocusScope {
                     readonly property bool isSub: modelData.type === "submenu"
                     readonly property bool itemEnabled: modelData.enabled !== false
                     readonly property bool rowHighlighted: !isSep && itemEnabled
-                        && (rowHover.hovered || (isSub && root.hoveredSubmenuIndex === index))
+                        && (rowHover.hovered || root.activeMainIndex === index || (isSub && root.openSubmenuIndex === index))
 
                     Layout.fillWidth: true
                     Layout.preferredHeight: isSep ? 9 : 32
@@ -85,12 +194,16 @@ FocusScope {
                         anchors.fill: parent
                         radius: 6
                         color: rowRoot.rowHighlighted ? Theme.accentSoft : "transparent"
+                        Accessible.role: Accessible.MenuItem
+                        Accessible.name: rowRoot.modelData.text || ""
 
                         HoverHandler {
                             id: rowHover
                             onHoveredChanged: {
                                 if (hovered && !rowRoot.isSep) {
-                                    root.hoveredSubmenuIndex = rowRoot.isSub ? rowRoot.index : -1
+                                    root.activeMainIndex = rowRoot.itemEnabled ? rowRoot.index : -1
+                                    root.activeSubIndex = -1
+                                    root.openSubmenuIndex = (rowRoot.isSub && rowRoot.itemEnabled) ? rowRoot.index : -1
                                 }
                             }
                         }
@@ -99,7 +212,8 @@ FocusScope {
                             enabled: !rowRoot.isSep && rowRoot.itemEnabled
                             onTapped: {
                                 if (rowRoot.isSub) {
-                                    root.hoveredSubmenuIndex = rowRoot.index
+                                    root.activeMainIndex = rowRoot.index
+                                    root.openSubmenuIndex = rowRoot.index
                                 } else {
                                     trayMenuModel.triggerMain(rowRoot.modelData.actionId || "")
                                 }
@@ -126,7 +240,7 @@ FocusScope {
                             pixelSize: 16
                             color: rowRoot.modelData.danger === true
                                 ? Theme.danger
-                                : (!rowRoot.itemEnabled ? Theme.muted : (rowRoot.rowHighlighted ? Theme.accent : Theme.accent))
+                                : (!rowRoot.itemEnabled ? Theme.muted : Theme.accent)
                         }
 
                         QuietLabel {
@@ -180,16 +294,27 @@ FocusScope {
                 model: root.activeSubmenuItems
                 delegate: Rectangle {
                     id: subRow
+                    required property int index
                     required property var modelData
                     readonly property bool itemEnabled: modelData.enabled !== false
                     readonly property bool isChecked: modelData.checked === true
+                    readonly property bool subHighlighted: itemEnabled && (subHover.hovered || root.activeSubIndex === index)
 
                     Layout.fillWidth: true
                     Layout.preferredHeight: 32
                     radius: 6
-                    color: (subHover.hovered && itemEnabled) ? Theme.accentSoft : "transparent"
+                    color: subHighlighted ? Theme.accentSoft : "transparent"
+                    Accessible.role: Accessible.MenuItem
+                    Accessible.name: subRow.modelData.text || ""
+                    Accessible.checkable: subRow.modelData.checked !== undefined
+                    Accessible.checked: subRow.isChecked
 
-                    HoverHandler { id: subHover }
+                    HoverHandler {
+                        id: subHover
+                        onHoveredChanged: {
+                            if (hovered) root.activeSubIndex = subRow.itemEnabled ? subRow.index : -1
+                        }
+                    }
 
                     TapHandler {
                         enabled: subRow.itemEnabled
@@ -221,7 +346,7 @@ FocusScope {
                         wrapMode: Text.NoWrap
                         color: !subRow.itemEnabled
                             ? Theme.muted
-                            : ((subHover.hovered || subRow.isChecked) ? Theme.accent : Theme.bodyText)
+                            : ((subRow.subHighlighted || subRow.isChecked) ? Theme.accent : Theme.bodyText)
                     }
                 }
             }

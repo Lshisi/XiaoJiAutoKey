@@ -197,7 +197,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 
 根对象使用 `Item` 或其派生组件，声明 `required property QtObject pluginApi` 和 `required property var panelContext`。后者由宿主传入并更新，是该插槽允许公开的值快照，不能修改宿主页面状态，不包含页面模型或其他插件对象。`pluginApi` 只提供本插件已申请的能力，设置、窗口和消息操作沿用现有权限校验。
 
-宿主决定控件宽度，控件通过 `implicitHeight` 报告所需高度；复用 `XiaoJi.UI` 的主题和共用控件。`PluginPanelSlot.qml` 根据统一模型生成条目，`PluginPageHost` 在全进程共享 `QQmlEngine` 上优先挂载所属插件的隔离 `QQmlContext`，设置与后台、页面和窗口共用当前插件 API；宿主主工作区页面在主窗口可见会话内打开后保留缓存以复用已挂载控件（收入托盘时随主窗口一并卸载），同时 `PluginCenterPage` 按分区独立绑定 `builtinPlugins`、`discoverPlugins`、`installedPlugins` 等细粒度列表属性，降低列表刷新开销。单个条目加载失败在原位置显示失败状态，其他插件控件继续工作；QML API 与组件隔离仍是权限边界，不是执行任意 QML 的安全沙箱。
+宿主决定控件宽度，控件通过 `implicitHeight` 报告所需高度；复用 `XiaoJi.UI` 的主题和共用控件。`PluginPanelSlot.qml` 根据统一模型生成条目，`PluginPageHost` 在全进程共享 `QQmlEngine` 上优先挂载所属插件的隔离 `QQmlContext`，设置与后台、页面和窗口共用当前插件 API；宿主主工作区页面切离后按 4 秒宽限期离屏回收，收入托盘时随主窗口一并卸载，同时 `PluginCenterPage` 按分区独立绑定 `builtinPlugins`、`discoverPlugins`、`installedPlugins` 等细粒度列表属性，降低列表刷新开销。单个条目加载失败在原位置显示失败状态，其他插件控件继续工作；QML API 与组件隔离仍是权限边界，不是执行任意 QML 的安全沙箱。
 
 只有已启用、通过校验且当前可激活版本的声明才进入插槽。禁用、卸载、策略封禁和版本切换先撤下页面及插槽注册，旧 API 失效时同步销毁相应控件与插件子上下文并回收共享引擎组件缓存；退出后拒绝新的注册和加载。切换纯 QML 版本重新装载，新旧任一版本含原生模块时仍遵守等待重启规则。撤销不删除插件设置和数据，插件中心保留已安装条目供重新启用；插件内因运行条件暂不可操作的控件仍可置灰。
 

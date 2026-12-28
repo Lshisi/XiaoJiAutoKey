@@ -18,7 +18,6 @@ public:
     PluginWindows(Manifest manifest, PluginPageContext* api, QVariantMap saved, QObject* parent);
     ~PluginWindows() override;
     bool dispatch(const QString& operation, const QString& id, const QVariantMap& options = {});
-    void flushState();
     void hideAll();
     void closeAll();
     bool hasOpenWindows() const { return !windows_.empty(); }

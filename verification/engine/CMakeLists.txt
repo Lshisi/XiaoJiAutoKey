@@ -7,7 +7,7 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
-find_package(Qt6 6.12 REQUIRED COMPONENTS Core Widgets)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Core Quick)
 qt_standard_project_setup(REQUIRES 6.12)
 get_filename_component(REPO "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 file(READ "${REPO}/CMakeLists.txt" host_cmake)
@@ -57,6 +57,6 @@ target_compile_definitions(engine-checks PRIVATE
     XIAOJI_VERIFICATION_XIAOJI_MANIFEST="$<TARGET_FILE_DIR:XiaoJiPluginXiaoji>/plugin.json")
 target_compile_options(engine-checks PRIVATE /utf-8 /W4 /permissive-)
 set_property(TARGET engine-checks PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
-target_link_libraries(engine-checks PRIVATE Qt6::Core Qt6::Widgets XiaoJi::PluginSDK
+target_link_libraries(engine-checks PRIVATE Qt6::Core Qt6::Quick XiaoJi::PluginSDK
     user32 shell32 ole32 setupapi cfgmgr32 newdev advapi32 winmm)
 add_dependencies(engine-checks XiaoJiPluginDDPackage XiaoJiPluginXiaojiPackage)

@@ -28,7 +28,7 @@ void MainWindow::prepareForApplicationExit() {
     // Hide host/plugin UI and stop polling timers first so shutdown feels instantaneous.
     view_.releaseWindowForTray(true);
     view_.hideTrayIcon();
-    macroStateTimer_.stop();
+    engineStatePollTimer_.stop();
     usbHeartbeatTimer_.stop();
     usbDeviceRefreshTimer_.stop();
     trayIdleTrimTimer_.stop();

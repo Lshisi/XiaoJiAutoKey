@@ -8,11 +8,6 @@ QuietScrollView {
     property alias placeholderText: editor.placeholderText
     property alias readOnly: editor.readOnly
     signal edited(string value)
-    function copyAll() {
-        editor.selectAll()
-        editor.copy()
-        editor.deselect()
-    }
     implicitHeight: 180
     contentWidth: availableWidth
     background: Rectangle { color: Theme.field; radius: Theme.inputRadius; border.color: editor.activeFocus ? Theme.accent : editor.enabled && editor.hovered ? Theme.accentBorder : Theme.border }

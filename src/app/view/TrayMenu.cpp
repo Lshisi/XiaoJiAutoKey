@@ -189,6 +189,7 @@ void MainWindowView::showTrayMenu(const QPoint& cursorPos) {
         && (baseAnchorX - kGap - kSubW >= area.left());
 
     auto* popup = new TrayPopupWindow();
+    popup->QObject::setParent(this);
     if (screen) popup->setScreen(screen);
     popup->setFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::NoDropShadowWindowHint);
     QSurfaceFormat fmt = popup->format();

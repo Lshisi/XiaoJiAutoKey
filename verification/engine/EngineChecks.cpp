@@ -40,7 +40,7 @@
 #include <mmsystem.h>
 
 // Valid-config paths only: fail closed rather than displaying a modal dialog.
-void AppMessageDialog::warning(QWidget*, const QString&, const QString& text) {
+void AppMessageDialog::warning(QObject*, const QString&, const QString& text) {
     throw std::runtime_error("Unexpected modal validation: " + text.toStdString());
 }
 

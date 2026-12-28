@@ -38,11 +38,8 @@ public:
     static QQmlEngine* engine();
     static void notifyThemeChanged();
     static std::shared_ptr<Plugins::PluginBackdropStore> createBackdropStore();
-    static std::shared_ptr<Plugins::PluginBackdropStore> findBackdropStore(const QString& token);
     static void revokeBackdropStore(const QString& token);
     static void setForegroundIncubation(const void* requester, bool foreground);
-    // 仅在原生满帧 GPU 液态玻璃激活时按显示器刷新率挂载高精度 QAnimationDriver（空闲零唤醒，退出或切离即卸载）。
-    static void setHighRefreshAnimationFps(const void* requester, int fps);
     static void trimCache();
     static void scheduleTrimCache();
     static void trimWorkingSet();

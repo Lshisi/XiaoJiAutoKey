@@ -5,10 +5,7 @@
 #include "QmlIconProvider.h"
 #include "ui/styles/QmlTheme.h"
 
-#include <QAbstractAnimation>
 #include <QCoreApplication>
-#include <QElapsedTimer>
-#include <QHash>
 #include <QPointer>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -72,67 +69,22 @@ private:
     QSet<const void*> foregroundRequesters_;
 };
 
-#ifdef _WIN32
-// 按显示器原生刷新率推进 Qt 动画的高精度驱动：仅在有动画运行时启动 Qt::PreciseTimer，动画结束立即停表零唤醒。
-class HighRefreshAnimationDriver final : public QAnimationDriver {
-public:
-    explicit HighRefreshAnimationDriver(int targetFps) {
-        elapsedTimer_.start();
-        timer_.setTimerType(Qt::PreciseTimer);
-        setTargetFps(targetFps);
-        QObject::connect(&timer_, &QTimer::timeout, this, [this] { advance(); });
-    }
-
-    ~HighRefreshAnimationDriver() override {
-        timer_.stop();
-        if (isRunning()) stop();
-        uninstall();
-    }
-
-    void setTargetFps(int fps) {
-        const int clamped = std::clamp(fps, 60, 240);
-        const int ms = std::max(4, 1000 / clamped);
-        if (intervalMs_ == ms) return;
-        intervalMs_ = ms;
-        timer_.setInterval(ms);
-    }
-
-    qint64 elapsed() const override {
-        return elapsedTimer_.isValid() ? elapsedTimer_.elapsed() : 0;
-    }
-
-protected:
-    void start() override {
-        QAnimationDriver::start();
-        if (!timer_.isActive()) {
-            timer_.start(intervalMs_);
-        }
-    }
-
-    void stop() override {
-        timer_.stop();
-        QAnimationDriver::stop();
-    }
-
-private:
-    QTimer timer_;
-    QElapsedTimer elapsedTimer_;
-    int intervalMs_ = 0;
-};
-#endif
-
 struct EngineRuntimeState {
     std::unique_ptr<QQmlEngine> engine;
     QPointer<SharedQmlThemeBridge> themeBridge;
     std::shared_ptr<Plugins::PluginBackdropRegistry> backdropRegistry;
     std::unique_ptr<SharedIncubationController> incubationController;
 #ifdef _WIN32
-    QHash<const void*, int> highRefreshRequesters;
-    std::unique_ptr<HighRefreshAnimationDriver> highRefreshDriver;
+    struct RetiredGraphics {
+        std::unique_ptr<QRhi> rhi;
+        Microsoft::WRL::ComPtr<ID3D11DeviceContext> context;
+        Microsoft::WRL::ComPtr<ID3D11Device> device;
+    };
     std::mutex d3dMutex;
     Microsoft::WRL::ComPtr<ID3D11Device> d3dDevice;
     Microsoft::WRL::ComPtr<ID3D11DeviceContext> d3dContext;
     std::unique_ptr<QRhi> sharedRhi;
+    std::vector<RetiredGraphics> retiredGraphics;
     bool rhiInitAttempted = false;
 #endif
     bool softwareBackend = false;
@@ -204,7 +156,17 @@ struct EngineRuntimeState {
     }
 
     bool ensureSharedD3D11Locked() {
-        if (d3dDevice && d3dContext && sharedRhi) return true;
+        if (d3dDevice && d3dContext && sharedRhi) {
+            const bool lost = sharedRhi->isDeviceLost() || FAILED(d3dDevice->GetDeviceRemovedReason());
+            if (!lost) return true;
+            // 保留失效的旧 QRhi 至退出阶段再析构，防止存留窗口出现悬空引用，同时为新窗口重建健康设备。
+            retiredGraphics.push_back(RetiredGraphics{
+                std::move(sharedRhi),
+                std::move(d3dContext),
+                std::move(d3dDevice),
+            });
+            rhiInitAttempted = false;
+        }
         if (rhiInitAttempted) return false;
         rhiInitAttempted = true;
 
@@ -278,36 +240,29 @@ struct EngineRuntimeState {
         }
         d3dContext.Reset();
         d3dDevice.Reset();
+        for (auto& retired : retiredGraphics) {
+            retired.rhi.reset();
+            if (retired.context) {
+                retired.context->ClearState();
+                retired.context->Flush();
+            }
+            retired.context.Reset();
+            retired.device.Reset();
+        }
+        retiredGraphics.clear();
         rhiInitAttempted = false;
     }
 
     void trimGraphicsDevice() {
         if (softwareBackend) return;
         std::lock_guard<std::mutex> lock(d3dMutex);
+        if (!d3dDevice || FAILED(d3dDevice->GetDeviceRemovedReason())) return;
         if (d3dContext) {
             d3dContext->Flush();
         }
         Microsoft::WRL::ComPtr<IDXGIDevice3> dxgiDevice3;
-        if (d3dDevice && SUCCEEDED(d3dDevice.As(&dxgiDevice3)) && dxgiDevice3) {
+        if (SUCCEEDED(d3dDevice.As(&dxgiDevice3)) && dxgiDevice3) {
             dxgiDevice3->Trim();
-        }
-    }
-
-    void syncHighRefreshDriver() {
-        int maxFps = 0;
-        for (auto it = highRefreshRequesters.cbegin(); it != highRefreshRequesters.cend(); ++it) {
-            if (it.value() > maxFps) maxFps = it.value();
-        }
-        if (maxFps > 0) {
-            if (!highRefreshDriver) {
-                highRefreshDriver = std::make_unique<HighRefreshAnimationDriver>(maxFps);
-                highRefreshDriver->install();
-            } else {
-                highRefreshDriver->setTargetFps(maxFps);
-            }
-        } else if (highRefreshDriver) {
-            highRefreshDriver->uninstall();
-            highRefreshDriver.reset();
         }
     }
 
@@ -342,13 +297,6 @@ struct EngineRuntimeState {
 
     void shutdown() {
         trimQueued = false;
-#ifdef _WIN32
-        highRefreshRequesters.clear();
-        if (highRefreshDriver) {
-            highRefreshDriver->uninstall();
-            highRefreshDriver.reset();
-        }
-#endif
         if (backdropRegistry) {
             backdropRegistry->clear();
             backdropRegistry.reset();
@@ -453,12 +401,6 @@ std::shared_ptr<Plugins::PluginBackdropStore> SharedQmlEngine::createBackdropSto
     return state.backdropRegistry->createStore();
 }
 
-std::shared_ptr<Plugins::PluginBackdropStore> SharedQmlEngine::findBackdropStore(const QString& token) {
-    auto& state = runtimeState();
-    if (!state.backdropRegistry || token.isEmpty()) return {};
-    return state.backdropRegistry->findStore(token);
-}
-
 void SharedQmlEngine::revokeBackdropStore(const QString& token) {
     auto& state = runtimeState();
     if (state.backdropRegistry) state.backdropRegistry->revokeStore(token);
@@ -469,24 +411,6 @@ void SharedQmlEngine::setForegroundIncubation(const void* requester, bool foregr
     if (!state.incubationController && !foreground) return;
     state.ensureInitialized();
     state.incubationController->setForeground(requester, foreground);
-}
-
-void SharedQmlEngine::setHighRefreshAnimationFps(const void* requester, int fps) {
-#ifdef _WIN32
-    if (!requester) return;
-    auto& state = runtimeState();
-    if (fps > 0) {
-        const int clamped = std::clamp(fps, 60, 240);
-        if (state.highRefreshRequesters.value(requester, 0) == clamped && state.highRefreshDriver) return;
-        state.highRefreshRequesters.insert(requester, clamped);
-    } else {
-        if (!state.highRefreshRequesters.remove(requester)) return;
-    }
-    state.syncHighRefreshDriver();
-#else
-    Q_UNUSED(requester)
-    Q_UNUSED(fps)
-#endif
 }
 
 void SharedQmlEngine::trimCache() {

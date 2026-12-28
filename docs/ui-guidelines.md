@@ -73,7 +73,7 @@
 
 ## 托盘菜单
 
-Windows 托盘入口使用原生 Win32 `Shell_NotifyIconW`（`NativeTrayIcon`），右键在 `TrayMenu.cpp` 中按需弹出并在收起后立即销毁的纯 Qt Quick `TrayMenuPopup.qml` 主菜单与插件子菜单（无需 `QtWidgets` / `QSystemTrayIcon` / `QMenu`）。外观取自当前门派、深浅主题及共用图标，同一套样式处理选中、勾选和不可用状态。菜单使用透明无边框 `QQuickWindow` 并禁用系统投影，避免自绘圆角外出现直角阴影；按光标所在屏幕工作区自适应主菜单与左/右展开子菜单的定位，保留键盘导航、Esc 和失焦点击外部收起。双击或左键单击托盘图标按需创建并显示主窗口。插件注册与投递见[托盘子菜单](plugin-runtime.md#托盘子菜单)。
+Windows 托盘入口使用原生 Win32 `Shell_NotifyIconW`（`NativeTrayIcon`），右键在 `TrayMenu.cpp` 中按需弹出并在收起后立即销毁的纯 Qt Quick `TrayMenuPopup.qml` 主菜单与插件子菜单（无需 `QtWidgets` / `QSystemTrayIcon` / `QMenu`）。外观取自当前门派、深浅主题及共用图标，同一套样式处理选中、勾选和不可用状态。菜单使用透明无边框 `QQuickWindow` 并禁用系统投影，避免自绘圆角外出现直角阴影；按光标所在屏幕工作区自适应主菜单与左/右展开子菜单的定位，保留键盘导航、Esc 和失焦点击外部收起。双击托盘图标按需创建并显示主窗口。插件注册与投递见[托盘子菜单](plugin-runtime.md#托盘子菜单)。
 
 ## QML 技能
 

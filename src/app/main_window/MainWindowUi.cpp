@@ -403,15 +403,15 @@ bool MainWindow::setupUi() {
         [this]() { unloadMainWindowToTray(); }
     });
 
-    macroStateTimer_.setInterval(100);
-    connect(&macroStateTimer_, &QTimer::timeout, this, [this]() {
+    engineStatePollTimer_.setInterval(100);
+    connect(&engineStatePollTimer_, &QTimer::timeout, this, [this]() {
         macroCoordinator_.pollRunningState();
         refreshPluginState(false);
         if (pluginService_ && pluginService_->activeDriverHeartbeatIntervalMs() <= 0) {
             pluginService_->pollActiveDriver();
         }
         if (!engine_.IsToolRunning() && !macroEngine_.HasActiveMacro()) {
-            macroStateTimer_.stop();
+            engineStatePollTimer_.stop();
         }
     });
     onboardingCoordinator_.bind(OnboardingCoordinator::Context{

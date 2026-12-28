@@ -170,7 +170,7 @@ private:
     QTimer runtimeVisualRefreshTimer_;
     QTimer usbDeviceRefreshTimer_;
     QTimer usbHeartbeatTimer_;
-    QTimer macroStateTimer_;
+    QTimer engineStatePollTimer_;
     QTimer trayIdleTrimTimer_;
     bool usbHeartbeatReconnectPending_ = false;
     void* usbDeviceNotification_ = nullptr;

@@ -42,45 +42,63 @@ Window {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumHeight: 560
+            bottomCornerRadius: 0
         }
-        RowLayout {
+        Item {
             Layout.fillWidth: true
-            Layout.leftMargin: Theme.pageMargin
-            Layout.rightMargin: Theme.pageMargin
             Layout.minimumHeight: 40
-            spacing: Theme.cardGap
-            QuietLabel {
-                Layout.fillWidth: true
-                text: qsTr("界面预览 · 操作仅修改示例数据")
-                color: Theme.muted
-                font.pixelSize: Theme.captionFontSize
+            implicitHeight: Math.max(40, previewFooterRow.implicitHeight + 8)
+            Rectangle {
+                anchors.top: parent.top
+                anchors.left: parent.left
+                anchors.right: parent.right
+                height: 1
+                color: Theme.divider
+                Accessible.ignored: true
             }
-            QuietCheck { text: qsTr("深色"); checked: Theme.dark; onToggled: appShell.applyThemeModeAnimated(checked ? 2 : 1) }
-            QuietCheck { text: qsTr("示例数据"); checked: appView.demoData; onToggled: appView.setDemoData(checked) }
-            QuietCheck {
-                text: qsTr("暂停示例")
-                checked: keyPageModel.state.overviewPaused
-                enabled: keyPageModel.state.running || macroPageModel.state.running
-                onClicked: {
-                    keyPageModel.setOverviewPaused(checked)
-                    macroPageModel.setOverviewPaused(checked)
+            RowLayout {
+                id: previewFooterRow
+                anchors.fill: parent
+                anchors.leftMargin: Theme.pageMargin
+                anchors.rightMargin: Theme.pageMargin
+                spacing: Theme.cardGap
+                QuietLabel {
+                    Layout.fillWidth: true
+                    text: qsTr("界面预览 · 操作仅修改示例数据")
+                    color: Theme.muted
+                    font.pixelSize: Theme.captionFontSize
                 }
-            }
-            QuietCombo {
-                Layout.preferredWidth: 132
-                model: [qsTr("其它窗口预览…"), qsTr("关闭确认"), qsTr("导入配置"), qsTr("更新下载"),
-                    qsTr("分享提示"), qsTr("新手引导"), qsTr("坐标拾取"),
-                    qsTr("脆皮山庄出餐单"), qsTr("脆皮山庄主题")]
-                onActivated: { appView.showExample(currentIndex); currentIndex = 0 }
-                Accessible.name: qsTr("选择其它窗口预览")
+                QuietCheck { text: qsTr("深色"); checked: Theme.dark; onToggled: appShell.applyThemeModeAnimated(checked ? 2 : 1) }
+                QuietCheck { text: qsTr("示例数据"); checked: appView.demoData; onToggled: appView.setDemoData(checked) }
+                QuietCheck {
+                    text: qsTr("暂停示例")
+                    checked: keyPageModel.state.overviewPaused
+                    enabled: keyPageModel.state.running || macroPageModel.state.running
+                    onClicked: {
+                        keyPageModel.setOverviewPaused(checked)
+                        macroPageModel.setOverviewPaused(checked)
+                    }
+                }
+                QuietCombo {
+                    Layout.preferredWidth: 132
+                    model: [qsTr("其它窗口预览…"), qsTr("关闭确认"), qsTr("导入配置"), qsTr("更新下载"),
+                        qsTr("分享提示"), qsTr("新手引导"), qsTr("坐标拾取"),
+                        qsTr("脆皮山庄出餐单"), qsTr("脆皮山庄主题")]
+                    onActivated: { appView.showExample(currentIndex); currentIndex = 0 }
+                    Accessible.name: qsTr("选择其它窗口预览")
+                }
             }
         }
     }
     Rectangle {
         anchors.left: parent.left
         anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.topMargin: 10
         anchors.bottom: parent.bottom
-        height: 40
+        radius: 10
+        topLeftRadius: 0
+        topRightRadius: 0
         color: Theme.surfaceTint
         z: -1
         Accessible.ignored: true

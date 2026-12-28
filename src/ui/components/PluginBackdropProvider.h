@@ -23,8 +23,13 @@ public:
     // 同一窗口只保留最新一帧，空图等同于停止提供背景。
     void update(const QString& key, const QImage& image) {
         QMutexLocker locker(&mutex_);
-        if (image.isNull()) frames_.remove(key);
-        else frames_.insert(key, image);
+        if (image.isNull()) {
+            frames_.remove(key);
+        } else {
+            auto& entry = frames_[key];
+            entry.image = image;
+            entry.revision = ++nextRevision_;
+        }
     }
 
     // 窗口隐藏或采集失败时只清理本窗口的画面。
@@ -41,13 +46,30 @@ public:
     // 图片加载线程在锁内取得快照，后续渲染不占用写锁。
     QImage get(const QString& key) const {
         QMutexLocker locker(&mutex_);
-        return frames_.value(key);
+        const auto it = frames_.constFind(key);
+        return it == frames_.cend() ? QImage{} : it.value().image;
+    }
+
+    // 供原地复用纹理项按单调修订号直接读取，避免重复拷贝同一帧或走 URL 图像重载链路。
+    bool get(const QString& key, QImage* outImage, quint64* outRevision = nullptr) const {
+        QMutexLocker locker(&mutex_);
+        const auto it = frames_.constFind(key);
+        if (it == frames_.cend() || it.value().image.isNull()) return false;
+        if (outImage) *outImage = it.value().image;
+        if (outRevision) *outRevision = it.value().revision;
+        return true;
     }
 
 private:
+    struct FrameEntry {
+        QImage image;
+        quint64 revision = 0;
+    };
+
     QString token_;
     mutable QMutex mutex_;
-    QHash<QString, QImage> frames_;
+    quint64 nextRevision_ = 0;
+    QHash<QString, FrameEntry> frames_;
 };
 
 // 全进程共享引擎下的多租户背景注册表：仅持有有效 128 位能力令牌的上下文可读取自身帧。

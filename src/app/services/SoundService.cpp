@@ -21,11 +21,13 @@
 #include <fstream>
 #include <list>
 #include <map>
+#include <optional>
 #include <vector>
 
 #pragma comment(lib, "winmm.lib")
 
 namespace {
+using Clock = std::chrono::steady_clock;
 using Microsoft::WRL::ComPtr;
 
 const QStringList kSupportedAudioExtensions = {"mp3", "wav", "wma", "mid", "midi"};
@@ -34,7 +36,9 @@ const QStringList kSupportedAudioExtensions = {"mp3", "wav", "wma", "mid", "midi
 constexpr std::size_t kMaxDecodedPcmBytes = 5 * 1024 * 1024;
 constexpr std::size_t kMaxCachedClipBytes = 6 * 1024 * 1024;
 constexpr std::size_t kMaxCachedClipEntries = 14;
-constexpr auto kIdleReleaseDuration = std::chrono::seconds(3);
+constexpr auto kWaveIdleReleaseDuration = std::chrono::seconds(3);
+constexpr auto kMidiIdleReleaseDuration = std::chrono::seconds(3);
+constexpr auto kMfIdleShutdownDuration = std::chrono::seconds(10);
 
 std::wstring EventAlias(SoundEvent event) {
     return L"autokey_sound_" + QString::fromLatin1(SoundDefinition(event).id).toStdWString();
@@ -53,6 +57,7 @@ struct DecodedPcmClip {
     std::uint16_t channels = 0;
     std::uint32_t sampleRate = 0;
     std::vector<std::int16_t> samples;
+    std::uint64_t durationMs = 0;
     std::filesystem::file_time_type mtime{};
     std::uintmax_t fileSize = 0;
 
@@ -60,6 +65,21 @@ struct DecodedPcmClip {
         return samples.size() * sizeof(std::int16_t);
     }
 };
+
+std::uint64_t computeDurationMs(std::size_t sampleCount, std::uint16_t channels, std::uint32_t sampleRate) noexcept {
+    if (channels == 0 || sampleRate == 0) return 1;
+    const std::uint64_t frames = static_cast<std::uint64_t>(sampleCount) / channels;
+    if (frames == 0) return 1;
+    return std::max<std::uint64_t>(1ULL, (frames * 1000ULL + sampleRate - 1ULL) / sampleRate);
+}
+
+std::wstring normalizeDirPrefixLower(const QString& directory) {
+    if (directory.isEmpty()) return {};
+    QString normalized = QString::fromStdWString(std::filesystem::path(directory.toStdWString()).generic_wstring());
+    while (normalized.endsWith(QLatin1Char('/'))) normalized.chop(1);
+    if (normalized.isEmpty()) return {};
+    return (normalized + QLatin1Char('/')).toLower().toStdWString();
+}
 
 std::uint16_t readLe16(const std::uint8_t* p) {
     return static_cast<std::uint16_t>(p[0] | (static_cast<std::uint16_t>(p[1]) << 8));
@@ -152,11 +172,17 @@ bool decodeWavPcmFile(const std::filesystem::path& path, DecodedPcmClip* outClip
         return false;
     }
 
+    const bool validBits = formatTag == WAVE_FORMAT_PCM
+        ? (bitsPerSample == 8 || bitsPerSample == 16 || bitsPerSample == 24 || bitsPerSample == 32)
+        : (bitsPerSample == 32 || bitsPerSample == 64);
+    if (!validBits) return false;
+
     const std::size_t bytesPerChan = bitsPerSample / 8;
-    if (bytesPerChan == 0) return false;
-    const std::size_t frameStride = blockAlign >= channels * bytesPerChan
+    const std::size_t minFrameBytes = static_cast<std::size_t>(channels) * bytesPerChan;
+    if (blockAlign != 0 && blockAlign < minFrameBytes) return false;
+    const std::size_t frameStride = blockAlign >= minFrameBytes
         ? static_cast<std::size_t>(blockAlign)
-        : static_cast<std::size_t>(channels) * bytesPerChan;
+        : minFrameBytes;
     if (frameStride == 0) return false;
 
     std::size_t frameCount = dataBytes / frameStride;
@@ -211,6 +237,7 @@ bool decodeWavPcmFile(const std::filesystem::path& path, DecodedPcmClip* outClip
     if (formatTag == WAVE_FORMAT_PCM && bitsPerSample == 16 && channels == outChannels
         && frameStride == static_cast<std::size_t>(outChannels) * sizeof(std::int16_t)) {
         std::memcpy(outClip->samples.data(), dataPtr, frameCount * frameStride);
+        outClip->durationMs = computeDurationMs(outClip->samples.size(), outChannels, sampleRate);
         return true;
     }
 
@@ -223,53 +250,34 @@ bool decodeWavPcmFile(const std::filesystem::path& path, DecodedPcmClip* outClip
             outClip->samples[i * 2 + 1] = readChannelSample(frameBase, channels > 1 ? 1 : 0);
         }
     }
+    outClip->durationMs = computeDurationMs(outClip->samples.size(), outChannels, sampleRate);
     return true;
 }
 
-// 仅当遇到 .mp3 / .wma 或压缩编码 WAV 时按需加载系统 Media Foundation 解码为 PCM，解码后立即卸载 DLL。
-bool decodeViaMediaFoundation(const std::filesystem::path& path, DecodedPcmClip* outClip) {
-    using MFStartupFn = HRESULT(STDAPICALLTYPE*)(ULONG, DWORD);
-    using MFShutdownFn = HRESULT(STDAPICALLTYPE*)();
-    using MFCreateMediaTypeFn = HRESULT(STDAPICALLTYPE*)(IMFMediaType**);
-    using MFCreateSourceReaderFromURLFn = HRESULT(STDAPICALLTYPE*)(LPCWSTR, IMFAttributes*, IMFSourceReader**);
+// 仅在音频工作线程遇到 .mp3 / .wma 或压缩编码 WAV 时按需启动系统 Media Foundation，
+// 复用会话避免预热多条音频时反复装卸 DLL，空闲后自动 MFShutdown() 释放运行资源。
+class MediaFoundationSession {
+public:
+    bool isActive() const noexcept { return mfStarted_; }
+    Clock::time_point idleDeadline() const noexcept { return lastUsed_ + kMfIdleShutdownDuration; }
 
-    HMODULE mfplat = LoadLibraryExW(L"mfplat.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    HMODULE mfreadwrite = LoadLibraryExW(L"mfreadwrite.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-    struct ModuleGuard {
-        HMODULE a = nullptr;
-        HMODULE b = nullptr;
-        ~ModuleGuard() {
-            if (b) FreeLibrary(b);
-            if (a) FreeLibrary(a);
+    void shutdown() {
+        if (mfStarted_ && mfShutdown_) {
+            mfShutdown_();
+            mfStarted_ = false;
         }
-    } modGuard{mfplat, mfreadwrite};
+        if (coInitialized_) {
+            CoUninitialize();
+            coInitialized_ = false;
+        }
+    }
 
-    if (!mfplat || !mfreadwrite) return false;
+    bool decode(const std::filesystem::path& path, DecodedPcmClip* outClip) {
+        if (!ensureStarted()) return false;
+        lastUsed_ = Clock::now();
 
-    const auto mfStartup = reinterpret_cast<MFStartupFn>(GetProcAddress(mfplat, "MFStartup"));
-    const auto mfShutdown = reinterpret_cast<MFShutdownFn>(GetProcAddress(mfplat, "MFShutdown"));
-    const auto mfCreateMediaType = reinterpret_cast<MFCreateMediaTypeFn>(GetProcAddress(mfplat, "MFCreateMediaType"));
-    const auto mfCreateReader = reinterpret_cast<MFCreateSourceReaderFromURLFn>(
-        GetProcAddress(mfreadwrite, "MFCreateSourceReaderFromURL"));
-    if (!mfStartup || !mfShutdown || !mfCreateMediaType || !mfCreateReader) return false;
-
-    const HRESULT coHr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    const bool needCoUninit = SUCCEEDED(coHr);
-    struct CoGuard {
-        bool active = false;
-        ~CoGuard() { if (active) CoUninitialize(); }
-    } coGuard{needCoUninit};
-
-    if (FAILED(mfStartup(MF_VERSION, MFSTARTUP_LITE))) return false;
-    struct MfGuard {
-        MFShutdownFn fn = nullptr;
-        ~MfGuard() { if (fn) fn(); }
-    } mfGuard{mfShutdown};
-
-    bool ok = false;
-    {
         ComPtr<IMFSourceReader> reader;
-        if (FAILED(mfCreateReader(path.c_str(), nullptr, &reader)) || !reader) return false;
+        if (FAILED(mfCreateReader_(path.c_str(), nullptr, &reader)) || !reader) return false;
 
         reader->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS), FALSE);
         if (FAILED(reader->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM), TRUE))) {
@@ -277,7 +285,7 @@ bool decodeViaMediaFoundation(const std::filesystem::path& path, DecodedPcmClip*
         }
 
         ComPtr<IMFMediaType> targetType;
-        if (FAILED(mfCreateMediaType(&targetType)) || !targetType) return false;
+        if (FAILED(mfCreateMediaType_(&targetType)) || !targetType) return false;
         targetType->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
         targetType->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_PCM);
         targetType->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 16);
@@ -302,7 +310,7 @@ bool decodeViaMediaFoundation(const std::filesystem::path& path, DecodedPcmClip*
 
         const std::uint16_t outChannels = channels >= 2 ? 2 : 1;
         std::vector<std::int16_t> pcm;
-        pcm.reserve(sampleRate * outChannels);
+        pcm.reserve(static_cast<std::size_t>(sampleRate) * outChannels);
 
         for (;;) {
             DWORD streamFlags = 0;
@@ -323,7 +331,8 @@ bool decodeViaMediaFoundation(const std::filesystem::path& path, DecodedPcmClip*
                 const std::size_t frames = rawLen / (static_cast<std::size_t>(channels) * sizeof(std::int16_t));
                 const auto* src = reinterpret_cast<const std::int16_t*>(rawBytes);
                 if (channels == outChannels) {
-                    const std::size_t maxAdd = (kMaxDecodedPcmBytes / sizeof(std::int16_t)) - std::min(pcm.size(), kMaxDecodedPcmBytes / sizeof(std::int16_t));
+                    const std::size_t maxSamples = kMaxDecodedPcmBytes / sizeof(std::int16_t);
+                    const std::size_t maxAdd = maxSamples - std::min(pcm.size(), maxSamples);
                     const std::size_t toCopy = std::min(frames * outChannels, maxAdd);
                     pcm.insert(pcm.end(), src, src + toCopy);
                 } else {
@@ -337,15 +346,72 @@ bool decodeViaMediaFoundation(const std::filesystem::path& path, DecodedPcmClip*
             if (pcm.size() * sizeof(std::int16_t) >= kMaxDecodedPcmBytes) break;
         }
 
-        if (!pcm.empty()) {
-            outClip->channels = outChannels;
-            outClip->sampleRate = sampleRate;
-            outClip->samples = std::move(pcm);
-            ok = true;
-        }
+        lastUsed_ = Clock::now();
+        if (pcm.empty()) return false;
+        outClip->channels = outChannels;
+        outClip->sampleRate = sampleRate;
+        outClip->samples = std::move(pcm);
+        outClip->durationMs = computeDurationMs(outClip->samples.size(), outChannels, sampleRate);
+        return true;
     }
-    return ok;
-}
+
+private:
+    using MFStartupFn = HRESULT(STDAPICALLTYPE*)(ULONG, DWORD);
+    using MFShutdownFn = HRESULT(STDAPICALLTYPE*)();
+    using MFCreateMediaTypeFn = HRESULT(STDAPICALLTYPE*)(IMFMediaType**);
+    using MFCreateSourceReaderFromURLFn = HRESULT(STDAPICALLTYPE*)(LPCWSTR, IMFAttributes*, IMFSourceReader**);
+
+    bool ensureStarted() {
+        if (mfStarted_) return true;
+        if (!mfplat_) {
+            mfplat_ = LoadLibraryExW(L"mfplat.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        }
+        if (!mfreadwrite_) {
+            mfreadwrite_ = LoadLibraryExW(L"mfreadwrite.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+        }
+        if (!mfplat_ || !mfreadwrite_) {
+            if (mfreadwrite_) { FreeLibrary(mfreadwrite_); mfreadwrite_ = nullptr; }
+            if (mfplat_) { FreeLibrary(mfplat_); mfplat_ = nullptr; }
+            return false;
+        }
+        if (!mfStartup_) {
+            mfStartup_ = reinterpret_cast<MFStartupFn>(GetProcAddress(mfplat_, "MFStartup"));
+            mfShutdown_ = reinterpret_cast<MFShutdownFn>(GetProcAddress(mfplat_, "MFShutdown"));
+            mfCreateMediaType_ = reinterpret_cast<MFCreateMediaTypeFn>(GetProcAddress(mfplat_, "MFCreateMediaType"));
+            mfCreateReader_ = reinterpret_cast<MFCreateSourceReaderFromURLFn>(
+                GetProcAddress(mfreadwrite_, "MFCreateSourceReaderFromURL"));
+        }
+        if (!mfStartup_ || !mfShutdown_ || !mfCreateMediaType_ || !mfCreateReader_) return false;
+        if (!coInitialized_) {
+            // 使用 STA 与同线程按需 MCI 兼容，避免与 DirectShow / WinMM 产生套间模式冲突。
+            const HRESULT coHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+            if (SUCCEEDED(coHr)) {
+                coInitialized_ = true;
+            } else if (coHr != RPC_E_CHANGED_MODE) {
+                return false;
+            }
+        }
+        if (FAILED(mfStartup_(MF_VERSION, MFSTARTUP_LITE))) {
+            if (coInitialized_) {
+                CoUninitialize();
+                coInitialized_ = false;
+            }
+            return false;
+        }
+        mfStarted_ = true;
+        return true;
+    }
+
+    HMODULE mfplat_ = nullptr;
+    HMODULE mfreadwrite_ = nullptr;
+    MFStartupFn mfStartup_ = nullptr;
+    MFShutdownFn mfShutdown_ = nullptr;
+    MFCreateMediaTypeFn mfCreateMediaType_ = nullptr;
+    MFCreateSourceReaderFromURLFn mfCreateReader_ = nullptr;
+    bool coInitialized_ = false;
+    bool mfStarted_ = false;
+    Clock::time_point lastUsed_{};
+};
 
 } // namespace
 
@@ -372,7 +438,8 @@ struct SoundService::WorkerState {
         bool prepared = false;
         std::vector<std::int16_t> activeBuffer;
         std::wstring activeAlias;
-        std::chrono::steady_clock::time_point lastUsed{};
+        std::filesystem::path sourcePath;
+        Clock::time_point closeDeadline{};
 
         void stopPlayback() {
             if (handle && prepared) {
@@ -384,6 +451,8 @@ struct SoundService::WorkerState {
             activeBuffer.clear();
             activeBuffer.shrink_to_fit();
             activeAlias.clear();
+            sourcePath.clear();
+            closeDeadline = {};
         }
 
         void closeDevice() {
@@ -404,7 +473,7 @@ struct SoundService::WorkerState {
     struct MidiAliasEntry {
         std::filesystem::path path;
         SoundChannel channel = SoundChannel::Repeat;
-        std::chrono::steady_clock::time_point lastUsed{};
+        Clock::time_point closeDeadline{};
     };
 
     struct CachedClipNode {
@@ -421,20 +490,13 @@ struct SoundService::WorkerState {
     std::uint64_t nextSyncTicket = 1;
     std::uint64_t completedSyncTicket = 0;
 
-    // 以下状态仅由音频工作线程访问（严格遵守 Win32 waveOut 与 MCI 线程亲和性）。
+    // 以下状态仅由音频工作线程访问（严格遵守 Win32 waveOut、MCI 与 Media Foundation 线程亲和性）。
     std::array<WaveChannel, static_cast<std::size_t>(SoundChannel::Count)> waveChannels;
     std::map<std::wstring, MidiAliasEntry> openMidiAliases;
     std::array<std::wstring, static_cast<std::size_t>(SoundChannel::Count)> playingMidiByChannel;
     std::list<CachedClipNode> clipLru;
     std::size_t cachedBytes = 0;
-
-    bool hasOpenResources() const {
-        if (!openMidiAliases.empty()) return true;
-        for (const auto& ch : waveChannels) {
-            if (ch.handle != nullptr) return true;
-        }
-        return false;
-    }
+    MediaFoundationSession mfSession;
 
     static void closeMciAliasOnWorker(const std::wstring& alias) {
         if (!alias.empty()) {
@@ -472,25 +534,51 @@ struct SoundService::WorkerState {
         }
     }
 
-    void collectIdleResources() {
-        const auto now = std::chrono::steady_clock::now();
+    std::optional<Clock::time_point> collectIdleResources() {
+        const auto now = Clock::now();
+        std::optional<Clock::time_point> nextDeadline;
+        const auto trackDeadline = [&nextDeadline](Clock::time_point deadline) {
+            if (!nextDeadline.has_value() || deadline < *nextDeadline) nextDeadline = deadline;
+        };
+
         for (auto& ch : waveChannels) {
             if (!ch.handle) continue;
-            if (ch.isFinished() && (now - ch.lastUsed) >= kIdleReleaseDuration) {
+            const bool done = ch.isFinished();
+            if (done && now >= ch.closeDeadline) {
                 ch.closeDevice();
+            } else {
+                if (!done && now >= ch.closeDeadline) ch.closeDeadline = now + std::chrono::seconds(1);
+                trackDeadline(ch.closeDeadline);
             }
         }
         for (auto it = openMidiAliases.begin(); it != openMidiAliases.end();) {
-            if (!isMciAliasPlaying(it->first) && (now - it->second.lastUsed) >= kIdleReleaseDuration) {
+            const bool playing = isMciAliasPlaying(it->first);
+            if (playing) {
+                it->second.closeDeadline = now + kMidiIdleReleaseDuration;
+                trackDeadline(now + std::chrono::seconds(1));
+                ++it;
+                continue;
+            }
+            if (now >= it->second.closeDeadline) {
                 closeMciAliasOnWorker(it->first);
-                for (auto& playing : playingMidiByChannel) {
-                    if (playing == it->first) playing.clear();
+                for (auto& activeAlias : playingMidiByChannel) {
+                    if (activeAlias == it->first) activeAlias.clear();
                 }
                 it = openMidiAliases.erase(it);
             } else {
+                trackDeadline(it->second.closeDeadline);
                 ++it;
             }
         }
+        if (mfSession.isActive()) {
+            const auto mfDeadline = mfSession.idleDeadline();
+            if (now >= mfDeadline) {
+                mfSession.shutdown();
+            } else {
+                trackDeadline(mfDeadline);
+            }
+        }
+        return nextDeadline;
     }
 
     void releaseAllResources(bool clearCache) {
@@ -503,6 +591,7 @@ struct SoundService::WorkerState {
         }
         openMidiAliases.clear();
         playingMidiByChannel.fill(std::wstring{});
+        mfSession.shutdown();
         if (clearCache) {
             clipLru.clear();
             cachedBytes = 0;
@@ -511,9 +600,16 @@ struct SoundService::WorkerState {
 
     void releaseDirectoryResources(const std::wstring& dirPrefixLower) {
         if (dirPrefixLower.empty()) return;
+        const QString prefix = QString::fromStdWString(dirPrefixLower);
+        for (auto& ch : waveChannels) {
+            if (!ch.sourcePath.empty()
+                && QString::fromStdWString(ch.sourcePath.generic_wstring()).toLower().startsWith(prefix)) {
+                ch.closeDevice();
+            }
+        }
         for (auto it = openMidiAliases.begin(); it != openMidiAliases.end();) {
-            QString p = QString::fromStdWString(it->second.path.generic_wstring()).toLower();
-            if (p.startsWith(QString::fromStdWString(dirPrefixLower))) {
+            const QString p = QString::fromStdWString(it->second.path.generic_wstring()).toLower();
+            if (p.startsWith(prefix)) {
                 closeMciAliasOnWorker(it->first);
                 for (auto& playing : playingMidiByChannel) {
                     if (playing == it->first) playing.clear();
@@ -524,7 +620,7 @@ struct SoundService::WorkerState {
             }
         }
         for (auto it = clipLru.begin(); it != clipLru.end();) {
-            if (QString::fromStdWString(it->key).toLower().startsWith(QString::fromStdWString(dirPrefixLower))) {
+            if (QString::fromStdWString(it->key).toLower().startsWith(prefix)) {
                 cachedBytes -= std::min(cachedBytes, it->clip->byteSize());
                 it = clipLru.erase(it);
             } else {
@@ -555,7 +651,7 @@ struct SoundService::WorkerState {
         }
 
         auto decoded = std::make_shared<DecodedPcmClip>();
-        if (!decodeWavPcmFile(path, decoded.get()) && !decodeViaMediaFoundation(path, decoded.get())) {
+        if (!decodeWavPcmFile(path, decoded.get()) && !mfSession.decode(path, decoded.get())) {
             return {};
         }
         decoded->mtime = mtime;
@@ -571,7 +667,8 @@ struct SoundService::WorkerState {
         return decoded;
     }
 
-    bool playPcmClip(SoundChannel channel, const std::wstring& alias, const DecodedPcmClip& clip, int volumePercent) {
+    bool playPcmClip(SoundChannel channel, const std::wstring& alias, const std::filesystem::path& sourcePath,
+                     const DecodedPcmClip& clip, int volumePercent) {
         auto& ch = waveChannels[static_cast<std::size_t>(channel)];
         ch.stopPlayback();
 
@@ -598,9 +695,12 @@ struct SoundService::WorkerState {
         ch.activeBuffer.resize(clip.samples.size());
         if (clampedVol >= 100) {
             std::memcpy(ch.activeBuffer.data(), clip.samples.data(), clip.byteSize());
+        } else if (clampedVol <= 0) {
+            std::fill(ch.activeBuffer.begin(), ch.activeBuffer.end(), static_cast<std::int16_t>(0));
         } else {
-            // 仅对当前提示音缓冲做软件线性缩放，绝不调用 waveOutSetVolume 污染进程全局音频会话音量。
-            const std::int32_t gainQ15 = (clampedVol * 32768 + 50) / 100;
+            // 按听感幂函数缩放当前缓冲样本，不调用 waveOutSetVolume 污染进程全局音频会话音量。
+            const double gain = std::pow(static_cast<double>(clampedVol) / 100.0, 1.35);
+            const std::int32_t gainQ15 = static_cast<std::int32_t>(std::lround(gain * 32768.0));
             const std::size_t count = clip.samples.size();
             for (std::size_t i = 0; i < count; ++i) {
                 const std::int32_t scaled = (static_cast<std::int32_t>(clip.samples[i]) * gainQ15) >> 15;
@@ -612,21 +712,22 @@ struct SoundService::WorkerState {
         ch.header.lpData = reinterpret_cast<LPSTR>(ch.activeBuffer.data());
         ch.header.dwBufferLength = static_cast<DWORD>(ch.activeBuffer.size() * sizeof(std::int16_t));
         if (waveOutPrepareHeader(ch.handle, &ch.header, sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
-            ch.activeBuffer.clear();
+            ch.closeDevice();
             return false;
         }
         ch.prepared = true;
         if (waveOutWrite(ch.handle, &ch.header, sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
-            ch.stopPlayback();
+            ch.closeDevice();
             return false;
         }
         ch.activeAlias = alias;
-        ch.lastUsed = std::chrono::steady_clock::now();
+        ch.sourcePath = sourcePath;
+        ch.closeDeadline = Clock::now() + std::chrono::milliseconds(clip.durationMs) + kWaveIdleReleaseDuration;
         return true;
     }
 
     bool playMidiSlowPath(const SoundPlaybackRequest& request) {
-        // 按需 MIDI 慢路径（方式 A）：不参与 SilentPrime 常驻预热，实际触发时打开，播完或空闲 3 秒即自动 close。
+        // 按需 MIDI 慢路径：不参与 SilentPrime 常驻预热，实际触发时打开，播完或空闲 3 秒即自动 close。
         if (request.mode == SoundRequestMode::SilentPrime) {
             std::error_code ec;
             return std::filesystem::is_regular_file(request.path, ec);
@@ -643,8 +744,7 @@ struct SoundService::WorkerState {
             closeMciAliasOnWorker(request.alias);
             return false;
         }
-        const auto now = std::chrono::steady_clock::now();
-        openMidiAliases[request.alias] = {request.path, request.channel, now};
+        openMidiAliases[request.alias] = {request.path, request.channel, Clock::now() + kMidiIdleReleaseDuration};
         playingMidiByChannel[static_cast<std::size_t>(request.channel)] = request.alias;
         return true;
     }
@@ -781,12 +881,17 @@ void SoundService::setSoundPacks(const Plugins::SoundPacks& packs) {
     }
     std::uint64_t lastTicket = 0;
     for (const auto& dir : removedDirs) {
+        const std::wstring prefix = normalizeDirPrefixLower(dir);
+        if (prefix.empty()) continue;
         lastTicket = state_->nextSyncTicket++;
         WorkerState::Command cmd;
         cmd.kind = WorkerState::CommandKind::ReleaseDirectory;
-        cmd.aliasOrDir = (dir + QLatin1Char('/')).toLower().toStdWString();
+        cmd.aliasOrDir = prefix;
         cmd.syncTicket = lastTicket;
-        state_->queue.push_back(std::move(cmd));
+        const auto priming = std::find_if(state_->queue.begin(), state_->queue.end(), [](const auto& queued) {
+            return queued.kind == WorkerState::CommandKind::Playback && queued.request.mode == SoundRequestMode::SilentPrime;
+        });
+        state_->queue.insert(priming, std::move(cmd));
     }
     if (lastTicket > 0) {
         state_->queueCv.notify_one();
@@ -813,13 +918,17 @@ void SoundService::removeSoundPack(const QString& id) {
     std::erase_if(state_->queue, [&key](const auto& cmd) {
         return cmd.kind == WorkerState::CommandKind::Playback && cmd.request.path.empty() && cmd.request.packId == key;
     });
-    if (!directory.isEmpty()) {
+    const std::wstring prefix = normalizeDirPrefixLower(directory);
+    if (!prefix.empty()) {
         const std::uint64_t ticket = state_->nextSyncTicket++;
         WorkerState::Command cmd;
         cmd.kind = WorkerState::CommandKind::ReleaseDirectory;
-        cmd.aliasOrDir = (directory + QLatin1Char('/')).toLower().toStdWString();
+        cmd.aliasOrDir = prefix;
         cmd.syncTicket = ticket;
-        state_->queue.push_back(std::move(cmd));
+        const auto priming = std::find_if(state_->queue.begin(), state_->queue.end(), [](const auto& queued) {
+            return queued.kind == WorkerState::CommandKind::Playback && queued.request.mode == SoundRequestMode::SilentPrime;
+        });
+        state_->queue.insert(priming, std::move(cmd));
         state_->queueCv.notify_one();
         state_->syncCv.wait(lock, [this, ticket] {
             return state_->stopping || state_->completedSyncTicket >= ticket;
@@ -878,37 +987,33 @@ std::filesystem::path SoundService::resolveAudioPath(const wchar_t* fileName) co
 
 void SoundService::workerLoop() const {
     for (;;) {
+        const auto nextDeadline = state_->collectIdleResources();
         WorkerState::Command cmd;
-        bool hasCmd = false;
         {
             std::unique_lock lock(state_->queueMutex);
-            if (state_->hasOpenResources()) {
-                state_->queueCv.wait_for(lock, kIdleReleaseDuration, [this] {
-                    return state_->stopping || !state_->queue.empty();
-                });
-            } else {
-                // 无打开的音频句柄或 MIDI 实例时无限期休眠，空闲零唤醒。
-                state_->queueCv.wait(lock, [this] {
-                    return state_->stopping || !state_->queue.empty();
-                });
-            }
             if (state_->stopping) break;
-            if (!state_->queue.empty()) {
-                cmd = std::move(state_->queue.front());
-                state_->queue.pop_front();
-                hasCmd = true;
+            if (state_->queue.empty()) {
+                if (nextDeadline.has_value()) {
+                    state_->queueCv.wait_until(lock, *nextDeadline, [this] {
+                        return state_->stopping || !state_->queue.empty();
+                    });
+                } else {
+                    // 无打开的音频句柄、MIDI 实例或活跃 MF 会话时无限期休眠，空闲零唤醒。
+                    state_->queueCv.wait(lock, [this] {
+                        return state_->stopping || !state_->queue.empty();
+                    });
+                }
+                if (state_->stopping) break;
+                if (state_->queue.empty()) continue;
             }
-        }
-
-        if (!hasCmd) {
-            state_->collectIdleResources();
-            continue;
+            cmd = std::move(state_->queue.front());
+            state_->queue.pop_front();
         }
 
         try {
             if (cmd.kind == WorkerState::CommandKind::CloseAlias) {
                 for (auto& ch : state_->waveChannels) {
-                    if (ch.activeAlias == cmd.aliasOrDir) ch.stopPlayback();
+                    if (ch.activeAlias == cmd.aliasOrDir) ch.closeDevice();
                 }
                 state_->closeMidiAlias(cmd.aliasOrDir);
             } else if (cmd.kind == WorkerState::CommandKind::CloseAllAndQuiesce) {
@@ -919,7 +1024,8 @@ void SoundService::workerLoop() const {
                 auto& req = cmd.request;
                 const std::size_t chIdx = static_cast<std::size_t>(req.channel);
                 if (req.mode != SoundRequestMode::SilentPrime) {
-                    state_->waveChannels[chIdx].stopPlayback();
+                    if (req.mode == SoundRequestMode::Stop) state_->waveChannels[chIdx].closeDevice();
+                    else state_->waveChannels[chIdx].stopPlayback();
                     state_->stopChannelMidi(req.channel);
                 }
                 if (req.mode != SoundRequestMode::Stop) {
@@ -933,10 +1039,10 @@ void SoundService::workerLoop() const {
                         const auto clip = state_->loadOrDecodeClip(candidatePath);
                         if (!clip) return false;
                         if (req.mode == SoundRequestMode::SilentPrime) {
-                            // 采样音频预热仅将 10-40 KB 的 PCM 缓存在内存，不常驻占用音频会话线程或锁住磁盘文件。
+                            // 采样音频预热仅将解码后的轻量 PCM 缓存在内存，不常驻占用音频会话线程或锁住磁盘文件。
                             return true;
                         }
-                        return state_->playPcmClip(req.channel, req.alias, *clip, req.volume);
+                        return state_->playPcmClip(req.channel, req.alias, candidatePath, *clip, req.volume);
                     };
 
                     if (!req.path.empty()) {
@@ -964,7 +1070,6 @@ void SoundService::workerLoop() const {
             }
             state_->syncCv.notify_all();
         }
-        state_->collectIdleResources();
     }
 
     state_->releaseAllResources(true);

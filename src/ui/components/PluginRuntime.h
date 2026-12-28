@@ -19,12 +19,15 @@ public:
     ~PluginRuntime() override;
     QString version() const { return manifest_.version; }
     QString directory() const { return manifest_.directory; }
+    bool expectsBackground() const { return manifest_.hasBackground(); }
+    bool isBackgroundRunning() const { return status_ == QStringLiteral("running"); }
     QVariantMap presentation() const;
     void startBackground(const QString& reason = QStringLiteral("user"));
     void stopBackground(const QString& reason = QStringLiteral("user"));
     void hideWindows();
     bool hasActiveQmlObjects() const;
     bool hasVisibleModalWindow() const;
+    bool hasVisibleFocusableWindow() const;
     void beginShutdown();
     void shutdown(const QString& reason);
     void windowAction(const QString& operation, const QString& id, const QVariantMap& options = {});
@@ -36,6 +39,7 @@ public:
 signals:
     void changed();
     void windowStateSaved(const QVariantMap& state);
+    void windowClosed();
     void backgroundRequested(bool running);
     void backgroundStarted();
     void backgroundFailed(const QString& error);

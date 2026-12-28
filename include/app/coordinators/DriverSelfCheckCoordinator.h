@@ -23,7 +23,7 @@ class DriverSelfCheckCoordinator : public QObject {
 
 public:
     struct Context {
-        QWidget* parentWidget = nullptr;
+        QObject* parentWidget = nullptr;
         AppConfig* config = nullptr;
         // 当前驱动是否就绪（InputDriverRouter::IsReady）。
         std::function<bool()> driverReady;

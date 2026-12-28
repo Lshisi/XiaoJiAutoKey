@@ -5,7 +5,7 @@
 class DriverDiagnosticDialog final : public QmlDialog {
     Q_OBJECT
 public:
-    explicit DriverDiagnosticDialog(QWidget* parent = nullptr);
+    explicit DriverDiagnosticDialog(QObject* parent = nullptr);
     void beginReport();
     void setReport(const QString& report);
 protected:

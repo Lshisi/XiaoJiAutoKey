@@ -4,7 +4,7 @@ project(XiaoJiPreview LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(../cmake/LocalBuild.cmake)
-find_package(Qt6 ${XIAOJI_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Network Qml Quick QuickControls2 Svg ShaderTools)
+find_package(Qt6 ${XIAOJI_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui GuiPrivate Network Qml Quick QuickControls2 Svg ShaderTools)
 qt_standard_project_setup(REQUIRES 6.12)
 
 set(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
@@ -67,6 +67,8 @@ qt_add_executable(XiaoJiPreview MANUAL_FINALIZATION MACOSX_BUNDLE WIN32
     ${PROJECT_ROOT}/src/ui/models/SoundSettingsData.cpp
     ${PROJECT_ROOT}/src/ui/components/QmlIconProvider.h
     ${PROJECT_ROOT}/src/ui/components/QmlIconProvider.cpp
+    ${PROJECT_ROOT}/src/ui/components/SharedQmlEngine.h
+    ${PROJECT_ROOT}/src/ui/components/SharedQmlEngine.cpp
 )
 
 include(../cmake/UiFiles.cmake)
@@ -94,7 +96,7 @@ target_include_directories(XiaoJiPreview PRIVATE
     ${PROJECT_ROOT}/src/ui/components
 )
 target_link_libraries(XiaoJiPreview PRIVATE
-    Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Network
+    Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::Svg Qt6::Network
 )
 if(WIN32)
     target_sources(XiaoJiPreview PRIVATE

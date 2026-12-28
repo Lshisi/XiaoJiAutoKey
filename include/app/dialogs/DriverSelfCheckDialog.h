@@ -14,7 +14,7 @@ public:
         QString bodyHtml;
         QVector<QPair<Action, QString>> actions;
     };
-    explicit DriverSelfCheckDialog(QWidget* parent = nullptr);
+    explicit DriverSelfCheckDialog(QObject* parent = nullptr);
     void beginCheck();
     void setConclusion(const Conclusion& conclusion);
 signals:

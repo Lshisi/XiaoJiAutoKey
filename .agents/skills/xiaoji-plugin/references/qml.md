@@ -39,7 +39,7 @@
 | --- | --- |
 | `pluginId` | 插件 ID |
 | `active` | API 是否有效。停用、撤销、退出后为 `false`，宿主随后销毁界面；异步回调里先判断它 |
-| `theme` | 框架主题令牌，与 `Theme` 单例同源；自绘颜色在 `themeChanged` 时刷新 |
+| `theme` | 框架主题令牌，与 `Theme` 单例同源（含布尔字段 `performanceMode` 标识当前宿主是否运行于用户开启的 Windows `Qt Quick Software` 纯软件省显存模式；默认核显优先共享 Direct3D 11 模式下为 `false`）；自绘颜色在 `themeChanged` 时刷新 |
 | `state` | 引擎汇总状态，需要 `engine.read` 或 `engine.control` |
 | `inputActivity` | 可见后台窗口的瞬时键鼠反馈，需 `input.observe`；不记录文本和历史 |
 | `engineDetails` | 连发配置与所选循环的只读详情，需要 `engine.inspect` |

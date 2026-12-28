@@ -1,91 +1,137 @@
 #include "ScreenPointPicker.h"
+#include "SharedQmlEngine.h"
+#include "dialogs/QmlDialog.h"
 #include "ui/styles/DesignTokens.h"
-#include <QApplication>
+
+#include <QCoreApplication>
 #include <QCursor>
+#include <QEvent>
+#include <QEventLoop>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPointer>
+#include <QQmlComponent>
 #include <QQmlContext>
+#include <QQmlEngine>
 #include <QQmlError>
-#include <QQuickWidget>
+#include <QQuickItem>
+#include <QResizeEvent>
 #include <QScreen>
 #include <QShowEvent>
-#include <QWindow>
-#include <QSurfaceFormat>
 #include <QStringList>
+#include <QSurfaceFormat>
 #include <QUrl>
-#include <QVBoxLayout>
+#include <QWindow>
 #include <utility>
 #include <vector>
 
-namespace {
-std::vector<std::pair<QPointer<QWidget>, qreal>> fadeAppWindows(QWidget* host) {
-    std::vector<std::pair<QPointer<QWidget>, qreal>> faded;
-    const auto fade = [&faded](QWidget* widget) {
-        if (!widget || !widget->isVisible() || widget->windowOpacity() <= 0) return;
-        for (const auto& item : faded) if (item.first == widget) return;
-        faded.emplace_back(widget, widget->windowOpacity());
-        widget->setWindowOpacity(0);
-    };
-    fade(host);
-    if (host && host->parentWidget()) fade(host->parentWidget()->window());
-    return faded;
-}
-}
-ScreenPointPicker::ScreenPointPicker(QWidget* parent) : QDialog(parent) {
-    setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
-    setAttribute(Qt::WA_TranslucentBackground);
-    setModal(true);
-    setFocusPolicy(Qt::StrongFocus);
+ScreenPointPicker::ScreenPointPicker(QWindow* parent)
+    : QQuickWindow(static_cast<QWindow*>(nullptr)) {
+    if (parent) setTransientParent(parent);
+    setFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint);
+    setModality(Qt::ApplicationModal);
+    QSurfaceFormat fmt = format();
+    fmt.setAlphaBufferSize(8);
+    setFormat(fmt);
+    setColor(Qt::transparent);
+    SharedQmlEngine::applyGraphicsDevice(this);
     setCursor(Qt::CrossCursor);
-    setMouseTracking(true);
-    auto* layout = new QVBoxLayout(this);
-    layout->setContentsMargins(0, 0, 0, 0);
-    quick_ = new QQuickWidget(this);
-    QSurfaceFormat format = quick_->format();
-    format.setAlphaBufferSize(8);
-    quick_->setFormat(format);
-    quick_->setResizeMode(QQuickWidget::SizeRootObjectToView);
-    quick_->setClearColor(Qt::transparent);
-    quick_->setAttribute(Qt::WA_TransparentForMouseEvents);
-    quick_->setFocusPolicy(Qt::NoFocus);
-    layout->addWidget(quick_);
-    quick_->rootContext()->setContextProperty("pickerModel", this);
+
+    auto* engine = SharedQmlEngine::engine();
+    QQmlEngine::setObjectOwnership(this, QQmlEngine::CppOwnership);
+    pickerContext_ = new QQmlContext(engine->rootContext(), this);
+    pickerContext_->setContextProperty(QStringLiteral("pickerModel"), this);
     refreshHint();
-    quick_->setSource(QUrl(QStringLiteral("qrc:/qt/qml/XiaoJi/UI/PointPicker.qml")));
-    if (quick_->status() != QQuickWidget::Ready) {
+
+    const QUrl url(QStringLiteral("qrc:/qt/qml/XiaoJi/UI/PointPicker.qml"));
+    pickerComponent_ = new QQmlComponent(engine, url, this);
+    auto* created = pickerComponent_->isReady() ? pickerComponent_->create(pickerContext_) : nullptr;
+    rootItem_ = qobject_cast<QQuickItem*>(created);
+    if (!rootItem_) {
+        delete created;
         QStringList errors;
-        for (const auto& error : quick_->errors()) errors << error.toString();
+        for (const auto& error : pickerComponent_->errors()) errors << error.toString();
         qFatal("QML point picker failed: %s", qPrintable(errors.join(QLatin1Char('\n'))));
     }
+    QQmlEngine::setObjectOwnership(rootItem_, QQmlEngine::CppOwnership);
+    rootItem_->setParent(contentItem());
+    rootItem_->setParentItem(contentItem());
+    rootItem_->setAcceptedMouseButtons(Qt::NoButton);
 }
-ScreenPointPicker::~ScreenPointPicker() { delete quick_; }
-std::optional<QPoint> ScreenPointPicker::pick(QWidget* host) {
-    auto faded = fadeAppWindows(host);
-    std::vector<std::pair<QPointer<QWindow>, qreal>> pluginWindows;
+
+ScreenPointPicker::~ScreenPointPicker() {
+    delete rootItem_;
+    rootItem_ = nullptr;
+    delete pickerComponent_;
+    pickerComponent_ = nullptr;
+    delete pickerContext_;
+    pickerContext_ = nullptr;
+    SharedQmlEngine::scheduleTrimCache();
+}
+
+bool ScreenPointPicker::exec() {
+    accepted_ = false;
+    show();
+    raise();
+    requestActivate();
+    QEventLoop loop;
+    connect(this, &ScreenPointPicker::finished, &loop, &QEventLoop::quit);
+    if (auto* app = QCoreApplication::instance()) {
+        connect(app, &QCoreApplication::aboutToQuit, &loop, &QEventLoop::quit);
+    }
+    if (isVisible()) {
+        loop.exec(QEventLoop::DialogExec);
+    }
+    return accepted_;
+}
+
+std::optional<QPoint> ScreenPointPicker::pick(QObject* host) {
+    QWindow* hostWin = qobject_cast<QWindow*>(host);
+    if (!hostWin) hostWin = QmlDialog::hostWindow();
+
+    ScreenPointPicker picker;
+    std::vector<std::pair<QPointer<QWindow>, qreal>> fadedWindows;
     for (auto* window : QGuiApplication::topLevelWindows()) {
-        if (!window->property("xiaojiPluginWindow").toBool() || !window->isVisible()) continue;
-        pluginWindows.emplace_back(window, window->opacity());
+        if (!window || window == &picker || !window->isVisible() || window->opacity() <= 0) continue;
+        fadedWindows.emplace_back(window, window->opacity());
         window->setOpacity(0);
     }
-    ScreenPointPicker picker;
-    const bool accepted = picker.exec() == QDialog::Accepted;
+
+    const bool accepted = picker.exec();
     const QPoint point = picker.pickedPos();
-    for (auto& [widget, opacity] : faded) if (widget) widget->setWindowOpacity(opacity);
-    for (auto& [window, opacity] : pluginWindows) if (window) window->setOpacity(opacity);
-    if (host) host->activateWindow();
+
+    for (auto& [window, opacity] : fadedWindows) {
+        if (window) window->setOpacity(opacity);
+    }
+    if (hostWin && hostWin->isVisible()) {
+        hostWin->raise();
+        hostWin->requestActivate();
+    }
     return accepted ? std::optional<QPoint>(point) : std::nullopt;
 }
+
+void ScreenPointPicker::finish(bool accepted) {
+    accepted_ = accepted;
+    hide();
+    emit finished(accepted);
+}
+
 void ScreenPointPicker::showEvent(QShowEvent* event) {
-    QDialog::showEvent(event);
+    QQuickWindow::showEvent(event);
     QRect united;
     for (const auto* screen : QGuiApplication::screens()) united = united.united(screen->geometry());
     if (united.isValid()) setGeometry(united);
-    activateWindow();
-    setFocus();
+    if (rootItem_) rootItem_->setSize(size());
+    requestActivate();
     refreshHint();
 }
+
+void ScreenPointPicker::resizeEvent(QResizeEvent* event) {
+    QQuickWindow::resizeEvent(event);
+    if (rootItem_) rootItem_->setSize(size());
+}
+
 void ScreenPointPicker::refreshHint() {
     const QPoint global = QCursor::pos();
     const auto* screen = QGuiApplication::screenAt(global);
@@ -107,13 +153,37 @@ void ScreenPointPicker::refreshHint() {
         {"fontFamily", Fluent::Typography::fontFamily()}};
     emit hintChanged();
 }
-void ScreenPointPicker::mouseMoveEvent(QMouseEvent* event) { refreshHint(); QDialog::mouseMoveEvent(event); }
-void ScreenPointPicker::mousePressEvent(QMouseEvent* event) {
-    if (event->button() == Qt::LeftButton) { pickedPos_ = QCursor::pos(); accept(); }
-    else if (event->button() == Qt::RightButton) reject();
-    else QDialog::mousePressEvent(event);
+
+void ScreenPointPicker::mouseMoveEvent(QMouseEvent* event) {
+    refreshHint();
+    QQuickWindow::mouseMoveEvent(event);
 }
+
+void ScreenPointPicker::mousePressEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton) {
+        pickedPos_ = QCursor::pos();
+        finish(true);
+    } else if (event->button() == Qt::RightButton) {
+        finish(false);
+    } else {
+        QQuickWindow::mousePressEvent(event);
+    }
+}
+
 void ScreenPointPicker::keyPressEvent(QKeyEvent* event) {
-    if (event->key() == Qt::Key_Escape) reject();
-    else QDialog::keyPressEvent(event);
+    if (event->key() == Qt::Key_Escape) {
+        event->accept();
+        finish(false);
+    } else {
+        QQuickWindow::keyPressEvent(event);
+    }
+}
+
+bool ScreenPointPicker::event(QEvent* event) {
+    if (event->type() == QEvent::Close) {
+        event->accept();
+        finish(false);
+        return true;
+    }
+    return QQuickWindow::event(event);
 }

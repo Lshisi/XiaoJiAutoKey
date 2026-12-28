@@ -1,10 +1,10 @@
 #include "dialogs/DriverDiagnosticDialog.h"
 
-#include <QApplication>
 #include <QClipboard>
+#include <QGuiApplication>
 #include <QTimer>
 
-DriverDiagnosticDialog::DriverDiagnosticDialog(QWidget* parent) : QmlDialog(parent) {
+DriverDiagnosticDialog::DriverDiagnosticDialog(QObject* parent) : QmlDialog(parent) {
     setWindowTitle(tr("诊断信息"));
     present("DialogShare.qml", {{"exporting", true}, {"format", 0}, {"formatVisible", false},
         {"diagnostic", true}, {"resizable", true},
@@ -32,7 +32,7 @@ void DriverDiagnosticDialog::setReport(const QString& report) {
 void DriverDiagnosticDialog::handleAction(const QString& action, const QVariant& value) {
     if (action == QStringLiteral("copy")) {
         QTimer::singleShot(0, this, [this]() {
-            QApplication::clipboard()->setText(report_);
+            QGuiApplication::clipboard()->setText(report_);
             setValue("status", tr("已复制到剪贴板"));
         });
         return;

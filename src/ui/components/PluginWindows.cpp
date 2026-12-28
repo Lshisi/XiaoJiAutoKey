@@ -2,6 +2,7 @@
 #include "PluginPageContext.h"
 #include "PluginQml.h"
 #include "PluginWindowSurface.h"
+#include "SharedQmlEngine.h"
 #include <QEvent>
 #include <QGuiApplication>
 #include <QKeyEvent>
@@ -171,7 +172,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
     }
     if ((menu || operation == QStringLiteral("show")) && found == windows_.end()) {
         QString error;
-        auto* object = createQml(api_->ensureQmlEngine(), qmlSource(manifest_, declaration->file),
+        auto* object = createQml(api_->ensureQmlContext(), qmlSource(manifest_, declaration->file),
             {{"pluginApi", QVariant::fromValue(api_)}, {"windowId", id}}, &error);
         auto* item = qobject_cast<QQuickItem*>(object);
         if (!item) { delete object; error_ = error.isEmpty() ? tr("插件窗口内容根对象必须是 Item。"): error; return false; }
@@ -520,7 +521,24 @@ void PluginWindows::close(const QString& id) {
     window->removeEventFilter(this);
     window->disconnect(this);
     delete window;
-    if (!closing_) emit changed();
+    SharedQmlEngine::scheduleTrimCache();
+    if (!closing_) {
+        emit changed();
+        emit windowClosed();
+    }
+}
+
+void PluginWindows::flushState() {
+    for (const auto& [id, window] : windows_) {
+        constrain(window);
+        remember(id);
+    }
+    const bool dirty = stateDirty_ || saveTimer_.isActive();
+    saveTimer_.stop();
+    stateDirty_ = false;
+    if (dirty) {
+        emit stateSaved(saved_);
+    }
 }
 
 void PluginWindows::hideAll() {
@@ -547,6 +565,15 @@ bool PluginWindows::hasVisibleModalWindow() const {
         if (!declaration.modal) continue;
         const auto found = windows_.find(declaration.id);
         if (found != windows_.end() && found->second->isVisible()) return true;
+    }
+    return false;
+}
+
+bool PluginWindows::hasVisibleFocusableWindow() const {
+    for (const auto& declaration : manifest_.windows) {
+        if (!declaration.focusable && !declaration.modal) continue;
+        const auto found = windows_.find(declaration.id);
+        if (found != windows_.end() && found->second && found->second->isVisible()) return true;
     }
     return false;
 }

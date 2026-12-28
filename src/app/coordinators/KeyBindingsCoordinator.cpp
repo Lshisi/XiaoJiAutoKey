@@ -13,7 +13,6 @@
 #include "ui/models/KeyPageModel.h"
 #include "ui/models/KeyOverviewData.h"
 
-#include <QDialog>
 #include <QScopedValueRollback>
 
 KeyBindingsCoordinator::KeyBindingsCoordinator(QObject* parent) : QObject(parent) {}
@@ -138,7 +137,7 @@ void KeyBindingsCoordinator::onBatchEdit(const QVariantList& bindingIds) {
     BatchEditDialog dialog(false, static_cast<int>(ids.size()), context_.parent);
     const int result = dialog.exec();
     if (context_.inputHook) context_.inputHook->setDialogOpen(false);
-    if (result != QDialog::Accepted) return;
+    if (result != QmlDialog::Accepted) return;
 
     auto editResult = context_.controller->updateBindings(
         ids,
@@ -242,7 +241,7 @@ void KeyBindingsCoordinator::onSequenceSwitchKeyAdd() {
 
     SequenceSwitchKeyDialog dialog(context_.parent, profile->sequenceSwitchKey);
     context_.runKeyCaptureDialog(dialog);
-    if (dialog.result() == QDialog::Rejected) return;
+    if (dialog.result() == QmlDialog::Rejected) return;
 
     auto validation = ActiveConfigValidator::validateSequenceSwitchKeyCandidate(
         dialog.editResult().key,
@@ -285,7 +284,7 @@ void KeyBindingsCoordinator::editPauseKey(std::optional<int> index) {
 
     PauseKeyDialog dialog(context_.parent, index ? std::optional(profile->pauseKeys[*index]) : std::nullopt);
     context_.runKeyCaptureDialog(dialog);
-    if (dialog.result() == QDialog::Rejected) return;
+    if (dialog.result() == QmlDialog::Rejected) return;
 
     auto validation = ActiveConfigValidator::validateChildKeyCandidate(
         dialog.editResult().key,
@@ -317,8 +316,8 @@ void KeyBindingsCoordinator::onPauseKeyDelete(int index) {
     context_.page->setPauseKeys(profile->pauseKeys);
 }
 
-void KeyBindingsCoordinator::editFromOverview(const QVariantMap& target, QWidget* parent) {
-    QScopedValueRollback<QWidget*> parentScope(context_.parent, parent);
+void KeyBindingsCoordinator::editFromOverview(const QVariantMap& target, QObject* parent) {
+    QScopedValueRollback<QObject*> parentScope(context_.parent, parent);
     const QString action = target.value("action").toString();
     if (action == QStringLiteral("add")) {
         const auto key = KeyOverviewData::descriptor(target);
@@ -349,7 +348,7 @@ void KeyBindingsCoordinator::openEditDialog(std::optional<std::uint64_t> binding
         context_.driverSupportsMouseMove, context_.parent);
     if (!existing && initialKey) dialog.setInitialKey(*initialKey);
     context_.runKeyCaptureDialog(dialog);
-    if (dialog.result() == QDialog::Rejected) return;
+    if (dialog.result() == QmlDialog::Rejected) return;
 
     const auto editResult = dialog.editResult();
     auto validation = ActiveConfigValidator::validateRepeatBindingCandidate(

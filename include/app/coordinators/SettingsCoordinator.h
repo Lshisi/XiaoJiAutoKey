@@ -8,7 +8,6 @@
 #include <functional>
 #include <optional>
 
-class QMainWindow;
 class SettingsPageModel;
 
 class SettingsCoordinator : public QObject {
@@ -18,13 +17,14 @@ public:
     struct Context {
         SettingsPageModel* page = nullptr;
         AppConfig* config = nullptr;
-        QMainWindow* window = nullptr;
+        QObject* window = nullptr;
         std::function<void()> saveConfig;
         std::function<void()> refreshFactionVisuals;
         std::function<void()> editHotkey;
         std::function<void()> applyGameGate;
         // Sends a sample notification; returns the user-readable failure reason, or empty on success.
         std::function<QString()> sendTestNotification;
+        std::function<void()> restartApp;
     };
 
     explicit SettingsCoordinator(QObject* parent = nullptr);

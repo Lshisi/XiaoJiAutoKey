@@ -15,7 +15,6 @@
 #include "ui/models/MacroPageModel.h"
 #include "ui/models/KeyOverviewData.h"
 
-#include <QDialog>
 #include <QScopedValueRollback>
 
 #include <algorithm>
@@ -252,8 +251,8 @@ void MacroCoordinator::onMacroAddStep() {
     addStep(-1, false);
 }
 
-void MacroCoordinator::editFromOverview(const QVariantMap& target, QWidget* parent) {
-    QScopedValueRollback<QWidget*> parentScope(context_.parent, parent);
+void MacroCoordinator::editFromOverview(const QVariantMap& target, QObject* parent) {
+    QScopedValueRollback<QObject*> parentScope(context_.parent, parent);
     const QString action = target.value("action").toString();
     if (action == QStringLiteral("add")) {
         MacroStep initial;
@@ -275,7 +274,7 @@ void MacroCoordinator::addStep(int insertIndex, bool focusCreated, std::optional
 
     MacroStepDialog dialog(std::nullopt, context_.driverSupportsMouseMove, context_.parent, initial);
     context_.runKeyCaptureDialog(dialog);
-    if (dialog.result() == QDialog::Rejected) return;
+    if (dialog.result() == QmlDialog::Rejected) return;
 
     const auto editResult = dialog.editResult();
     auto validation = !MacroActionNeedsKey(editResult.action) ? ControllerResult::success() : ActiveConfigValidator::validateChildKeyCandidate(
@@ -328,7 +327,7 @@ void MacroCoordinator::onMacroEditStep(const QString& stepId) {
     MacroStepDialog dialog(step,
         context_.driverSupportsMouseMove, context_.parent);
     context_.runKeyCaptureDialog(dialog);
-    if (dialog.result() == QDialog::Rejected) return;
+    if (dialog.result() == QmlDialog::Rejected) return;
 
     const auto editResult = dialog.editResult();
     auto validation = !MacroActionNeedsKey(editResult.action) ? ControllerResult::success() : ActiveConfigValidator::validateChildKeyCandidate(
@@ -410,7 +409,7 @@ void MacroCoordinator::onMacroBatchEdit(const QVariantList& stepIds) {
     BatchEditDialog dialog(true, static_cast<int>(stepIds.size()), context_.parent);
     const int result = dialog.exec();
     context_.inputHook->setDialogOpen(false);
-    if (result != QDialog::Accepted) return;
+    if (result != QmlDialog::Accepted) return;
 
     auto editResult = context_.controller->updateSteps(StepIds(stepIds), dialog.delayMs(), dialog.enabled(), dialog.durationMs());
     if (!editResult.ok) {
@@ -550,7 +549,7 @@ void MacroCoordinator::editPauseKey(std::optional<int> index) {
 
     PauseKeyDialog dialog(context_.parent, index ? std::optional(macro->pauseKeys[*index]) : std::nullopt);
     context_.runKeyCaptureDialog(dialog);
-    if (dialog.result() == QDialog::Rejected) return;
+    if (dialog.result() == QmlDialog::Rejected) return;
 
     auto validation = ActiveConfigValidator::validateChildKeyCandidate(
         dialog.editResult().key,
@@ -609,7 +608,7 @@ void MacroCoordinator::onRecordMacro() {
     const int result = dialog.exec();
     context_.inputHook->setRecordingWindow(nullptr);
     context_.inputHook->setDialogOpen(false);
-    if (result != QDialog::Accepted) return;
+    if (result != QmlDialog::Accepted) return;
     for (const auto& step : dialog.steps()) {
         if (!MacroActionNeedsKey(step.action)) continue;
         auto validation = ActiveConfigValidator::validateChildKeyCandidate(step.key,

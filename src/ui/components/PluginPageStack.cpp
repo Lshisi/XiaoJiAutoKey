@@ -1,10 +1,19 @@
 #include "PluginPageStack.h"
 #include "PluginQml.h"
+#include "SharedQmlEngine.h"
 #include "ui/models/PluginCenterModel.h"
 #include <QDebug>
 #include <QQmlIncubator>
 #include <QTimer>
+#include <algorithm>
 #include <utility>
+#include <vector>
+
+namespace {
+// 切离插件页后保留短暂宽限期避免误点回切闪烁，同时最多仅留 1 个非活跃页防重型插件叠加占堆。
+constexpr qint64 kInactivePageTtlMs = 4000;
+constexpr int kMaxRetainedInactivePages = 1;
+}
 
 class PluginPageStack::Page final : public QQuickItem, private QQmlIncubator {
 public:
@@ -17,11 +26,17 @@ public:
         setFlag(ItemIsFocusScope);
         setOpacity(0);
     }
-    ~Page() override { releaseContent(); }
+    ~Page() override {
+        if (api) api->setIncubationForeground(false);
+        releaseContent();
+    }
 
     void setSelected(bool selected) {
         if (api) api->setIncubationForeground(selected);
-        if (selected) setSize(stack_->size());
+        if (selected) {
+            deselectedAtMs = -1;
+            setSize(stack_->size());
+        }
         setVisible(selected);
         setEnabled(selected && stage == Displayable);
     }
@@ -53,6 +68,7 @@ public:
     const QPointer<PluginPageContext> api;
     Stage stage = Fresh;
     QString error;
+    qint64 deselectedAtMs = -1;
 protected:
     void geometryChange(const QRectF& now, const QRectF& before) override {
         QQuickItem::geometryChange(now, before);
@@ -114,13 +130,13 @@ private:
         component_->loadUrl(source, QQmlComponent::Asynchronous);
     }
     void createPage() {
-        if (!api || !api->qmlEngine() || !component_) {
+        if (!api || !api->qmlContext() || !component_) {
             fail(tr("插件页面已不可用。"));
             return;
         }
         changeStage(Creating);
         setInitialProperties({{QStringLiteral("pluginApi"), QVariant::fromValue<QObject*>(api.data())}});
-        component_->create(*this, api->qmlEngine()->rootContext());
+        component_->create(*this, api->qmlContext());
     }
     PluginPageStack* stack_;
     QQmlComponent* component_ = nullptr;
@@ -128,12 +144,19 @@ private:
     bool requested_ = false;
 };
 
-PluginPageStack::PluginPageStack(QQuickItem* parent) : QQuickItem(parent) {}
+PluginPageStack::PluginPageStack(QQuickItem* parent) : QQuickItem(parent) {
+    clock_.start();
+    evictTimer_.setSingleShot(true);
+    connect(&evictTimer_, &QTimer::timeout, this, &PluginPageStack::evictInactivePages);
+}
 
 PluginPageStack::~PluginPageStack() {
+    evictTimer_.stop();
     if (model_) disconnect(model_, nullptr, this, nullptr);
     model_.clear();
+    const bool hadPages = !pages_.isEmpty();
     qDeleteAll(std::exchange(pages_, {}));
+    if (hadPages) SharedQmlEngine::scheduleTrimCache();
 }
 
 QObject* PluginPageStack::model() const { return model_; }
@@ -153,6 +176,7 @@ void PluginPageStack::setModel(QObject* object) {
 
 void PluginPageStack::syncPages() {
     const auto ids = pages_.keys(); // Page destruction may run plugin callbacks.
+    bool removedAny = false;
     for (const auto& id : ids) {
         auto* page = pages_.value(id);
         if (!page) continue;
@@ -161,16 +185,28 @@ void PluginPageStack::syncPages() {
             && descriptor.value("version").toString() == page->version && page->api && page->api->active()
             && model_->contextForPage(id) == page->api.data()) continue;
         delete pages_.take(id);
+        removedAny = true;
     }
     showCurrent();
+    enforceInactiveRetention();
+    if (removedAny) SharedQmlEngine::scheduleTrimCache();
 }
 
 void PluginPageStack::setCurrentPage(const QString& id) {
     if (currentPage_ == id) return;
-    if (auto* previous = pages_.value(currentPage_)) previous->setSelected(false);
+    bool removedAny = false;
+    if (auto* previous = pages_.value(currentPage_)) {
+        previous->setSelected(false);
+        previous->deselectedAtMs = clock_.elapsed();
+    }
     currentPage_ = id;
-    if (auto* page = pages_.value(id); page && page->stage == Page::Failed) delete pages_.take(id);
+    if (auto* page = pages_.value(id); page && page->stage == Page::Failed) {
+        delete pages_.take(id);
+        removedAny = true;
+    }
     showCurrent();
+    enforceInactiveRetention();
+    if (removedAny) SharedQmlEngine::scheduleTrimCache();
     emit currentPageChanged();
 }
 
@@ -192,14 +228,64 @@ void PluginPageStack::prepare(const QVariantMap& descriptor, bool open) {
     pages_.insert(id, page);
     if (api) {
         const auto revoke = [this, id] {
-            delete pages_.take(id);
+            if (auto* removed = pages_.take(id)) {
+                delete removed;
+                SharedQmlEngine::scheduleTrimCache();
+            }
             pageChanged(id);
         };
         connect(api, &QObject::destroyed, page, revoke);
         connect(api, &PluginPageContext::activeChanged, page, [api, revoke] { if (!api->active()) revoke(); });
     }
     page->setSelected(open);
+    if (!open) page->deselectedAtMs = clock_.elapsed();
     page->request(open);
+}
+
+void PluginPageStack::enforceInactiveRetention() {
+    const qint64 now = clock_.elapsed();
+    struct InactiveEntry {
+        QString id;
+        qint64 deselectedAtMs = 0;
+    };
+    std::vector<InactiveEntry> inactive;
+    for (auto it = pages_.cbegin(); it != pages_.cend(); ++it) {
+        if (it.key() == currentPage_ || !it.value()) continue;
+        if (it.value()->deselectedAtMs < 0) it.value()->deselectedAtMs = now;
+        inactive.push_back({it.key(), it.value()->deselectedAtMs});
+    }
+    if (inactive.empty()) {
+        evictTimer_.stop();
+        return;
+    }
+    std::sort(inactive.begin(), inactive.end(), [](const InactiveEntry& a, const InactiveEntry& b) {
+        return a.deselectedAtMs < b.deselectedAtMs;
+    });
+
+    bool evicted = false;
+    std::size_t idx = 0;
+    while (inactive.size() - idx > static_cast<std::size_t>(kMaxRetainedInactivePages)
+        || (idx < inactive.size() && now - inactive[idx].deselectedAtMs >= kInactivePageTtlMs)) {
+        if (inactive[idx].id != currentPage_) {
+            if (auto* page = pages_.take(inactive[idx].id)) {
+                delete page;
+                evicted = true;
+            }
+        }
+        ++idx;
+    }
+
+    if (idx < inactive.size()) {
+        const qint64 remaining = std::max<qint64>(50, kInactivePageTtlMs - (now - inactive[idx].deselectedAtMs));
+        evictTimer_.start(static_cast<int>(remaining));
+    } else {
+        evictTimer_.stop();
+    }
+    if (evicted) SharedQmlEngine::scheduleTrimCache();
+}
+
+void PluginPageStack::evictInactivePages() {
+    enforceInactiveRetention();
 }
 
 void PluginPageStack::pageChanged(const QString& id) {

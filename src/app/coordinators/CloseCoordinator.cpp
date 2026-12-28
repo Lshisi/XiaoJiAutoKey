@@ -5,8 +5,6 @@
 #include "view/MainWindowView.h"
 
 #include <QCloseEvent>
-#include <QDialog>
-#include <QMainWindow>
 
 CloseCoordinator::CloseCoordinator(QObject* parent) : QObject(parent) {}
 
@@ -23,9 +21,7 @@ void CloseCoordinator::handleClose(QCloseEvent* event) {
 
     if (context_.config->closeAction == CloseAction::Minimize) {
         if (context_.saveConfig) context_.saveConfig();
-        if (auto* window = qobject_cast<QMainWindow*>(context_.parent)) {
-            context_.view->initializeTray(window);
-        }
+        context_.view->initializeTray();
         if (context_.hideWindow) context_.hideWindow();
         event->ignore();
         return;
@@ -42,7 +38,7 @@ void CloseCoordinator::handleClose(QCloseEvent* event) {
 
     CloseConfirmDialog dialog(context_.parent);
     context_.inputHook->setDialogOpen(true);
-    if (dialog.exec() == QDialog::Rejected) {
+    if (dialog.exec() == QmlDialog::Rejected) {
         context_.inputHook->setDialogOpen(false);
         event->ignore();
         return;
@@ -64,9 +60,7 @@ void CloseCoordinator::handleClose(QCloseEvent* event) {
         event->accept();
     } else {
         if (context_.saveConfig) context_.saveConfig();
-        if (auto* window = qobject_cast<QMainWindow*>(context_.parent)) {
-            context_.view->initializeTray(window);
-        }
+        context_.view->initializeTray();
         if (context_.hideWindow) context_.hideWindow();
         event->ignore();
     }

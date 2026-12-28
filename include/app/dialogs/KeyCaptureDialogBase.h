@@ -7,7 +7,7 @@
 class KeyCaptureDialogBase : public QmlDialog {
     Q_OBJECT
 public:
-    explicit KeyCaptureDialogBase(QWidget* parent = nullptr);
+    explicit KeyCaptureDialogBase(QObject* parent = nullptr);
     void handleCapturedKey(quint64 encodedKey);
     void handleModifierReleased(KeyDescriptor key);
     std::optional<KeyDescriptor> capturedKey() const { return capturedKey_; }

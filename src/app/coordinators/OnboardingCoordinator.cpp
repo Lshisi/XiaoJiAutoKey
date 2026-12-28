@@ -10,10 +10,10 @@
 #include "ui/models/SettingsPageModel.h"
 #include "view/MainWindowView.h"
 
-#include <QApplication>
 #include <QEvent>
+#include <QGuiApplication>
 #include <QTimer>
-#include <QWidget>
+#include <QWindow>
 #include <algorithm>
 
 namespace {
@@ -75,7 +75,7 @@ void OnboardingCoordinator::initialize() {
 }
 
 bool OnboardingCoordinator::busy() const {
-    return QApplication::activeModalWidget() || (context_.capturing && context_.capturing())
+    return QGuiApplication::modalWindow() != nullptr || (context_.capturing && context_.capturing())
         || (context_.running && context_.running());
 }
 
@@ -96,7 +96,7 @@ MacroConfig* OnboardingCoordinator::macro() const {
 }
 
 void OnboardingCoordinator::start() {
-    if (!initialized_ || !context_.window->isVisible()) return;
+    if (!initialized_ || !context_.view || !context_.view->isWindowVisible()) return;
     if (busy()) {
         AppMessageDialog::information(context_.window, tr("新手引导"), tr("请先停止连发，关掉正在编辑的窗口，再打开新手引导。"));
         return;
@@ -226,7 +226,7 @@ void OnboardingCoordinator::scheduleRefresh() {
 }
 
 bool OnboardingCoordinator::eventFilter(QObject* watched, QEvent* event) {
-    if (qobject_cast<QWidget*>(watched)) {
+    if (qobject_cast<QWindow*>(watched)) {
         switch (event->type()) {
         case QEvent::Show:
         case QEvent::Hide:
@@ -244,7 +244,8 @@ bool OnboardingCoordinator::eventFilter(QObject* watched, QEvent* event) {
 
 void OnboardingCoordinator::refresh() {
     if (!initialized_) return;
-    const bool available = context_.window->isVisible() && !context_.window->isMinimized() && !busy();
+    const bool available = context_.view && context_.view->isWindowVisible()
+        && !context_.view->isWindowMinimized() && !busy();
     if (active_ && available) navigate();
     if (!active_ && available && context_.view->currentPage() == QStringLiteral("macro")
         && !(context_.config->onboardingSeenTips & kMacroTip)) {

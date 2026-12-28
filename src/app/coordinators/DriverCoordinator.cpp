@@ -26,7 +26,7 @@ QString driverName(DriverRemovalTarget mode) {
 
 class DriverUninstallProgressDialog final : public QmlDialog {
 public:
-    explicit DriverUninstallProgressDialog(DriverRemovalTarget mode, QWidget* parent) : QmlDialog(parent) {
+    explicit DriverUninstallProgressDialog(DriverRemovalTarget mode, QObject* parent) : QmlDialog(parent) {
         const QString name = driverName(mode);
         setWindowTitle(tr("%1 驱动卸载").arg(name));
         setWindowModality(Qt::ApplicationModal);

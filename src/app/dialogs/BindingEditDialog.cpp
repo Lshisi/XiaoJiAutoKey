@@ -1,6 +1,6 @@
 #include "dialogs/BindingEditDialog.h"
 BindingEditDialog::BindingEditDialog(std::optional<BindingEditResult> existing, int defaultDelayMs, bool mixedMode,
-    std::function<bool()> supportsMouseMove, QWidget* parent) : KeyCaptureDialogBase(parent) {
+    std::function<bool()> supportsMouseMove, QObject* parent) : KeyCaptureDialogBase(parent) {
     setPrimaryMouseButtonsAllowed(true);
     setWindowTitle(existing ? tr("编辑按键") : tr("添加按键"));
     QVariantMap fields{{"modeVisible", true}, {"nameVisible", true}, {"delay", QString::number(defaultDelayMs)},

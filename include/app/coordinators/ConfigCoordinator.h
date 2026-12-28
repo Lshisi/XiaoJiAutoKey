@@ -9,14 +9,12 @@
 #include <filesystem>
 #include <functional>
 
-class QWidget;
-
 class ConfigCoordinator : public QObject {
     Q_OBJECT
 
 public:
     struct Context {
-        QWidget* parent = nullptr;
+        QObject* parent = nullptr;
         AppConfig* config = nullptr;
         std::function<void()> refreshHookState;
         std::function<void()> saved;

@@ -1,8 +1,10 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QHash>
 #include <QPointer>
 #include <QQuickItem>
+#include <QTimer>
 #include <QVariantMap>
 #include <QtQml/qqmlregistration.h>
 
@@ -36,7 +38,11 @@ private:
     void showCurrent();
     void prepare(const QVariantMap& descriptor, bool open);
     void pageChanged(const QString& id);
+    void enforceInactiveRetention();
+    void evictInactivePages();
     QPointer<PluginCenterModel> model_;
     QHash<QString, Page*> pages_;
     QString currentPage_;
+    QElapsedTimer clock_;
+    QTimer evictTimer_;
 };

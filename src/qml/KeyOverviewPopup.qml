@@ -14,10 +14,10 @@ Popup {
     popupType: Popup.Item
     focus: true
     modal: false
-    padding: Theme.cardPadding
+    padding: 1
     margins: 8
     width: Math.min(380, parent.width - 2 * margins)
-    height: Math.min(detailsLoader.implicitHeight + 2 * padding, parent.height - 2 * margins)
+    height: Math.min(detailsLoader.implicitHeight + 2 * Theme.cardPadding, parent.height - 2 * margins)
     x: Math.max(margins, Math.min(anchorBottom.x - width / 2, parent.width - width - margins))
     y: anchorBottom.y + height + margins <= parent.height ? anchorBottom.y + 6
         : Math.max(margins, anchorTop.y - height - 6)
@@ -35,15 +35,29 @@ Popup {
     }
     contentItem: QuietScrollView {
         id: scroll
-        Loader {
-            id: detailsLoader
+        topPadding: Theme.cardPadding - 1
+        bottomPadding: Theme.cardPadding - 1
+        scrollBarMargin: 2
+        contentWidth: availableWidth
+        contentHeight: detailsLoader.implicitHeight
+        Item {
             width: scroll.availableWidth
-            active: popup.visible
-            sourceComponent: KeyOverviewDetails {
-                overview: popup.overview
-                onNavigationRequested: targetId => {
-                    popup.model.dispatch("navigate", targetId)
-                    popup.close()
+            implicitHeight: detailsLoader.implicitHeight
+            height: Math.max(implicitHeight, scroll.availableHeight)
+            Loader {
+                id: detailsLoader
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.leftMargin: Theme.cardPadding - 1
+                anchors.rightMargin: Theme.cardPadding - 1
+                active: popup.visible
+                sourceComponent: KeyOverviewDetails {
+                    overview: popup.overview
+                    onNavigationRequested: targetId => {
+                        popup.model.dispatch("navigate", targetId)
+                        popup.close()
+                    }
                 }
             }
         }

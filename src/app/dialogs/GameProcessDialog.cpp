@@ -18,14 +18,17 @@ struct WindowCollection {
 };
 
 BOOL CALLBACK CollectWindow(HWND window, LPARAM parameter) {
-    if (!::IsWindowVisible(window) || ::GetWindowTextLengthW(window) <= 0
+    if (!::IsWindowVisible(window)
         || (::GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) != 0) return TRUE;
+    DWORD processId = 0;
+    ::GetWindowThreadProcessId(window, &processId);
+    // 必须在调用 GetWindowTextLengthW/GetWindowTextW 之前过滤本进程窗口，
+    // 否则 Windows 会对本进程工作线程持有的窗口发起同步 SendMessage(WM_GETTEXTLENGTH) 引发跨线程互锁。
+    if (processId == 0 || processId == ::GetCurrentProcessId()) return TRUE;
     DWORD cloaked = 0;
     if (SUCCEEDED(::DwmGetWindowAttribute(window, DWMWA_CLOAKED, &cloaked, sizeof(cloaked)))
         && cloaked != 0) return TRUE;
-    DWORD processId = 0;
-    ::GetWindowThreadProcessId(window, &processId);
-    if (processId == 0 || processId == ::GetCurrentProcessId()) return TRUE;
+    if (::GetWindowTextLengthW(window) <= 0) return TRUE;
 
     wchar_t titleBuffer[1024]{};
     const int length = ::GetWindowTextW(window, titleBuffer, 1024);
@@ -64,7 +67,7 @@ QVariantList RunningWindows(quint64 revision) {
 
 }  // namespace
 
-GameProcessDialog::GameProcessDialog(const QStringList& initialProcesses, QWidget* parent) : QmlDialog(parent) {
+GameProcessDialog::GameProcessDialog(const QStringList& initialProcesses, QObject* parent) : QmlDialog(parent) {
     setWindowTitle(tr("管理进程"));
     present("DialogProcesses.qml", {{"processData", GameProcessData::create(initialProcesses)},
         {"actions", QVariantList{button("accept", tr("保存")), button("cancel", tr("取消"), false)}}}, QSize(480, 440), true);

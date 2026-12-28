@@ -2,7 +2,7 @@
 #include "dialogs/AppMessageDialog.h"
 #include "MacroActions.h"
 MacroStepDialog::MacroStepDialog(std::optional<MacroStep> existing,
-    std::function<bool()> supportsMouseMove, QWidget* parent, std::optional<MacroStep> initial) : KeyCaptureDialogBase(parent) {
+    std::function<bool()> supportsMouseMove, QObject* parent, std::optional<MacroStep> initial) : KeyCaptureDialogBase(parent) {
     setPrimaryMouseButtonsAllowed(true);
     setWindowTitle(existing ? tr("编辑步骤") : tr("添加步骤"));
     const MacroStep step = existing ? *existing : initial.value_or(MacroStep{});

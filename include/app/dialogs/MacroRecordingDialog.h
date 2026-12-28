@@ -7,7 +7,7 @@ class GlobalInputHook;
 class MacroRecordingDialog final : public QmlDialog {
     Q_OBJECT
 public:
-    MacroRecordingDialog(GlobalInputHook& hook, bool supportsPosition, std::size_t stepLimit, QWidget* parent = nullptr);
+    MacroRecordingDialog(GlobalInputHook& hook, bool supportsPosition, std::size_t stepLimit, QObject* parent = nullptr);
     ~MacroRecordingDialog() override;
     const std::vector<MacroStep>& steps() const { return steps_; }
     void reject() override;

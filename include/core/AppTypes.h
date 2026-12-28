@@ -246,6 +246,8 @@ struct AppConfig {
     bool ddDriverUninstalledByUser = false;
     std::string faction = "cangjian";
     ThemeMode themeMode = ThemeMode::System;
+    // 默认关闭（Windows 优先使用核显共享 Direct3D 11 渲染）；开启后改用纯 CPU Software 省显存模式（重启生效）。
+    bool softwareRenderMode = false;
     bool crispyThemeUnlocked = false;
     bool crispyThemeEnabled = false;
     // Cached update result. The update coordinator schedules network checks.

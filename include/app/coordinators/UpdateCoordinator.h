@@ -12,7 +12,6 @@
 class AboutPageModel;
 class KeyPageModel;
 class UpdateDialog;
-class QWidget;
 
 // Wires the about page update card, the update dialog, the key page update
 // badge and the update service together. Background checks only update state;
@@ -22,7 +21,7 @@ class UpdateCoordinator : public QObject {
 
 public:
     struct Context {
-        QWidget* parent = nullptr;
+        QObject* parent = nullptr;
         AboutPageModel* aboutPage = nullptr;
         KeyPageModel* keyPage = nullptr;
         UpdateService* updateService = nullptr;

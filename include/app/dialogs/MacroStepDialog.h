@@ -4,7 +4,7 @@ class MacroStepDialog : public KeyCaptureDialogBase {
     Q_OBJECT
 public:
     MacroStepDialog(std::optional<MacroStep> existing, std::function<bool()> driverSupportsMouseMove,
-        QWidget* parent = nullptr, std::optional<MacroStep> initial = std::nullopt);
+        QObject* parent = nullptr, std::optional<MacroStep> initial = std::nullopt);
     MacroStep editResult() const;
     void setActionGuideCallbacks(std::function<bool(MacroAction)> shouldShow,
         std::function<void(MacroAction)> dismissed);

@@ -8,27 +8,24 @@
 #include "services/DdRuntimeService.h"
 #include "services/ToastService.h"
 #include "services/UpdateService.h"
+#include "ui/components/SharedQmlEngine.h"
 #include "ui/styles/DesignTokens.h"
 
-#include <QApplication>
-#include <QKeyEvent>
-#include <QLineEdit>
-#include <QPlainTextEdit>
-#include <QTextEdit>
 #include <QCoreApplication>
 #include <QCryptographicHash>
-#include <QFont>
-#include <QGuiApplication>
-#include <QObject>
-#include <QStringList>
-#include <QStyleFactory>
-#include <QWinEventNotifier>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFont>
+#include <QGuiApplication>
 #include <QJsonDocument>
+#include <QKeyEvent>
+#include <QObject>
 #include <QQuickStyle>
 #include <QQuickWindow>
+#include <QStringList>
+#include <QTimer>
+#include <QWinEventNotifier>
 
 #include <Windows.h>
 #include <mmsystem.h>
@@ -75,22 +72,6 @@ private:
         if (!target) return false;
         if (target->inherits("QQuickTextInput") || target->inherits("QQuickTextEdit")) {
             return !target->property("readOnly").toBool();
-        }
-        if (auto* edit = qobject_cast<QLineEdit*>(target)) {
-            return edit->isEnabled() && !edit->isReadOnly();
-        }
-        if (auto* edit = qobject_cast<QTextEdit*>(target)) {
-            return edit->isEnabled() && !edit->isReadOnly();
-        }
-        if (auto* edit = qobject_cast<QPlainTextEdit*>(target)) {
-            return edit->isEnabled() && !edit->isReadOnly();
-        }
-        // Multiline editors may receive key events through their viewport.
-        if (auto* edit = qobject_cast<QTextEdit*>(target->parent())) {
-            return target == edit->viewport() && edit->isEnabled() && !edit->isReadOnly();
-        }
-        if (auto* edit = qobject_cast<QPlainTextEdit*>(target->parent())) {
-            return target == edit->viewport() && edit->isEnabled() && !edit->isReadOnly();
         }
         return false;
     }
@@ -356,42 +337,62 @@ int main(int argc, char *argv[]) {
 
     PreserveTimerResolution();
 
+    bool softwareRenderMode = false;
+    {
+        AppPaths startupPaths;
+        ConfigStore startupStore(startupPaths.configPath());
+        softwareRenderMode = startupStore.Load().softwareRenderMode;
+    }
+
+    SharedQmlEngine::configureGraphicsBackend(softwareRenderMode);
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QQuickStyle::setStyle(QStringLiteral("Basic"));
-    QQuickWindow::setTextRenderType(QQuickWindow::QtTextRendering);
+    QQuickWindow::setTextRenderType(
+        SharedQmlEngine::isSoftwareBackend()
+            ? QQuickWindow::NativeTextRendering
+            : QQuickWindow::QtTextRendering);
 
-    QApplication app(argc, argv);
+    QGuiApplication app(argc, argv);
+    // 拥有常驻托盘与按需销毁主界面能力，禁止在主窗口或弹窗关闭时自动退出事件循环。
+    app.setQuitOnLastWindowClosed(false);
     SpaceInputFilter spaceInputFilter;
     app.installEventFilter(&spaceInputFilter);
-    app.setStyle(QStyleFactory::create("Fusion"));
     app.setPalette(Fluent::Theme::applicationPalette());
 
     QFont globalFont = Fluent::Typography::body();
+    if (SharedQmlEngine::isSoftwareBackend()) {
+        globalFont.setHintingPreference(QFont::PreferNoHinting);
+    }
     app.setFont(globalFont);
 
-    MainWindow window;
-    if (!window.Initialize() || !window.ShowForStartup(toastActivation)) {
-        if (activateEvent) CloseHandle(activateEvent);
-        if (hMutex) CloseHandle(hMutex);
-        return 0;
-    }
+    int result = 0;
+    {
+        MainWindow window;
+        if (!window.Initialize()) {
+            SharedQmlEngine::shutdown();
+            if (activateEvent) CloseHandle(activateEvent);
+            if (hMutex) CloseHandle(hMutex);
+            return 0;
+        }
+        window.ShowForStartup(toastActivation);
 
-    // A second launch signals the activation event instead of showing a
-    // message box; watch the auto-reset event directly to avoid background polling.
-    std::unique_ptr<QWinEventNotifier> activationNotifier;
-    if (activateEvent) {
-        activationNotifier = std::make_unique<QWinEventNotifier>(activateEvent, &window);
-        QObject::connect(activationNotifier.get(), &QWinEventNotifier::activated, &window, [&window]() {
-            window.presentWindow();
-        });
-    }
+        // 二次启动通过命名事件唤醒已运行实例：采用内核事件通知替代 150ms 永久轮询，空闲零唤醒。
+        std::unique_ptr<QWinEventNotifier> activationNotifier;
+        if (activateEvent) {
+            activationNotifier = std::make_unique<QWinEventNotifier>(activateEvent, &window);
+            QObject::connect(activationNotifier.get(), &QWinEventNotifier::activated, &window, [&window](HANDLE) {
+                window.presentMainWindow();
+            });
+        }
 
-    const int result = app.exec();
+        result = app.exec();
 
-    if (activationNotifier) {
-        activationNotifier->setEnabled(false);
-        activationNotifier.reset();
+        if (activationNotifier) {
+            activationNotifier->setEnabled(false);
+            activationNotifier.reset();
+        }
     }
+    SharedQmlEngine::shutdown();
     if (activateEvent) CloseHandle(activateEvent);
     if (hMutex) CloseHandle(hMutex);
     return result;

@@ -2,7 +2,7 @@ pragma Singleton
 import QtQuick
 
 QtObject {
-    readonly property var colors: appView.theme
+    readonly property var colors: themeBridge.theme
     readonly property bool dark: colors.dark
     readonly property int themeMode: colors.themeMode !== undefined ? colors.themeMode : 0
     readonly property bool systemDark: colors.systemDark === true
@@ -97,6 +97,7 @@ QtObject {
     readonly property int textRenderType: Typography.textRenderType
     readonly property int textRenderQuality: Typography.textRenderQuality
     readonly property bool motionEnabled: colors.motionEnabled && Qt.application.state === Qt.ApplicationActive
+    readonly property bool performanceMode: colors.performanceMode === true
     readonly property int fadeDuration: Math.min(colors.fadeDuration, 100)
     readonly property int themeTransitionDuration: 240
     readonly property int toggleDuration: 90

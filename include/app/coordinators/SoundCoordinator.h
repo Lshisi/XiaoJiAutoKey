@@ -10,7 +10,6 @@ class GlobalInputHook;
 class KeyPageModel;
 class MacroPageModel;
 class SoundService;
-class QWidget;
 struct RepeaterStatus;
 
 class SoundCoordinator : public QObject {
@@ -18,7 +17,7 @@ class SoundCoordinator : public QObject {
 
 public:
     struct Context {
-        QWidget* parent = nullptr;
+        QObject* parent = nullptr;
         KeyPageModel* keyPage = nullptr;
         MacroPageModel* macroPage = nullptr;
         AppConfig* config = nullptr;

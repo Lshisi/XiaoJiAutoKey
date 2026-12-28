@@ -587,6 +587,8 @@ AppConfig ConfigStore::Load() const {
         else if (*themeModeStr == "dark") config.themeMode = ThemeMode::Dark;
         else config.themeMode = ThemeMode::System;
     }
+    if (const auto enabled = GetBoolField(*object, "softwareRenderMode"))
+        config.softwareRenderMode = *enabled;
     if (const auto unlocked = GetBoolField(*object, "crispyThemeUnlocked"))
         config.crispyThemeUnlocked = *unlocked;
     if (const auto enabled = GetBoolField(*object, "crispyThemeEnabled"))
@@ -819,6 +821,7 @@ bool ConfigStore::Save(
     if (config.themeMode == ThemeMode::Light) themeModeText = "light";
     else if (config.themeMode == ThemeMode::Dark) themeModeText = "dark";
     root.emplace("themeMode", std::string(themeModeText));
+    root.emplace("softwareRenderMode", config.softwareRenderMode);
     root.emplace("crispyThemeUnlocked", config.crispyThemeUnlocked);
     root.emplace("crispyThemeEnabled", config.crispyThemeEnabled);
     if (!config.latestKnownVersion.empty())

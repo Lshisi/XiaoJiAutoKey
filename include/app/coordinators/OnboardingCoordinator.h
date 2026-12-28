@@ -8,14 +8,13 @@
 
 class KeyCaptureDialogBase;
 class MainWindowView;
-class QWidget;
 
 class OnboardingCoordinator final : public PageModel {
     Q_OBJECT
 
 public:
     struct Context {
-        QWidget* window = nullptr;
+        QObject* window = nullptr;
         AppConfig* config = nullptr;
         MainWindowView* view = nullptr;
         std::function<bool()> running;

@@ -26,7 +26,6 @@ class PluginCenterModel;
 class PluginPageContext;
 class QNetworkReply;
 class QThread;
-class QWidget;
 
 namespace Plugins {
 class PluginRuntime;
@@ -35,11 +34,12 @@ class PluginService final : public QObject {
 public:
     struct ManagementResult { bool ok = false; bool restartRequired = false; QString message; };
     using DriverRemoval = std::function<ManagementResult()>;
-    PluginService(AppConfig& config, QString hostDirectory, PluginCenterModel& model, QWidget* window);
+    PluginService(AppConfig& config, QString hostDirectory, PluginCenterModel& model, QObject* window);
     ~PluginService() override;
     void initialize();
     void beginShutdown();
     void hideAllWindows();
+    bool hasVisibleFocusablePluginWindow() const;
     void shutdownRuntimes(const QString& reason = QStringLiteral("exit"));
     void reload(bool startup = false);
     void refreshCatalog(bool manual = false);
@@ -96,6 +96,7 @@ signals:
     void dialogStateChanged(bool open);
     void managementStarting(const QString& providerId, const QString& operation);
     void managementFinished(const QString& providerId, const QString& operation, bool ok);
+    void pluginWindowClosed();
 
 private:
     class DialogGuard;
@@ -181,7 +182,7 @@ private:
     QString hostDirectory_;
     QString cacheDirectory_;
     PluginCenterModel& model_;
-    QWidget* window_ = nullptr;
+    QObject* window_ = nullptr;
     std::map<QString, Record> records_;
     std::map<QString, std::unique_ptr<NativePluginDriver>> drivers_;
     std::map<QString, PluginPageContext*> contexts_;

@@ -70,7 +70,7 @@ void DriverSelfCheckCoordinator::open() {
 
     auto* dialog = new DriverSelfCheckDialog(context_.parentWidget);
     dialog_ = dialog;
-    connect(dialog, &QDialog::finished, this, [this, dialog]() {
+    connect(dialog, &QmlDialog::finished, this, [this, dialog]() {
         if (dialog_ == dialog) dialog_.clear();
         updateDialogOpenState();
         dialog->deleteLater();
@@ -95,7 +95,7 @@ void DriverSelfCheckCoordinator::openDiagnostic() {
 
     auto* dialog = new DriverDiagnosticDialog(context_.parentWidget);
     diagnosticDialog_ = dialog;
-    connect(dialog, &QDialog::finished, this, [this, dialog]() {
+    connect(dialog, &QmlDialog::finished, this, [this, dialog]() {
         if (diagnosticDialog_ == dialog) diagnosticDialog_.clear();
         updateDialogOpenState();
         dialog->deleteLater();

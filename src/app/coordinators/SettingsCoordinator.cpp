@@ -7,7 +7,6 @@
 #include "ui/models/SettingsPageModel.h"
 #include "ui/styles/DesignTokens.h"
 
-#include <QMainWindow>
 #include <QStringList>
 
 SettingsCoordinator::SettingsCoordinator(QObject* parent) : QObject(parent) {}
@@ -36,6 +35,15 @@ void SettingsCoordinator::bind(Context context) {
         context_.page->setThemeMode(mode);
         if (context_.saveConfig) context_.saveConfig();
         if (context_.refreshFactionVisuals) context_.refreshFactionVisuals();
+    });
+    connect(context_.page, &SettingsPageModel::softwareRenderModeToggled, this, [this](bool enabled) {
+        if (context_.config->softwareRenderMode == enabled) return;
+        context_.config->softwareRenderMode = enabled;
+        context_.page->setSoftwareRenderMode(enabled);
+        if (context_.saveConfig) context_.saveConfig();
+    });
+    connect(context_.page, &SettingsPageModel::restartRequested, this, [this]() {
+        if (context_.restartApp) context_.restartApp();
     });
     connect(context_.page, &SettingsPageModel::factionChanged, this, [this](const QString& factionId) {
         setFaction(factionId);
@@ -82,7 +90,7 @@ void SettingsCoordinator::bind(Context context) {
             initial.push_back(QString::fromStdString(name));
         }
         GameProcessDialog dialog(initial, context_.window);
-        if (dialog.exec() != QDialog::Accepted) {
+        if (dialog.exec() != QmlDialog::Accepted) {
             return;
         }
         std::vector<std::string> updated;

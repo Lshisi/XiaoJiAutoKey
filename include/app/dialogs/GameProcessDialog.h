@@ -3,7 +3,7 @@
 #include <QStringList>
 class GameProcessDialog : public QmlDialog {
 public:
-    explicit GameProcessDialog(const QStringList& initialProcesses, QWidget* parent = nullptr);
+    explicit GameProcessDialog(const QStringList& initialProcesses, QObject* parent = nullptr);
     QStringList processes() const;
 protected:
     void handleAction(const QString& action, const QVariant& value) override;

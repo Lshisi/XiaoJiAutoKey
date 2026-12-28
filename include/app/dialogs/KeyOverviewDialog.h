@@ -7,7 +7,7 @@ class PageModel;
 class KeyOverviewDialog final : public QmlDialog {
     Q_OBJECT
 public:
-    KeyOverviewDialog(PageModel& page, bool macroMode, QWidget* parent = nullptr);
+    KeyOverviewDialog(PageModel& page, bool macroMode, QObject* parent = nullptr);
 
 signals:
     void navigationRequested(const QVariantMap& target);

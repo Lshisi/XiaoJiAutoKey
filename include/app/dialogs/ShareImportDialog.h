@@ -4,7 +4,7 @@
 class ShareImportDialog : public QmlDialog {
     Q_OBJECT
 public:
-    explicit ShareImportDialog(QWidget* parent = nullptr);
+    explicit ShareImportDialog(QObject* parent = nullptr);
     void setText(const QString& text);
     bool hasImport() const noexcept { return hasImport_; }
     const SharePayload& importedPayload() const noexcept { return importPayload_; }

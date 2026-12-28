@@ -1,5 +1,6 @@
 #include "PluginWindowSurface.h"
 #include "PluginBackdropProvider.h"
+#include "SharedQmlEngine.h"
 
 #include <QEvent>
 #include <QGuiApplication>
@@ -246,6 +247,7 @@ private:
 // 窗口只向创建它的插件提交背景，取色临时隐藏期间不保留模糊。
 PluginWindowSurface::PluginWindowSurface(std::weak_ptr<PluginBackdropStore> backdropStore)
     : backdropStore_(backdropStore) {
+    SharedQmlEngine::applyGraphicsDevice(this);
     static std::atomic<quint64> nextSurfaceId{1};
     backdropKey_ = QStringLiteral("s%1").arg(nextSurfaceId.fetch_add(1));
     connect(this, &QWindow::opacityChanged, this, [this] {
@@ -285,11 +287,16 @@ void PluginWindowSurface::releaseHiddenGraphics() {
     setPersistentGraphics(false);
     releaseResources();
     if (handle()) destroy();
+    SharedQmlEngine::trimGraphicsDevice();
 }
 
 QString PluginWindowSurface::backdropUrl() const {
     if (!backdropReady_ || backdropRevision_ == 0) return {};
-    return QStringLiteral("image://window-backdrop/%1?v=%2").arg(backdropKey_).arg(backdropRevision_);
+    const auto store = backdropStore_.lock();
+    if (!store || store->token().isEmpty()) return {};
+    return QStringLiteral("image://window-backdrop/%1/%2?v=%3")
+        .arg(store->token(), backdropKey_)
+        .arg(backdropRevision_);
 }
 
 bool PluginWindowSurface::setExcludeFromCapture(bool excluded) {
@@ -568,7 +575,11 @@ void PluginWindowSurface::applyNativeClickThrough(bool passThrough) {
         : (exStyle & ~WS_EX_TRANSPARENT);
     if (nextStyle != exStyle) {
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, nextStyle);
-        if ((nextStyle & WS_EX_LAYERED) != 0) {
+        // Software 渲染后端下透明窗口由 Qt 通过 UpdateLayeredWindowIndirect 承载像素 Alpha，不可再调用 SetLayeredWindowAttributes；
+        // D3D11 后端下首次附加 WS_EX_LAYERED 时须初始化 LWA_ALPHA，避免 Win32 默认 Alpha 为 0 导致窗口不可见。
+        if (!SharedQmlEngine::isSoftwareBackend()
+            && (exStyle & WS_EX_LAYERED) == 0
+            && (nextStyle & WS_EX_LAYERED) != 0) {
             const BYTE alpha = static_cast<BYTE>(std::clamp(qRound(opacity() * 255.0), 0, 255));
             SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
         }

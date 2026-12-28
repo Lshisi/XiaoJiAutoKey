@@ -7,9 +7,12 @@
 #include "core/plugins/NativePluginModule.h"
 #include "dialogs/AppMessageDialog.h"
 #include "dialogs/ConfigConfirmDialog.h"
+#include "dialogs/QmlDialog.h"
 #include "ui/components/PluginPageContext.h"
 #include "ui/components/PluginRuntime.h"
 #include "ui/components/QmlIconProvider.h"
+#include "ui/components/SharedQmlEngine.h"
+#include "services/NativeFileDialog.h"
 #include "services/PluginNativeBackend.h"
 #include "services/ToastService.h"
 #include "ui/models/PluginCenterModel.h"
@@ -23,7 +26,6 @@
 #include <QDirIterator>
 #include <QElapsedTimer>
 #include <QFile>
-#include <QFileDialog>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QJsonArray>
@@ -123,7 +125,7 @@ bool PluginService::confirm(const QString& title, const QString& message, const 
     return ConfigConfirmDialog::confirm(window_, title, message, accept);
 }
 
-PluginService::PluginService(AppConfig& config, QString hostDirectory, PluginCenterModel& model, QWidget* window)
+PluginService::PluginService(AppConfig& config, QString hostDirectory, PluginCenterModel& model, QObject* window)
     : QObject(window), config_(config), hostDirectory_(std::move(hostDirectory)),
       cacheDirectory_(QDir(hostDirectory_).filePath(QStringLiteral("plugin-cache"))), model_(model), window_(window), network_(this) {
     QNetworkProxyFactory::setUseSystemConfiguration(true);
@@ -174,6 +176,14 @@ void PluginService::hideAllWindows() {
         Q_UNUSED(id)
         runtime->hideWindows();
     }
+}
+
+bool PluginService::hasVisibleFocusablePluginWindow() const {
+    for (const auto& [id, runtime] : runtimes_) {
+        Q_UNUSED(id)
+        if (runtime && runtime->hasVisibleFocusableWindow()) return true;
+    }
+    return false;
 }
 
 void PluginService::beginShutdown() {
@@ -1182,11 +1192,16 @@ void PluginService::refreshTheme() { for (auto& [id, context] : contexts_) conte
 
 void PluginService::releaseIdlePageEngines() {
     if (shuttingDown_) return;
+    bool releasedAny = false;
     for (auto& [id, context] : contexts_) {
-        if (!context || !context->qmlEngine()) continue;
+        if (!context || !context->qmlContext()) continue;
         const auto runtime = runtimes_.find(id);
         if (runtime != runtimes_.end() && runtime->second && runtime->second->hasActiveQmlObjects()) continue;
         context->releaseQmlEngine();
+        releasedAny = true;
+    }
+    if (releasedAny) {
+        SharedQmlEngine::scheduleTrimCache();
     }
 }
 
@@ -1442,6 +1457,7 @@ void PluginService::syncRuntimes(const QString& onlyId, bool staggerStartup) {
             QJsonDocument::fromJson(QByteArray::fromStdString(preference.windowStateJson)).object().toVariantMap(), this);
         auto* runtime = instance.get();
         connect(runtime, &PluginRuntime::changed, this, &PluginService::scheduleUpdateModel);
+        connect(runtime, &PluginRuntime::windowClosed, this, &PluginService::pluginWindowClosed);
         connect(runtime, &PluginRuntime::windowStateSaved, this, [this, id](const QVariantMap& state) {
             auto& preference = config_.plugins[id.toStdString()];
             const auto json = QJsonDocument::fromVariant(state).toJson(QJsonDocument::Compact).toStdString();
@@ -2365,7 +2381,11 @@ void PluginService::dispatch(const QString& action, const QString& id, const QVa
         QStringList paths;
         {
             const DialogGuard guard(*this);
-            paths = QFileDialog::getOpenFileNames(window_, tr("导入插件（可多选）"), {}, tr("插件包 (*.zip)"));
+            paths = NativeFileDialog::getOpenFileNames(
+                QmlDialog::hostWindow(),
+                tr("导入插件（可多选）"),
+                tr("插件包 (*.zip)"),
+                QStringLiteral("*.zip"));
         }
         importPackages(paths);
         return;

@@ -39,7 +39,7 @@ QString formatNotes(const QString& notes) {
 }
 
 // 保持更新窗口宽度，随说明、进度和底部按钮调整高度，超出可用空间时由弹窗外壳滚动。
-UpdateDialog::UpdateDialog(const QString& version, const QString& notes, bool hasAsset, QWidget* parent) : QmlDialog(parent) {
+UpdateDialog::UpdateDialog(const QString& version, const QString& notes, bool hasAsset, QObject* parent) : QmlDialog(parent) {
     setWindowTitle(tr("软件更新"));
     present("DialogReport.qml", {{"heading", tr("发现新版本 V%1").arg(version)}, {"body", formatNotes(notes)},
         {"bodyRich", true}, {"status", QString()}, {"severity", 0}, {"progressVisible", false},

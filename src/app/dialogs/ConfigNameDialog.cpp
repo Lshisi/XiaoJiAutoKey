@@ -1,6 +1,6 @@
 #include "dialogs/ConfigNameDialog.h"
 ConfigNameDialog::ConfigNameDialog(const QString& title, const QString& label,
-    const QString& initialName, QWidget* parent) : QmlDialog(parent) {
+    const QString& initialName, QObject* parent) : QmlDialog(parent) {
     setWindowTitle(title);
     present("DialogName.qml", {{"message", label}, {"name", initialName},
         {"actions", QVariantList{button("accept", tr("确定")), button("cancel", tr("取消"), false)}}},
@@ -8,10 +8,10 @@ ConfigNameDialog::ConfigNameDialog(const QString& title, const QString& label,
     editField("name", initialName);
 }
 QString ConfigNameDialog::nameText() const { return value("name").toString().trimmed(); }
-bool ConfigNameDialog::getName(QWidget* parent, const QString& title, const QString& label,
+bool ConfigNameDialog::getName(QObject* parent, const QString& title, const QString& label,
     const QString& initialName, QString& name) {
     ConfigNameDialog dialog(title, label, initialName, parent);
-    if (dialog.exec() != QDialog::Accepted) return false;
+    if (dialog.exec() != QmlDialog::Accepted) return false;
     name = dialog.nameText();
     return !name.isEmpty();
 }

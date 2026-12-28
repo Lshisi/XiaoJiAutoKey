@@ -11,7 +11,7 @@ Window {
     minimumHeight: 600
     maximumHeight: 740
     flags: Qt.Window | Qt.FramelessWindowHint
-    visible: true
+    visible: false
     title: qsTr("小叽按键 · 全界面预览")
     color: "transparent"
 

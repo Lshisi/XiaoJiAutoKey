@@ -5,7 +5,7 @@
 class ShareExportDialog : public QmlDialog {
     Q_OBJECT
 public:
-    ShareExportDialog(const QString& title, const SharePayload& payload, QWidget* parent = nullptr,
+    ShareExportDialog(const QString& title, const SharePayload& payload, QObject* parent = nullptr,
         const std::function<void(const QString&)>& onCopied = {});
 protected:
     void handleAction(const QString& action, const QVariant& value) override;

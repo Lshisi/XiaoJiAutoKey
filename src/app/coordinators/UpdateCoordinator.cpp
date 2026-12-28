@@ -206,7 +206,7 @@ void UpdateCoordinator::openUpdateDialog() {
         }
     });
 
-    connect(dialog, &QDialog::finished, this, [this]() {
+    connect(dialog, &QmlDialog::finished, this, [this]() {
         // 弹窗关闭后，关于页按钮反映当前进度：已就绪 → 立即重启更新，
         // 否则回到「下载并安装」，点一下就能重新打开弹窗。
         if (stagedDir_.isEmpty()) {

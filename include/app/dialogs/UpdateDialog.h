@@ -3,7 +3,7 @@
 class UpdateDialog : public QmlDialog {
     Q_OBJECT
 public:
-    UpdateDialog(const QString& version, const QString& notes, bool hasAsset, QWidget* parent = nullptr);
+    UpdateDialog(const QString& version, const QString& notes, bool hasAsset, QObject* parent = nullptr);
     void beginDownload();
     void setDownloadProgress(qint64 received, qint64 total);
     void setStagedReady();

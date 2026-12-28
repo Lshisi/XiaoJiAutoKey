@@ -5,7 +5,7 @@ class SoundService;
 class SoundSettingsDialog : public QmlDialog {
     Q_OBJECT
 public:
-    SoundSettingsDialog(SoundService& soundService, const AppConfig& config, SoundGroup group, QWidget* parent = nullptr);
+    SoundSettingsDialog(SoundService& soundService, const AppConfig& config, SoundGroup group, QObject* parent = nullptr);
     SoundSettings settings() const;
 protected:
     void handleAction(const QString& action, const QVariant& value) override;

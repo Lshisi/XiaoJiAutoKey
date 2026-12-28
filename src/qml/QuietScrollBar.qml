@@ -6,25 +6,28 @@ T.ScrollBar {
     id: control
     property bool autoHide: false
     property bool recentlyScrolled: false
+    property bool initialized: false
+    readonly property bool needed: policy !== T.ScrollBar.AlwaysOff && size > 0 && size < 0.999
     implicitWidth: 8
     implicitHeight: 8
     padding: 1
     hoverEnabled: true
     minimumSize: 0.06
-    visible: policy !== T.ScrollBar.AlwaysOff && size > 0 && size < 1
+    visible: needed
+    Component.onCompleted: initialized = true
     onPositionChanged: {
-        if (autoHide && visible) {
+        if (initialized && autoHide && needed) {
             recentlyScrolled = true
             hideDelay.restart()
         }
     }
     onHoveredChanged: {
-        if (!hovered && recentlyScrolled)
-            hideDelay.restart()
+        if (hovered) hideDelay.stop()
+        else if (recentlyScrolled) hideDelay.restart()
     }
     onPressedChanged: {
-        if (!pressed && recentlyScrolled)
-            hideDelay.restart()
+        if (pressed) hideDelay.stop()
+        else if (recentlyScrolled) hideDelay.restart()
     }
     onVisibleChanged: {
         if (!visible) {
@@ -45,8 +48,12 @@ T.ScrollBar {
         implicitHeight: 6
         radius: 3
         color: control.hovered || control.pressed ? Theme.colors.scrollHandleHover : Theme.colors.scrollHandle
-        opacity: !control.autoHide || control.recentlyScrolled || control.pressed ? 1 : 0
-        visible: control.policy !== T.ScrollBar.AlwaysOff && control.size > 0 && control.size < 1
+        opacity: !control.autoHide || control.recentlyScrolled || control.hovered || control.pressed ? 1 : 0
+        visible: control.needed
+        Behavior on opacity {
+            enabled: Theme.motionEnabled && control.visible
+            NumberAnimation { duration: Theme.fadeDuration; easing.type: Easing.OutCubic }
+        }
     }
     background: Item {}
 }

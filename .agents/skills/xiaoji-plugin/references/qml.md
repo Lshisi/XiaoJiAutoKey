@@ -226,7 +226,7 @@ property Connections bridge: Connections {
 | --- | --- |
 | `showContextMenu(menuId, ownerId)` | 将可聚焦非模态无边框菜单显示在同插件可见窗口旁，失焦、Esc 或来源隐藏时收起 |
 | `showWindow(id)` | 创建或显示窗口 |
-| `hideWindow(id)` | 隐藏并保留内容；动画要按可见状态暂停 |
+| `hideWindow(id)` | 隐藏并保留内容；动画要按可见状态暂停，持续隐藏 15 秒后宿主自动释放原生图形资源并在下次显示时重建 |
 | `closeWindow(id)` | 销毁内容，下次 `showWindow` 重新创建 |
 | `configureWindow(id, options)` | 见下表；除拖动外的窗口操作延迟到当前 QML 回调结束后执行 |
 | `startWindowMove(id)` | 在 `DragHandler` 的拖动手势里调用 |

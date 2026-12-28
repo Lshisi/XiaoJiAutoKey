@@ -24,6 +24,4 @@ private:
     bool WriteAtomically(const std::string& content, std::wstring& error,
         std::uint32_t lockTimeoutMs = 30000) const;
     std::filesystem::path configPath_;
-    mutable std::string lastSavedContent_;
-    mutable bool hasSavedContent_ = false;
 };

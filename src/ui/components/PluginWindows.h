@@ -20,6 +20,7 @@ public:
     bool dispatch(const QString& operation, const QString& id, const QVariantMap& options = {});
     void hideAll();
     void closeAll();
+    bool hasOpenWindows() const { return !windows_.empty(); }
     bool hasVisibleModalWindow() const;
     QVariantList presentation() const;
     QVariantList screens() const;

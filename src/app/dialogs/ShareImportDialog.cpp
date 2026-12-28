@@ -5,6 +5,7 @@
 #include <QStringList>
 namespace {
 
+// 摘要只列出部分名称，剩余条目用“等”提示。
 QString PayloadSummary(const SharePayload& payload) {
     QStringList parts;
     if (!payload.profiles.empty()) {
@@ -27,7 +28,7 @@ QString PayloadSummary(const SharePayload& payload) {
     }
     if (!names.empty()) {
         summary += QString::fromWCharArray(L"\uff1a") + names.join(QString::fromWCharArray(L"\u3001"));
-        if (payload.profiles.size() + payload.macros.size() > names.size()) {
+        if (payload.profiles.size() + payload.macros.size() > static_cast<std::size_t>(names.size())) {
             summary += QString::fromWCharArray(L" \u7b49");
         }
     }

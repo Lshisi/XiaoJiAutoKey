@@ -1,8 +1,11 @@
 #pragma once
 
+#include "ui/components/HostQmlEngine.h"
+
 #include <QDialog>
 #include <QVariantMap>
 
+class QQmlContext;
 class QQuickWidget;
 
 class QmlDialog : public QDialog {
@@ -44,6 +47,8 @@ private slots:
     void fitToContent();
 
 private:
+    HostQmlEngine::Lease engineLease_;
+    QQmlContext* context_ = nullptr;
     QQuickWidget* quick_ = nullptr;
     QVariantMap state_;
     bool fitContent_ = false;

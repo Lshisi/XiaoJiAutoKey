@@ -161,7 +161,7 @@ PluginService::~PluginService() {
     if (catalogReply_) { catalogReply_->disconnect(this); catalogReply_->abort(); }
     if (worker_) worker_->wait();
     if (catalogStage_) catalogStage_->wait();
-    if (healthWorker_.joinable()) healthWorker_.join();
+    stopHealthWorker();
     for (auto& [id, context] : contexts_) context->deactivate();
     disconnectDrivers();
     QStringList canceled;
@@ -223,7 +223,7 @@ void PluginService::shutdownRuntimes(const QString& reason) {
     for (auto& [id, context] : contexts_) context->releaseQmlEngine();
     if (std::exchange(shutdownWindowStateDirty_, false)) emit saveRequested();
     for (const auto& id : canceled) cancelActivations(id, true);
-    waitForHealthCheck();
+    stopHealthWorker();
     pageVerificationPool_.waitForDone();
 }
 
@@ -778,10 +778,62 @@ void PluginService::disconnectDrivers() {
     for (auto& [id, driver] : drivers_) { driver->ReleaseAll(); driver->disconnect(); }
 }
 
+void PluginService::ensureHealthWorker() {
+    if (healthWorker_.joinable()) return;
+    healthStop_ = false;
+    healthWorker_ = std::thread([this] { healthWorkerLoop(); });
+}
+
+void PluginService::healthWorkerLoop() {
+    for (;;) {
+        HealthRequest request;
+        {
+            std::unique_lock lock(healthMutex_);
+            healthCv_.wait(lock, [this] { return healthStop_ || pendingHealthRequest_.has_value(); });
+            if (healthStop_) break;
+            request = std::move(*pendingHealthRequest_);
+            pendingHealthRequest_.reset();
+            healthRunning_ = true;
+        }
+        const bool ok = (!request.notifyDeviceChange || request.driver->control(XJ_CONTROL_DEVICE_CHANGE))
+            && request.driver->IsReady()
+            && request.driver->control(XJ_CONTROL_HEARTBEAT);
+        const auto message = ok ? QString() : request.driver->text(XJ_TEXT_ERROR);
+        QMetaObject::invokeMethod(this, [this, driver = request.driver, id = request.providerId, ok, message,
+            generation = request.generation] {
+            if (!shuttingDown_ && generation == healthGeneration_ && !ok
+                && id == QString::fromStdString(config_.activeDriverId) && driver == activeDriver()) {
+                healthFailure_ = id;
+                emit driverFailed(id, message.isEmpty() ? tr("当前驱动连接已失效。") : message);
+            }
+        }, Qt::QueuedConnection);
+        {
+            std::lock_guard lock(healthMutex_);
+            healthRunning_ = false;
+        }
+        healthDoneCv_.notify_all();
+    }
+}
+
 void PluginService::waitForHealthCheck() {
     ++healthGeneration_;
+    std::unique_lock lock(healthMutex_);
+    pendingHealthRequest_.reset();
+    healthDoneCv_.wait(lock, [this] { return !healthRunning_; });
+}
+
+void PluginService::stopHealthWorker() {
+    ++healthGeneration_;
+    {
+        std::lock_guard lock(healthMutex_);
+        pendingHealthRequest_.reset();
+        healthStop_ = true;
+    }
+    healthCv_.notify_all();
     if (healthWorker_.joinable()) healthWorker_.join();
-    healthBusy_.store(false);
+    std::lock_guard lock(healthMutex_);
+    healthRunning_ = false;
+    healthStop_ = false;
 }
 
 bool PluginService::hasManagement(const QString& providerId, const QString& operation) const {
@@ -1120,6 +1172,16 @@ void PluginService::setInputActivity(const QVariantMap& activity) {
     for (auto& [id, context] : contexts_) context->setInputActivity(activity);
 }
 void PluginService::refreshTheme() { for (auto& [id, context] : contexts_) context->refreshTheme(); }
+
+void PluginService::releaseIdlePageEngines() {
+    if (shuttingDown_) return;
+    for (auto& [id, context] : contexts_) {
+        if (!context || !context->qmlEngine()) continue;
+        const auto runtime = runtimes_.find(id);
+        if (runtime != runtimes_.end() && runtime->second && runtime->second->hasActiveQmlObjects()) continue;
+        context->releaseQmlEngine();
+    }
+}
 
 bool PluginService::ensureRecordVerified(const QString& id, QString* error) {
     const auto found = records_.find(id);
@@ -2333,32 +2395,62 @@ void PluginService::dispatch(const QString& action, const QString& id, const QVa
     }
 }
 
+int PluginService::activeDriverHeartbeatIntervalMs() const {
+    auto* driver = activeDriver();
+    if (shuttingDown_ || !driver || !driver->connected()) return 0;
+    const auto id = QString::fromStdString(config_.activeDriverId);
+    if (id == healthFailure_ || !available(id)) return 0;
+    int declared = 0;
+    const auto record = records_.find(preferenceId(id));
+    if (record != records_.end()) {
+        const auto localId = id.section(QLatin1Char('/'), 1);
+        for (const auto& provider : record->second.manifest.drivers) {
+            if (provider.id == localId) {
+                declared = provider.heartbeatMs;
+                break;
+            }
+        }
+    }
+    if (declared > 0) return declared;
+    return driver->hasControl() ? 750 : 0;
+}
+
 void PluginService::pollActiveDriver() {
     auto* driver = activeDriver();
-    if (shuttingDown_ || busy() || !driver || !driver->connected() || healthBusy_.load()) return;
+    if (shuttingDown_ || busy() || !driver || !driver->connected()) return;
     const auto id = QString::fromStdString(config_.activeDriverId);
     if (id == healthFailure_ || !available(id)) return;
-    int interval = 750;
+    int declared = 0;
     const auto record = records_.find(preferenceId(id));
-    if (record != records_.end()) for (const auto& provider : record->second.manifest.drivers)
-        if (provider.id == id.section(QLatin1Char('/'), 1) && provider.heartbeatMs) interval = provider.heartbeatMs;
-    const auto now = QDateTime::currentMSecsSinceEpoch();
-    if (now - lastHeartbeat_ < interval) return;
-    lastHeartbeat_ = now;
-    const bool notify = std::exchange(deviceChangePending_, false);
-    const auto generation = healthGeneration_;
-    if (healthWorker_.joinable()) healthWorker_.join();
-    healthBusy_.store(true);
-    healthWorker_ = std::thread([this, driver, id, notify, generation] {
-        const bool ok = (!notify || driver->control(XJ_CONTROL_DEVICE_CHANGE)) && driver->IsReady() && driver->control(XJ_CONTROL_HEARTBEAT);
-        const auto message = ok ? QString() : driver->text(XJ_TEXT_ERROR);
-        QMetaObject::invokeMethod(this, [this, driver, id, ok, message, generation] {
-            if (!shuttingDown_ && generation == healthGeneration_ && !ok && id == QString::fromStdString(config_.activeDriverId) && driver == activeDriver()) {
-                healthFailure_ = id;
-                emit driverFailed(id, message.isEmpty() ? tr("当前驱动连接已失效。") : message);
+    if (record != records_.end()) {
+        const auto localId = id.section(QLatin1Char('/'), 1);
+        for (const auto& provider : record->second.manifest.drivers) {
+            if (provider.id == localId) {
+                declared = provider.heartbeatMs;
+                break;
             }
-        }, Qt::QueuedConnection);
-        healthBusy_.store(false);
-    });
+        }
+    }
+    if (!driver->hasControl() && declared <= 0) {
+        deviceChangePending_ = false;
+        if (!driver->IsReady()) {
+            const auto message = driver->text(XJ_TEXT_ERROR);
+            healthFailure_ = id;
+            emit driverFailed(id, message.isEmpty() ? tr("当前驱动连接已失效。") : message);
+        }
+        return;
+    }
+    const int interval = declared > 0 ? declared : 750;
+    const auto now = QDateTime::currentMSecsSinceEpoch();
+    if (!deviceChangePending_ && now - lastHeartbeat_ < interval) return;
+    ensureHealthWorker();
+    {
+        std::lock_guard lock(healthMutex_);
+        if (healthStop_ || healthRunning_ || pendingHealthRequest_.has_value()) return;
+        lastHeartbeat_ = now;
+        const bool notify = std::exchange(deviceChangePending_, false);
+        pendingHealthRequest_ = HealthRequest{driver, id, notify, healthGeneration_};
+    }
+    healthCv_.notify_one();
 }
 }

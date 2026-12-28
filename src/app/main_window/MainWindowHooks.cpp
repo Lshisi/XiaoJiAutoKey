@@ -18,7 +18,7 @@ void MainWindow::setupHooks() {
     rawInput_.setHookModifierSource([this](const KeyDescriptor& key) {
         return engine_.UsesHookModifierState(key);
     });
-    rawInput_.registerWindow(reinterpret_cast<HWND>(winId()));
+    rawInput_.registerWindow(nativeMessageHwnd());
     for (const auto code : {VK_LCONTROL, VK_RCONTROL, VK_LSHIFT, VK_RSHIFT,
              VK_LMENU, VK_RMENU, VK_LWIN, VK_RWIN}) {
         const KeyDescriptor modifier{InputDevice::Keyboard, static_cast<std::uint32_t>(code)};

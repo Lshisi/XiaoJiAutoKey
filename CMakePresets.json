@@ -1,0 +1,40 @@
+{
+  "version": 2,
+  "configurePresets": [
+    {
+      "name": "windows",
+      "hidden": true,
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "cacheVariables": { "XIAOJI_MP": "4", "XIAOJI_RC_NUMBER": "0" }
+    },
+    {
+      "name": "dev",
+      "inherits": "windows",
+      "binaryDir": "${sourceDir}/build-qt6/dynamic",
+      "cacheVariables": { "XIAOJI_QT_KIT": "dynamic" }
+    },
+    {
+      "name": "static",
+      "inherits": "windows",
+      "binaryDir": "${sourceDir}/build-qt6",
+      "cacheVariables": { "XIAOJI_QT_KIT": "static" }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "dev",
+      "configurePreset": "dev",
+      "configuration": "Release",
+      "targets": ["XiaoJiAutoKey"],
+      "jobs": 2
+    },
+    {
+      "name": "static",
+      "configurePreset": "static",
+      "configuration": "Release",
+      "targets": ["XiaoJiAutoKey"],
+      "jobs": 2
+    }
+  ]
+}

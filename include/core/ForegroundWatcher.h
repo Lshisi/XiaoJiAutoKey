@@ -3,6 +3,7 @@
 #include <Windows.h>
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -46,7 +47,7 @@ public:
 
 private:
     void ThreadMain();
-    void EvaluateForeground();
+    void EvaluateForeground(bool force = false);
     void NotifyWindowChange(HWND foregroundWindow);
     void SetResult(bool gameForeground);
     void ArmLeaveDebounceTimer();
@@ -63,14 +64,18 @@ private:
 
     std::mutex rulesMutex_;
     Rules rules_;
+    std::atomic<std::uint64_t> rulesVersion_{1};
 
     std::mutex callbackMutex_;
     ChangeCallback callback_;
     WindowChangeCallback windowChangeCallback_;
 
     HWND lastForegroundWindow_ = nullptr;
+    HWND evaluatedForegroundWindow_ = nullptr;
+    std::uint64_t evaluatedRulesVersion_ = 0;
+    std::vector<std::wstring> cachedCustomPatterns_;
     DWORD pendingLeaveTick_ = 0;
-    DWORD threadId_ = 0;
+    std::atomic<DWORD> threadId_{0};
     HWINEVENTHOOK winEventHook_ = nullptr;
     UINT_PTR pollTimerId_ = 0;
     UINT_PTR debounceTimerId_ = 0;

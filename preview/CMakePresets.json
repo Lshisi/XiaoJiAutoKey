@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "configurePresets": [
+    {
+      "name": "preview",
+      "generator": "Visual Studio 17 2022",
+      "architecture": "x64",
+      "binaryDir": "${sourceDir}/../build-qt6/preview-windows",
+      "cacheVariables": { "XIAOJI_QT_KIT": "dynamic", "XIAOJI_MP": "4" }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "preview",
+      "configurePreset": "preview",
+      "configuration": "Release",
+      "jobs": 2
+    }
+  ]
+}

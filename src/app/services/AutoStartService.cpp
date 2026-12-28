@@ -10,9 +10,10 @@
 #include <wrl/client.h>
 
 #include <QDir>
-#include <QDomDocument>
+#include <QMap>
 #include <QObject>
 #include <QScopeGuard>
+#include <QXmlStreamReader>
 #include <iterator>
 #include <memory>
 #include <vector>
@@ -128,29 +129,94 @@ bool sameAccount(const QString& account, const QString& sid) {
         && sidText(resolved.data()) == sid;
 }
 
-QString field(const QDomElement& element, const QString& name) {
-    return element.firstChildElement(name).text();
+QMap<QString, QString> readDirectChildFields(QXmlStreamReader& reader) {
+    QMap<QString, QString> fields;
+    while (reader.readNextStartElement()) {
+        const QString name = reader.name().toString();
+        const QString text = reader.readElementText(QXmlStreamReader::IncludeChildElements);
+        if (!fields.contains(name)) fields.insert(name, text);
+    }
+    return fields;
 }
 
 bool matchesLaunch(IRegisteredTask* task, const QString& sid, const QString& exe, const QString& directory) {
     BSTR xml = nullptr;
     check(task->get_Xml(&xml), QObject::tr("读取登录任务定义失败"));
     const Bstr release(xml, &SysFreeString);
-    QDomDocument document;
-    if (!document.setContent(QString::fromWCharArray(xml), QDomDocument::ParseOption::Default))
+    QXmlStreamReader reader(QString::fromWCharArray(xml));
+    reader.setNamespaceProcessing(false);
+    if (!reader.readNextStartElement()) {
         throw QObject::tr("Windows 返回的登录任务定义无法读取。");
-    const auto root = document.documentElement();
-    const auto action = root.firstChildElement("Actions").firstChildElement();
-    const auto trigger = root.firstChildElement("Triggers").firstChildElement();
-    const auto principal = root.firstChildElement("Principals").firstChildElement("Principal");
-    return action.tagName() == "Exec" && action.nextSiblingElement().isNull()
-        && field(action, "Command").compare(exe, Qt::CaseInsensitive) == 0
-        && field(action, "WorkingDirectory").compare(directory, Qt::CaseInsensitive) == 0
-        && field(action, "Arguments") == "--autostart"
-        && trigger.tagName() == "LogonTrigger" && trigger.nextSiblingElement().isNull()
-        && field(trigger, "Enabled") != "false" && sameAccount(field(trigger, "UserId"), sid)
-        && sameAccount(field(principal, "UserId"), sid) && field(principal, "LogonType") == "InteractiveToken"
-        && field(principal, "RunLevel") == "HighestAvailable";
+    }
+
+    bool sawActions = false;
+    int actionCount = 0;
+    QString firstActionTag;
+    QMap<QString, QString> actionFields;
+
+    bool sawTriggers = false;
+    int triggerCount = 0;
+    QString firstTriggerTag;
+    QMap<QString, QString> triggerFields;
+
+    bool sawPrincipals = false;
+    bool sawPrincipal = false;
+    QMap<QString, QString> principalFields;
+
+    while (reader.readNextStartElement()) {
+        const QStringView section = reader.name();
+        if (section == u"Actions" && !sawActions) {
+            sawActions = true;
+            while (reader.readNextStartElement()) {
+                ++actionCount;
+                if (actionCount == 1) {
+                    firstActionTag = reader.name().toString();
+                    actionFields = readDirectChildFields(reader);
+                } else {
+                    reader.skipCurrentElement();
+                }
+            }
+        } else if (section == u"Triggers" && !sawTriggers) {
+            sawTriggers = true;
+            while (reader.readNextStartElement()) {
+                ++triggerCount;
+                if (triggerCount == 1) {
+                    firstTriggerTag = reader.name().toString();
+                    triggerFields = readDirectChildFields(reader);
+                } else {
+                    reader.skipCurrentElement();
+                }
+            }
+        } else if (section == u"Principals" && !sawPrincipals) {
+            sawPrincipals = true;
+            while (reader.readNextStartElement()) {
+                if (!sawPrincipal && reader.name() == u"Principal") {
+                    sawPrincipal = true;
+                    principalFields = readDirectChildFields(reader);
+                } else {
+                    reader.skipCurrentElement();
+                }
+            }
+        } else {
+            reader.skipCurrentElement();
+        }
+    }
+    while (!reader.atEnd()) reader.readNext();
+    if (reader.hasError()) {
+        throw QObject::tr("Windows 返回的登录任务定义无法读取。");
+    }
+
+    return actionCount == 1 && firstActionTag == u"Exec"
+        && actionFields.value(QStringLiteral("Command")).compare(exe, Qt::CaseInsensitive) == 0
+        && actionFields.value(QStringLiteral("WorkingDirectory")).compare(directory, Qt::CaseInsensitive) == 0
+        && actionFields.value(QStringLiteral("Arguments")) == u"--autostart"
+        && triggerCount == 1 && firstTriggerTag == u"LogonTrigger"
+        && triggerFields.value(QStringLiteral("Enabled")) != u"false"
+        && sameAccount(triggerFields.value(QStringLiteral("UserId")), sid)
+        && sawPrincipal
+        && sameAccount(principalFields.value(QStringLiteral("UserId")), sid)
+        && principalFields.value(QStringLiteral("LogonType")) == u"InteractiveToken"
+        && principalFields.value(QStringLiteral("RunLevel")) == u"HighestAvailable";
 }
 
 ComPtr<IRegisteredTask> findTask(ITaskFolder* folder, BSTR name) {

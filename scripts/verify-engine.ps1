@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string[]]$Driver = @('recording'),
     [ValidateSet('all','regression','single','composite','complex','validation','stress','config','external','K1','K2','K3','K4','K5','related','macro')]
@@ -8,8 +8,8 @@ param(
     [uint32]$Seed = 117,
     [ValidateRange(1,20)][int]$Repeat = 1,
     [ValidateRange(10,7200)][int]$TimeoutSeconds = 900,
-    [string]$QtPrefixPath = 'D:\Qt\6.8.3-static',
-    [string]$CMakePath = 'D:\software\cmake-3.31.6\bin\cmake.exe',
+    [string]$QtPrefixPath = '',
+    [string]$CMakePath = '',
     [string]$BuildDirectory = '',
     [string]$OutputRoot = '',
     [string]$CatalogPath = '',
@@ -38,6 +38,9 @@ if ($BuildDirectory -eq $repo) { throw 'The repository root cannot be the build 
 if (!$BuildOnly -and !$List -and @($drivers | Where-Object { $_ -ne 'recording' }).Count -and !$AllowRealInput) {
     throw 'Real drivers require -AllowRealInput. The default recording backend sends no system input.'
 }
+. (Join-Path $PSScriptRoot 'local-build.ps1')
+$CMakePath = Get-XiaojiCMake $CMakePath
+$QtPrefixPath = Get-XiaojiQtPrefix $QtPrefixPath -Static
 if ($CMakePath -match 'CommonExtensions[\\/]Microsoft[\\/]CMake') {
     throw 'Use standalone CMake, not the VS BuildTools bundled CMake.'
 }
@@ -101,7 +104,11 @@ if ($BuildOnly) {
 
 $exe = Join-Path $BuildDirectory 'Release\engine-checks.exe'
 $git = (Get-Command git.exe -ErrorAction SilentlyContinue).Source
-if (!$git -and (Test-Path -LiteralPath 'D:\software\Git\cmd\git.exe')) { $git = 'D:\software\Git\cmd\git.exe' }
+if (!$git) {
+    foreach ($path in @("$env:ProgramFiles\Git\cmd\git.exe", (Join-Path ([IO.Path]::GetPathRoot($repo)) 'software\Git\cmd\git.exe'))) {
+        if (Test-Path -LiteralPath $path -PathType Leaf) { $git = $path; break }
+    }
+}
 if (!$git) { throw 'Git is required to record source provenance.' }
 try {
     [Environment]::SetEnvironmentVariable('PATHEXT',".COM;.EXE;.BAT;.CMD;$originalPathExt",'Process')

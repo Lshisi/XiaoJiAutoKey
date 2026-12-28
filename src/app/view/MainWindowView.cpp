@@ -21,7 +21,6 @@
 #include "ui/models/SettingsPageModel.h"
 #include "ui/styles/DesignTokens.h"
 #include "ui/styles/QmlTheme.h"
-#include "ui/components/QmlIconProvider.h"
 #include "dialogs/QmlDialog.h"
 #include "FactionTheme.h"
 
@@ -169,7 +168,7 @@ void refreshLayoutTree(QWidget* widget, bool polishStyle) {
 }
 
 void runDeferredLayoutPass(QMainWindow* window, bool polishStyle) {
-    if (!window) {
+    if (!window || !window->isVisible()) {
         return;
     }
 
@@ -181,8 +180,20 @@ void runDeferredLayoutPass(QMainWindow* window, bool polishStyle) {
     window->update();
 }
 
-void bindScreenChangeResize(QMainWindow* window) {
-    QTimer::singleShot(0, window, [window]() {
+}
+
+void MainWindowView::bindWindowScreenSignals(QMainWindow* window) {
+    for (const auto& connection : screenSignalConnections_) {
+        QObject::disconnect(connection);
+    }
+    screenSignalConnections_.clear();
+    if (!window) return;
+
+    QTimer::singleShot(0, this, [this, window]() {
+        for (const auto& connection : screenSignalConnections_) {
+            QObject::disconnect(connection);
+        }
+        screenSignalConnections_.clear();
         auto* handle = window ? window->windowHandle() : nullptr;
         if (!handle) {
             return;
@@ -192,42 +203,47 @@ void bindScreenChangeResize(QMainWindow* window) {
             runDeferredLayoutPass(window, false);
         };
 
-        auto bindScreenSignals = [window, refreshLayouts](QScreen* screen) {
+        auto bindScreenSignals = [this, window, refreshLayouts](QScreen* screen) {
             if (!screen) return;
-            QObject::connect(screen, &QScreen::logicalDotsPerInchChanged, window,
+            screenSignalConnections_.push_back(QObject::connect(screen, &QScreen::logicalDotsPerInchChanged, window,
                 [window, refreshLayouts, screen](qreal dpi) {
+                    if (!window->isVisible()) return;
                     const int nativeDpi = qMax(kBaseDpi, qRound(dpi));
                     keepWindowWithinAvailableGeometry(window, screen, nativeDpi, false);
                     QTimer::singleShot(0, window, refreshLayouts);
                     QTimer::singleShot(160, window, refreshLayouts);
-                });
-            QObject::connect(screen, &QScreen::physicalDotsPerInchChanged, window,
+                }));
+            screenSignalConnections_.push_back(QObject::connect(screen, &QScreen::physicalDotsPerInchChanged, window,
                 [window, refreshLayouts, screen](qreal dpi) {
+                    if (!window->isVisible()) return;
                     const int nativeDpi = qMax(kBaseDpi, qRound(dpi));
                     keepWindowWithinAvailableGeometry(window, screen, nativeDpi, false);
                     QTimer::singleShot(0, window, refreshLayouts);
                     QTimer::singleShot(160, window, refreshLayouts);
-                });
+                }));
         };
 
         bindScreenSignals(handle->screen());
-        QObject::connect(handle, &QWindow::screenChanged, window, [window, bindScreenSignals](QScreen* screen) {
-            bindScreenSignals(screen);
-            applyScreenAwareWindowSize(window, screen, false);
-            QTimer::singleShot(0, window, [window]() { runDeferredLayoutPass(window, false); });
-            QTimer::singleShot(160, window, [window]() { runDeferredLayoutPass(window, false); });
-        });
+        screenSignalConnections_.push_back(QObject::connect(handle, &QWindow::screenChanged, window, [this, window](QScreen* screen) {
+            if (window->isVisible()) {
+                applyScreenAwareWindowSize(window, screen, false);
+                QTimer::singleShot(0, window, [window]() { runDeferredLayoutPass(window, false); });
+                QTimer::singleShot(160, window, [window]() { runDeferredLayoutPass(window, false); });
+            }
+            bindWindowScreenSignals(window);
+        }));
     });
 }
 
-}
-
 MainWindowView::~MainWindowView() {
-    delete quickWidget_;
+    releaseQuickView();
+    HostQmlEngine::instance().clearHostContextProvider(this);
+    HostQmlEngine::instance().releaseIfUnused();
 }
 
 bool MainWindowView::setup(QMainWindow* window, QObject* onboarding) {
     window_ = window;
+    onboarding_ = onboarding;
     window->setWindowTitle(tr("小叽按键"));
     connect(window, &QMainWindow::windowTitleChanged, this, &MainWindowView::titleChanged);
     idleIcon_ = QIcon(":/assets/icon.png");
@@ -238,7 +254,7 @@ bool MainWindowView::setup(QMainWindow* window, QObject* onboarding) {
     window->setAttribute(Qt::WA_TranslucentBackground);
     window->setMinimumSize(kBaseWindowWidth, kBaseWindowHeight);
     applyScreenAwareWindowSize(window, nullptr, true);
-    bindScreenChangeResize(window);
+    bindWindowScreenSignals(window);
 
     keyPage_ = new KeyPageModel(this);
     macroPage_ = new MacroPageModel(this);
@@ -259,34 +275,26 @@ bool MainWindowView::setup(QMainWindow* window, QObject* onboarding) {
     auto* layout = new QVBoxLayout(central);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
+    central_ = central;
+    centralLayout_ = layout;
     shareBanner_ = new ShareImportBannerModel(this);
-    quickWidget_ = new QQuickWidget(central);
-    quickWidget_->engine()->addImageProvider(QStringLiteral("app-icons"), new QmlIconProvider);
-    quickWidget_->setObjectName(QStringLiteral("mainQuickView"));
-    quickWidget_->setResizeMode(QQuickWidget::SizeRootObjectToView);
-    quickWidget_->setFocusPolicy(Qt::StrongFocus);
-    quickWidget_->setClearColor(Qt::transparent);
-    quickWidget_->setAcceptDrops(false);
-    auto* context = quickWidget_->rootContext();
-    context->setContextProperty("appView", this);
-    context->setContextProperty("onboardingModel", onboarding);
-    context->setContextProperty("keyPageModel", keyPage_);
-    context->setContextProperty("macroPageModel", macroPage_);
-    context->setContextProperty("driverPageModel", driverPage_);
-    context->setContextProperty("settingsPageModel", settingsPage_);
-    context->setContextProperty("aboutPageModel", aboutPage_);
-    context->setContextProperty("pluginCenterModel", pluginCenter_);
-    context->setContextProperty("sidebarModel", sidebar_);
-    context->setContextProperty("shareBannerModel", shareBanner_);
     updateFactionVisuals(window);
-    quickWidget_->setSource(QUrl(QStringLiteral("qrc:/qt/qml/XiaoJi/UI/Main.qml")));
-    if (quickWidget_->status() != QQuickWidget::Ready) {
-        QStringList errors;
-        for (const auto& error : quickWidget_->errors()) errors.push_back(error.toString());
-        AppMessageDialog::warning(window, tr("QML 界面加载失败"), errors.join(QLatin1Char('\n')));
-        return false;
-    }
-    layout->addWidget(quickWidget_, 1);
+    HostQmlEngine::instance().setHostContextProvider(
+        this,
+        [this](QQmlEngine* engine) {
+            auto* context = engine->rootContext();
+            context->setContextProperty(QStringLiteral("appView"), this);
+            context->setContextProperty(QStringLiteral("onboardingModel"), onboarding_.data());
+            context->setContextProperty(QStringLiteral("keyPageModel"), keyPage_);
+            context->setContextProperty(QStringLiteral("macroPageModel"), macroPage_);
+            context->setContextProperty(QStringLiteral("driverPageModel"), driverPage_);
+            context->setContextProperty(QStringLiteral("settingsPageModel"), settingsPage_);
+            context->setContextProperty(QStringLiteral("aboutPageModel"), aboutPage_);
+            context->setContextProperty(QStringLiteral("pluginCenterModel"), pluginCenter_);
+            context->setContextProperty(QStringLiteral("sidebarModel"), sidebar_);
+            context->setContextProperty(QStringLiteral("shareBannerModel"), shareBanner_);
+        },
+        [this]() { syncTheme(); });
     connect(aboutPage_, &AboutPageModel::usageGuideRequested, window, [window]() {
         const QString path = QDir(QApplication::applicationDirPath()).filePath(QStringLiteral("使用说明.mhtml"));
         if (!QFileInfo::exists(path)) {
@@ -298,12 +306,60 @@ bool MainWindowView::setup(QMainWindow* window, QObject* onboarding) {
     return true;
 }
 
+bool MainWindowView::ensureQuickView() {
+    if (quickWidget_) return true;
+    if (!window_ || !central_ || !centralLayout_) return false;
+    syncTheme();
+    engineLease_ = HostQmlEngine::instance().acquire();
+    quickWidget_ = new QQuickWidget(engineLease_.get(), central_);
+    quickWidget_->setObjectName(QStringLiteral("mainQuickView"));
+    quickWidget_->setResizeMode(QQuickWidget::SizeRootObjectToView);
+    quickWidget_->setFocusPolicy(Qt::StrongFocus);
+    quickWidget_->setClearColor(Qt::transparent);
+    quickWidget_->setAcceptDrops(false);
+    quickWidget_->setSource(QUrl(QStringLiteral("qrc:/qt/qml/XiaoJi/UI/Main.qml")));
+    if (quickWidget_->status() != QQuickWidget::Ready) {
+        QStringList errors;
+        for (const auto& error : quickWidget_->errors()) errors.push_back(error.toString());
+        delete quickWidget_;
+        quickWidget_ = nullptr;
+        engineLease_.reset();
+        AppMessageDialog::warning(window_, tr("QML 界面加载失败"), errors.join(QLatin1Char('\n')));
+        return false;
+    }
+    centralLayout_->addWidget(quickWidget_, 1);
+    centralLayout_->activate();
+    quickWidget_->setFocus();
+    return true;
+}
+
+bool MainWindowView::releaseQuickView() {
+    if (!quickWidget_) {
+        HostQmlEngine::instance().releaseIfUnused();
+        return false;
+    }
+    if (centralLayout_) centralLayout_->removeWidget(quickWidget_);
+    delete quickWidget_;
+    quickWidget_ = nullptr;
+    engineLease_.reset();
+    HostQmlEngine::instance().releaseIfUnused();
+    return true;
+}
+
+void MainWindowView::syncTheme() {
+    const auto next = Fluent::qmlTheme();
+    if (theme_ == next) return;
+    theme_ = next;
+    emit themeChanged();
+}
+
 void MainWindowView::initializeTray(QMainWindow* window) {
     if (trayIcon_ || !window) return;
     trayIcon_ = new QSystemTrayIcon(activityIconActive_ ? activeIcon_ : idleIcon_, window);
     connect(trayIcon_, &QSystemTrayIcon::activated, this, [this, window](QSystemTrayIcon::ActivationReason reason) {
         if (reason == QSystemTrayIcon::Context) showTrayMenu(window);
         else if (reason == QSystemTrayIcon::DoubleClick) {
+            if (!ensureQuickView()) return;
             window->showNormal();
             window->raise();
             window->activateWindow();
@@ -379,7 +435,9 @@ void MainWindowView::updateFactionVisuals(QMainWindow* window) {
     QPalette palette = window->palette();
     palette.setColor(QPalette::Window, appShellColor());
     window->setPalette(palette);
-    window->centralWidget()->setStyleSheet(QString("QWidget#mainWindowRoot { background: %1; border-radius: 10px; }").arg(appShellColor().name()));
+    if (auto* central = window->centralWidget()) {
+        central->setStyleSheet(QString("QWidget#mainWindowRoot { background: %1; border-radius: 10px; }").arg(appShellColor().name()));
+    }
     if (settingsPage_) {
         settingsPage_->setFaction(faction.id);
         settingsPage_->setCrispyThemeState(settingsPage_->state().value("crispyThemeUnlocked").toBool(),

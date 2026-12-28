@@ -22,7 +22,7 @@
 #include <QObject>
 #include <QStringList>
 #include <QStyleFactory>
-#include <QTimer>
+#include <QWinEventNotifier>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -36,6 +36,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <sstream>
 #include <string>
 
@@ -370,32 +371,26 @@ int main(int argc, char *argv[]) {
     app.setFont(globalFont);
 
     MainWindow window;
-    if (!window.Initialize()) {
+    if (!window.Initialize() || !window.ShowForStartup(toastActivation)) {
         timeEndPeriod(1);
         if (activateEvent) CloseHandle(activateEvent);
         if (hMutex) CloseHandle(hMutex);
         return 0;
     }
-    window.ShowForStartup(toastActivation);
 
     // A second launch signals the activation event instead of showing a
-    // message box; poll it here and bring the window back to the foreground,
-    // also when it is currently hidden in the tray.
-    QTimer activationTimer(&window);
-    activationTimer.setInterval(150);
-    QObject::connect(&activationTimer, &QTimer::timeout, &window, [&window, activateEvent]() {
-        if (!activateEvent || WaitForSingleObject(activateEvent, 0) != WAIT_OBJECT_0) {
-            return;
-        }
-        window.showNormal();
-        window.raise();
-        window.activateWindow();
-    });
-    activationTimer.start();
+    // message box; watch the auto-reset event directly to avoid background polling.
+    std::unique_ptr<QWinEventNotifier> activationNotifier;
+    if (activateEvent) {
+        activationNotifier = std::make_unique<QWinEventNotifier>(activateEvent, &window);
+        QObject::connect(activationNotifier.get(), &QWinEventNotifier::activated, &window, [&window]() {
+            window.presentWindow();
+        });
+    }
 
     const int result = app.exec();
 
-    activationTimer.stop();
+    activationNotifier.reset();
     timeEndPeriod(1);
     if (activateEvent) CloseHandle(activateEvent);
     if (hMutex) CloseHandle(hMutex);

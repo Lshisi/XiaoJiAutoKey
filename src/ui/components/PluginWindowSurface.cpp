@@ -6,6 +6,7 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPlatformSurfaceEvent>
 #include <QPointF>
 #include <QTimer>
 #include <QVariant>
@@ -258,11 +259,32 @@ PluginWindowSurface::PluginWindowSurface(std::weak_ptr<PluginBackdropStore> back
         updateCursorTrack(false);
         refreshBackdrop(false);
     });
+    // 窗口隐藏持续 15 秒后再释放图形与场景图资源，既避免短时显隐卡顿，也防止全隐藏时锁死显存与驱动线程。
+    hiddenReleaseTimer_.setSingleShot(true);
+    hiddenReleaseTimer_.setInterval(15000);
+    connect(&hiddenReleaseTimer_, &QTimer::timeout, this, &PluginWindowSurface::releaseHiddenGraphics);
 }
 
 // 在 Qt 释放窗口句柄之前解除合成目标并清理背景采集纹理。
 PluginWindowSurface::~PluginWindowSurface() {
+    hiddenReleaseTimer_.stop();
     stopBackdropCapture();
+}
+
+void PluginWindowSurface::releaseHiddenGraphics() {
+    if (isVisible() || isExposed()) return;
+    stopBackdropCapture();
+#ifdef _WIN32
+    roundedBlur_.reset();
+    captureExcludeDirty_ = true;
+#endif
+    surfaceCache_.valid = false;
+    lastNativeClickThrough_.reset();
+    hasLastHitCheck_ = false;
+    setPersistentSceneGraph(false);
+    setPersistentGraphics(false);
+    releaseResources();
+    if (handle()) destroy();
 }
 
 QString PluginWindowSurface::backdropUrl() const {
@@ -725,7 +747,16 @@ void PluginWindowSurface::applySurface() {
 // 隐藏或重建窗口必须解绑旧合成目标，避免沿用上一个句柄的缓存。
 bool PluginWindowSurface::event(QEvent* event) {
     const auto type = event->type();
-    if (type == QEvent::Hide || type == QEvent::PlatformSurface) {
+    const bool surfaceCreated = type == QEvent::PlatformSurface
+        && static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType() == QPlatformSurfaceEvent::SurfaceCreated;
+    const bool surfaceAboutToBeDestroyed = type == QEvent::PlatformSurface
+        && static_cast<QPlatformSurfaceEvent*>(event)->surfaceEventType() == QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed;
+    if (type == QEvent::Show) {
+        hiddenReleaseTimer_.stop();
+        setPersistentSceneGraph(true);
+        setPersistentGraphics(true);
+    } else if (type == QEvent::Hide || surfaceAboutToBeDestroyed) {
+        if (surfaceAboutToBeDestroyed) hiddenReleaseTimer_.stop();
 #ifdef _WIN32
         roundedBlur_.reset();
         stopBackdropCapture();
@@ -743,6 +774,17 @@ bool PluginWindowSurface::event(QEvent* event) {
         || (type == QEvent::MouseButtonRelease && static_cast<QMouseEvent*>(event)->button() == Qt::LeftButton))
         moving_ = false;
     const bool result = QQuickWindow::event(event);
+#ifdef _WIN32
+    if (surfaceCreated && (liquidGlass_ || externalCaptureExclude_)) {
+        captureExcludeDirty_ = true;
+        applyCaptureExclusion(liquidGlass_ && opacity() > 0);
+    }
+#else
+    Q_UNUSED(surfaceCreated)
+#endif
+    if (type == QEvent::Hide && !isVisible()) {
+        hiddenReleaseTimer_.start();
+    }
     if (liquidGlass_ && (type == QEvent::MouseMove || type == QEvent::Enter || type == QEvent::Leave))
         updateCursorTrack(false);
     if (handColor_.isValid()) {

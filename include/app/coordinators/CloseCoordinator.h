@@ -20,6 +20,7 @@ public:
         AppConfig* config = nullptr;
         GlobalInputHook* inputHook = nullptr;
         std::function<void()> saveConfig;
+        std::function<bool()> saveForExit;
         std::function<void()> hideWindow;
     };
 

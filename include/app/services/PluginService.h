@@ -14,9 +14,12 @@
 #include <QSet>
 #include <QThreadPool>
 #include <atomic>
+#include <condition_variable>
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
+#include <optional>
 #include <thread>
 
 class PluginCenterModel;
@@ -61,6 +64,8 @@ public:
     void setInputActivity(const QVariantMap& activity);
     void setSystemSuspended(bool suspended);
     void refreshTheme();
+    void releaseIdlePageEngines();
+    int activeDriverHeartbeatIntervalMs() const;
     void pollActiveDriver();
     void disconnectDrivers();
     void runManagement(const QString& providerId, const QString& operation);
@@ -126,7 +131,10 @@ private:
     void confirmActivation(const QString& id, const QString& operation);
     bool rollbackActivation(const QString& id, const QString& operation);
     void cancelActivations(const QString& id, bool runtimeOnly = false);
+    void ensureHealthWorker();
+    void healthWorkerLoop();
     void waitForHealthCheck();
+    void stopHealthWorker();
     void downloadCatalog(const QString& url, qsizetype maximum, std::function<void(const QByteArray&)> completed,
         std::function<void(const QString&)> failed);
     void tryCatalogSources(QStringList sources, const QByteArray& key, const QString& primary, const QString& lastError = {});
@@ -193,8 +201,19 @@ private:
     quint64 reloadGeneration_ = 0;
     QVariantMap runtimeState_;
     QVariantMap engineDetails_;
+    struct HealthRequest {
+        NativePluginDriver* driver = nullptr;
+        QString providerId;
+        bool notifyDeviceChange = false;
+        quint64 generation = 0;
+    };
     std::thread healthWorker_;
-    std::atomic<bool> healthBusy_{false};
+    std::mutex healthMutex_;
+    std::condition_variable healthCv_;
+    std::condition_variable healthDoneCv_;
+    std::optional<HealthRequest> pendingHealthRequest_;
+    bool healthRunning_ = false;
+    bool healthStop_ = false;
     qint64 lastHeartbeat_ = 0;
     quint64 healthGeneration_ = 0;
     bool shuttingDown_ = false;

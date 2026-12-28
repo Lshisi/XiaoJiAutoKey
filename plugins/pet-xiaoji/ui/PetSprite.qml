@@ -217,6 +217,7 @@ Item {
                     source: effects.sheet
                     sourceSize: Qt.size(effects.cell * effects.columns, effects.cell * effects.rowsPerPlane * 2)
                     asynchronous: true
+                    cache: false
                     smooth: false
                     Accessible.ignored: true
                 }

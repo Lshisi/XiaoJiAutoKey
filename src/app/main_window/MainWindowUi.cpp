@@ -40,8 +40,16 @@ bool MainWindow::setupUi() {
     };
     connect(view_.keyPage(), &KeyPageModel::overviewRequested, this, [showOverview] { showOverview(false); });
     connect(view_.macroPage(), &MacroPageModel::overviewRequested, this, [showOverview] { showOverview(true); });
-    connect(&view_, &MainWindowView::exitRequested, this, [this]() {
-        if (configCoordinator_.save()) quitApplication();
+    // 退出保存可能弹出重试框，避免对话框按键触发全局操作，并保留原有输入状态。
+    const auto saveForExit = [this]() {
+        const bool wasDialogOpen = inputHook_.isDialogOpen();
+        inputHook_.setDialogOpen(true);
+        const bool proceed = configCoordinator_.saveForExit();
+        inputHook_.setDialogOpen(wasDialogOpen);
+        return proceed;
+    };
+    connect(&view_, &MainWindowView::exitRequested, this, [this, saveForExit]() {
+        if (saveForExit()) quitApplication();
     });
     engineStateCoordinator_.bind(EngineStateCoordinator::Context{
         &view_,
@@ -371,15 +379,21 @@ bool MainWindow::setupUi() {
         &config_,
         &inputHook_,
         [this]() { configCoordinator_.save(); },
+        saveForExit,
         [this]() { hide(); }
     });
 
-    auto* macroStateTimer = new QTimer(this);
-    connect(macroStateTimer, &QTimer::timeout, this, [this]() {
+    engineStatePollTimer_.setInterval(100);
+    connect(&engineStatePollTimer_, &QTimer::timeout, this, [this]() {
         macroCoordinator_.pollRunningState();
         refreshPluginState(false);
+        if (pluginService_ && pluginService_->activeDriverHeartbeatIntervalMs() <= 0) {
+            pluginService_->pollActiveDriver();
+        }
+        if (!engine_.IsToolRunning() && !macroEngine_.HasActiveMacro()) {
+            engineStatePollTimer_.stop();
+        }
     });
-    macroStateTimer->start(100);
     onboardingCoordinator_.bind(OnboardingCoordinator::Context{
         this,
         &config_,

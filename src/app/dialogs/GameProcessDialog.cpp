@@ -74,10 +74,11 @@ QStringList GameProcessDialog::processes() const {
     return value("processData").toMap().value("processes").toStringList();
 }
 
+// 刷新候选窗口和图标，保留对话框中的进程选择。
 void GameProcessDialog::refreshWindows() {
-    auto data = value("processData").toMap();
-    GameProcessData::refresh(data, RunningWindows(++iconRevision_));
-    setValue("processData", data);
+    auto processData = value("processData").toMap();
+    GameProcessData::refresh(processData, RunningWindows(++iconRevision_));
+    setValue("processData", processData);
 }
 
 void GameProcessDialog::showEvent(QShowEvent* event) {
@@ -85,23 +86,25 @@ void GameProcessDialog::showEvent(QShowEvent* event) {
     QmlDialog::showEvent(event);
 }
 
+// 输入时只更新进程名和提示，等待用户明确添加。
 void GameProcessDialog::editField(const QString& field, const QVariant& argument) {
     if (field == "processName") {
-        auto data = value("processData").toMap();
-        data.insert("processName", argument.toString());
-        data.insert("status", QString());
-        setValue("processData", data);
+        auto processData = value("processData").toMap();
+        processData.insert("processName", argument.toString());
+        processData.insert("status", QString());
+        setValue("processData", processData);
     }
 }
 
+// 在对话框内处理刷新和列表增删，确认前不写入宿主配置。
 void GameProcessDialog::handleAction(const QString& action, const QVariant& argument) {
     if (action == "refreshWindows") {
         refreshWindows();
     } else if (action == "add" || action == "selectProcess" || action == "remove") {
-        auto data = value("processData").toMap();
-        if (action == "remove") GameProcessData::remove(data, argument.toInt());
-        else GameProcessData::add(data, action == "add" ? data.value("processName").toString() : argument.toString());
-        setValue("processData", data);
+        auto processData = value("processData").toMap();
+        if (action == "remove") GameProcessData::remove(processData, argument.toInt());
+        else GameProcessData::add(processData, action == "add" ? processData.value("processName").toString() : argument.toString());
+        setValue("processData", processData);
     } else if (action == "accept") {
         accept();
     } else {

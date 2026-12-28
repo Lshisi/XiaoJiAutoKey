@@ -882,6 +882,7 @@ std::string ShareCodec::EncodeTextRecipe(const SharePayload& payload) {
     return out;
 }
 
+// 按行解析分享文本，步骤的启用标记和坐标只作用于当前步骤，格式错误时拒绝导入。
 std::optional<SharePayload> ShareCodec::DecodeTextRecipe(const std::string& text) {
     if (text.empty() || text.size() > kMaxRecipeChars) {
         return std::nullopt;
@@ -1030,9 +1031,9 @@ std::optional<SharePayload> ShareCodec::DecodeTextRecipe(const std::string& text
                 if (currentMacro->steps.size() >= kMaxStepsPerMacro) return std::nullopt;
                 MacroStep step;
                 step.enabled = token.front() != '!';
-                const std::string value = token.substr(step.enabled ? 0 : 1);
-                const auto at = value.find('@');
-                const auto body = value.substr(0, at);
+                const std::string stepText = token.substr(step.enabled ? 0 : 1);
+                const auto at = stepText.find('@');
+                const auto body = stepText.substr(0, at);
                 std::vector<std::string> parts;
                 std::size_t start = 0;
                 while (true) {
@@ -1055,7 +1056,7 @@ std::optional<SharePayload> ShareCodec::DecodeTextRecipe(const std::string& text
                     step.delayAfterMs = std::stoi(parts[3]);
                     step.wheelDelta = std::stoi(parts[4]);
                     if (at != std::string::npos && MacroActionCanPosition(step.action) && CanUseClickPosition(step.key)) {
-                        auto point = value.substr(at + 1);
+                        auto point = stepText.substr(at + 1);
                         auto comma = point.find(',');
                         if (comma == std::string::npos) return std::nullopt;
                         step.clickPos = {true, std::clamp(std::stod(point.substr(0, comma)), 0.0, 1.0),

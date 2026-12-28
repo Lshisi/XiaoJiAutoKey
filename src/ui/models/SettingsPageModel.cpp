@@ -1,4 +1,5 @@
 #include "SettingsPageModel.h"
+#include "ui/components/SharedQmlEngine.h"
 
 #include <QDateTime>
 #include <QGuiApplication>
@@ -6,6 +7,7 @@
 SettingsPageModel::SettingsPageModel(QObject* parent) : PageModel(parent) {
     // 首次加载配置前不预选插件测试渠道。
     state_ = {{"hotkey", tr("未设置")}, {"startupAction", 1}, {"closeAction", 0}, {"themeMode", 0},
+        {"softwareRenderMode", SharedQmlEngine::isSoftwareBackend()}, {"activeSoftwareRenderMode", SharedQmlEngine::isSoftwareBackend()},
         {"gameGateEnabled", false}, {"gameGateProcessCount", 0},
         {"autoStartEnabled", false}, {"autoStartKnown", false}, {"autoStartBusy", false},
         {"autoStartRemovable", false}, {"autoStartNotice", QString()}, {"autoStartError", QString()},
@@ -24,6 +26,8 @@ void SettingsPageModel::setConfig(const AppConfig& config) {
     state_.insert("startupAction", static_cast<int>(config.startupAction));
     state_.insert("closeAction", static_cast<int>(config.closeAction));
     state_.insert("themeMode", static_cast<int>(config.themeMode));
+    state_.insert("softwareRenderMode", config.softwareRenderMode);
+    state_.insert("activeSoftwareRenderMode", SharedQmlEngine::isSoftwareBackend());
     state_.insert("gameGateEnabled", config.gameGateEnabled);
     state_.insert("gameGateProcessCount", static_cast<int>(config.gameGateProcesses.size()));
     // 后台检查关闭时也要恢复手动刷新使用的插件渠道。

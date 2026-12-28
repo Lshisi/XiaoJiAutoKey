@@ -337,7 +337,14 @@ int main(int argc, char *argv[]) {
 
     PreserveTimerResolution();
 
-    SharedQmlEngine::configureGraphicsBackend(false);
+    bool softwareRenderMode = false;
+    {
+        AppPaths startupPaths;
+        ConfigStore startupStore(startupPaths.configPath());
+        softwareRenderMode = startupStore.Load().softwareRenderMode;
+    }
+
+    SharedQmlEngine::configureGraphicsBackend(softwareRenderMode);
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     QQuickWindow::setTextRenderType(

@@ -2,6 +2,7 @@
 #include "ui/components/SharedQmlEngine.h"
 #include "ui/styles/DesignTokens.h"
 
+#include <QByteArrayView>
 #include <QFont>
 #include <QGuiApplication>
 #include <QQmlComponent>
@@ -13,7 +14,14 @@
 #include <memory>
 
 int main(int argc, char* argv[]) {
-    SharedQmlEngine::configureGraphicsBackend(false);
+    bool softwareMode = false;
+    for (int i = 1; i < argc; ++i) {
+        if (QByteArrayView(argv[i]) == "--software") {
+            softwareMode = true;
+            break;
+        }
+    }
+    SharedQmlEngine::configureGraphicsBackend(softwareMode);
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QQuickStyle::setStyle(QStringLiteral("Basic"));
     QQuickWindow::setTextRenderType(

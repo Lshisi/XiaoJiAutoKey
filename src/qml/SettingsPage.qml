@@ -164,6 +164,54 @@ QuietScrollView {
                         }
                     }
                 }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 2
+                        QuietLabel {
+                            text: qsTr("纯软件省显存模式")
+                            font.weight: Theme.headingWeight
+                            color: Theme.text
+                        }
+                        QuietLabel {
+                            Layout.fillWidth: true
+                            font.pixelSize: Theme.captionFontSize
+                            color: Theme.muted
+                            text: qsTr("默认优先使用核显 Direct3D 11 渲染以保证字体与圆角平滑；开启后全进程改用纯 CPU 软件渲染降低显存占用，需重启生效。")
+                        }
+                    }
+                    QuietSwitch {
+                        Layout.alignment: Qt.AlignVCenter
+                        checked: root.page.state.softwareRenderMode === true
+                        onToggled: {
+                            const requested = checked
+                            checked = Qt.binding(() => root.page.state.softwareRenderMode === true)
+                            root.page.softwareRenderModeToggled(requested)
+                        }
+                        Accessible.name: qsTr("纯软件省显存模式")
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    visible: (root.page.state.softwareRenderMode === true) !== (root.page.state.activeSoftwareRenderMode === true)
+                    QuietLabel {
+                        Layout.fillWidth: true
+                        font.pixelSize: Theme.captionFontSize
+                        color: Theme.accent
+                        text: root.page.state.softwareRenderMode === true
+                            ? qsTr("已开启纯软件省显存模式，重启小叽按键后生效。")
+                            : qsTr("已切回核显优先硬件渲染，重启小叽按键后生效。")
+                    }
+                    ActionButton {
+                        text: qsTr("立即重启")
+                        compact: true
+                        onClicked: root.page.restartRequested()
+                    }
+                }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }
                 QuietHeading { text: qsTr("生效范围") }
                 RowLayout {

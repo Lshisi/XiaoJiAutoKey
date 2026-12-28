@@ -258,6 +258,18 @@ bool MainWindow::setupUi() {
             QString error;
             ToastService::show(tr("小叽按键"), tr("这是一条测试通知。点击通知可以打开小叽。"), QString(), &error);
             return error;
+        },
+        [this]() {
+            if (engine_.IsToolRunning() || macroEngine_.HasActiveMacro()) {
+                const bool proceed = AppMessageDialog::informationWithActions(
+                    this,
+                    tr("重启以切换渲染模式"),
+                    tr("当前有按键连发或循环正在运行，立即重启会中断当前执行。是否继续？"),
+                    tr("立即重启"),
+                    tr("稍后"));
+                if (!proceed) return;
+            }
+            restartApplication(QString());
         }
     });
     connect(&view_, &MainWindowView::currentPageChanged, this, [this] {

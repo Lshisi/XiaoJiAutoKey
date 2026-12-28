@@ -24,6 +24,7 @@ public:
         std::function<void()> applyGameGate;
         // Sends a sample notification; returns the user-readable failure reason, or empty on success.
         std::function<QString()> sendTestNotification;
+        std::function<void()> restartApp;
     };
 
     explicit SettingsCoordinator(QObject* parent = nullptr);

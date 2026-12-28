@@ -146,6 +146,12 @@ PreviewController::PreviewController(QObject* parent)
         handlePluginAction(QStringLiteral("uninstall-system"), ids[static_cast<int>(driverMode_)], {});
     });
     connect(&settingsPage_, &SettingsPageModel::factionChanged, this, &PreviewController::selectFaction);
+    connect(&settingsPage_, &SettingsPageModel::softwareRenderModeToggled, this, [this](bool enabled) {
+        settingsPage_.setSoftwareRenderMode(enabled);
+    });
+    connect(&settingsPage_, &SettingsPageModel::restartRequested, this, [this]() {
+        dialog_.message(tr("界面预览"), tr("预览只在内存中保留开关状态；正式程序点击后会重启并切换渲染模式。"));
+    });
     connect(&settingsPage_, &SettingsPageModel::gameGateProcessesEditRequested, this, &PreviewController::showProcesses);
     connect(&driverPage_, &DriverPageModel::driverModeChanged, this, [this](DriverMode mode) {
         if (mode == driverMode_) {

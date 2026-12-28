@@ -16,6 +16,7 @@ public:
     void setStartupAction(StartupAction action) { setValue("startupAction", static_cast<int>(action)); }
     void setCloseAction(CloseAction action) { setValue("closeAction", static_cast<int>(action)); }
     void setThemeMode(ThemeMode mode) { setValue("themeMode", static_cast<int>(mode)); }
+    void setSoftwareRenderMode(bool value) { setValue("softwareRenderMode", value); }
     void setFaction(const QString& id);
     void setCrispyThemeState(bool unlocked, bool enabled);
     void setGameGateEnabled(bool value) { setValue("gameGateEnabled", value); }
@@ -42,6 +43,8 @@ signals:
     void startupActionChanged(StartupAction action);
     void closeActionChanged(CloseAction action);
     void themeModeChanged(ThemeMode mode);
+    void softwareRenderModeToggled(bool enabled);
+    void restartRequested();
     void factionChanged(const QString& id);
     void gameGateEnabledChanged(bool enabled);
     void gameGateProcessesEditRequested();

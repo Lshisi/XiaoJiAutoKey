@@ -69,9 +69,8 @@ FocusScope {
         height: chart.implicitHeight
 
         HoverHandler {
-            id: gridHover
             onPointChanged: chart.hoveredIndex = hovered ? chart.cellIndexAt(point.position) : -1
-            onHoveredChanged: if (!hovered) chart.hoveredIndex = -1
+            onHoveredChanged: chart.hoveredIndex = hovered ? chart.cellIndexAt(point.position) : -1
         }
 
         TapHandler {
@@ -124,7 +123,6 @@ FocusScope {
             id: dayCells
             model: chart.days.length
             delegate: Rectangle {
-                id: dayCell
                 required property int index
                 readonly property var day: chart.days[index]
                 x: chart.labelWidth + Math.floor(index / 7) * chart.cellPitch

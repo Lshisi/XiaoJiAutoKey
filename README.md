@@ -2,7 +2,7 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D4.svg)](#从源码构建)
-[![Qt](https://img.shields.io/badge/Qt-6.8%2B-41CD52.svg)](#从源码构建)
+[![Qt](https://img.shields.io/badge/Qt-6.12%2B-41CD52.svg)](#从源码构建)
 [![Release](https://img.shields.io/badge/下载-Gitee%20Releases-brightgreen.svg)](https://gitee.com/fourteen-fourteen/xiao-ji-auto-key/releases)
 [![GitHub Release](https://img.shields.io/badge/下载-GitHub%20Releases-181717.svg)](https://github.com/Lshisi/XiaoJiAutoKey/releases)
 
@@ -153,30 +153,30 @@
 ### 环境要求
 
 - Windows 10/11
-- Visual Studio 2022（MSVC v143 x64 和 Windows SDK）
+- Visual Studio 2022 或更高版本 MSVC x64 工具链及 Windows SDK
 - .NET Framework 4.8（用于构建和运行小叽本机签名助手；无需另装驱动 WDK 或签名工具）
 - 官方独立版 CMake 3.30+（不要使用 VS BuildTools 自带 CMake）
-- Qt 6.8 或更新版本，包含 Qt Network、Qt QML、Qt Quick、Qt Quick Controls、Qt Quick Widgets、Qt SVG、Qt Shader Tools
+- Qt 6.12 或更新版本，包含 Qt Network、Qt QML、Qt Quick、Qt Quick Controls、Qt Quick Widgets、Qt SVG、Qt Shader Tools、Qt TaskTree
 - 发布包使用静态 Qt，安装路径由 `CMAKE_PREFIX_PATH` 指定，不再使用旧 Qt 构建目录
 
 ### 编译
 
 ```powershell
-& "D:\software\cmake-3.31.6\bin\cmake.exe" -S . -B build-qt6 -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="D:/Qt/6.8.3-static"
+& "D:\software\cmake-3.31.6\bin\cmake.exe" -S . -B build-qt6 -G "Visual Studio 17 2022" -A x64 -DCMAKE_PREFIX_PATH="D:/Qt/6.12.1-static"
 & "D:\software\cmake-3.31.6\bin\cmake.exe" --build build-qt6 --config Release --target XiaoJiAutoKey
 ```
 
-输出：`build-qt6/Release`，包含 exe、使用说明、`audio/` 和 `plugins/builtin/`。框架 QML 组件编译并嵌入 exe；页面插件的 QML 随插件包交付。
+输出：`build-qt6/Release`，包含 exe、使用说明、`audio/` 和 `plugins/builtin/`。框架 QML 组件编译并嵌入 exe；页面插件的 QML 随插件包交付。若仅安装更高版本 Visual Studio 而未安装 VS 2022，先通过 `vcvarsall.bat x64` 进入 MSVC x64 环境并改用 `-G "Ninja Multi-Config"` 配置。
 
 需要重新编译静态 Qt 时执行：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-qt-build.ps1 -QtVersion 6.8.3 -QtRoot D:\Qt -CMakePath D:\software\cmake-3.31.6\bin\cmake.exe -RemoveIntermediates
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-qt-build.ps1 -QtVersion 6.12.1 -QtRoot D:\Qt -CMakePath D:\software\cmake-3.31.6\bin\cmake.exe -RemoveIntermediates
 ```
 
-脚本会自动下载并校验 Qt 源码、导入 MSVC x64 环境、下载 Ninja、编译并安装到 `D:\Qt\6.8.3-static`。完整说明见 [Qt 6 静态构建规范](docs/build-qt6-static.md)。
+脚本会自动下载并校验 Qt 源码、导入 MSVC x64 环境、下载 Ninja、编译并安装到 `D:\Qt\6.12.1-static`。完整说明见 [Qt 6 静态构建规范](docs/build-qt6-static.md)。
 
-可用独立的 Qt 6.8.3 预览程序查看完整主窗口、全部主页面及常用弹窗。Mac 执行 `./scripts/preview-macos.sh`，Windows 使用 `scripts/preview-windows.ps1`；环境准备和仅编译命令见 [界面预览](docs/ui-preview.md)。
+可用独立的 Qt 6.12.1 预览程序查看完整主窗口、全部主页面及常用弹窗。Mac 执行 `./scripts/preview-macos.sh`，Windows 使用 `scripts/preview-windows.ps1`；环境准备和仅编译命令见 [界面预览](docs/ui-preview.md)。
 
 本地观察键盘、组合键、长按、鼠标五键和滚轮输出时，可直接用浏览器打开 [输入查看页](scripts/input-viewer.html)。页面离线运行，提供逐键统计、按住时长、连发间隔、事件筛选与 JSON 导出；使用方法和浏览器限制见 [本地输入查看](docs/input-viewer.md)。
 
@@ -189,7 +189,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-qt-build.ps1 -
 ### 打包发布
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-release.ps1 -QtPrefixPath "D:\Qt\6.8.3-static" -CMakePath "D:\software\cmake-3.31.6\bin\cmake.exe"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-release.ps1 -QtPrefixPath "D:\Qt\6.12.1-static" -CMakePath "D:\software\cmake-3.31.6\bin\cmake.exe"
 ```
 
 打包产物位于 `dist/XiaoJiAutoKey.zip`，包含主程序、离线使用说明、内置提示音，以及小叽驱动、DD 驱动和状态悬浮窗插件的当前版本和许可证；USB、百晓生、使用统计和江湖啾伴按需从插件中心安装，不随应用包预装。打包脚本按清单收集插件文件，排除 `config.json`、用户安装插件、插件数据及缓存。

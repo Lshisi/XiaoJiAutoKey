@@ -323,9 +323,6 @@ Item {
 | `QuietSlider`、`QuietNumber`、`QuietProgress` | 滑块、数值框、进度条 |
 | `QuietScrollView`、`QuietScrollBar` | 滚动区域与滚动条 |
 | `QuietMenuItem`、`QuietToolTip`、`ShortcutTag`、`GuideHint`、`CaptionButton` | 菜单项、提示、快捷键标签、引导条、标题栏按钮 |
-| `PuppetLayer` | 当前宿主的连续图层组件；必填 `source`、`sourceRect`、`profile`，以脊线、根端及布料参数驱动缓存纹理的 GPU 网格；`ready`／`failed` 报告加载状态。需使用包含组件和着色器资源的宿主版本 |
-
-`PuppetLayer` 的 `sourceRect` 为源图原画坐标 `[x,y,width,height]`，`profile` 为 `[中心x,身体顶y,脚底y,面部中心y]`。`bindingMode` 分别为随脊线 `0`、肢体 `1`、刚性饰件 `2`、布料 `3`；`restAxis` 记录原画根部与末端，`liveTip` 使用变形后的同一原画坐标。素材仍放在插件资源目录，动画时钟随可见性与后台停止，不用整图反复裁切或生成 SVG 字符串。组件负责绘制，角色自己的完整图层、遮挡底图与绑定参数仍须由插件提供。
 
 宿主内置图标名：`add`、`bar-chart`、`check`、`chevron-down`、`close`、`copy`、`cpu`、`delete`、`drag-handle`、`drumstick`、`edit`、`export`、`import`、`info`、`keyboard`、`lock`、`minimize`、`monitor`、`more`、`music`、`play`、`puzzle`、`refresh`、`rename`、`repeat`、`resize`、`settings`、`sparkles`、`stop`、`unlock`。
 

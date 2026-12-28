@@ -23,6 +23,21 @@ struct CachedIcon {
     QSize intrinsicSize;
 };
 
+// Qt 6.12 passes QSize(0, 0) (which is isValid() == true, isEmpty() == true) when QML Image.sourceSize
+// binds to 0x0 before layout; normalize non-positive dimensions against intrinsicSize.
+QSize ResolveTargetSize(const QSize& intrinsicSize, const QSize& requestedSize) {
+    if (requestedSize.width() > 0 && requestedSize.height() > 0) return requestedSize;
+    if (requestedSize.width() > 0 && intrinsicSize.width() > 0) {
+        return QSize(requestedSize.width(),
+            qMax(1, qRound(static_cast<double>(intrinsicSize.height()) * requestedSize.width() / intrinsicSize.width())));
+    }
+    if (requestedSize.height() > 0 && intrinsicSize.height() > 0) {
+        return QSize(qMax(1, qRound(static_cast<double>(intrinsicSize.width()) * requestedSize.height() / intrinsicSize.height())),
+            requestedSize.height());
+    }
+    return intrinsicSize;
+}
+
 QMutex& iconCacheMutex() {
     static QMutex mutex;
     return mutex;
@@ -109,11 +124,18 @@ QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize
         image = NativeWindowIcon(id);
 #endif
         if (size) *size = image.size();
-        return !image.isNull() && requestedSize.isValid()
-            ? image.scaled(requestedSize, Qt::KeepAspectRatio, Qt::SmoothTransformation) : image;
+        if (!image.isNull()) {
+            const QSize targetSize = ResolveTargetSize(image.size(), requestedSize);
+            if (targetSize.width() > 0 && targetSize.height() > 0 && targetSize != image.size()) {
+                return image.scaled(targetSize, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+            }
+        }
+        return image;
     }
+    const int cacheW = requestedSize.width() > 0 ? requestedSize.width() : 0;
+    const int cacheH = requestedSize.height() > 0 ? requestedSize.height() : 0;
     const QString cacheKey = id + QLatin1Char('@')
-        + QString::number(requestedSize.width()) + QLatin1Char('x') + QString::number(requestedSize.height());
+        + QString::number(cacheW) + QLatin1Char('x') + QString::number(cacheH);
     {
         QMutexLocker locker(&iconCacheMutex());
         if (const auto* cached = iconCache().object(cacheKey)) {
@@ -183,7 +205,7 @@ QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize
         return {};
     }
     if (size) *size = intrinsicSize;
-    const QSize imageSize = requestedSize.isValid() ? requestedSize : intrinsicSize;
+    const QSize imageSize = ResolveTargetSize(intrinsicSize, requestedSize);
     QImage raster;
     if (png) {
         pngReader.setScaledSize(intrinsicSize.scaled(imageSize * 2, Qt::KeepAspectRatio));

@@ -7,14 +7,19 @@ if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--build-only" ) ]]; then
 fi
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-qt_prefix="${QT_PREFIX_PATH:-${HOME}/Qt/6.8.3/macos}"
-macos_sdk="${MACOS_SDK_PATH:-/Library/Developer/CommandLineTools/SDKs/MacOSX14.4.sdk}"
+qt_prefix="${QT_PREFIX_PATH:-${HOME}/Qt/6.12.1/macos}"
+macos_sdk="${MACOS_SDK_PATH:-}"
 build_dir="${project_root}/build-qml-preview"
+
+sysroot_args=()
+if [[ -n "${macos_sdk}" ]]; then
+    sysroot_args=(-DCMAKE_OSX_SYSROOT="${macos_sdk}")
+fi
 
 cmake -S "${project_root}/preview" -B "${build_dir}" \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_OSX_SYSROOT="${macos_sdk}" \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 \
+    "${sysroot_args[@]}" \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4 \
     -DQt6_DIR="${qt_prefix}/lib/cmake/Qt6"
 cmake --build "${build_dir}" --parallel 4
 

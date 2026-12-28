@@ -1,5 +1,5 @@
 param(
-    [string] $QtVersion = "6.8.3",
+    [string] $QtVersion = "6.12.1",
     [string] $QtRoot = "D:\Qt",
     [string] $QtSourceDir = "",
     [string] $InstallDir = "",

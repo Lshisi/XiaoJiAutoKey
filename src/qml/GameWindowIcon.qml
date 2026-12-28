@@ -12,7 +12,9 @@ Item {
         id: image
         anchors.fill: parent
         source: root.source
-        sourceSize: Qt.size(Math.ceil(width * Screen.devicePixelRatio), Math.ceil(height * Screen.devicePixelRatio))
+        sourceSize: Qt.size(
+            Math.max(1, Math.ceil((root.width > 0 ? root.width : root.implicitWidth) * Screen.devicePixelRatio)),
+            Math.max(1, Math.ceil((root.height > 0 ? root.height : root.implicitHeight) * Screen.devicePixelRatio)))
         fillMode: Image.PreserveAspectFit
         asynchronous: true
         visible: status === Image.Ready

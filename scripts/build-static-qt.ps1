@@ -1,5 +1,5 @@
 param(
-    [string] $QtVersion = "6.8.3",
+    [string] $QtVersion = "6.12.1",
     [string] $QtRoot = "D:\Qt",
     [string] $QtSourceDir = "",
     [string] $InstallDir = "",
@@ -76,6 +76,15 @@ if ($Parallel -le 0) {
 
 # Enter the MSVC x64 environment when the script was not started from Native Tools.
 if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
+    if (-not (Test-Path -LiteralPath $VcVarsAll -PathType Leaf)) {
+        $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
+        if (Test-Path -LiteralPath $vswhere -PathType Leaf) {
+            $detectedVcVars = (& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find "VC\Auxiliary\Build\vcvarsall.bat" | Select-Object -First 1)
+            if ($detectedVcVars) {
+                $VcVarsAll = $detectedVcVars.Trim()
+            }
+        }
+    }
     if (-not (Test-Path -LiteralPath $VcVarsAll -PathType Leaf)) {
         throw "cl.exe not found and vcvarsall.bat not found: $VcVarsAll"
     }
@@ -209,7 +218,8 @@ $qtMinorSeries = "$($versionParts[0]).$($versionParts[1])"
 $sourceUrl = "https://download.qt.io/archive/qt/$qtMinorSeries/$QtVersion/single/qt-everywhere-src-$QtVersion.zip"
 
 $expectedHashes = @{
-    "6.8.3" = "51ACBDB32AA5E74CD8F7A2B30ACEF90739369AD10B665A2D4DD7BA446C1069B0"
+    "6.12.1" = "A0E2DCB589AC074D2D257DA8089E3F94ACEE068203E3702E2F863A18D7CF3E1A"
+    "6.8.3"  = "51ACBDB32AA5E74CD8F7A2B30ACEF90739369AD10B665A2D4DD7BA446C1069B0"
 }
 $expectedHash = $null
 if ($expectedHashes.ContainsKey($QtVersion)) {
@@ -264,6 +274,11 @@ New-Item -ItemType Directory -Path $BuildDir -Force | Out-Null
 
 Push-Location $BuildDir
 try {
+    $submodules = @("qtbase", "qtshadertools", "qtdeclarative", "qtsvg")
+    if (Test-Path -LiteralPath (Join-Path $QtSourceDir "qttasktree") -PathType Container) {
+        $submodules = @("qtbase", "qtshadertools", "qttasktree", "qtdeclarative", "qtsvg")
+    }
+    $clCompilerPath = $clCommand.Source.Replace('\', '/')
     $configureArguments = @(
         "-static",
         "-static-runtime",
@@ -273,12 +288,12 @@ try {
         "-confirm-license",
         "-nomake", "examples",
         "-nomake", "tests",
-        "-submodules", "qtbase,qtshadertools,qtdeclarative,qtsvg",
+        "-submodules", ($submodules -join ","),
         # Pin MSVC explicitly: with the Ninja generator, CMake may otherwise
         # pick a gcc that appears earlier on PATH than cl.exe.
         "--",
-        "-DCMAKE_C_COMPILER=$($clCommand.Source)",
-        "-DCMAKE_CXX_COMPILER=$($clCommand.Source)"
+        "-DCMAKE_C_COMPILER=$clCompilerPath",
+        "-DCMAKE_CXX_COMPILER=$clCompilerPath"
     )
     if ($Ltcg) {
         $configureArguments += "-ltcg"

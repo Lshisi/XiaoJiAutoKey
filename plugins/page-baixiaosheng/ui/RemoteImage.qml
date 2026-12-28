@@ -20,15 +20,10 @@ Rectangle {
     readonly property bool loaded: image.status === Image.Ready
     readonly property bool failed: image.status === Image.Error
     readonly property bool loading: activated && hasSource && !loaded && !failed
-    readonly property string ringHex: {
-        const ch = v => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, "0")
-        return "%23" + ch(Theme.muted.r) + ch(Theme.muted.g) + ch(Theme.muted.b)
-    }
-    readonly property url spinnerSource: "data:image/svg+xml;utf8,"
-        + "<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'>"
-        + "<circle cx='11' cy='11' r='9' fill='none' stroke='" + ringHex + "' stroke-opacity='0.22' stroke-width='2.5'/>"
-        + "<path d='M11 2A9 9 0 0 1 19.02 15.09' fill='none' stroke='" + ringHex + "' stroke-width='2.5' stroke-linecap='round'/>"
-        + "</svg>"
+    // 22x22 环形加载 SVG 的 base64url 编码，经宿主 app-icons 绕开插件网络沙箱并按 Theme.muted 着色。
+    readonly property string spinnerSvg: "PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHdpZHRoPScyMicgaGVpZ2h0PScyMicgdmlld0JveD0nMCAwIDIyIDIyJz48Y2lyY2xlIGN4PScxMScgY3k9JzExJyByPSc5JyBmaWxsPSdub25lJyBzdHJva2U9JyMwMDAnIHN0cm9rZS1vcGFjaXR5PScwLjIyJyBzdHJva2Utd2lkdGg9JzIuNScvPjxwYXRoIGQ9J00xMSAyQTkgOSAwIDAgMSAxOS4wMiAxNS4wOScgZmlsbD0nbm9uZScgc3Ryb2tlPScjMDAwJyBzdHJva2Utd2lkdGg9JzIuNScgc3Ryb2tlLWxpbmVjYXA9J3JvdW5kJy8-PC9zdmc-"
+    readonly property url spinnerSource: "image://app-icons/plugin-inline/svg/"
+        + spinnerSvg + "/" + Theme.muted.toString().substring(1)
     onActiveChanged: if (active && !activated) activated = true
     onSourceChanged: activated = active
     implicitWidth: 96

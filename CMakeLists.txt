@@ -439,8 +439,14 @@ if(MSVC)
     if(qml_cache_sources)
         set_property(SOURCE ${qml_cache_sources} APPEND PROPERTY COMPILE_OPTIONS /wd4702)
     endif()
+    # Qt 6.12 在 finalize 时为可执行文件生成默认清单（含 trustInfo）并关闭链接器自带的 UAC 块；
+    # 管理员级别须通过 Qt 属性声明，不能再叠加 /MANIFESTUAC，否则 mt.exe 报 level 不一致。
+    # app.manifest 仍只提供 DPI 感知设置，由链接器合并。
+    set_target_properties(XiaoJiAutoKey PROPERTIES
+        QT_WINDOWS_APP_PROJECT_EXECUTION_LEVEL requireAdministrator
+        QT_WINDOWS_APP_PROJECT_IDENTIFIER XiaoJi.AutoKey
+    )
     target_link_options(XiaoJiAutoKey PRIVATE
-        "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'"
         "/MANIFESTINPUT:${CMAKE_SOURCE_DIR}/assets/app.manifest"
     )
 endif()

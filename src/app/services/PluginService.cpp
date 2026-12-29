@@ -193,7 +193,17 @@ bool PluginService::overlayConfiguredForNotifications() const {
 bool PluginService::overlayAcceptsNotifications() const {
     if (!overlayConfiguredForNotifications()) return false;
     const auto rt = runtimes_.find(QStringLiteral("xiaoji.page.overlay"));
-    return rt != runtimes_.end() && rt->second && rt->second->presentation().value(QStringLiteral("backgroundRunning")).toBool();
+    // 后台可独立于浮窗运行，只有主浮窗实际可见时才能接管通知。
+    if (rt == runtimes_.end() || !rt->second) return false;
+    const auto runtime = rt->second->presentation();
+    if (!runtime.value(QStringLiteral("backgroundRunning")).toBool()) return false;
+    const auto windows = runtime.value(QStringLiteral("windows")).toList();
+    for (const auto& row : windows) {
+        const auto window = row.toMap();
+        if (window.value(QStringLiteral("id")).toString() == QStringLiteral("overlay"))
+            return window.value(QStringLiteral("visible")).toBool();
+    }
+    return false;
 }
 
 bool PluginService::postHostNotification(const QString& title,
@@ -202,7 +212,8 @@ bool PluginService::postHostNotification(const QString& title,
                                          const QVariantMap& options,
                                          bool fallbackToToast) {
     if (shuttingDown_ || systemSuspended_) return false;
-    if (overlayConfiguredForNotifications()) {
+    // 与插件共用可见性判断，系统通知仍由调用方决定是否启用。
+    if (overlayAcceptsNotifications()) {
         const QString sourceName = options.value(QStringLiteral("sourceName")).toString().trimmed().isEmpty()
             ? tr("小叽按键")
             : options.value(QStringLiteral("sourceName")).toString();

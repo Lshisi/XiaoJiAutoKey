@@ -23,7 +23,8 @@ public:
                  const QString& title,
                  const QString& message,
                  const QString& targetPageId = {},
-                 const QVariantMap& options = {});
+                 const QVariantMap& options = {},
+                 bool previewOnly = false);
 
     bool activate(quint64 id);
     bool dismiss(quint64 id);

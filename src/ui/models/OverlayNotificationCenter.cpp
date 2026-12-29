@@ -4,6 +4,7 @@
 #include <QRegularExpression>
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace {
 constexpr std::size_t kMaxUnreadItems = 20;
@@ -269,7 +270,8 @@ quint64 OverlayNotificationCenter::post(const QString& sourceId,
                                         const QString& title,
                                         const QString& message,
                                         const QString& targetPageId,
-                                        const QVariantMap& options) {
+                                        const QVariantMap& options,
+                                        bool previewOnly) {
     const QString cleanTitle = title.trimmed().left(80);
     const QString cleanMessage = message.trimmed().left(256);
     if (cleanTitle.isEmpty() || cleanMessage.isEmpty()) return 0;
@@ -293,7 +295,8 @@ quint64 OverlayNotificationCenter::post(const QString& sourceId,
     entry.tag = cleanTag;
     entry.level = isTransient ? QStringLiteral("transient") : QStringLiteral("notice");
     entry.actionable = !isTransient && !entry.targetPageId.isEmpty();
-    entry.previewOnly = options.value(QStringLiteral("previewOnly")).toBool();
+    // 仅宿主试炼台产生预览条目，不采信插件 options 中的内部标记。
+    entry.previewOnly = previewOnly;
     entry.durationMs = durationMs;
     entry.createdAtMs = QDateTime::currentMSecsSinceEpoch();
     entry.innerWave = sanitizeInnerWave(options.value(QStringLiteral("innerWave")).toMap());
@@ -301,7 +304,7 @@ quint64 OverlayNotificationCenter::post(const QString& sourceId,
     if (!isTransient) {
         if (!entry.tag.isEmpty()) {
             const auto found = std::find_if(items_.begin(), items_.end(), [&](const Entry& existing) {
-                return existing.sourceId == entry.sourceId && existing.tag == entry.tag;
+                return existing.previewOnly == entry.previewOnly && existing.sourceId == entry.sourceId && existing.tag == entry.tag;
             });
             if (found != items_.end()) {
                 items_.erase(found);
@@ -309,7 +312,12 @@ quint64 OverlayNotificationCenter::post(const QString& sourceId,
         }
         items_.insert(items_.begin(), entry);
         if (items_.size() > kMaxUnreadItems) {
-            items_.resize(kMaxUnreadItems);
+            // 先淘汰最早的预览。真实未读占满时，新预览只显示横幅。
+            const auto preview = std::find_if(items_.rbegin(), items_.rend(), [](const Entry& item) {
+                return item.previewOnly;
+            });
+            if (preview != items_.rend()) items_.erase(std::next(preview).base());
+            else items_.pop_back();
         }
     }
 
@@ -416,7 +424,6 @@ bool OverlayNotificationCenter::previewStudioNotification(const QVariantMap& dra
 
     QVariantMap options;
     options.insert(QStringLiteral("level"), level);
-    options.insert(QStringLiteral("previewOnly"), true);
     if (draft.contains(QStringLiteral("tag"))) {
         options.insert(QStringLiteral("tag"), draft.value(QStringLiteral("tag")));
     }
@@ -430,7 +437,8 @@ bool OverlayNotificationCenter::previewStudioNotification(const QVariantMap& dra
 
     studioActive_ = true;
     studioWave_ = sanitizeInnerWave(waveMap);
-    return post(QStringLiteral("studio"), sourceName, title, message, targetPageId, options) != 0;
+    // 预览标记由试炼台传入，避免误伤同名插件的真实通知。
+    return post(QStringLiteral("studio"), sourceName, title, message, targetPageId, options, true) != 0;
 }
 
 void OverlayNotificationCenter::clearStudioOverride() {
@@ -442,11 +450,12 @@ void OverlayNotificationCenter::clearStudioOverride() {
     }
     const auto oldSize = items_.size();
     items_.erase(std::remove_if(items_.begin(), items_.end(), [](const Entry& entry) {
-        return entry.previewOnly || entry.sourceId == QStringLiteral("studio");
+        // 只回收试炼台创建的条目，保留全部真实未读。
+        return entry.previewOnly;
     }), items_.end());
     if (items_.size() != oldSize) dirty = true;
 
-    if (hasActiveBanner_ && (activeBanner_.previewOnly || activeBanner_.sourceId == QStringLiteral("studio"))) {
+    if (hasActiveBanner_ && activeBanner_.previewOnly) {
         hasActiveBanner_ = false;
         activeBanner_ = {};
         bannerTimer_.stop();

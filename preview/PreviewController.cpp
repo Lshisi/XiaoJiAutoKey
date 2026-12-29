@@ -36,6 +36,17 @@ PreviewController::PreviewController(QObject* parent)
         navigate(page);
         if (window_) { window_->showNormal(); window_->raise(); window_->requestActivate(); }
     });
+    overlayContext_.setNotificationCenter(&notificationCenter_);
+    connect(&notificationCenter_, &OverlayNotificationCenter::activationRequested, this, [this](const QString& page) {
+        navigate(page);
+        if (window_) { window_->showNormal(); window_->raise(); window_->requestActivate(); }
+    });
+    connect(&baixiaoshengContext_, &PluginPageContext::notificationRequested, this,
+        [this](const QString& title, const QString& message, const QString& pageId, const QVariantMap& options) {
+            if (overlayContext_.active()) {
+                notificationCenter_.post(baixiaoshengContext_.pluginId(), tr("剑三百晓生"), title, message, pageId, options);
+            }
+        });
     connect(&overlayContext_, &PluginPageContext::engineRequested, this, [this](bool macro, bool running) {
         if (macro) macros_.model()->update("running", running);
         else keys_.model()->update("running", running);

@@ -10,6 +10,8 @@ void PreviewController::syncPreviewOverlay() {
             available = row.value("installed", true).toBool() && row.value("enabled").toBool() && !row.value("blocked").toBool();
     }
     if (!available) {
+        notificationCenter_.clearStudioOverride();
+        notificationCenter_.clearAll();
         pluginCenter_.withdrawPluginUi(overlayContext_.pluginId());
         if (overlayRuntime_) {
             disconnect(overlayRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);

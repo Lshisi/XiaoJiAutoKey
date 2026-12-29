@@ -59,6 +59,8 @@ qt_add_executable(XiaoJiPreview MANUAL_FINALIZATION MACOSX_BUNDLE WIN32
     ${PROJECT_ROOT}/src/ui/models/AboutPageModel.cpp
     ${PROJECT_ROOT}/src/ui/models/ShareImportBannerModel.h
     ${PROJECT_ROOT}/src/ui/models/ShareImportBannerModel.cpp
+    ${PROJECT_ROOT}/src/ui/models/OverlayNotificationCenter.h
+    ${PROJECT_ROOT}/src/ui/models/OverlayNotificationCenter.cpp
     ${PROJECT_ROOT}/src/core/FactionTheme.cpp
     ${PROJECT_ROOT}/src/core/MacroTiming.cpp
     ${PROJECT_ROOT}/src/core/MacroActions.cpp
@@ -199,9 +201,10 @@ foreach(usage_file IN LISTS USAGE_PLUGIN_FILES)
     list(APPEND USAGE_PREVIEW_RESOURCES "${usage_path}")
 endforeach()
 qt_add_resources(XiaoJiPreview preview_usage PREFIX /plugin-examples FILES ${USAGE_PREVIEW_RESOURCES})
-set(OVERLAY_PLUGIN_FILES plugin.json Background.qml TitleBarToggle.qml Panel.qml Window.qml Lock.qml Settings.qml
+set(OVERLAY_PLUGIN_FILES plugin.json Background.qml TitleBarToggle.qml Panel.qml Window.qml Lock.qml Settings.qml WaveStudio.qml
     icons/overlay.svg ui/OverlayDefaults.js ui/RateMeter.js ui/OverlayModel.qml ui/OverlayOptions.qml
-    ui/OverlayColorPicker.qml ui/IslandCapsuleBar.qml ui/IslandDrawer.qml ui/OverlayStatusBlock.qml ui/OverlayLockButton.qml)
+    ui/OverlayColorPicker.qml ui/IslandCapsuleBar.qml ui/IslandDrawer.qml ui/OverlayStatusBlock.qml ui/OverlayLockButton.qml
+    ui/IslandNotificationBanner.qml ui/IslandNotificationList.qml ui/WaveStudioPanel.qml)
 set(OVERLAY_PREVIEW_RESOURCES)
 foreach(overlay_file IN LISTS OVERLAY_PLUGIN_FILES)
     set(overlay_path "${PROJECT_ROOT}/plugins/page-overlay/${overlay_file}")

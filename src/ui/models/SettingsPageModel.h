@@ -18,9 +18,13 @@ public:
     void setThemeMode(ThemeMode mode) { setValue("themeMode", static_cast<int>(mode)); }
     void setSoftwareRenderMode(bool value) { setValue("softwareRenderMode", value); }
     void setFaction(const QString& id);
+    void setAutoSwitchFactionTheme(bool value) { setValue("autoSwitchFactionTheme", value); }
     void setCrispyThemeState(bool unlocked, bool enabled);
     void setGameGateEnabled(bool value) { setValue("gameGateEnabled", value); }
     void setGameGateProcessCount(int count) { setValue("gameGateProcessCount", count); }
+    void setGameRoleBusy(bool busy) { setValue("gameRoleBusy", busy); }
+    void setGameRoleState(bool clientRunning, bool loggedIn, const QString& roleName,
+        const QString& serverName, const QString& factionId, const QString& factionName);
     void setAutoStartState(const AutoStartState& state);
     void setAutoStartBusy(bool value) { setValue("autoStartBusy", value); }
     // 正式页与预览共用同一个开关状态，持久化由宿主负责。
@@ -46,8 +50,10 @@ signals:
     void softwareRenderModeToggled(bool enabled);
     void restartRequested();
     void factionChanged(const QString& id);
+    void autoSwitchFactionThemeToggled(bool enabled);
     void gameGateEnabledChanged(bool enabled);
     void gameGateProcessesEditRequested();
+    void gameRoleRefreshRequested();
     void autoStartToggled(bool enabled);
     void autoStartRefreshRequested();
     void automaticUpdateChecksToggled(bool enabled);

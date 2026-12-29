@@ -1,5 +1,6 @@
 #include "MainWindow.h"
 
+#include "DiagLog.h"
 #include "FactionTheme.h"
 #include "core/plugins/DeviceDiscovery.h"
 #include "diagnostics/DriverDiagnosticReport.h"
@@ -255,7 +256,10 @@ bool MainWindow::Initialize() {
     });
     applyGameGateSettings();
     gameWatcher_.Start();
+    gameRoleService_.start();
     pageRefreshCoordinator_.refreshAll();
+    syncDetectedGameRoleUi();
+    applyDetectedRoleFactionTheme(false);
     refreshPluginState();
     return true;
 }
@@ -887,6 +891,7 @@ void MainWindow::handleWindowActivated() {
     if (view_.currentPage() == QStringLiteral("settings")) {
         settingsCoordinator_.refreshAutoStart();
         settingsCoordinator_.refreshNotification();
+        gameRoleService_.refreshNow(false);
     }
 }
 
@@ -1171,18 +1176,73 @@ void MainWindow::onGameForegroundChanged(bool gameForeground) {
     engine_.SetSuspended(suspended);
     macroEngine_.SetSuspended(suspended);
     if (suspended && engine_.IsToolRunning()) syncTouchpadCompatibility(false);
+    gameRoleService_.notifyGameForegroundChanged(gameForeground);
     refreshPluginState();
 }
 
 void MainWindow::onForegroundWindowChanged(HWND foregroundWindow) {
     if (foregroundWindow != ::GetForegroundWindow()) return;
 
+    gameRoleService_.notifyForegroundWindowChanged(foregroundWindow);
     bool allowed = foregroundWindow != nullptr;
     if (allowed && config_.gameGateEnabled) {
         const auto processName = QueryForegroundProcessName(foregroundWindow);
         allowed = gameWatcher_.MatchesConfiguredProcess(processName);
     }
     engine_.RefreshLongPressForeground(foregroundWindow, allowed);
+}
+
+void MainWindow::syncDetectedGameRoleUi() {
+    auto* page = view_.settingsPage();
+    if (!page) return;
+    const auto& role = gameRoleService_.currentRole();
+    page->setGameRoleState(
+        role.clientRunning,
+        role.loggedInDuringSession,
+        QString::fromStdWString(role.roleName),
+        QString::fromStdWString(role.server),
+        QString::fromStdString(role.factionId),
+        QString::fromStdWString(role.factionName));
+    page->setGameRoleBusy(gameRoleService_.manualRefreshing());
+}
+
+void MainWindow::applyDetectedRoleFactionTheme(bool forceSync) {
+    if (!config_.autoSwitchFactionTheme) {
+        lastAutoSyncedRoleKey_.clear();
+        return;
+    }
+
+    const auto& role = gameRoleService_.currentRole();
+    if (!role.clientRunning) {
+        lastAutoSyncedRoleKey_.clear();
+        return;
+    }
+    if (!role.loggedInDuringSession || role.factionId.empty()) {
+        return;
+    }
+
+    const QString targetFactionId = QString::fromStdString(role.factionId);
+    if (!FactionTheme::instance().find(targetFactionId)) {
+        return;
+    }
+
+    const QString roleKey = QStringLiteral("%1|%2|%3|%4")
+        .arg(role.processId)
+        .arg(QString::fromStdWString(role.server),
+             QString::fromStdWString(role.roleName),
+             targetFactionId);
+    if (!forceSync && roleKey == lastAutoSyncedRoleKey_) {
+        return;
+    }
+    lastAutoSyncedRoleKey_ = roleKey;
+
+    // 当前基础门派已匹配且未被第三方配色包覆盖时（含藏剑已启用「脆皮山庄」隐藏外观），保留当前外观。
+    if (config_.faction == role.factionId && config_.themePackId.empty()) {
+        return;
+    }
+
+    DiagLog::Write("[game-role] auto-switched faction theme to " + role.factionId);
+    settingsCoordinator_.setFaction(targetFactionId);
 }
 
 void MainWindow::openExportProfileDialog() {

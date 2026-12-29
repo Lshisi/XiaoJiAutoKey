@@ -1,17 +1,34 @@
 #include "SettingsPageModel.h"
+#include "FactionTheme.h"
 #include "ui/components/SharedQmlEngine.h"
 
 #include <QDateTime>
 #include <QGuiApplication>
+
+namespace {
+template <typename FactionT>
+QColor resolveDetectedFactionDarkColor(const FactionT& faction) {
+    if constexpr (requires { faction.darkColor; }) {
+        return faction.darkColor.isValid() ? faction.darkColor : faction.primaryColor;
+    } else {
+        return faction.primaryColor.lighter(128);
+    }
+}
+} // namespace
 
 SettingsPageModel::SettingsPageModel(QObject* parent) : PageModel(parent) {
     // 首次加载配置前不预选插件测试渠道。
     state_ = {{"hotkey", tr("未设置")}, {"startupAction", 1}, {"closeAction", 0}, {"themeMode", 0},
         {"softwareRenderMode", SharedQmlEngine::isSoftwareBackend()}, {"activeSoftwareRenderMode", SharedQmlEngine::isSoftwareBackend()},
         {"gameGateEnabled", false}, {"gameGateProcessCount", 0},
+        {"gameRoleBusy", false}, {"gameClientRunning", false}, {"gameRoleLoggedIn", false},
+        {"gameRoleName", QString()}, {"gameRoleServer", QString()},
+        {"gameRoleFactionId", QString()}, {"gameRoleFactionName", QString()}, {"gameRoleFactionIcon", QString()},
+        {"gameRoleFactionLightColor", QColor()}, {"gameRoleFactionDarkColor", QColor()},
         {"autoStartEnabled", false}, {"autoStartKnown", false}, {"autoStartBusy", false},
         {"autoStartRemovable", false}, {"autoStartNotice", QString()}, {"autoStartError", QString()},
-        {"automaticUpdateChecks", true}, {"pluginReleaseCandidates", false}, {"faction", QStringLiteral("cangjian")},
+        {"automaticUpdateChecks", true}, {"pluginReleaseCandidates", false},
+        {"faction", QStringLiteral("cangjian")}, {"autoSwitchFactionTheme", false},
         {"notificationEnabled", true}, {"notificationReason", QString()}, {"notificationRegistered", false}, {"notificationNotice", QString()},
         {"crispyThemeUnlocked", false}, {"crispyThemeEnabled", false}, {"crispyThemeReceiptVisible", false}};
     calendarTimer_.setSingleShot(true);
@@ -35,6 +52,7 @@ void SettingsPageModel::setConfig(const AppConfig& config) {
     state_.insert("automaticUpdateChecks", config.automaticUpdateChecks);
     state_.insert("crispyThemeUnlocked", config.crispyThemeUnlocked);
     state_.insert("crispyThemeEnabled", config.crispyThemeEnabled);
+    state_.insert("autoSwitchFactionTheme", config.autoSwitchFactionTheme);
     setFaction(QString::fromStdString(config.faction));
 }
 
@@ -65,6 +83,28 @@ void SettingsPageModel::setNotificationState(bool enabled, const QString& reason
 void SettingsPageModel::setCrispyThemeState(bool unlocked, bool enabled) {
     state_.insert("crispyThemeUnlocked", unlocked);
     setValue("crispyThemeEnabled", enabled);
+}
+
+void SettingsPageModel::setGameRoleState(bool clientRunning, bool loggedIn, const QString& roleName,
+    const QString& serverName, const QString& factionId, const QString& factionName) {
+    const auto* faction = factionId.isEmpty() ? nullptr : FactionTheme::instance().find(factionId);
+    const QString resolvedName = !factionName.isEmpty() ? factionName : (faction ? faction->name : QString());
+    const QString resolvedIcon = faction
+        ? QString(faction->iconPath).replace(QStringLiteral(":/"), QStringLiteral("qrc:/"))
+        : QString();
+    const QColor lightColor = faction ? faction->primaryColor : QColor();
+    const QColor darkColor = faction ? resolveDetectedFactionDarkColor(*faction) : QColor();
+
+    state_.insert("gameClientRunning", clientRunning);
+    state_.insert("gameRoleLoggedIn", loggedIn);
+    state_.insert("gameRoleName", roleName);
+    state_.insert("gameRoleServer", serverName);
+    state_.insert("gameRoleFactionId", faction ? faction->id : QString());
+    state_.insert("gameRoleFactionName", resolvedName);
+    state_.insert("gameRoleFactionIcon", resolvedIcon);
+    state_.insert("gameRoleFactionLightColor", lightColor);
+    state_.insert("gameRoleFactionDarkColor", darkColor);
+    emit stateChanged();
 }
 
 void SettingsPageModel::refreshCalendar() {
@@ -132,3 +172,4 @@ void SettingsPageModel::selectThemeMode(int value) {
     if (value < 0 || value > 2) return;
     emit themeModeChanged(static_cast<ThemeMode>(value));
 }
+

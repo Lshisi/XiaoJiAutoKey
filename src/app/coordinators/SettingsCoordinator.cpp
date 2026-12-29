@@ -48,6 +48,13 @@ void SettingsCoordinator::bind(Context context) {
     connect(context_.page, &SettingsPageModel::factionChanged, this, [this](const QString& factionId) {
         setFaction(factionId);
     });
+    connect(context_.page, &SettingsPageModel::autoSwitchFactionThemeToggled, this, [this](bool enabled) {
+        if (context_.config->autoSwitchFactionTheme == enabled) return;
+        context_.config->autoSwitchFactionTheme = enabled;
+        context_.page->setAutoSwitchFactionTheme(enabled);
+        if (context_.saveConfig) context_.saveConfig();
+        if (context_.applyAutoSwitchFactionTheme) context_.applyAutoSwitchFactionTheme(enabled);
+    });
     connect(context_.page, &SettingsPageModel::crispyThemeUnlockRequested, this, [this] {
         context_.config->crispyThemeUnlocked = true;
         context_.page->setCrispyThemeState(true, context_.config->crispyThemeEnabled);

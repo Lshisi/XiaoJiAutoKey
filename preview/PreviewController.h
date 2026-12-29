@@ -85,6 +85,7 @@ private:
     void showDriverReport();
     void showDiagnosticReport();
     void showProcesses();
+    void refreshDemoGameRole();
     void showSoundSettings(bool macro);
     void showUpdateProgress();
     void initializePreviewPlugins(bool enabled);
@@ -147,5 +148,7 @@ private:
     bool hidInstalled_ = true;
     bool pickerVisible_ = false;
     int diagnosticPreviewRequest_ = 0;
+    int demoRoleIndex_ = 0;
+    bool autoSwitchFactionTheme_ = false;
     QPointF pickerPoint_{200, 160};
 };

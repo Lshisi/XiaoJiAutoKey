@@ -577,6 +577,8 @@ AppConfig ConfigStore::Load() const {
         config.faction = *faction;
     if (config.faction.empty() || config.faction == "none")
         config.faction = "cangjian";
+    if (const auto autoFaction = GetBoolField(*object, "autoSwitchFactionTheme"))
+        config.autoSwitchFactionTheme = *autoFaction;
     // 只保存稳定的插件 ID，包暂时缺失时保留选择，安装目录由插件中心解析。
     config.themePackId = GetStringField(*object, "themePackId").value_or("");
     // 兼容上一版统一选择的提示音包。逐项配置优先，空 ID 表示显式选回内置。
@@ -817,6 +819,7 @@ bool ConfigStore::Save(
 
     if (!config.faction.empty())
         root.emplace("faction", config.faction);
+    root.emplace("autoSwitchFactionTheme", config.autoSwitchFactionTheme);
     const char* themeModeText = "system";
     if (config.themeMode == ThemeMode::Light) themeModeText = "light";
     else if (config.themeMode == ThemeMode::Dark) themeModeText = "dark";

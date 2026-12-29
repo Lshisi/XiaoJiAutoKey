@@ -160,6 +160,14 @@ PreviewController::PreviewController(QObject* parent)
         handlePluginAction(QStringLiteral("uninstall-system"), ids[static_cast<int>(driverMode_)], {});
     });
     connect(&settingsPage_, &SettingsPageModel::factionChanged, this, &PreviewController::selectFaction);
+    connect(&settingsPage_, &SettingsPageModel::autoSwitchFactionThemeToggled, this, [this](bool enabled) {
+        autoSwitchFactionTheme_ = enabled;
+        settingsPage_.setAutoSwitchFactionTheme(enabled);
+        if (enabled && demoData_) {
+            const QString roleFaction = settingsPage_.state().value("gameRoleFactionId").toString();
+            if (!roleFaction.isEmpty()) selectFaction(roleFaction);
+        }
+    });
     connect(&settingsPage_, &SettingsPageModel::softwareRenderModeToggled, this, [this](bool enabled) {
         settingsPage_.setSoftwareRenderMode(enabled);
     });
@@ -167,6 +175,10 @@ PreviewController::PreviewController(QObject* parent)
         dialog_.message(tr("界面预览"), tr("预览只在内存中保留开关状态；正式程序点击后会重启并切换渲染模式。"));
     });
     connect(&settingsPage_, &SettingsPageModel::gameGateProcessesEditRequested, this, &PreviewController::showProcesses);
+    connect(&settingsPage_, &SettingsPageModel::gameRoleRefreshRequested, this, [this]() {
+        if (demoData_) ++demoRoleIndex_;
+        refreshDemoGameRole();
+    });
     connect(&driverPage_, &DriverPageModel::driverModeChanged, this, [this](DriverMode mode) {
         if (mode == driverMode_) {
             if (mode == DriverMode::Xiaoji && !xiaojiInstalled_ && !xiaojiTrustEstablished_) {
@@ -280,6 +292,7 @@ void PreviewController::setDemoData(bool enabled) {
     processes_ = enabled ? QStringList{QStringLiteral("mumu*")} : QStringList{};
     for (const auto& process : processes_) settings.gameGateProcesses.push_back(process.toStdString());
     settings.faction = FactionTheme::instance().current().id.toStdString();
+    settings.autoSwitchFactionTheme = autoSwitchFactionTheme_;
     settings.themeMode = Fluent::Theme::themeMode();
     // 切换示例数据时保持插件渠道与刚生成的示例列表一致。
     settings.pluginReleaseCandidates = settingsPage_.state().value("pluginReleaseCandidates").toBool();
@@ -287,6 +300,8 @@ void PreviewController::setDemoData(bool enabled) {
     settings.crispyThemeEnabled = FactionTheme::instance().crispyThemeEnabled();
     settingsPage_.setConfig(settings);
     settingsPage_.setAutoStartState({enabled});
+    demoRoleIndex_ = 0;
+    refreshDemoGameRole();
     aboutPage_.setUpdateIdle();
     onboarding_.skip();
     shareBanner_.hideBanner();
@@ -330,6 +345,30 @@ void PreviewController::applyTheme(const QString& faction, bool crispyTheme) {
 void PreviewController::startWindowMove() { if (window_) window_->startSystemMove(); }
 void PreviewController::minimizeWindow() { if (window_) window_->showMinimized(); }
 void PreviewController::closeWindow() { if (window_) window_->close(); }
+
+void PreviewController::refreshDemoGameRole() {
+    if (!demoData_) {
+        settingsPage_.setGameRoleState(false, false, QString(), QString(), QString(), QString());
+        return;
+    }
+    struct DemoRole {
+        const char* factionId;
+        QString factionName;
+        QString roleName;
+    };
+    const DemoRole roles[] = {
+        {"cangjian", tr("藏剑"), tr("角色一")},
+        {"qixiu", tr("七秀"), tr("角色二")},
+        {"wanhua", tr("万花"), tr("角色三")},
+        {"wuxiang", tr("无相楼"), tr("角色四")},
+    };
+    const auto& current = roles[demoRoleIndex_ % static_cast<int>(std::size(roles))];
+    settingsPage_.setGameRoleState(
+        true, true, current.roleName, tr("区服（示例）"), QLatin1String(current.factionId), current.factionName);
+    if (autoSwitchFactionTheme_) {
+        selectFaction(QLatin1String(current.factionId));
+    }
+}
 
 // 仅为小叽和 DD 展示笔记本示例，切到 USB 时保留内存中的兼容偏好。
 void PreviewController::refreshDriver() {

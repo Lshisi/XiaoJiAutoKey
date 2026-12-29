@@ -48,7 +48,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `device.serial` | 声明串口通信用途，通信细节由插件处理 |
 | `ui.page` | 注册 QML 页面 |
 | `ui.tray` | 需声明后台，运行后使用 [托盘子菜单](plugin-runtime.md#托盘子菜单) 注册本插件操作 |
-| `ui.notify` | 运行中的插件后台可请求 Windows 通知，点击可打开本插件页面；宿主拒绝时退回托盘气泡 |
+| `ui.notify` | 运行中的插件后台可发送通知（`notify(title, message, pageId, options)`，支持 `level` / `tag` / `durationMs` / `innerWave` 满铺内层流光），灵动岛开启且接管时优先走灵动岛水滴横幅与抽屉列表，停用/卸载或关闭接管时自动无感回退 Windows 系统通知或托盘气泡 |
 | `ui.panel` | 向宿主公开插槽注册插件控件，获取该位置的有限状态快照 |
 | `runtime.background` | 声明常驻后台，用户启动后独立于页面运行 |
 | `ui.window` | 声明独立窗口，使用框架窗口管理接口 |
@@ -153,7 +153,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `log(message)` | 最多 2000 字符的框架日志，需 `log.write` |
 | `showMessage(title, message)` | 框架消息界面，显示插件来源；标题最多 80 字符，正文最多 2000 字符，已有插件操作时不弹出 |
 | `setTrayMenu(entries)` | 需 `ui.tray` 和运行中的后台，注册或撤下本插件的托盘子菜单。点击通过 `trayActionTriggered(id)` 返回 |
-| `notify(title, message, pageId)` | 需 `ui.notify`，后台运行且宿主未休眠时请求 Windows 通知。标题限 80 字符、正文限 256 字符，宿主注明插件名称。`pageId` 可选，填本插件页面的完整路由（如 `plugin:<id>/main`），用户点击通知时打开该页；只接受本插件自己的页面。Windows 拒绝原生通知时退回托盘气泡。 |
+| `notify(title, message, pageId, options)` | 需 `ui.notify`，后台运行且宿主未休眠时发送通知（前三参向后兼容）。标题限 80 字符、正文限 256 字符，宿主注明插件名称。`pageId` 可选，填本插件页面的完整路由（如 `plugin:<id>/main`），用户点击通知时打开该页；只接受本插件自己的页面。第四参 `options` 可选（`level` / `tag` / `durationMs` / `innerWave`）；灵动岛启用可见且开启接管时优先路由至灵动岛，否则自动无感回退 Windows 原生通知或托盘气泡。 |
 | `notificationState()` | 返回 `{available, enabled, reason, backgroundRunning}`：系统通知开关是否可用、被什么关闭（用户可读的原因）、后台是否运行中。用于设置页显示提示和“测试通知”结果；不新增权限。 |
 | `requestConfirmation(requestId, title, message)` | 框架确认界面，通过 `confirmationFinished(requestId, accepted)` 返回；操作繁忙时返回拒绝 |
 | `runtime` / `setBackgroundRunning(running)` | 本插件后台、窗口、命令与错误状态，及后台启停请求 |

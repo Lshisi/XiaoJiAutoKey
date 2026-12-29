@@ -62,7 +62,7 @@
 | `requestEngine(macro, running)` | `engine.control` | 请求启动或停止连发（`macro` 为 `false`）或循环（`true`）；宿主先向用户确认，结果看 `state` |
 | `log(message)` | `log.write` | 带插件 ID 的宿主日志，最多 2000 字符 |
 | `showMessage(title, message)` | `ui.page` 或 `ui.panel` | 框架消息界面；标题非空且不超过 80 字符，正文不超过 2000 字符；已有插件操作进行时不弹出 |
-| `notify(title, message, pageId)` | `ui.notify` | 在后台运行且宿主未休眠时请求 Windows 通知，标题和正文分别为 1–80 和 1–256 字符。宿主显示插件名称。`pageId` 可选，填本插件页面的完整路由（`plugin:<id>/<page>`），点击通知时打开该页。Windows 拒绝时退回托盘气泡。 |
+| `notify(title, message, pageId, options)` | `ui.notify` | 在后台运行且宿主未休眠时发送通知，标题 1–80 字符、正文 1–256 字符。`pageId` 可选（须为本插件页面路由 `plugin:<id>/<page>`）。灵动岛浮窗已启用可见且开启接管时优先在灵动岛展示（可行动项右侧分离液态水滴，点击跳转）；灵动岛停用、卸载、隐藏或关闭接管时自动无感回退 Windows 系统通知或托盘气泡。第四参数 `options` 可选且完全向后兼容，见下方[灵动岛通知与满铺内层流光](#灵动岛通知与满铺内层流光)。 |
 | `notificationState()` | 无 | 返回 `{available, enabled, reason, backgroundRunning}`，用于显示系统通知开关状态和测试结果。 |
 | `requestConfirmation(requestId, title, message)` | `ui.page` 或 `ui.panel` | 框架确认界面，结果经 `confirmationFinished(requestId, accepted)` 返回；`requestId` 1–64 字符；宿主忙时按拒绝返回 |
 | `request(command, payload)` 返回 string | `messaging.own` | 调用清单命令，返回请求 ID；无权限、参数无效或超速时返回空字符串 |
@@ -154,6 +154,39 @@
 ## 计时与休眠
 
 `clock()` 的 `monotonicMs` 只用于同一上下文内的间隔计算，不持久化，也不跨重启比较；`wallTimeMs` 用于日期分配。收到 `powerStateChanged(true)` 后重置计时基点，恢复时不要把休眠间隔累计进去。页面里普通的倒计时用 `Timer` 即可。
+
+## 灵动岛通知与满铺内层流光
+
+调用 `pluginApi.notify(title, message, pageId, options)` 时，前三参数与旧版宿主完全兼容；新版宿主支持可选的第四参数 `options`（JSON 对象，总计不超过 16 KB）：
+
+| 字段 | 类型与范围 | 说明 |
+| --- | --- | --- |
+| `level` | `"notice"`（默认）或 `"transient"` | `notice` 进入灵动岛未读队列，带有效 `pageId` 时右侧分离液态水滴并支持点击直达；`transient` 仅展示单胶囊瞬态横幅（默认 `2500ms`），不进未读列表、不留未读流光 |
+| `tag` | 1–64 位 `[A-Za-z0-9._-]` | 同插件同 `tag` 的未读通知原位替换更新并重新弹出横幅，防止轮询刷屏 |
+| `durationMs` | `1500`–`8000` | 横幅停留毫秒数（`notice` 默认 `4500`，`transient` 默认 `2500`） |
+| `innerWave` | 对象 | 自定义满铺内层流体波外观（100% 占满胶囊无保留宽度，液态玻璃凸透镜折射与鼠标扫光位于最上层）；全部参数由宿主 C++ 校验钳制 |
+
+`innerWave` 字段与宿主安全边界：
+
+| 字段 | 默认值与钳制范围 | 说明 |
+| --- | --- | --- |
+| `preset` | `"faction"`（可选 `halo`、`lagoon`、`aurora`、`spark`、`frost`、`citrus`、`faction`、`custom`） | 6 套内置撞色流光或跟随用户当前门派色自动撞色 |
+| `colors` | 4 元素 `#RRGGBB` 数组 `[stain, hueA, hueB, bright]` | 自定义四色；格式非法时自动回退预设 |
+| `intensity` | `0.85`（钳制 `0.0`–`1.0`） | 内层波光强度 |
+| `hueWidth` | `48`（钳制 `16`–`110` px；亦兼容 `0.15`–`1.0` 归一化写法） | 撞色波从边缘向中心的渗透宽度 |
+| `flow` | `1.0`（钳制 `0.0`–`2.0`） | 33.6 秒无缝循环的流动速度倍率 |
+| `motion` | `"drift"`（可选 `drift`、`orbit`、`pulse`、`pendulum`、`ripple`） | 流光运动方式：丝滑漫流 / 环绕追光 / 呼吸潮汐 / 潮汐往复 / 中心涟漪 |
+| `flowMode` | `"blend"`（可选 `blend`、`clockwise`、`counter`、`sweep`、`oppose`） | 色彩流转方式：柔雾交融 / 顺向轮转 / 逆向轮转 / 横向流霞 / 双向对流（内置保彩平滑过渡，避免互补色硬边） |
+| `textGuard` | `0.64`（钳制 `0.45`–`0.95`） | 中心文字区柔化保护强度（无嵌套内框） |
+| `comets` | `true` | 是否启用沿胶囊周长恒速巡航的双彗星追光 |
+| `innerTexture` | `"none"`（可选 `"none"`、`"pixels"`、`"lattice"`） | 纯净流体波 / 满铺 `8×8` Bayer 有序微像素 / 满铺公式微晶格 |
+| `formula` / `lattice` | `formula`: `0`–`3`；`lattice`: `{rings, lattice, waves, arms}`（各 `0`–`12`） | 仅 `innerTexture: "lattice"` 时生效 |
+
+**双通道样式预览与确认**：
+1. **离线速览**：用浏览器直接打开技能包内的 `assets/tools/island-wave-studio.html`，可拖入本地游戏截图检验顶层折射，并一键复制 `pluginApi.notify(...)` 代码；
+2. **实机桌面 1:1 确认**：可通过界面预览下拉菜单「其它窗口预览 → 灵动岛流光试炼台」、液态玻璃模式下正式版「灵动岛浮窗设置」底部的「流光试炼台」入口或设置窗快捷键 `Ctrl+Shift+D` 打开实机试炼台，在真实桌面上拖动滑块、模拟水滴分离横幅或粘贴 JSON 反向回填；试炼台仅作用于内存临时预览，不改写用户 `config.json`。
+
+用户若在灵动岛设置中选择“通知流光：仅门派色 / 关闭”或关闭“接管插件与宿主通知”，宿主会优先尊重用户选择；停用、卸载或隐藏灵动岛，或关闭接管时自动无感回退 Windows 系统通知或托盘气泡。
 
 ## 后台生命周期
 
@@ -308,7 +341,7 @@ Item {
 
 | 组件 | 用法 |
 | --- | --- |
-| `Theme` | 单例。颜色（`background`、`surface`、`field`、`border`、`text`、`bodyText`、`muted`、`accent`、`accentSoft`、`accentBorder`、`primaryFill`、`primaryForeground`、`danger`、`warning`、`success`、`divider`、`hover`），间距（`pageMargin`、`cardGap`、`cardPadding`、`formGap`），圆角（`cardRadius`、`buttonRadius`、`inputRadius`、`dialogRadius`），字号（`bodyFontSize`、`captionFontSize`、`pageTitleFontSize`），`dark`、`motionEnabled`、`fontFamily` |
+| `Theme` | 单例。颜色（`background`、`surface`、`field`、`border`、`text`、`bodyText`、`muted`、`accent`、`accentSoft`、`accentBorder`、`primaryFill`、`primaryForeground`、`danger`、`warning`、`success`、`divider`、`hover`），间距（`pageMargin`、`cardGap`、`cardPadding`、`formGap`），圆角（`cardRadius`、`buttonRadius`、`inputRadius`、`dialogRadius`），字号（`bodyFontSize`、`captionFontSize`、`pageTitleFontSize`），`dark`、`motionEnabled`、`performanceMode`、`fontFamily` |
 | `Typography` | 单例。字体与文字渲染参数 |
 | `QuietCard` | `Pane`，内边距为 `Theme.cardPadding`；`glass: true` 用玻璃底 |
 | `QuietLabel` | 自动换行的纯文本 `Label`，次要用 `color: Theme.muted` |
@@ -335,7 +368,7 @@ Item {
 ## 常见错误
 
 - 根对象漏写 `required property QtObject pluginApi`，或窗口漏写 `windowId`，页面空白并提示加载失败。
-- 指望页面和后台共享一个 JS 单例或属性。它们在不同引擎里，改用 `publish`、`request` 或数据文件。
+- 指望页面和后台直接共享局部对象或可变 JS 状态。它们运行在各自隔离的子上下文中且生命周期不同（主窗口收入托盘时会卸载页面实例而保留后台与独立窗口），改用 `publish`、`request`、设置或数据文件。
 - `request()` 返回空字符串仍然保存为待处理 ID。先判断非空。
 - 后台没运行就发命令，得到“请先启动插件后台”。
 - 把 `setBackgroundRunning` 返回 `true` 当成后台已经启动。它只表示请求被接收，读 `runtime.backgroundRunning`。

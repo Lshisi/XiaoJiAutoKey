@@ -38,6 +38,7 @@ metadata:
 | 托盘右键子菜单（16 项） | `background` | `runtime.background`、`ui.tray` | QML 不需要 |
 | 桌宠、悬浮窗、设置弹窗等独立窗口及配套右键菜单 | `windows`（8） | `ui.window` | 否 |
 | 透明无边框窗口采集桌面背景做液态玻璃 | `windows`（8） | `ui.window`、`screen.backdrop`（普通磨砂只需前者） | 否 |
+| 向灵动岛或系统推送提醒通知（支持自定义满铺内层流光 `innerWave`） | `background` | `runtime.background`、`ui.notify` | QML 不需要 |
 | 页面、后台、窗口之间通信 | `commands`（32） | `messaging.own` | 否 |
 | 读取引擎状态、请求启停 | 无 | `engine.read`、`engine.inspect`、`engine.control` | 否 |
 | 桌宠随日常打字与工具实际输出互动 | 无 | `input.observe`（只读、可见后台窗口） | 否 |
@@ -64,6 +65,7 @@ metadata:
 | `assets/native-service/` | 不带驱动的原生后台和原生命令 |
 | `assets/native-driver/` | 最小原生键盘驱动 |
 | `assets/sdk/` | 最小原生 SDK：`api.h`、CMake 函数、清单 schema 和许可证。原生插件把它原样复制到项目根目录 |
+| `assets/tools/island-wave-studio.html` | 单文件离线灵动岛流光调色台：浏览器双击即开，支持拖入游戏截图测试顶层液态玻璃折射，并一键复制 `pluginApi.notify` 代码；实机桌面折射可在界面预览「灵动岛流光试炼台」、液态玻璃模式下浮窗设置页底部「流光试炼台」按钮或设置窗快捷键 `Ctrl+Shift+D` 验证 |
 
 4. 先写 `plugin.json`，再写入口 QML 或 C++，最后补齐 `resources`、图标等附属文件。
 5. 静态核对：清单字段与权限是否成对、路径是否都在包内且存在、QML 根对象是否符合入口契约、原生回调是否遵守线程规则。

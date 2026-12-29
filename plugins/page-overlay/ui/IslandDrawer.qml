@@ -8,12 +8,19 @@ import "OverlayDefaults.js" as Defaults
 ColumnLayout {
     id: drawer
     required property var appearance
+    property int drawerEqPhase: 0
     property bool interactive: true
+    property bool peekEngineDetails: false
 
     signal pinToggleRequested()
     signal openSettingsRequested()
     signal stopAllRequested()
     signal navigateActionRequested()
+    signal activateNotificationRequested(var notificationId)
+    signal dismissNotificationRequested(var notificationId)
+    signal clearNotificationsRequested()
+
+    readonly property bool showNotificationInbox: drawer.appearance.hasUnread === true && !drawer.peekEngineDetails
 
     spacing: 0
 
@@ -114,7 +121,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        Layout.minimumHeight: Defaults.POD_HEIGHT + 4
+        Layout.minimumHeight: Defaults.POD_HEIGHT
         Layout.leftMargin: 13
         Layout.rightMargin: 13
         Layout.topMargin: 7
@@ -130,6 +137,7 @@ ColumnLayout {
             QuietLabel {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
+                visible: text.length > 0
                 text: drawer.appearance.podRateLine
                 font.family: drawer.appearance.fontFamily
                 font.pixelSize: drawer.appearance.titleFontSize
@@ -202,51 +210,125 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
+    IslandNotificationList {
+        id: inboxSection
         Layout.fillWidth: true
-        visible: (drawer.appearance.blocks || []).length === 0
-        spacing: 0
+        visible: drawer.showNotificationInbox
+        appearance: drawer.appearance
+        interactive: drawer.interactive
+        onVisibleChanged: {
+            if (visible && drawer.visible && drawer.appearance.animationsEnabled) inboxRevealAnim.restart()
+            else opacity = 1.0
+        }
+        NumberAnimation {
+            id: inboxRevealAnim
+            target: inboxSection
+            property: "opacity"
+            from: 0.0
+            to: 1.0
+            duration: 150
+            easing.type: Easing.OutCubic
+        }
+        onActivateRequested: id => drawer.activateNotificationRequested(id)
+        onDismissRequested: id => drawer.dismissNotificationRequested(id)
+        onClearAllRequested: drawer.clearNotificationsRequested()
+        onPeekEngineRequested: drawer.peekEngineDetails = true
+    }
 
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: 1
-            visible: drawer.appearance.showDividers
-            color: drawer.appearance.dividerColor
-            Accessible.ignored: true
+    ColumnLayout {
+        id: engineSection
+        Layout.fillWidth: true
+        visible: !drawer.showNotificationInbox
+        spacing: 0
+        onVisibleChanged: {
+            if (visible && drawer.visible && drawer.appearance.animationsEnabled) engineRevealAnim.restart()
+            else opacity = 1.0
+        }
+        NumberAnimation {
+            id: engineRevealAnim
+            target: engineSection
+            property: "opacity"
+            from: 0.0
+            to: 1.0
+            duration: 150
+            easing.type: Easing.OutCubic
         }
 
-        Item {
+        RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: Defaults.EMPTY_DRAWER_HEIGHT + 4
+            Layout.leftMargin: 13
+            Layout.rightMargin: 13
+            Layout.topMargin: 2
+            Layout.bottomMargin: 6
+            visible: drawer.appearance.hasUnread === true && drawer.peekEngineDetails
+            spacing: 8
 
             QuietLabel {
-                anchors.fill: parent
-                anchors.leftMargin: 13
-                anchors.rightMargin: 13
-                verticalAlignment: Text.AlignVCenter
-                text: qsTr("在浮窗设置中选择要显示的连发或循环明细")
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                text: qsTr("仍有 %1 条未读提醒").arg(drawer.appearance.unreadCount || 0)
                 font.family: drawer.appearance.fontFamily
                 font.pixelSize: drawer.appearance.captionFontSize
                 color: drawer.appearance.muted
-                style: drawer.appearance.needsTextHalo ? Text.Raised : Text.Normal
-                styleColor: drawer.appearance.textHaloColor
                 wrapMode: Text.NoWrap
                 elide: Text.ElideRight
-                Behavior on color {
-                    enabled: drawer.appearance.animationsEnabled
-                    ColorAnimation { duration: drawer.appearance.themeTransitionDuration; easing.type: Easing.OutCubic }
+            }
+
+            CapsuleAction {
+                text: qsTr("返回通知列表")
+                activeState: true
+                Accessible.name: qsTr("返回未读通知列表")
+                onClicked: drawer.peekEngineDetails = false
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: (drawer.appearance.blocks || []).length === 0
+            spacing: 0
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                visible: drawer.appearance.showDividers
+                color: drawer.appearance.dividerColor
+                Accessible.ignored: true
+            }
+
+            Item {
+                Layout.fillWidth: true
+                Layout.preferredHeight: Defaults.EMPTY_DRAWER_HEIGHT + 4
+
+                QuietLabel {
+                    anchors.fill: parent
+                    anchors.leftMargin: 13
+                    anchors.rightMargin: 13
+                    verticalAlignment: Text.AlignVCenter
+                    text: qsTr("在浮窗设置中选择要显示的连发或循环明细")
+                    font.family: drawer.appearance.fontFamily
+                    font.pixelSize: drawer.appearance.captionFontSize
+                    color: drawer.appearance.muted
+                    style: drawer.appearance.needsTextHalo ? Text.Raised : Text.Normal
+                    styleColor: drawer.appearance.textHaloColor
+                    wrapMode: Text.NoWrap
+                    elide: Text.ElideRight
+                    Behavior on color {
+                        enabled: drawer.appearance.animationsEnabled
+                        ColorAnimation { duration: drawer.appearance.themeTransitionDuration; easing.type: Easing.OutCubic }
+                    }
                 }
             }
         }
-    }
 
-    Repeater {
-        model: drawer.appearance.blocks || []
-        delegate: OverlayStatusBlock {
-            required property var modelData
-            Layout.fillWidth: true
-            appearance: drawer.appearance
-            blockData: modelData
+        Repeater {
+            model: drawer.appearance.blocks || []
+            delegate: OverlayStatusBlock {
+                required property var modelData
+                Layout.fillWidth: true
+                appearance: drawer.appearance
+                drawerEqPhase: drawer.drawerEqPhase
+                blockData: modelData
+            }
         }
     }
 }

@@ -163,8 +163,12 @@ void UpdateCoordinator::handleCheckFinished(bool ok, const QString& message, con
         context_.keyPage->setUpdateBadge(latestKnownVersion_);
     }
     context_.aboutPage->setUpdateAvailable(latestKnownVersion_, !pendingRelease_.assetUrls.isEmpty());
-    // Discovery only updates the badge and about page. Opening the update
-    // dialog, downloading and restarting require their own user actions.
+    // Discovery only updates the badge, about page, and island notice. Opening
+    // the update dialog, downloading and restarting require user actions.
+    if (context_.notifyUpdateAvailable && latestKnownVersion_ != lastNotifiedVersion_) {
+        lastNotifiedVersion_ = latestKnownVersion_;
+        context_.notifyUpdateAvailable(latestKnownVersion_);
+    }
 }
 
 void UpdateCoordinator::openUpdateDialog() {

@@ -153,6 +153,18 @@ void PreviewController::showExample(int example) {
         settingsPage_.selectCrispyTheme();
         navigate(QStringLiteral("settings"));
         break;
+    case 9:
+        if (overlayContext_.active()) {
+            auto settings = overlayContext_.settings();
+            if (!settings.value(QStringLiteral("visible")).toBool()
+                && !settings.value(QStringLiteral("showRepeat")).toBool()
+                && !settings.value(QStringLiteral("showMacro")).toBool()) {
+                settings.insert(QStringLiteral("visible"), true);
+                overlayContext_.setSettings(settings);
+            }
+            overlayContext_.showWindow(QStringLiteral("studio"));
+        }
+        break;
     default: break;
     }
 }

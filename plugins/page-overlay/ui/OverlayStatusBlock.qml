@@ -7,6 +7,7 @@ ColumnLayout {
     id: blockRoot
     required property var appearance
     required property var blockData
+    property int drawerEqPhase: 0
     spacing: 0
 
     readonly property color dotColor: blockData.active
@@ -106,11 +107,15 @@ ColumnLayout {
                             delegate: Rectangle {
                                 required property int index
                                 width: 2
-                                height: blockRoot.miniEqWave[(index + blockRoot.appearance.drawerEqPhase) % 3]
+                                height: blockRoot.miniEqWave[(index + blockRoot.drawerEqPhase) % 3]
                                 anchors.verticalCenter: parent.verticalCenter
                                 radius: 1
                                 color: blockRoot.appearance.emerald
                                 Accessible.ignored: true
+                                Behavior on height {
+                                    enabled: blockRoot.appearance.animationsEnabled && blockRoot.visible
+                                    NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
+                                }
                             }
                         }
                     }
@@ -147,7 +152,7 @@ ColumnLayout {
                 readonly property bool isBanner: modelData.kind === "banner"
                 readonly property bool isCaps: modelData.kind === "caps"
                 readonly property string tone: modelData.tone || "normal"
-                readonly property color bannerCol: tone === "warning" ? blockRoot.appearance.warning : blockRoot.appearance.accent
+                readonly property color bannerCol: tone === "warning" ? blockRoot.appearance.warning : blockRoot.appearance.text
 
                 HoverHandler { id: lineHover }
                 QuietToolTip {
@@ -271,10 +276,12 @@ ColumnLayout {
                                 radius: 5
                                 color: blockRoot.appearance.transparentMode
                                     ? "transparent"
-                                    : blockRoot.appearance.keycapFill
+                                    : (lineItem.tone === "active"
+                                        ? Qt.alpha(blockRoot.appearance.emerald, blockRoot.appearance.isLightSurface ? 0.10 : 0.14)
+                                        : blockRoot.appearance.keycapFill)
                                 border.width: 1
                                 border.color: lineItem.tone === "active"
-                                    ? blockRoot.appearance.accent
+                                    ? Qt.alpha(blockRoot.appearance.emerald, blockRoot.appearance.isLightSurface ? 0.52 : 0.62)
                                     : (lineItem.tone === "warning"
                                         ? Qt.alpha(blockRoot.appearance.warning, 0.75)
                                         : blockRoot.appearance.keycapBorder)
@@ -298,9 +305,9 @@ ColumnLayout {
                                     font.family: blockRoot.appearance.fontFamily
                                     font.pixelSize: blockRoot.appearance.captionFontSize
                                     font.weight: blockRoot.appearance.headingWeight
-                                    color: lineItem.tone === "active"
-                                        ? blockRoot.appearance.accent
-                                        : (lineItem.tone === "warning" ? blockRoot.appearance.warning : blockRoot.appearance.text)
+                                    color: lineItem.tone === "warning"
+                                        ? blockRoot.appearance.warning
+                                        : blockRoot.appearance.text
                                     style: blockRoot.appearance.needsTextHalo ? Text.Raised : Text.Normal
                                     styleColor: blockRoot.appearance.textHaloColor
                                     wrapMode: Text.NoWrap

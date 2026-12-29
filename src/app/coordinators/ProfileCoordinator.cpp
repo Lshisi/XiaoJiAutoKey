@@ -49,6 +49,11 @@ void ProfileCoordinator::switchToProfile(std::uint64_t profileId) {
     if (context_.applyBindings) context_.applyBindings();
     if (context_.saveConfig) context_.saveConfig();
     if (context_.refreshAll) context_.refreshAll();
+    if (context_.notifyProfileSwitched) {
+        if (const auto* active = context_.profileController->activeProfile()) {
+            context_.notifyProfileSwitched(QString::fromStdWString(active->name));
+        }
+    }
 }
 
 void ProfileCoordinator::onProfileSwitched(std::uint64_t profileId) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QPointer>
 #include <QStringList>
 #include <QVariantMap>
 #include <QElapsedTimer>
@@ -9,6 +10,7 @@
 #include <memory>
 #include <utility>
 
+class OverlayNotificationCenter;
 class QQmlContext;
 class QQmlEngine;
 namespace Plugins { class PluginBackdropStore; }
@@ -23,6 +25,7 @@ class PluginPageContext final : public QObject {
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap runtime READ runtime NOTIFY runtimeChanged)
     Q_PROPERTY(QVariantMap inputActivity READ inputActivity NOTIFY inputActivityChanged)
+    Q_PROPERTY(QVariantMap notifications READ notifications NOTIFY notificationsChanged)
 public:
     PluginPageContext(QString id, QStringList permissions, QObject* parent = nullptr);
     ~PluginPageContext() override;
@@ -64,6 +67,16 @@ public:
     void activate();
     // Lets the host report the system-level toast switch without exposing the tray or WinRT to plugins.
     void setNotificationBlocker(std::function<QString()> blocker) { notificationBlocker_ = std::move(blocker); }
+    // 仅供宿主为官方灵动岛插件绑定通知中枢，第三方插件无法读取或消费其他插件通知。
+    void setNotificationCenter(OverlayNotificationCenter* center);
+    QVariantMap notifications() const;
+    Q_INVOKABLE bool activateNotification(qulonglong id);
+    Q_INVOKABLE bool dismissNotification(qulonglong id);
+    Q_INVOKABLE bool dismissBanner();
+    Q_INVOKABLE void clearNotifications();
+    Q_INVOKABLE bool setWaveStudioOverride(const QVariantMap& innerWave);
+    Q_INVOKABLE bool previewStudioNotification(const QVariantMap& draft);
+    Q_INVOKABLE void clearWaveStudioOverride();
     Q_INVOKABLE bool saveSetting(const QString& key, const QVariant& value);
     Q_INVOKABLE bool saveSettings(const QVariantMap& updates);
     Q_INVOKABLE QVariantMap readData(const QString& name);
@@ -77,7 +90,7 @@ public:
     Q_INVOKABLE void requestEngine(bool macro, bool running);
     Q_INVOKABLE void log(const QString& message);
     Q_INVOKABLE void showMessage(const QString& title, const QString& message);
-    Q_INVOKABLE void notify(const QString& title, const QString& message, const QString& pageId = {});
+    Q_INVOKABLE void notify(const QString& title, const QString& message, const QString& pageId = {}, const QVariantMap& options = {});
     // Whether a notify() call could reach the user right now: {available, enabled, reason}.
     Q_INVOKABLE QVariantMap notificationState();
     Q_INVOKABLE void requestConfirmation(const QString& requestId, const QString& title, const QString& message);
@@ -109,7 +122,8 @@ signals:
     void engineRequested(bool macro, bool running);
     void logRequested(const QString& message);
     void messageRequested(const QString& title, const QString& message);
-    void notificationRequested(const QString& title, const QString& message, const QString& pageId);
+    void notificationRequested(const QString& title, const QString& message, const QString& pageId, const QVariantMap& options);
+    void notificationsChanged();
     void confirmationRequested(const QString& requestId, const QString& title, const QString& message);
     void confirmationFinished(const QString& requestId, bool accepted);
     void runtimeChanged();
@@ -150,6 +164,7 @@ private:
     int messageCount_ = 0;
     std::function<bool(QString*)> contentsVerifier_;
     std::function<QString()> notificationBlocker_;
+    QPointer<OverlayNotificationCenter> notificationCenter_;
     QVariantMap theme_;
     std::shared_ptr<Plugins::PluginBackdropStore> backdropStore_;
     std::unique_ptr<QQmlContext> qmlContext_;

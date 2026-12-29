@@ -18,8 +18,7 @@ function createTracker() {
         len: 0,
         emaCps: 0,
         lastCount: 0,
-        lastEventMs: null,
-        sessionTotal: 0
+        lastEventMs: null
     }
 }
 
@@ -34,7 +33,6 @@ function resetTracker(tracker) {
     clearWindow(tracker)
     tracker.session = null
     tracker.lastCount = 0
-    tracker.sessionTotal = 0
 }
 
 function sampleIndex(tracker, offset) {
@@ -92,7 +90,6 @@ function updateTracker(tracker, atMs, session, count, busy, eligible, allowExten
         tracker.session = session
         tracker.lastCount = count
     }
-    tracker.sessionTotal = count
 
     if (!eligible) {
         clearWindow(tracker)
@@ -137,45 +134,27 @@ function displayCps(tracker) {
 }
 
 function quantizedSignature(reading) {
-    const q = value => Math.round(value * 10)
-    return [
-        q(reading.totalCps),
-        q(reading.keysCps),
-        q(reading.macroCps),
-        reading.keysSessionActions,
-        reading.macroSessionActions,
-        reading.lifetimeConfirmedActions
-    ].join(":")
+    return Math.round(reading.totalCps * 10)
 }
 
 function createMeter() {
     const meter = {
         keys: createTracker(),
-        macros: createTracker(),
-        lifetimeConfirmed: 0
+        macros: createTracker()
     }
     return {
         reset: function() {
             resetTracker(meter.keys)
             resetTracker(meter.macros)
-            meter.lifetimeConfirmed = 0
         },
         reading: function() {
-            const keysCps = displayCps(meter.keys)
-            const macroCps = displayCps(meter.macros)
             return {
-                totalCps: keysCps + macroCps,
-                keysCps: keysCps,
-                macroCps: macroCps,
-                keysSessionActions: meter.keys.sessionTotal,
-                macroSessionActions: meter.macros.sessionTotal,
-                lifetimeConfirmedActions: meter.lifetimeConfirmed
+                totalCps: displayCps(meter.keys) + displayCps(meter.macros)
             }
         },
         observe: function(atMs, state) {
             const s = state || ({})
             const before = quantizedSignature(this.reading())
-            meter.lifetimeConfirmed = Number(s.confirmedActions || 0)
             const hasFault = typeof s.driverError === "string" && s.driverError.length > 0 && s.driverReady === false
             const blocked = hasFault || s.gameGatePaused === true
 

@@ -108,6 +108,11 @@ void MacroCoordinator::onMacroSwitched(std::uint64_t macroId) {
     }
     if (context_.applyMacros) context_.applyMacros();
     if (context_.refreshMacroPage) context_.refreshMacroPage();
+    if (context_.notifyMacroSwitched) {
+        if (const auto* active = context_.controller->activeMacro()) {
+            context_.notifyMacroSwitched(QString::fromStdWString(active->name));
+        }
+    }
 }
 
 void MacroCoordinator::onMacroAdd() {

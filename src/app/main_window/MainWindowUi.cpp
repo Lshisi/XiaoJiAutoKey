@@ -120,6 +120,19 @@ bool MainWindow::setupUi() {
         [this](const QString& stagingDir) { applyStagedUpdateAndRestart(stagingDir); },
         [this]() {
             view_.navigateTo(QStringLiteral("about"));
+        },
+        [this](const QString& version) {
+            if (!pluginService_) return;
+            pluginService_->postHostNotification(
+                tr("发现新版本 · V%1").arg(version),
+                tr("点击右侧水滴前往关于软件查看更新详情。"),
+                QStringLiteral("about"),
+                {
+                    {QStringLiteral("sourceName"), tr("软件更新")},
+                    {QStringLiteral("tag"), QStringLiteral("host.app-update")},
+                    {QStringLiteral("innerWave"), QVariantMap{{QStringLiteral("preset"), QStringLiteral("lagoon")}}}
+                },
+                false);
         }
     });
 
@@ -198,6 +211,20 @@ bool MainWindow::setupUi() {
         [this]() {
             pageRefreshCoordinator_.refreshProfiles();
             refreshPluginState();
+        },
+        [this](const QString& profileName) {
+            if (!pluginService_) return;
+            pluginService_->postHostNotification(
+                tr("已切换配置 · %1").arg(profileName),
+                tr("按键连发方案已生效"),
+                QString(),
+                {
+                    {QStringLiteral("sourceName"), tr("按键连发")},
+                    {QStringLiteral("level"), QStringLiteral("transient")},
+                    {QStringLiteral("durationMs"), 2500},
+                    {QStringLiteral("tag"), QStringLiteral("host.profile-switch")}
+                },
+                false);
         }
     });
 
@@ -240,7 +267,21 @@ bool MainWindow::setupUi() {
         [this]() { return activeInputDriverReady(); },
         [this]() { showDdUnavailableMessage(); },
         [this]() { return inputDriver_.SupportsMouseMove(); },
-        [this](SoundEvent event) { soundCoordinator_.playEvent(event); }
+        [this](SoundEvent event) { soundCoordinator_.playEvent(event); },
+        [this](const QString& macroName) {
+            if (!pluginService_) return;
+            pluginService_->postHostNotification(
+                tr("已切换循环 · %1").arg(macroName),
+                tr("循环连发方案已生效"),
+                QString(),
+                {
+                    {QStringLiteral("sourceName"), tr("循环连发")},
+                    {QStringLiteral("level"), QStringLiteral("transient")},
+                    {QStringLiteral("durationMs"), 2500},
+                    {QStringLiteral("tag"), QStringLiteral("host.profile-switch")}
+                },
+                false);
+        }
     });
 
     settingsCoordinator_.bind(SettingsCoordinator::Context{

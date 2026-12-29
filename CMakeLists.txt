@@ -109,6 +109,7 @@ set(MOC_HEADERS
     src/ui/models/SettingsPageModel.h
     src/ui/models/AboutPageModel.h
     src/ui/models/ShareImportBannerModel.h
+    src/ui/models/OverlayNotificationCenter.h
     include/app/coordinators/UpdateCoordinator.h
     include/app/services/UpdateService.h
 )
@@ -172,6 +173,7 @@ set(UI_MODEL_SOURCES
     src/ui/models/AboutPageModel.cpp
     src/ui/models/ShareImportBannerModel.cpp
     src/ui/models/SoundSettingsData.cpp
+    src/ui/models/OverlayNotificationCenter.cpp
 )
 
 set(UI_COMPONENT_HEADERS

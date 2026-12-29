@@ -32,6 +32,7 @@ public:
         std::function<void()> saveConfig;
         std::function<void()> refreshAll;
         std::function<void()> refreshProfileCombo;
+        std::function<void(const QString& profileName)> notifyProfileSwitched;
     };
 
     explicit ProfileCoordinator(QObject* parent = nullptr);

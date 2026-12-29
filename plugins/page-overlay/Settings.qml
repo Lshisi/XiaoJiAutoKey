@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window as QmlWindow
 import XiaoJi.UI
 import "ui"
 import "ui/OverlayDefaults.js" as Defaults
@@ -12,8 +13,39 @@ Item {
     focus: true
 
     readonly property var currentSettings: Defaults.settings(pluginApi.settings)
+    readonly property bool windowVisible: QmlWindow.Window.window !== null && QmlWindow.Window.window.visible
     property string notice: ""
     property string error: ""
+
+    function closeSettingsWindow() {
+        if (pluginApi.active) {
+            pluginApi.closeWindow(windowId)
+        }
+    }
+
+    function openWaveStudio() {
+        if (!pluginApi.active) return
+        if (!Defaults.islandVisible(currentSettings)) {
+            notice = qsTr("请先开启灵动岛浮窗显示后再打开流光试炼台。")
+            Qt.callLater(resizeToContent)
+            return
+        }
+        if (currentSettings.glassMode !== Defaults.GLASS_MODE_LIQUID) {
+            notice = qsTr("请先将玻璃材质切换为「液态玻璃」后再打开流光试炼台。")
+            Qt.callLater(resizeToContent)
+            return
+        }
+        notice = ""
+        pluginApi.showWindow("studio")
+    }
+
+    onWindowVisibleChanged: {
+        if (windowVisible) {
+            notice = ""
+            error = ""
+            Qt.callLater(resizeToContent)
+        }
+    }
 
     function applySingleField(field, value) {
         const updates = {}
@@ -48,7 +80,7 @@ Item {
         function startWindowMove() { root.pluginApi.startWindowMove(root.windowId) }
         function dispatch(action, value) {
             if (action === "cancel" || action === "accept") {
-                root.pluginApi.closeWindow(root.windowId)
+                root.closeSettingsWindow()
             }
         }
     }
@@ -79,13 +111,21 @@ Item {
     }
 
     function resizeToContent() {
-        if (!pluginApi.active) return
+        if (!pluginApi.active || !windowVisible) return
         const targetH = Math.max(260, Math.min(maxDialogHeight(), Math.ceil(shell.preferredHeight)))
         pluginApi.configureWindow(windowId, { width: 452, height: targetH })
     }
 
     Component.onCompleted: Qt.callLater(resizeToContent)
-    Keys.onEscapePressed: pluginApi.closeWindow(windowId)
+    Keys.onEscapePressed: closeSettingsWindow()
+
+    // 流光样式试炼台快捷键入口（仅内存预览，不改写用户配置）。
+    Shortcut {
+        sequences: ["Ctrl+Shift+D"]
+        context: Qt.WindowShortcut
+        enabled: root.pluginApi.active && root.windowVisible
+        onActivated: root.openWaveStudio()
+    }
 
     DialogShell {
         id: shell
@@ -105,6 +145,7 @@ Item {
                     onNoticeCleared: root.notice = ""
                     onFieldCommitted: (field, value) => root.applySingleField(field, value)
                     onFieldsCommitted: (updates, feedback) => root.applyBulkFields(updates, feedback)
+                    onOpenWaveStudioRequested: root.openWaveStudio()
                 }
                 QuietLabel {
                     Layout.fillWidth: true

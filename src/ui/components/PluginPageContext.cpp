@@ -3,6 +3,7 @@
 #include "PluginQml.h"
 #include "SharedQmlEngine.h"
 #include "core/plugins/PluginDataStore.h"
+#include "ui/models/OverlayNotificationCenter.h"
 #include "ui/styles/QmlTheme.h"
 #include <QDateTime>
 #include <QJSValue>
@@ -241,6 +242,10 @@ void PluginPageContext::deactivate() {
     inputActivity_.clear();
     observePhysical_ = false;
     observeOutput_ = false;
+    if (notificationCenter_) {
+        notificationCenter_->clearStudioOverride();
+        emit notificationsChanged();
+    }
     emit inputActivityChanged();
     emit engineDetailsChanged();
     emit stateChanged();
@@ -250,6 +255,62 @@ void PluginPageContext::activate() {
     if (active_) return;
     active_ = true;
     emit activeChanged();
+    if (notificationCenter_) emit notificationsChanged();
+}
+
+void PluginPageContext::setNotificationCenter(OverlayNotificationCenter* center) {
+    if (id_ != QStringLiteral("xiaoji.page.overlay")) return;
+    if (notificationCenter_ == center) return;
+    if (notificationCenter_) disconnect(notificationCenter_, nullptr, this, nullptr);
+    notificationCenter_ = center;
+    if (notificationCenter_) {
+        connect(notificationCenter_, &OverlayNotificationCenter::changed, this, &PluginPageContext::notificationsChanged);
+    }
+    emit notificationsChanged();
+}
+
+QVariantMap PluginPageContext::notifications() const {
+    if (!active_ || id_ != QStringLiteral("xiaoji.page.overlay") || !notificationCenter_) return {};
+    return notificationCenter_->snapshot();
+}
+
+bool PluginPageContext::activateNotification(qulonglong id) {
+    if (!active_ || id_ != QStringLiteral("xiaoji.page.overlay") || !notificationCenter_) return false;
+    return notificationCenter_->activate(id);
+}
+
+bool PluginPageContext::dismissNotification(qulonglong id) {
+    if (!active_ || id_ != QStringLiteral("xiaoji.page.overlay") || !notificationCenter_) return false;
+    return notificationCenter_->dismiss(id);
+}
+
+bool PluginPageContext::dismissBanner() {
+    if (!active_ || id_ != QStringLiteral("xiaoji.page.overlay") || !notificationCenter_) return false;
+    return notificationCenter_->dismissBanner();
+}
+
+void PluginPageContext::clearNotifications() {
+    if (!active_ || id_ != QStringLiteral("xiaoji.page.overlay") || !notificationCenter_) return;
+    notificationCenter_->clearAll();
+}
+
+bool PluginPageContext::setWaveStudioOverride(const QVariantMap& innerWave) {
+    if (!active_ || id_ != QStringLiteral("xiaoji.page.overlay") || !notificationCenter_) return false;
+    const auto normalized = normalizeSettingValue(innerWave).toMap();
+    if (!validPayload(normalized)) return false;
+    return notificationCenter_->setStudioOverride(normalized);
+}
+
+bool PluginPageContext::previewStudioNotification(const QVariantMap& draft) {
+    if (!active_ || id_ != QStringLiteral("xiaoji.page.overlay") || !notificationCenter_) return false;
+    const auto normalized = normalizeSettingValue(draft).toMap();
+    if (!validPayload(normalized)) return false;
+    return notificationCenter_->previewStudioNotification(normalized);
+}
+
+void PluginPageContext::clearWaveStudioOverride() {
+    if (id_ != QStringLiteral("xiaoji.page.overlay") || !notificationCenter_) return;
+    notificationCenter_->clearStudioOverride();
 }
 
 bool PluginPageContext::saveSetting(const QString& key, const QVariant& value) {
@@ -257,6 +318,7 @@ bool PluginPageContext::saveSetting(const QString& key, const QVariant& value) {
     const QVariant normalized = normalizeSettingValue(value);
     auto next = settings_;
     next.insert(key, normalized);
+    if (next == settings_) return true;
     if (next.size() > 128 || QJsonDocument::fromVariant(next).toJson(QJsonDocument::Compact).size() > 65536) return false;
     setSettings(next);
     emit settingEdited(key, normalized);
@@ -392,11 +454,13 @@ void PluginPageContext::showMessage(const QString& title, const QString& message
         emit messageRequested(title, message);
 }
 
-void PluginPageContext::notify(const QString& title, const QString& message, const QString& pageId) {
-    if (active_ && !systemSuspended_ && permissions_.contains(QStringLiteral("ui.notify"))
-        && runtime_.value(QStringLiteral("backgroundRunning")).toBool() && !title.trimmed().isEmpty()
-        && title.size() <= 80 && !message.trimmed().isEmpty() && message.size() <= 256 && pageId.size() <= 180)
-        emit notificationRequested(title, message, pageId);
+void PluginPageContext::notify(const QString& title, const QString& message, const QString& pageId, const QVariantMap& options) {
+    if (!active_ || systemSuspended_ || !permissions_.contains(QStringLiteral("ui.notify"))
+        || !runtime_.value(QStringLiteral("backgroundRunning")).toBool() || title.trimmed().isEmpty()
+        || title.size() > 80 || message.trimmed().isEmpty() || message.size() > 256 || pageId.size() > 180) return;
+    const auto normalized = normalizeSettingValue(options).toMap();
+    if (!normalized.isEmpty() && QJsonDocument::fromVariant(normalized).toJson(QJsonDocument::Compact).size() > 16384) return;
+    emit notificationRequested(title, message, pageId, normalized);
 }
 
 QVariantMap PluginPageContext::notificationState() {

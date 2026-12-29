@@ -7,6 +7,7 @@
 #include "ui/models/DriverPageModel.h"
 #include "ui/models/SettingsPageModel.h"
 #include "ui/models/ShareImportBannerModel.h"
+#include "ui/models/OverlayNotificationCenter.h"
 #include "ui/models/PluginCenterModel.h"
 #include <QHash>
 #include "ui/models/SidebarModel.h"
@@ -128,6 +129,7 @@ private:
     QVariantList previewPlugins_;
     QVariantMap previewPetWindowState_;
     QVariantMap previewOverlayWindowState_;
+    OverlayNotificationCenter notificationCenter_;
     std::unique_ptr<Plugins::PluginRuntime> petRuntime_;
     std::unique_ptr<Plugins::PluginRuntime> usageRuntime_;
     std::unique_ptr<Plugins::PluginRuntime> overlayRuntime_;

@@ -29,6 +29,7 @@ public:
         std::function<void()> saveConfig;
         std::function<void(const QString& stagingDir)> applyStagedUpdate;
         std::function<void()> navigateToAbout;
+        std::function<void(const QString& version)> notifyUpdateAvailable;
     };
 
     explicit UpdateCoordinator(QObject* parent = nullptr);
@@ -52,6 +53,7 @@ private:
     QPointer<UpdateDialog> updateDialog_;
     QString stagedDir_;
     QString latestKnownVersion_;
+    QString lastNotifiedVersion_;
     AppUpdateRelease pendingRelease_;
     QTimer backgroundTimer_;
     bool checking_ = false;

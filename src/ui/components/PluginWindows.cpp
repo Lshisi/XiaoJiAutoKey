@@ -5,6 +5,7 @@
 #include "SharedQmlEngine.h"
 #include <QEvent>
 #include <QGuiApplication>
+#include <QHash>
 #include <QKeyEvent>
 #include <QMargins>
 #include <QQuickItem>
@@ -14,6 +15,7 @@
 #include <QSurfaceFormat>
 #include <QScopedValueRollback>
 #include <QSet>
+#include <QVector>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -228,12 +230,24 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         const auto moved = [this, id] { updateAnchors(); remember(id); };
         connect(window, &QQuickWindow::widthChanged, this, resized);
         connect(window, &QQuickWindow::heightChanged, this, resized);
+        connect(window, &PluginWindowSurface::displayAffinityChanged, this, [this, window] {
+            updateAnchors();
+            const auto anchorName = window->property("pluginAnchorWindow").toString();
+            if (!anchorName.isEmpty()) {
+                const auto anchor = windows_.find(anchorName);
+                if (anchor != windows_.end()) {
+                    auto* anchorSurface = static_cast<PluginWindowSurface*>(anchor->second);
+                    if (anchorSurface->liquidGlass()) anchorSurface->scheduleBackdropResync();
+                }
+            }
+        });
         connect(window, &QWindow::xChanged, this, moved);
         connect(window, &QWindow::yChanged, this, moved);
         connect(window, &QWindow::widthChanged, this, moved);
         connect(window, &QWindow::heightChanged, this, moved);
         connect(window, &QWindow::visibleChanged, this, [this, id](bool visible) {
             if (!visible) hideMenusFor(id);
+            updateAnchors();
             emit changed();
         });
         connect(window, &QWindow::screenChanged, window, [this, window, id] {
@@ -262,13 +276,12 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
             surface->setGlobalClickThrough(false);
             constrain(window);
         }
-        if (!menu) {
-            const auto anchorName = window->property("pluginAnchorWindow").toString();
-            const auto anchor = anchorName.isEmpty() ? windows_.end() : windows_.find(anchorName);
-            if (anchor != windows_.end()) {
-                auto* anchorSurface = static_cast<PluginWindowSurface*>(anchor->second);
-                if (surface->setExcludeFromCapture(anchorSurface->liquidGlass()))
-                    anchorSurface->scheduleBackdropResync();
+        const auto preAnchorName = window->property("pluginAnchorWindow").toString();
+        if (!preAnchorName.isEmpty()) {
+            const auto preAnchor = windows_.find(preAnchorName);
+            if (preAnchor != windows_.end()
+                && static_cast<PluginWindowSurface*>(preAnchor->second)->effectiveExcludeFromCapture()) {
+                surface->setCompanionCaptureExcluded(true);
             }
         }
         window->show();
@@ -304,7 +317,7 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
                     target = anchor->second->property("pluginAnchorWindow").toString();
                 }
             } else if (it.key() == QStringLiteral("topmost") || it.key() == QStringLiteral("clickThrough") || it.key() == QStringLiteral("altUnlockClickThrough") || it.key() == QStringLiteral("resetPosition")
-                || it.key() == QStringLiteral("nativeBlur") || it.key() == QStringLiteral("liquidGlass") || it.key() == QStringLiteral("keepContentTopRight") || it.key() == QStringLiteral("themedDragHand")) {
+                || it.key() == QStringLiteral("nativeBlur") || it.key() == QStringLiteral("liquidGlass") || it.key() == QStringLiteral("captureVisible") || it.key() == QStringLiteral("keepContentTopRight") || it.key() == QStringLiteral("themedDragHand")) {
                 if (it.value().metaType().id() != QMetaType::Bool) { error_ = tr("窗口开关必须是布尔值。"); return false; }
             } else if (it.key() == QStringLiteral("screenName") || it.key() == QStringLiteral("dockCorner")) {
                 static const QStringList corners{"topLeft", "topCenter", "topRight", "bottomLeft", "bottomRight"};
@@ -351,17 +364,20 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
                 }
                 hasHitRegions = true;
             } else if (it.key() == QStringLiteral("x") || it.key() == QStringLiteral("y") || it.key() == QStringLiteral("width") || it.key() == QStringLiteral("height")
-                || it.key() == QStringLiteral("anchorX") || it.key() == QStringLiteral("anchorY") || it.key() == QStringLiteral("cornerRadius")) {
+                || it.key() == QStringLiteral("anchorX") || it.key() == QStringLiteral("anchorY") || it.key() == QStringLiteral("cornerRadius")
+                || it.key() == QStringLiteral("backdropFps")) {
                 bool ok = false;
                 const double number = it.value().toDouble(&ok);
                 if (!ok || !std::isfinite(number) || std::abs(number) > 100000 || std::floor(number) != number
                     || ((it.key() == QStringLiteral("width") || it.key() == QStringLiteral("height")) && (number < 32 || number > 2048))
-                    || (it.key() == QStringLiteral("cornerRadius") && (number < 0 || number > 64))) {
+                    || (it.key() == QStringLiteral("cornerRadius") && (number < 0 || number > 64))
+                    || (it.key() == QStringLiteral("backdropFps") && (number < 0 || number > 240))) {
                     error_ = tr("窗口位置或尺寸无效。"); return false;
                 }
             } else { error_ = tr("不支持此窗口选项。"); return false; }
         }
-        if ((options.value("nativeBlur").toBool() || options.value("liquidGlass").toBool() || options.value("cornerRadius").toInt() > 0) && (!declaration->transparent || !declaration->frameless)) {
+        if ((options.value("nativeBlur").toBool() || options.value("liquidGlass").toBool() || options.contains("captureVisible")
+                || options.contains("backdropFps") || options.value("cornerRadius").toInt() > 0) && (!declaration->transparent || !declaration->frameless)) {
             error_ = tr("窗口材质需要透明无边框窗口。"); return false;
         }
         if ((hasInsets || hasHitRegions) && (!declaration->transparent || !declaration->frameless)) {
@@ -444,11 +460,16 @@ bool PluginWindows::dispatch(const QString& operation, const QString& id, const 
         for (const auto& key : {QStringLiteral("anchorX"), QStringLiteral("anchorY")})
             if (options.contains(key)) window->setProperty((QStringLiteral("plugin") + key.left(1).toUpper() + key.mid(1)).toUtf8().constData(), options.value(key));
         if (hasHitRegions) surface->setHitRegions(parsedHitRegions);
-        if (options.contains("nativeBlur") || options.contains("liquidGlass") || options.contains("cornerRadius"))
+        if (options.contains("backdropFps")) {
+            surface->setBackdropFps(options.value("backdropFps").toInt());
+        }
+        if (options.contains("nativeBlur") || options.contains("liquidGlass") || options.contains("captureVisible") || options.contains("cornerRadius")) {
             surface->configureSurface(
                 options.value("nativeBlur", surface->nativeBlur()).toBool(),
                 options.value("cornerRadius", surface->cornerRadius()).toInt(),
-                options.value("liquidGlass", surface->liquidGlass()).toBool());
+                options.value("liquidGlass", surface->liquidGlass()).toBool(),
+                options.value("captureVisible", surface->captureVisible()).toBool());
+        }
         updateAnchors();
     } else { error_ = tr("不支持此窗口操作。"); return false; }
     remember(id);
@@ -484,16 +505,20 @@ bool PluginWindows::eventFilter(QObject* watched, QEvent* event) {
 void PluginWindows::updateAnchors() {
     if (movingAnchors_ || constraining_ || closing_) return;
     const QScopedValueRollback<bool> guard(movingAnchors_, true);
+    QHash<PluginWindowSurface*, QVector<quintptr>> companionsByAnchor;
+    QSet<PluginWindowSurface*> excludedCompanions;
     for (const auto& [id, window] : windows_) {
+        auto* windowSurface = static_cast<PluginWindowSurface*>(window);
         const auto anchorName = window->property("pluginAnchorWindow").toString();
         const auto anchor = anchorName.isEmpty() ? windows_.end() : windows_.find(anchorName);
-        // 锚定在液态玻璃主窗上的伴生窗口（如锁定按钮）在隐藏配置期即提前排除出桌面采集，避免首次显示时产生自采样残影。
-        if (auto* childSurface = static_cast<PluginWindowSurface*>(window)) {
-            auto* anchorSurface = anchor != windows_.end()
-                ? static_cast<PluginWindowSurface*>(anchor->second) : nullptr;
-            const bool anchorLiquid = anchorSurface && anchorSurface->liquidGlass();
-            if (childSurface->setExcludeFromCapture(anchorLiquid) && anchorSurface)
-                anchorSurface->scheduleBackdropResync();
+        if (anchor != windows_.end()) {
+            auto* anchorSurface = static_cast<PluginWindowSurface*>(anchor->second);
+            if (anchorSurface->effectiveExcludeFromCapture()) {
+                excludedCompanions.insert(windowSurface);
+            }
+            if (window->isVisible() && window->handle()) {
+                companionsByAnchor[anchorSurface].append(static_cast<quintptr>(window->winId()));
+            }
         }
         if (window->property("pluginMenuOwner").isValid()) {
             if (window->isVisible()) constrain(window);
@@ -502,6 +527,14 @@ void PluginWindows::updateAnchors() {
         if (anchor == windows_.end()) continue;
         const QPoint offset(window->property("pluginAnchorX").toInt(), window->property("pluginAnchorY").toInt());
         constrain(window, QRect(anchor->second->position() + offset, window->size()), anchor->second->screen());
+    }
+    // 默认防截屏采集模式下同步对锚定伴生窗设置 WDA_EXCLUDEFROMCAPTURE；可选截图可见模式下则加入 Magnification 排除列表。
+    for (const auto& [id, window] : windows_) {
+        auto* surface = static_cast<PluginWindowSurface*>(window);
+        surface->setCompanionCaptureExcluded(excludedCompanions.contains(surface));
+        if (surface->setExtraExcludedWindows(companionsByAnchor.value(surface)) && surface->liquidGlass()) {
+            surface->scheduleBackdropResync();
+        }
     }
 }
 
@@ -523,6 +556,7 @@ void PluginWindows::close(const QString& id) {
     delete window;
     SharedQmlEngine::scheduleTrimCache();
     if (!closing_) {
+        updateAnchors();
         emit changed();
         emit windowClosed();
     }
@@ -580,6 +614,7 @@ QVariantList PluginWindows::presentation() const {
             {"blurActive", window && window->property("pluginSurfaceBlurActive").toBool()},
             {"liquidGlassActive", window && static_cast<const PluginWindowSurface*>(window)->liquidGlass()
                 && static_cast<const PluginWindowSurface*>(window)->backdropReady()},
+            {"captureVisible", window && static_cast<const PluginWindowSurface*>(window)->captureVisible()},
             {"width", window ? window->width() : declaration.width},
             {"height", window ? window->height() : declaration.height}});
     }

@@ -4,7 +4,7 @@ project(XiaoJiPreview LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(../cmake/LocalBuild.cmake)
-find_package(Qt6 ${XIAOJI_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui GuiPrivate Network Qml Quick QuickControls2 Svg ShaderTools)
+find_package(Qt6 ${XIAOJI_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui GuiPrivate Network Qml Quick QuickControls2 Svg)
 qt_standard_project_setup(REQUIRES 6.12)
 
 set(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/..")
@@ -29,6 +29,7 @@ qt_add_executable(XiaoJiPreview MANUAL_FINALIZATION MACOSX_BUNDLE WIN32
     ${PROJECT_ROOT}/src/ui/models/PluginCenterModel.cpp
     ${PROJECT_ROOT}/src/ui/models/SidebarModel.h
     ${PROJECT_ROOT}/src/ui/models/SidebarModel.cpp
+    ${PROJECT_ROOT}/src/ui/components/LiquidGlassItem.cpp
     ${PROJECT_ROOT}/src/ui/components/PluginPageContext.h
     ${PROJECT_ROOT}/src/ui/components/PluginPageContext.cpp
     ${PROJECT_ROOT}/src/ui/components/PluginNetworkFactory.h
@@ -85,7 +86,8 @@ qt_add_qml_module(XiaoJiPreview
     URI XiaoJi.UI
     RESOURCE_PREFIX /qt/qml
     QML_FILES ${PREVIEW_QML_FILES}
-    SOURCES ${PROJECT_ROOT}/src/ui/components/PluginPageHost.h
+    SOURCES ${PROJECT_ROOT}/src/ui/components/LiquidGlassItem.h
+            ${PROJECT_ROOT}/src/ui/components/PluginPageHost.h
             ${PROJECT_ROOT}/src/ui/components/PluginPageStack.h
 )
 target_include_directories(XiaoJiPreview PRIVATE
@@ -102,9 +104,11 @@ if(WIN32)
     target_sources(XiaoJiPreview PRIVATE
         ${PROJECT_ROOT}/include/app/widgets/OverlayBackdropCapture.h
         ${PROJECT_ROOT}/src/app/widgets/OverlayBackdropCapture.cpp
+        ${PROJECT_ROOT}/src/ui/components/GpuLiquidGlassLayer.h
+        ${PROJECT_ROOT}/src/ui/components/GpuLiquidGlassLayer.cpp
     )
     target_include_directories(XiaoJiPreview PRIVATE ${PROJECT_ROOT}/include/app)
-    target_link_libraries(XiaoJiPreview PRIVATE shell32 ole32 dwmapi gdi32 user32 runtimeobject d3d11 dxgi)
+    target_link_libraries(XiaoJiPreview PRIVATE shell32 ole32 dwmapi d3d11 dxgi dcomp gdi32 user32 runtimeobject)
 endif()
 file(STRINGS "${PROJECT_ROOT}/CMakeLists.txt" APP_PROJECT_LINE REGEX "^project\\(XiaoJiAutoKey VERSION")
 string(REGEX MATCH "[0-9]+\\.[0-9]+\\.[0-9]+" PREVIEW_APP_VERSION "${APP_PROJECT_LINE}")
@@ -213,11 +217,6 @@ qt_add_resources(XiaoJiPreview preview_driver_icons PREFIX /plugin-examples
           "${PROJECT_ROOT}/plugins/driver-dd/icons/driver.svg"
           "${PROJECT_ROOT}/plugins/driver-usb/icons/usb.svg"
 )
-qt_add_shaders(XiaoJiPreview preview_shaders
-    PREFIX /shaders BASE "${PROJECT_ROOT}/src/qml/shaders"
-    FILES "${PROJECT_ROOT}/src/qml/shaders/glass-refract.frag"
-)
-
 qt_finalize_executable(XiaoJiPreview)
 
 get_target_property(_preview_link_libs XiaoJiPreview LINK_LIBRARIES)

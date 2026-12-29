@@ -21,7 +21,7 @@ set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTORCC ON)
 
 include(cmake/LocalBuild.cmake)
-find_package(Qt6 6.12 REQUIRED COMPONENTS Core Concurrent Gui GuiPrivate Network Svg Qml Quick QuickControls2 ShaderTools)
+find_package(Qt6 6.12 REQUIRED COMPONENTS Core Concurrent Gui GuiPrivate Network Svg Qml Quick QuickControls2)
 qt_standard_project_setup(REQUIRES 6.12)
 set(XIAOJI_SIGNED_DRIVER_DIR "" CACHE PATH "Optional trusted signed XiaojiDriver INF/DLL/CAT package")
 # Migrate only the previous built-in defaults in existing build trees.
@@ -58,6 +58,7 @@ set(MOC_HEADERS
     src/ui/models/PluginCenterModel.h
     src/ui/models/SidebarModel.h
     src/ui/components/SharedQmlEngine.h
+    src/ui/components/LiquidGlassItem.h
     src/ui/components/PluginPageContext.h
     src/ui/components/PluginPageHost.h
     src/ui/components/PluginPageStack.h
@@ -146,6 +147,8 @@ set(CORE_SOURCES
 
 set(UI_COMPONENT_SOURCES
     src/ui/components/SharedQmlEngine.cpp
+    src/ui/components/GpuLiquidGlassLayer.cpp
+    src/ui/components/LiquidGlassItem.cpp
     src/ui/components/PluginNetworkFactory.cpp
     src/ui/components/PluginPageContext.cpp
     src/ui/components/PluginPageHost.cpp
@@ -172,6 +175,7 @@ set(UI_MODEL_SOURCES
 )
 
 set(UI_COMPONENT_HEADERS
+    src/ui/components/GpuLiquidGlassLayer.h
     src/ui/components/PluginBackdropProvider.h
     src/ui/components/PluginWindowSurface.h
     src/ui/components/QmlIconProvider.h
@@ -351,12 +355,7 @@ qt_add_qml_module(XiaoJiAutoKey
     URI XiaoJi.UI
     RESOURCE_PREFIX /qt/qml
     QML_FILES ${QML_FILES}
-    SOURCES src/ui/components/PluginPageHost.h src/ui/components/PluginPageStack.h
-)
-qt_add_shaders(XiaoJiAutoKey overlay_glass
-    PREFIX /shaders
-    BASE src/qml/shaders
-    FILES src/qml/shaders/glass-refract.frag
+    SOURCES src/ui/components/LiquidGlassItem.h src/ui/components/PluginPageHost.h src/ui/components/PluginPageStack.h
 )
 target_include_directories(XiaoJiAutoKey PRIVATE
     include
@@ -420,6 +419,9 @@ target_link_libraries(XiaoJiAutoKey PRIVATE
     dwmapi
     d3d11
     dxgi
+    dcomp
+    gdi32
+    user32
     setupapi
     cfgmgr32
     advapi32

@@ -8,10 +8,15 @@
 
 namespace {
 constexpr std::size_t kMaxUnreadItems = 20;
-constexpr int kMinDurationMs = 1500;
-constexpr int kMaxDurationMs = 8000;
-constexpr int kDefaultNoticeDurationMs = 4500;
-constexpr int kDefaultTransientDurationMs = 2500;
+
+int parseDurationValue(const QVariant& value, int fallbackMs) {
+    bool ok = false;
+    const double raw = value.toDouble(&ok);
+    if (!ok || !std::isfinite(raw) || raw <= 0.0) return fallbackMs;
+    return qBound(OverlayNotificationCenter::kMinDurationMs,
+                  static_cast<int>(std::llround(raw)),
+                  OverlayNotificationCenter::kMaxDurationMs);
+}
 
 double finiteDouble(const QVariant& value, double fallback) {
     bool ok = false;
@@ -265,6 +270,19 @@ QVariantMap OverlayNotificationCenter::snapshot() const {
     return result;
 }
 
+void OverlayNotificationCenter::setDefaultTransientDurationMs(int durationMs) {
+    defaultTransientDurationMs_ = qBound(kMinDurationMs, durationMs, kMaxDurationMs);
+}
+
+void OverlayNotificationCenter::applyOverlaySettings(const QVariantMap& settings) {
+    if (!settings.contains(QStringLiteral("transientDurationMs"))) {
+        setDefaultTransientDurationMs(kDefaultTransientDurationMs);
+        return;
+    }
+    setDefaultTransientDurationMs(
+        parseDurationValue(settings.value(QStringLiteral("transientDurationMs")), kDefaultTransientDurationMs));
+}
+
 quint64 OverlayNotificationCenter::post(const QString& sourceId,
                                         const QString& sourceName,
                                         const QString& title,
@@ -279,9 +297,9 @@ quint64 OverlayNotificationCenter::post(const QString& sourceId,
     const QString rawLevel = options.value(QStringLiteral("level")).toString().trimmed().toLower();
     const bool isTransient = rawLevel == QStringLiteral("transient");
     const QString cleanTag = sanitizeTag(options.value(QStringLiteral("tag")).toString());
-    const int defaultDuration = isTransient ? kDefaultTransientDurationMs : kDefaultNoticeDurationMs;
+    const int defaultDuration = isTransient ? defaultTransientDurationMs_ : kDefaultNoticeDurationMs;
     const int durationMs = options.contains(QStringLiteral("durationMs"))
-        ? qBound(kMinDurationMs, options.value(QStringLiteral("durationMs")).toInt(), kMaxDurationMs)
+        ? parseDurationValue(options.value(QStringLiteral("durationMs")), defaultDuration)
         : defaultDuration;
 
     Entry entry;

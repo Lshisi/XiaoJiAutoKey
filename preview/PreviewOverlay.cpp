@@ -12,6 +12,7 @@ void PreviewController::syncPreviewOverlay() {
     if (!available) {
         notificationCenter_.clearStudioOverride();
         notificationCenter_.clearAll();
+        notificationCenter_.setDefaultTransientDurationMs(OverlayNotificationCenter::kDefaultTransientDurationMs);
         pluginCenter_.withdrawPluginUi(overlayContext_.pluginId());
         if (overlayRuntime_) {
             disconnect(overlayRuntime_.get(), &Plugins::PluginRuntime::changed, this, &PreviewController::refreshPreviewPlugins);

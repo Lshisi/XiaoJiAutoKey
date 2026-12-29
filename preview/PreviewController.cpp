@@ -37,6 +37,9 @@ PreviewController::PreviewController(QObject* parent)
         if (window_) { window_->showNormal(); window_->raise(); window_->requestActivate(); }
     });
     overlayContext_.setNotificationCenter(&notificationCenter_);
+    connect(&overlayContext_, &PluginPageContext::settingsChanged, this, [this] {
+        notificationCenter_.applyOverlaySettings(overlayContext_.settings());
+    });
     connect(&notificationCenter_, &OverlayNotificationCenter::activationRequested, this, [this](const QString& page) {
         navigate(page);
         if (window_) { window_->showNormal(); window_->raise(); window_->requestActivate(); }

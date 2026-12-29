@@ -221,7 +221,6 @@ bool MainWindow::setupUi() {
                 {
                     {QStringLiteral("sourceName"), tr("按键连发")},
                     {QStringLiteral("level"), QStringLiteral("transient")},
-                    {QStringLiteral("durationMs"), 2500},
                     {QStringLiteral("tag"), QStringLiteral("host.profile-switch")}
                 },
                 false);
@@ -277,7 +276,6 @@ bool MainWindow::setupUi() {
                 {
                     {QStringLiteral("sourceName"), tr("循环连发")},
                     {QStringLiteral("level"), QStringLiteral("transient")},
-                    {QStringLiteral("durationMs"), 2500},
                     {QStringLiteral("tag"), QStringLiteral("host.profile-switch")}
                 },
                 false);

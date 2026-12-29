@@ -141,10 +141,10 @@ FocusScope {
     }
 
     component MenuCard: Rectangle {
-        radius: 10
+        radius: Theme.dialogRadius
         color: Theme.surface
         border.width: 1
-        border.color: Theme.border
+        border.color: Theme.windowBorder
     }
 
     MenuCard {

@@ -23,10 +23,18 @@ IconButton {
     Popup {
         id: morePopup
         y: root.height + 4
-        width: 112
+        width: 116
         height: actions.implicitHeight + topPadding + bottomPadding
-        padding: 4
+        padding: 5
         margins: 8
+        enter: Transition {
+            enabled: Theme.motionEnabled
+            OpacityAnimator { from: 0.8; to: 1; duration: Theme.popupEnterDuration; easing.type: Easing.OutCubic }
+        }
+        exit: Transition {
+            enabled: Theme.motionEnabled
+            OpacityAnimator { from: 1; to: 0; duration: Theme.popupExitDuration }
+        }
         contentItem: ColumnLayout {
             id: actions
             spacing: 2
@@ -57,8 +65,9 @@ IconButton {
         }
         background: Rectangle {
             color: Theme.surface
-            radius: Theme.inputRadius
-            border.color: Theme.border
+            radius: Theme.dialogRadius
+            border.width: 1
+            border.color: Theme.windowBorder
         }
     }
 }

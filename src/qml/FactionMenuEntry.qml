@@ -11,16 +11,16 @@ ItemDelegate {
     property color swatch: "transparent"
     property bool selected: false
     property bool preserveColors: false
-    implicitHeight: Math.max(24, caption.implicitHeight + topPadding + bottomPadding)
-    leftPadding: 6
-    rightPadding: 6
-    topPadding: 3
-    bottomPadding: 3
+    implicitHeight: Math.max(28, caption.implicitHeight + topPadding + bottomPadding)
+    leftPadding: 8
+    rightPadding: 8
+    topPadding: 4
+    bottomPadding: 4
     text: factionName
     highlighted: selected
     hoverEnabled: true
     contentItem: RowLayout {
-        spacing: 6
+        spacing: 7
         QuietIcon {
             Layout.preferredWidth: 12
             Layout.preferredHeight: 16
@@ -55,12 +55,13 @@ ItemDelegate {
             Layout.minimumWidth: 0
             text: option.text
             color: option.highlighted ? Theme.accent : Theme.bodyText
+            font.weight: option.highlighted ? Theme.headingWeight : Theme.bodyWeight
             elide: Text.ElideRight
             wrapMode: Text.NoWrap
         }
     }
     background: Rectangle {
-        radius: Theme.buttonRadius
+        radius: Math.max(5, Theme.buttonRadius - 2)
         color: option.highlighted || option.down ? Theme.accentSoft : option.hovered ? Theme.accentSubtle : "transparent"
     }
 }

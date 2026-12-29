@@ -12,7 +12,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         text: root.page.state.executionError.length ? root.page.state.executionError : root.page.state.timingText
-        color: root.page.state.executionError.length ? Theme.text : Theme.muted
+        color: root.page.state.executionError.length ? Theme.danger : Theme.muted
         font.pixelSize: Theme.captionFontSize
         elide: Text.ElideMiddle
         wrapMode: Text.NoWrap

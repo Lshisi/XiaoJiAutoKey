@@ -15,7 +15,12 @@ QuietScrollView {
     }
     implicitHeight: 180
     contentWidth: availableWidth
-    background: Rectangle { color: Theme.field; radius: Theme.inputRadius; border.color: editor.activeFocus ? Theme.accent : editor.enabled && editor.hovered ? Theme.accentBorder : Theme.border }
+    background: Rectangle {
+        color: editor.activeFocus ? Theme.inputFocusFill : Theme.inputFill
+        radius: Theme.inputRadius
+        border.width: editor.activeFocus ? 2 : 1
+        border.color: editor.activeFocus ? Theme.accent : editor.enabled && editor.hovered ? Theme.border : Theme.cardBorder
+    }
     TextArea {
         id: editor
         CrispyControlFeedback { targetControl: editor }

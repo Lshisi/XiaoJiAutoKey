@@ -9,6 +9,8 @@ QuietCard {
     readonly property var pageState: page.state
     glass: true
     horizontalPadding: Theme.controlCardPadding
+    topPadding: 11
+    bottomPadding: 11
     implicitHeight: body.implicitHeight + topPadding + bottomPadding
     ColumnLayout {
         id: body
@@ -61,19 +63,20 @@ QuietCard {
                 QuietLabel {
                     visible: runButton.hasHotkey
                     Layout.minimumWidth: 0
-                    Layout.maximumWidth: 58
+                    Layout.maximumWidth: 62
                     text: root.pageState.hotkey
                     color: runButton.foregroundColor
                     font.pixelSize: Theme.captionFontSize
-                    leftPadding: 7
+                    font.weight: Theme.headingWeight
+                    leftPadding: 6
+                    rightPadding: 6
+                    topPadding: 1
+                    bottomPadding: 1
                     elide: Text.ElideRight
                     wrapMode: Text.NoWrap
-                    Rectangle {
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 1
-                        height: 12
-                        color: Qt.alpha(runButton.foregroundColor, 0.4)
+                    background: Rectangle {
+                        radius: 4
+                        color: Qt.alpha(runButton.foregroundColor, runButton.enabled ? 0.16 : 0.08)
                     }
                 }
                 Item { Layout.fillWidth: true }

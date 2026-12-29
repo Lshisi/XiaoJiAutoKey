@@ -7,7 +7,10 @@ ToolTip {
     delay: 600
     timeout: 5000
     margins: 8
-    padding: 8
+    leftPadding: 10
+    rightPadding: 10
+    topPadding: 6
+    bottomPadding: 6
     implicitWidth: Math.min(280, tipLabel.implicitWidth + leftPadding + rightPadding)
     implicitHeight: tipLabel.implicitHeight + topPadding + bottomPadding
     contentItem: QuietLabel {
@@ -18,8 +21,9 @@ ToolTip {
         wrapMode: Text.Wrap
     }
     background: Rectangle {
-        radius: Theme.buttonRadius
+        radius: 8
         color: Theme.surface
-        border.color: Theme.border
+        border.width: 1
+        border.color: Theme.windowBorder
     }
 }

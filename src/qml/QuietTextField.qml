@@ -11,7 +11,7 @@ TextField {
     font.weight: Theme.bodyWeight
     font.hintingPreference: Theme.fontHintingPreference
     renderType: Theme.textRenderType
-    color: Theme.bodyText
+    color: control.enabled ? Theme.bodyText : Theme.muted
     placeholderTextColor: Theme.muted
     selectionColor: Theme.accent
     selectedTextColor: Theme.accentForeground
@@ -21,8 +21,13 @@ TextField {
     rightPadding: 10
     background: Rectangle {
         radius: Theme.inputRadius
-        color: Theme.field
-        border.color: control.activeFocus ? Theme.accent : control.enabled && control.hovered ? Theme.accentBorder : Theme.border
+        color: !control.enabled ? Qt.alpha(Theme.inputFill, 0.55)
+            : control.activeFocus ? Theme.inputFocusFill
+            : Theme.inputFill
+        border.color: !control.enabled ? Theme.divider
+            : control.activeFocus ? Theme.accent
+            : control.hovered ? Theme.border
+            : Theme.cardBorder
         border.width: control.activeFocus ? 2 : 1
     }
     TextEditMenu { id: contextMenu; textControl: control; onModified: control.textEdited() }

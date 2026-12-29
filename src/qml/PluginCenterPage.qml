@@ -78,11 +78,12 @@ Item {
         root.page.dispatch("refresh")
     }
     QuietCard {
+        watermark: true
         anchors.fill: parent
-        anchors.leftMargin: Theme.pageMargin
+        anchors.leftMargin: Theme.canvasLeftInset
         anchors.rightMargin: Theme.pageMargin
-        anchors.topMargin: Theme.cardGap
-        anchors.bottomMargin: Theme.cardGap
+        anchors.topMargin: Theme.canvasTopInset
+        anchors.bottomMargin: Theme.canvasBottomInset
         ColumnLayout {
             anchors.fill: parent
             spacing: 10
@@ -93,7 +94,7 @@ Item {
                     implicitWidth: tabs.implicitWidth + 6
                     implicitHeight: tabs.implicitHeight + 6
                     radius: Theme.buttonRadius
-                    color: Theme.hover
+                    color: Theme.subSurface
                     Row {
                         id: tabs
                         anchors.centerIn: parent
@@ -109,13 +110,14 @@ Item {
                                 compact: true
                                 leftPadding: 11
                                 rightPadding: 11
+                                font.weight: selected ? Theme.headingWeight : Theme.bodyWeight
                                 Accessible.role: Accessible.PageTab
                                 Accessible.selected: selected
                                 background: Rectangle {
-                                    radius: Theme.buttonRadius - 2
-                                    color: segment.selected ? Theme.surface : segment.hovered ? Theme.accentSoft : "transparent"
-                                    border.width: segment.visualFocus || segment.selected ? 1 : 0
-                                    border.color: segment.visualFocus ? Theme.accent : Theme.border
+                                    radius: Math.max(4, Theme.buttonRadius - 2)
+                                    color: segment.selected ? Theme.surface : (segment.down ? Theme.accentSoft : segment.hovered ? Theme.hover : "transparent")
+                                    border.width: segment.visualFocus ? 2 : (segment.selected ? 1 : 0)
+                                    border.color: segment.visualFocus ? Theme.accent : Theme.cardBorder
                                 }
                                 onClicked: root.tab = index
                             }

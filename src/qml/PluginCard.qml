@@ -7,9 +7,11 @@ Rectangle {
     required property var record
     required property QtObject page
     signal details()
+    HoverHandler { id: cardHover }
     radius: Theme.cardRadius
-    color: Theme.surface
-    border.color: Theme.border
+    color: cardHover.hovered ? Theme.hover : Theme.subSurface
+    border.width: 1
+    border.color: Theme.cardBorder
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 12
@@ -20,8 +22,10 @@ Rectangle {
             Rectangle {
                 implicitWidth: 36; implicitHeight: 36
                 radius: 9
-                color: Theme.hover
-                QuietIcon { anchors.centerIn: parent; name: card.record.icon || (card.record.hasDriver ? "keyboard" : "puzzle"); pixelSize: 21; color: Theme.bodyText }
+                color: Theme.surface
+                border.width: 1
+                border.color: Theme.cardBorder
+                QuietIcon { anchors.centerIn: parent; name: card.record.icon || (card.record.hasDriver ? "keyboard" : "puzzle"); pixelSize: 21; color: Theme.accent }
             }
             ColumnLayout {
                 Layout.fillWidth: true

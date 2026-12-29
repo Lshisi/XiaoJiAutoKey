@@ -6,13 +6,15 @@ QuietCard {
     id: root
     required property QtObject page
     horizontalPadding: Theme.controlCardPadding
+    topPadding: 11
+    bottomPadding: 11
     implicitHeight: body.implicitHeight + topPadding + bottomPadding
     ColumnLayout {
         id: body
         anchors.fill: parent
         spacing: 6
         QuietHeading { text: qsTr("模式设置") }
-        QuietLabel { text: qsTr("触发模式"); color: Theme.muted; font.pixelSize: 12 }
+        QuietLabel { text: qsTr("触发模式"); color: Theme.muted; font.pixelSize: Theme.captionFontSize }
         QuietCombo {
             Layout.fillWidth: true
             model: [qsTr("开关模式"), qsTr("按压模式")]
@@ -21,7 +23,7 @@ QuietCard {
             onActivated: root.page.modeChanged(currentIndex)
             Accessible.name: qsTr("循环触发方式")
         }
-        QuietLabel { visible: root.page.state.triggerMode === 0; text: qsTr("循环次数 (0=无限)"); color: Theme.muted; font.pixelSize: 12; Layout.topMargin: 8 }
+        QuietLabel { visible: root.page.state.triggerMode === 0; text: qsTr("循环次数 (0=无限)"); color: Theme.muted; font.pixelSize: Theme.captionFontSize; Layout.topMargin: 6 }
         QuietTextField {
             Layout.fillWidth: true
             visible: root.page.state.triggerMode === 0

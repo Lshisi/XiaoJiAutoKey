@@ -5,8 +5,6 @@ import XiaoJi.UI
 
 ActionButton {
     id: root
-    property bool sidebar: false
-    readonly property bool crispySidebar: sidebar && Theme.crispyThemeEnabled
     readonly property int popupWidth: {
         let width = 112
         for (let i = 0; i < appView.factions.length; ++i) {
@@ -16,63 +14,71 @@ ActionButton {
             width = Math.max(width, popupMetrics.advanceWidth(qsTr("脆皮山庄")) + 62)
         return Math.min(width, 280)
     }
-    implicitHeight: sidebar ? 58 : Theme.buttonHeight
-    quiet: sidebar
-    text: Theme.colors.themeName
-    hint: qsTr("切换门派主题（%1）").arg(Theme.colors.themeName)
+    implicitHeight: Theme.buttonHeight
+    leftPadding: 11
+    rightPadding: 10
+    text: qsTr("切换门派")
+    hint: qsTr("切换门派主题（当前：%1）").arg(Theme.colors.themeName)
     onClicked: factionPopup.open()
     FontMetrics {
         id: popupMetrics
         font: root.font
     }
     contentItem: RowLayout {
-        spacing: root.crispySidebar ? 6 : 7
-        Item {
-            visible: root.sidebar
-            Layout.preferredWidth: root.crispySidebar ? 36 : 34
-            Layout.preferredHeight: root.crispySidebar ? 36 : 34
-            FactionSymbol {
-                anchors.fill: parent
-                iconSource: Theme.colors.factionIcon
-                tintColor: Theme.text
-                preserveColors: Theme.colors.crispyThemeEnabled
-            }
+        spacing: 6
+        Rectangle {
+            Layout.preferredWidth: 8
+            Layout.preferredHeight: 8
+            Layout.alignment: Qt.AlignVCenter
+            radius: 4
+            color: Theme.accent
+            Accessible.ignored: true
         }
-        ColumnLayout {
+        QuietLabel {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
-            spacing: root.crispySidebar ? 3 : 4
-            QuietLabel {
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                text: root.text
-                color: root.crispySidebar ? Theme.accent : Theme.bodyText
-                font.pixelSize: root.crispySidebar ? Theme.bodyFontSize + 1 : root.font.pixelSize
-                font.weight: root.crispySidebar ? Font.Bold : root.sidebar ? Theme.headingWeight : Theme.bodyWeight
-                elide: Text.ElideRight
-                wrapMode: Text.NoWrap
-            }
-            Loader {
-                active: root.crispySidebar
-                visible: active
-                Layout.preferredWidth: 52
-                Layout.preferredHeight: 5
-                sourceComponent: CrispyStripes { paperColor: Theme.sidebarBackground }
-            }
+            text: root.text
+            color: Theme.text
+            font.pixelSize: root.font.pixelSize
+            font.weight: Theme.headingWeight
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
         }
         QuietIcon {
-            visible: !root.sidebar
             name: "chevron-down"
             pixelSize: Theme.smallIconGlyphSize
             color: Theme.muted
+        }
+    }
+    background: Item {
+        id: pickerBg
+        Rectangle {
+            visible: !root.down
+            x: 0
+            y: 1
+            width: pickerBg.width
+            height: pickerBg.height
+            radius: Theme.buttonRadius
+            color: Theme.navActiveShadow
+            Accessible.ignored: true
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: Theme.buttonRadius
+            color: root.down
+                ? Theme.captionPressedFill
+                : (root.hovered ? (Theme.dark ? Qt.lighter(Theme.surface, 1.12) : "#fcfdff") : Theme.surface)
+            border.width: root.visualFocus ? 2 : 1
+            border.color: root.visualFocus ? Theme.accent : Theme.windowBorder
+            Accessible.ignored: true
         }
     }
     Popup {
         id: factionPopup
         y: root.height + 4
         width: Math.max(112, root.popupWidth)
-        height: Math.min(factionList.contentHeight + 8, 512)
-        padding: 4
+        height: Math.min(factionList.contentHeight + 10, 512)
+        padding: 5
         margins: 8
         enter: Transition {
             enabled: Theme.motionEnabled
@@ -127,6 +133,6 @@ ActionButton {
             }
             ScrollBar.vertical: QuietScrollBar { policy: ScrollBar.AlwaysOff }
         }
-        background: Rectangle { color: Theme.surface; radius: Theme.inputRadius; border.color: Theme.border }
+        background: Rectangle { color: Theme.surface; radius: Theme.dialogRadius; border.width: 1; border.color: Theme.windowBorder }
     }
 }

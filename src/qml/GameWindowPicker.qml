@@ -140,6 +140,6 @@ QuietCombo {
                 }
             }
         }
-        background: Rectangle { color: Theme.surface; radius: Theme.inputRadius; border.color: Theme.border }
+        background: Rectangle { color: Theme.surface; radius: Theme.inputRadius; border.width: 1; border.color: Theme.windowBorder }
     }
 }

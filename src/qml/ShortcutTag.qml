@@ -14,11 +14,15 @@ Rectangle {
     signal editRequested()
     implicitWidth: labelWidth + (removable ? Theme.shortcutRemoveWidth + Theme.shortcutTagGap : 0)
         + 2 * horizontalPadding
-    implicitHeight: Math.max(Theme.compactIconSize, metrics.height + 4)
-    radius: Theme.buttonRadius
-    color: removable ? (keyLabel.down ? Theme.accentSoft : enabled && tagHover.hovered ? Theme.accentSubtle : Theme.hover) : "transparent"
-    border.width: keyLabel.visualFocus ? 2 : removable && enabled && tagHover.hovered ? 1 : 0
-    border.color: keyLabel.visualFocus ? Theme.accent : Theme.accentBorder
+    implicitHeight: Math.max(Theme.compactIconSize, metrics.height + 6)
+    radius: Math.max(6, Theme.buttonRadius - 1)
+    color: !removable ? "transparent"
+        : !enabled ? Qt.alpha(Theme.field, 0.55)
+        : keyLabel.down ? Theme.accentSoft
+        : tagHover.hovered ? (Theme.dark ? Qt.lighter(Theme.field, 1.12) : Qt.darker(Theme.field, 1.04))
+        : Theme.field
+    border.width: keyLabel.visualFocus ? 2 : 0
+    border.color: Theme.accent
     Accessible.role: removable ? Accessible.Grouping : Accessible.StaticText
     Accessible.name: text
     FontMetrics { id: metrics; font: keyLabel.font }
@@ -37,6 +41,7 @@ Rectangle {
         text: root.text
         hint: root.editHint
         enabled: root.editable && root.enabled
+        font.weight: root.removable ? Theme.headingWeight : Theme.bodyWeight
         leftPadding: 0
         rightPadding: 0
         topPadding: 0
@@ -49,12 +54,13 @@ Rectangle {
     IconButton {
         id: removeButton
         anchors.right: parent.right
-        anchors.rightMargin: root.horizontalPadding
+        anchors.rightMargin: Math.max(2, root.horizontalPadding - 2)
         anchors.verticalCenter: parent.verticalCenter
         width: Theme.shortcutRemoveWidth
-        height: Theme.compactIconSize
+        height: Theme.shortcutRemoveWidth
         visible: root.removable
         compact: true
+        dangerOnHover: true
         leftPadding: 0
         rightPadding: 0
         topPadding: 0

@@ -29,16 +29,30 @@ RowLayout {
             onActivated: root.page.selectProfile(currentValue)
             Accessible.name: root.macroMode ? qsTr("选择循环配置") : qsTr("选择按键配置")
         }
-        QuietLabel { text: root.expandedLabels ? qsTr("启用配置") : qsTr("启用"); color: Theme.muted; wrapMode: Text.NoWrap }
+        QuietLabel {
+            Layout.leftMargin: 2
+            text: root.expandedLabels ? qsTr("启用配置") : qsTr("启用")
+            color: Theme.muted
+            wrapMode: Text.NoWrap
+        }
         QuietSwitch {
             checked: root.page.state.profileEnabled
             onClicked: root.macroMode ? root.page.macroEnabledToggled(checked) : root.page.profileEnabledToggled(checked)
             Accessible.name: qsTr("启用配置")
         }
     }
+    Rectangle {
+        Layout.preferredWidth: 1
+        Layout.preferredHeight: 16
+        Layout.leftMargin: 2
+        Layout.rightMargin: 2
+        Layout.alignment: Qt.AlignVCenter
+        color: Theme.divider
+        Accessible.ignored: true
+    }
     RowLayout {
         Layout.fillWidth: false
-        spacing: 4
+        spacing: 2
         IconButton {
             iconName: "add"
             hint: root.macroMode ? qsTr("新增宏") : qsTr("新增方案")

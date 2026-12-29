@@ -39,10 +39,10 @@ Item {
     PluginPageStack {
         id: stack
         anchors.fill: parent
-        anchors.leftMargin: Theme.pageMargin
+        anchors.leftMargin: Theme.canvasLeftInset
         anchors.rightMargin: Theme.pageMargin
-        anchors.topMargin: Theme.cardGap
-        anchors.bottomMargin: Theme.cardGap
+        anchors.topMargin: Theme.canvasTopInset
+        anchors.bottomMargin: Theme.canvasBottomInset
         model: pluginCenterModel
         currentPage: appView.currentPage
         onCurrentPageChanged: {

@@ -17,7 +17,7 @@ Popup {
     modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    background: Rectangle { radius: Theme.dialogRadius; color: Theme.surface; border.color: Theme.border }
+    background: Rectangle { radius: Theme.dialogRadius; color: Theme.surface; border.width: 1; border.color: Theme.windowBorder }
     onOpened: { registered = true; page.dispatch("dialog", "", true) }
     function releaseDialog() { if (registered) { registered = false; page.dispatch("dialog", "", false) } }
     onClosed: { releaseDialog(); dismissed() }
@@ -49,7 +49,7 @@ Popup {
                 }
                 QuietHeading { text: popup.record.name; Layout.fillWidth: true }
                 PluginIdentity { record: popup.record }
-                IconButton { iconName: "close"; hint: qsTr("关闭插件详情"); onClicked: popup.close() }
+                CaptionButton { closeAction: true; surfaceHosted: true; hint: qsTr("关闭插件详情"); onClicked: popup.close() }
             }
             QuietLabel { text: popup.record.description; Layout.fillWidth: true; color: Theme.muted }
             QuietLabel { text: qsTr("版本：%1").arg(popup.record.version || "—"); Layout.fillWidth: true }

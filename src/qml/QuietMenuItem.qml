@@ -5,7 +5,9 @@ import XiaoJi.UI
 MenuItem {
     id: control
     CrispyControlFeedback { targetControl: control }
-    implicitHeight: Math.max(36, contentItem.implicitHeight + 12)
+    implicitHeight: Math.max(32, contentItem.implicitHeight + 10)
+    leftPadding: 10
+    rightPadding: 10
     font.family: Theme.fontFamily
     font.pixelSize: Theme.bodyFontSize
     font.weight: Theme.bodyWeight

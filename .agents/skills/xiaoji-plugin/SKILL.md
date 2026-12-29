@@ -65,7 +65,7 @@ metadata:
 | `assets/native-service/` | 不带驱动的原生后台和原生命令 |
 | `assets/native-driver/` | 最小原生键盘驱动 |
 | `assets/sdk/` | 最小原生 SDK：`api.h`、CMake 函数、清单 schema 和许可证。原生插件把它原样复制到项目根目录 |
-| `assets/tools/island-wave-studio.html` | 单文件离线灵动岛流光调色台：浏览器双击即开，支持拖入游戏截图测试顶层液态玻璃折射，并一键复制 `pluginApi.notify` 代码；实机桌面折射可在界面预览「灵动岛流光试炼台」、液态玻璃模式下浮窗设置页底部「流光试炼台」按钮或设置窗快捷键 `Ctrl+Shift+D` 验证 |
+| `assets/tools/island-wave-studio.html` | 单文件离线灵动岛流光调色台：浏览器双击即开，支持拖入游戏截图测试顶层液态玻璃折射，并一键复制 `pluginApi.notify` 代码；支持通知中枢的宿主可在界面预览「灵动岛流光试炼台」、液态玻璃模式下浮窗设置页底部「流光试炼台」按钮或设置窗快捷键 `Ctrl+Shift+D` 验证 |
 
 4. 先写 `plugin.json`，再写入口 QML 或 C++，最后补齐 `resources`、图标等附属文件。
 5. 静态核对：清单字段与权限是否成对、路径是否都在包内且存在、QML 根对象是否符合入口契约、原生回调是否遵守线程规则。

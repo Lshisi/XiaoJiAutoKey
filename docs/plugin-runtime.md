@@ -30,7 +30,7 @@
 
 ## 后台生命周期
 
-运行中的后台可通过 `ui.notify` 调用 `pluginApi.notify(title, message, pageId, options)` 发送通知（前三参完全向后兼容，第四参可选支持 `level`、`tag`、`durationMs`、`innerWave` 满铺内层流光）。灵动岛已启用可见且开启接管时优先路由至灵动岛水滴横幅与抽屉通知队列；灵动岛停用、卸载、隐藏或关闭接管时自动清空通知中枢队列并无感回退 Windows 系统通知或托盘气泡。停用、休眠及退出时停止投递。接口参数见[插件开发](plugin-development.md#qml-页面)与[灵动岛悬浮状态插件](status-overlay.md)，提醒订阅和按游戏日去重见[百晓生](../plugins/page-baixiaosheng/README.md#windows-提醒)。
+运行中的后台可通过 `ui.notify` 调用 `pluginApi.notify(title, message, pageId, options)` 发送通知（前三参完全向后兼容，第四参可选支持 `level`、`tag`、`durationMs`、`innerWave` 满铺内层流光）。灵动岛已启用可见且开启接管时优先路由至灵动岛水滴横幅与抽屉通知队列；主浮窗加载失败、隐藏、插件停用、卸载或关闭接管时，新的插件通知回退到 Windows 系统通知或托盘气泡。停用、休眠及退出时停止投递。接口参数见[插件开发](plugin-development.md#qml-页面)与[灵动岛悬浮状态插件](status-overlay.md)，提醒订阅和按游戏日去重见[百晓生](../plugins/page-baixiaosheng/README.md#windows-提醒)。
 
 通知优先使用 Windows 原生 Toast。小叽是免安装程序，Windows 只为已登记的应用显示 Toast，所以宿主在首次发送时登记两项内容，并在程序目录变化后自动更新：
 

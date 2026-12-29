@@ -48,7 +48,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `device.serial` | 声明串口通信用途，通信细节由插件处理 |
 | `ui.page` | 注册 QML 页面 |
 | `ui.tray` | 需声明后台，运行后使用 [托盘子菜单](plugin-runtime.md#托盘子菜单) 注册本插件操作 |
-| `ui.notify` | 运行中的插件后台可发送通知（`notify(title, message, pageId, options)`，支持 `level` / `tag` / `durationMs` / `innerWave` 满铺内层流光），灵动岛开启且接管时优先走灵动岛水滴横幅与抽屉列表，停用/卸载或关闭接管时自动无感回退 Windows 系统通知或托盘气泡 |
+| `ui.notify` | 运行中的插件后台可发送通知（`notify(title, message, pageId, options)`，支持 `level` / `tag` / `durationMs` / `innerWave` 满铺内层流光），灵动岛后台运行、主浮窗可见且开启接管时优先走灵动岛水滴横幅与抽屉列表，停用/卸载或关闭接管时自动无感回退 Windows 系统通知或托盘气泡 |
 | `ui.panel` | 向宿主公开插槽注册插件控件，获取该位置的有限状态快照 |
 | `runtime.background` | 声明常驻后台，用户启动后独立于页面运行 |
 | `ui.window` | 声明独立窗口，使用框架窗口管理接口 |

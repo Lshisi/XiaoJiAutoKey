@@ -964,6 +964,7 @@ void PluginService::stopPlugin(const QString& id, const QString& reason) {
     if (id == QStringLiteral("xiaoji.page.overlay")) {
         notificationCenter_.clearStudioOverride();
         notificationCenter_.clearAll();
+        notificationCenter_.setDefaultTransientDurationMs(OverlayNotificationCenter::kDefaultTransientDurationMs);
     }
     const auto runtime = runtimes_.find(id);
     if (runtime != runtimes_.end()) {
@@ -1492,8 +1493,14 @@ PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {
     context->setRuntimeState(runtimeState_);
     context->setEngineDetails(engineDetails_);
     context->setSettings(QJsonDocument::fromJson(QByteArray::fromStdString(config_.plugins[pluginId.toStdString()].settingsJson)).object().toVariantMap());
+    if (pluginId == QStringLiteral("xiaoji.page.overlay")) {
+        notificationCenter_.applyOverlaySettings(context->settings());
+    }
     connect(context, &PluginPageContext::settingEdited, this, [this, pluginId, context](const QString&, const QVariant&) {
         if (shuttingDown_) return;
+        if (pluginId == QStringLiteral("xiaoji.page.overlay")) {
+            notificationCenter_.applyOverlaySettings(context->settings());
+        }
         const auto json = QJsonDocument::fromVariant(context->settings()).toJson(QJsonDocument::Compact).toStdString();
         auto& stored = config_.plugins[pluginId.toStdString()].settingsJson;
         if (stored == json) return;

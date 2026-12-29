@@ -11,12 +11,20 @@
 class OverlayNotificationCenter final : public QObject {
     Q_OBJECT
 public:
+    static constexpr int kMinDurationMs = 1500;
+    static constexpr int kMaxDurationMs = 8000;
+    static constexpr int kDefaultNoticeDurationMs = 4500;
+    static constexpr int kDefaultTransientDurationMs = 2500;
+
     explicit OverlayNotificationCenter(QObject* parent = nullptr);
 
     static QVariantMap sanitizeInnerWave(const QVariantMap& raw);
 
     QVariantMap snapshot() const;
     int unreadCount() const { return static_cast<int>(items_.size()); }
+    int defaultTransientDurationMs() const { return defaultTransientDurationMs_; }
+    void setDefaultTransientDurationMs(int durationMs);
+    void applyOverlaySettings(const QVariantMap& settings);
 
     quint64 post(const QString& sourceId,
                  const QString& sourceName,
@@ -71,5 +79,6 @@ private:
     QVariantMap studioWave_;
     quint64 nextId_ = 1;
     quint64 revision_ = 0;
+    int defaultTransientDurationMs_ = kDefaultTransientDurationMs;
     QTimer bannerTimer_;
 };

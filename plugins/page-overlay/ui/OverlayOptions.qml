@@ -483,6 +483,106 @@ ColumnLayout {
                 }
 
                 Rectangle {
+                    visible: settings.notificationsSupported && settings.fields.takeoverToast !== false
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: Theme.divider
+                    opacity: 0.45
+                    Accessible.ignored: true
+                }
+
+                ColumnLayout {
+                    visible: settings.notificationsSupported && settings.fields.takeoverToast !== false
+                    Layout.fillWidth: true
+                    spacing: 7
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        QuietLabel {
+                            Layout.fillWidth: true
+                            text: qsTr("瞬态通知时长")
+                            font.weight: Theme.headingWeight
+                            color: Theme.text
+                        }
+                        QuietLabel {
+                            text: qsTr("%1 秒").arg(Defaults.formatDurationSeconds(settings.fields.transientDurationMs))
+                            font.weight: Theme.headingWeight
+                            color: Theme.accent
+                        }
+                    }
+
+                    QuietLabel {
+                        Layout.fillWidth: true
+                        font.pixelSize: Theme.captionFontSize
+                        color: Theme.muted
+                        text: qsTr("控制配置切换等宿主瞬态提示与未显式指定时长的插件瞬态通知停留时间（1.5–8 秒）。")
+                    }
+
+                    QuietSlider {
+                        Layout.fillWidth: true
+                        from: Defaults.MIN_TRANSIENT_DURATION_MS
+                        to: Defaults.MAX_TRANSIENT_DURATION_MS
+                        stepSize: Defaults.TRANSIENT_DURATION_STEP_MS
+                        value: settings.fields.transientDurationMs
+                        onMoved: {
+                            settings.noticeCleared()
+                            settings.fieldCommitted("transientDurationMs", Defaults.normalizeTransientDurationMs(value))
+                        }
+                        Accessible.name: qsTr("灵动岛瞬态通知持续时间")
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 28
+                        radius: Theme.buttonRadius
+                        color: Theme.hover
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.margins: 3
+                            spacing: 2
+
+                            Repeater {
+                                model: Defaults.TRANSIENT_DURATION_PRESETS
+                                delegate: Button {
+                                    id: transientPresetBtn
+                                    CrispyControlFeedback { targetControl: transientPresetBtn; small: true }
+                                    required property var modelData
+                                    readonly property bool isCurrent: settings.fields.transientDurationMs === modelData.value
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    padding: 0
+                                    hoverEnabled: true
+                                    focusPolicy: Qt.TabFocus
+                                    text: modelData.label
+                                    onClicked: {
+                                        settings.noticeCleared()
+                                        settings.fieldCommitted("transientDurationMs", transientPresetBtn.modelData.value)
+                                    }
+                                    contentItem: QuietLabel {
+                                        text: transientPresetBtn.text
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        font.pixelSize: Theme.captionFontSize
+                                        font.weight: transientPresetBtn.isCurrent ? Theme.headingWeight : Theme.bodyWeight
+                                        color: transientPresetBtn.isCurrent ? Theme.accent : (transientPresetBtn.hovered ? Theme.text : Theme.bodyText)
+                                        wrapMode: Text.NoWrap
+                                    }
+                                    background: Rectangle {
+                                        radius: Math.max(4, Theme.buttonRadius - 2)
+                                        color: transientPresetBtn.isCurrent
+                                            ? Theme.surface
+                                            : (transientPresetBtn.down ? Theme.accentSoft : transientPresetBtn.hovered ? Theme.accentSubtle : "transparent")
+                                        border.width: transientPresetBtn.visualFocus ? 2 : 0
+                                        border.color: Theme.accent
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
                     visible: settings.notificationsSupported
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1

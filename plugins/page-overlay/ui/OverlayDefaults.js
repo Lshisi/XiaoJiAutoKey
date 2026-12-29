@@ -8,6 +8,10 @@ var MIN_SCALE = 60
 var MAX_SCALE = 120
 var SCALE_STEP = 5
 var DEFAULT_SCALE = 100
+var MIN_TRANSIENT_DURATION_MS = 1500
+var MAX_TRANSIENT_DURATION_MS = 8000
+var TRANSIENT_DURATION_STEP_MS = 500
+var DEFAULT_TRANSIENT_DURATION_MS = 2500
 var DEFAULT_TEXT_COLOR_HEX = "#F8FAFC"
 var DEFAULT_LIGHT_TEXT_COLOR_HEX = "#111827"
 var TEXT_COLOR_AUTO = ""
@@ -107,6 +111,14 @@ var OPACITY_PRESETS = [
     { label: "100%", value: 100 }
 ]
 
+var TRANSIENT_DURATION_PRESETS = [
+    { label: "1.5s", value: 1500 },
+    { label: "2.5s 默认", value: 2500 },
+    { label: "4s", value: 4000 },
+    { label: "6s", value: 6000 },
+    { label: "8s", value: 8000 }
+]
+
 function normalizeHexColor(input) {
     if (typeof input !== "string") return null
     const trimmed = input.trim()
@@ -177,6 +189,18 @@ function resolveGlassFps(mode, interactiveActive, lowPowerScene, softwareFallbac
 function normalizeWaveLightMode(mode) {
     if (mode === WAVE_MODE_SMART || mode === WAVE_MODE_FACTION || mode === WAVE_MODE_OFF) return mode
     return DEFAULT_WAVE_MODE
+}
+
+function normalizeTransientDurationMs(value) {
+    const n = typeof value === "number" && Number.isFinite(value) ? value : DEFAULT_TRANSIENT_DURATION_MS
+    const clamped = Math.max(MIN_TRANSIENT_DURATION_MS, Math.min(MAX_TRANSIENT_DURATION_MS, n))
+    return Math.round(clamped / TRANSIENT_DURATION_STEP_MS) * TRANSIENT_DURATION_STEP_MS
+}
+
+function formatDurationSeconds(ms) {
+    const normalized = normalizeTransientDurationMs(ms)
+    const sec = normalized / 1000
+    return Number.isInteger(sec) ? String(sec) : sec.toFixed(1)
 }
 
 function normalizeWaveMotionId(value) {
@@ -451,6 +475,7 @@ function settings(values) {
         waveMotionMode: normalizeWaveMotionSetting(source.waveMotionMode),
         waveFlowMode: normalizeWaveFlowSetting(source.waveFlowMode),
         takeoverToast: source.takeoverToast !== false,
+        transientDurationMs: normalizeTransientDurationMs(source.transientDurationMs),
         textColor: "",
         tab: 0,
         islandPlaced: source.islandPlaced === true,
@@ -503,6 +528,7 @@ function resetDefaults(current) {
         waveMotionMode: DEFAULT_WAVE_MOTION_SETTING,
         waveFlowMode: DEFAULT_WAVE_FLOW_SETTING,
         takeoverToast: true,
+        transientDurationMs: DEFAULT_TRANSIENT_DURATION_MS,
         textColor: "",
         tab: base.tab,
         islandPlaced: base.islandPlaced,

@@ -265,12 +265,11 @@ ColumnLayout {
                 ActionButton {
                     Layout.fillWidth: true
                     compact: true
-                    text: qsTr("2.5s 瞬态")
-                    hint: qsTr("测试单胶囊瞬态提示，2.5 秒后自动收起不留未读")
+                    text: qsTr("瞬态提示")
+                    hint: qsTr("按当前「瞬态通知时长」设置测试单胶囊瞬态提示，自动收起不留未读")
                     onClicked: {
                         studio.pluginApi.previewStudioNotification({
                             level: "transient",
-                            durationMs: 2500,
                             sourceName: qsTr("配置切换"),
                             title: qsTr("已切换配置 · 副本爆发"),
                             message: qsTr("瞬态横幅不分离水滴，不残留未读流光"),

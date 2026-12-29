@@ -111,6 +111,7 @@ private:
     void updateCursorTrack(bool forceReset = false);
     int effectiveBackdropIntervalMs() const;
     void updateBackdropTimerInterval();
+    void endExternalCaptureSession(bool destroyWorker);
     void stopBackdropCapture(bool destroyWorker = false);
     void updateHitWatch();
     void updateHitPassThrough();

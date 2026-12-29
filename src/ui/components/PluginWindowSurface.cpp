@@ -791,15 +791,8 @@ void PluginWindowSurface::scheduleBackdropResync() {
 #endif
 }
 
-// 停止采集时同步撤下该窗口的背景；隐藏切换仅异步挂起采集线程不阻塞 UI，析构时才等待线程回收。
-void PluginWindowSurface::stopBackdropCapture(bool destroyWorker) {
-    const bool hadActiveCapture = backdropTimer_.isActive() || backdropReady_;
-    backdropTimer_.stop();
-    backdropTickClock_.invalidate();
-    backdropAccumMs_ = 0.0;
-    waveAccumMs_ = 0.0;
-    gpuWaveClock_.invalidate();
-    gpuWaveVisible_ = false;
+// 切换采集后端时作废已排队的外部帧，保留当前 GPU 画面和刷新定时器。
+void PluginWindowSurface::endExternalCaptureSession(bool destroyWorker) {
     ++backdropSessionGen_;
     if (asyncFrameSlot_) {
         std::lock_guard<std::mutex> lock(asyncFrameSlot_->mutex);
@@ -812,9 +805,23 @@ void PluginWindowSurface::stopBackdropCapture(bool destroyWorker) {
     } else if (backdropCapture_) {
         backdropCapture_->pause();
     }
-    teardownGpuGlass();
 #else
     Q_UNUSED(destroyWorker)
+#endif
+}
+
+// 停止整个窗口的采集并撤下背景，普通隐藏只挂起外部线程。
+void PluginWindowSurface::stopBackdropCapture(bool destroyWorker) {
+    const bool hadActiveCapture = backdropTimer_.isActive() || backdropReady_;
+    backdropTimer_.stop();
+    backdropTickClock_.invalidate();
+    backdropAccumMs_ = 0.0;
+    waveAccumMs_ = 0.0;
+    gpuWaveClock_.invalidate();
+    gpuWaveVisible_ = false;
+    endExternalCaptureSession(destroyWorker);
+#ifdef _WIN32
+    teardownGpuGlass();
 #endif
     syncHighRefreshAnimationDriver();
     if (const auto store = backdropStore_.lock()) store->remove(backdropKey_);
@@ -1040,7 +1047,7 @@ void PluginWindowSurface::refreshBackdrop(bool forceRefresh, int minDesktopPollM
                 minDesktopPollMs);
             if (directRes != GpuLiquidGlassLayer::DirectGrabResult::NeedFallback) {
                 if (backdropCapture_) {
-                    backdropCapture_.reset();
+                    endExternalCaptureSession(true);
                     SharedQmlEngine::scheduleMemoryReclaim();
                 }
                 consecutiveCaptureFailures_ = 0;
@@ -1072,7 +1079,7 @@ void PluginWindowSurface::refreshBackdrop(bool forceRefresh, int minDesktopPollM
     if (!captureVisible_ && !effectiveExcludeFromCapture()) {
         // 未开启「允许截图与录屏拍到浮窗」时严禁静默加载 Magnification.dll / D3D9，直接降级系统圆角模糊。
         if (backdropCapture_) {
-            backdropCapture_.reset();
+            endExternalCaptureSession(true);
             SharedQmlEngine::scheduleMemoryReclaim();
         }
         consecutiveCaptureFailures_ = 3;
@@ -1352,7 +1359,7 @@ void PluginWindowSurface::configureSurface(bool blur, int radius, bool liquidGla
 #ifdef _WIN32
         if ((!liquidGlass_ || captureVisibilityDisabled) && backdropCapture_) {
             // 关闭液态玻璃或关闭「允许截图与录屏拍到浮窗」时立即销毁外部采集线程并卸载 Magnification.dll。
-            backdropCapture_.reset();
+            endExternalCaptureSession(true);
             SharedQmlEngine::scheduleMemoryReclaim();
         }
 #endif

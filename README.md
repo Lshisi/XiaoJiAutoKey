@@ -243,6 +243,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-release.ps
 | `pluginRegistryUrl` / `pluginRegistryPublicKey` | 签名插件目录的 HTTPS 地址和可信 P-256 公钥 |
 | `pluginRegistryFallbackUrl` | 同一可信公钥下的备用目录；默认 Gitee，主源不可用时尝试，全部失败保留缓存 |
 | `faction` | 门派主题 ID |
+| `autoSwitchFactionTheme` | 是否在检测到单开剑网3登录角色门派时自动切换对应门派主题（默认关闭） |
 | `latestKnownVersion` | 缓存当前渠道可用的主程序版本号，用于恢复更新标签。插件红点由插件中心单独计算 |
 | `dailyUsageMs` | 旧版本机每日连发运行时长备份，键为 `YYYY-MM-DD`，值为毫秒数；自动迁移至使用统计插件数据目录 |
 | `onboarding` | 本机新手引导的版本、状态、步骤及已读提示；完成或跳过后不再自动展示，不随按键方案分享 |

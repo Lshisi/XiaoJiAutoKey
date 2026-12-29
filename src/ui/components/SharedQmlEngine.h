@@ -7,6 +7,10 @@
 
 class QQmlEngine;
 class QQuickWindow;
+#ifdef _WIN32
+struct ID3D11Device;
+struct ID3D11DeviceContext;
+#endif
 namespace Plugins {
 class PluginBackdropStore;
 }
@@ -35,6 +39,11 @@ public:
     static bool isSoftwareBackend();
     static void applyGraphicsDevice(QQuickWindow* window);
     static void trimGraphicsDevice();
+#ifdef _WIN32
+    // 硬件模式下向原生 D3D11 视觉层借出与 Qt Quick RHI 共用的同一 ID3D11Device/Context；
+    // 调用方须持有返回的 COM 引用，并通过 ID3D11DeviceContext1::SwapDeviceContextState 隔离管线状态。
+    static bool borrowSharedD3D11(ID3D11Device** outDevice, ID3D11DeviceContext** outContext);
+#endif
 
     static QQmlEngine* engine();
     static void notifyThemeChanged();

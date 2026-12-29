@@ -2,6 +2,8 @@
 
 #ifdef _WIN32
 
+#include "SharedQmlEngine.h"
+
 #include <QElapsedTimer>
 
 #include <Windows.h>
@@ -1066,6 +1068,40 @@ std::vector<ComPtr<IDXGIAdapter1>> collectMinimumPowerAdapters(HMONITOR preferre
     return ordered;
 }
 
+bool adapterOwnsMonitor(IDXGIAdapter* adapter, HMONITOR monitor) {
+    if (!adapter || !monitor) return true;
+    for (UINT i = 0;; ++i) {
+        ComPtr<IDXGIOutput> out;
+        if (FAILED(adapter->EnumOutputs(i, &out))) break;
+        if (!out) continue;
+        DXGI_OUTPUT_DESC od{};
+        if (SUCCEEDED(out->GetDesc(&od)) && od.Monitor == monitor) return true;
+    }
+    return false;
+}
+
+// 复用 SharedQmlEngine 同一 ID3D11Device 时，通过 D3D11.1 DeviceContextState 严格隔离液态玻璃与 Qt Quick RHI 的管线状态。
+class ScopedGlassContextState {
+public:
+    ScopedGlassContextState(ID3D11DeviceContext1* ctx1, ID3DDeviceContextState* state)
+        : ctx1_(ctx1) {
+        if (ctx1_ && state) {
+            ctx1_->SwapDeviceContextState(state, &prev_);
+        }
+    }
+    ~ScopedGlassContextState() {
+        if (ctx1_ && prev_) {
+            ctx1_->SwapDeviceContextState(prev_.Get(), nullptr);
+        }
+    }
+    ScopedGlassContextState(const ScopedGlassContextState&) = delete;
+    ScopedGlassContextState& operator=(const ScopedGlassContextState&) = delete;
+
+private:
+    ID3D11DeviceContext1* ctx1_ = nullptr;
+    ComPtr<ID3DDeviceContextState> prev_;
+};
+
 class SharedGpuGlassDevice {
 public:
     static std::shared_ptr<SharedGpuGlassDevice> acquire(HMONITOR preferredMonitor) {
@@ -1097,6 +1133,11 @@ public:
     ID3D11ShaderResourceView* fallbackSrv() const { return fallbackSrv_.Get(); }
     ID3D11RasterizerState* scissorRasterState() const { return rasterScissor_.Get(); }
     LUID adapterLuid() const { return adapterLuid_; }
+    bool isBorrowed() const { return borrowedFromSharedEngine_; }
+
+    ScopedGlassContextState enterContextState() const {
+        return ScopedGlassContextState(context1_.Get(), glassContextState_.Get());
+    }
 
     ID3D11PixelShader* ensureWavePs() {
         if (psWave_) return psWave_.Get();
@@ -1113,7 +1154,14 @@ public:
     void trim() {
         if (!device_ || FAILED(device_->GetDeviceRemovedReason())) return;
         if (context_) {
-            context_->ClearState();
+            if (borrowedFromSharedEngine_) {
+                if (context1_ && glassContextState_) {
+                    [[maybe_unused]] const auto scope = enterContextState();
+                    context_->ClearState();
+                }
+            } else {
+                context_->ClearState();
+            }
             context_->Flush();
         }
         if (dxgiDevice3_) {
@@ -1124,50 +1172,105 @@ public:
 private:
     SharedGpuGlassDevice() = default;
 
-    bool initialize(HMONITOR preferredMonitor) {
-        constexpr D3D_FEATURE_LEVEL kLevels[] = {
-            D3D_FEATURE_LEVEL_11_1,
-            D3D_FEATURE_LEVEL_11_0
-        };
-        D3D_FEATURE_LEVEL actualLevel = D3D_FEATURE_LEVEL_11_0;
-        const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_SINGLETHREADED;
-
-        const auto candidates = collectMinimumPowerAdapters(preferredMonitor);
-        for (const auto& candidate : candidates) {
-            device_.Reset();
-            context_.Reset();
-            // 显式指定 IDXGIAdapter 时 DriverType 必须为 D3D_DRIVER_TYPE_UNKNOWN。
-            if (SUCCEEDED(D3D11CreateDevice(
-                    candidate.Get(),
-                    D3D_DRIVER_TYPE_UNKNOWN,
-                    nullptr,
-                    flags,
-                    kLevels,
-                    static_cast<UINT>(std::size(kLevels)),
-                    D3D11_SDK_VERSION,
-                    &device_,
-                    &actualLevel,
-                    &context_))
-                && device_ && context_) {
-                break;
+    bool tryBorrowSharedDevice(HMONITOR preferredMonitor) {
+        ComPtr<ID3D11Device> borrowedDev;
+        ComPtr<ID3D11DeviceContext> borrowedCtx;
+        if (!SharedQmlEngine::borrowSharedD3D11(
+                borrowedDev.ReleaseAndGetAddressOf(),
+                borrowedCtx.ReleaseAndGetAddressOf())
+            || !borrowedDev || !borrowedCtx) {
+            return false;
+        }
+        ComPtr<ID3D11Device1> dev1;
+        ComPtr<ID3D11DeviceContext1> ctx1;
+        ComPtr<IDXGIDevice> dxgiDev;
+        ComPtr<IDXGIAdapter> borrowedAdapter;
+        if (FAILED(borrowedDev.As(&dev1)) || !dev1
+            || FAILED(borrowedCtx.As(&ctx1)) || !ctx1
+            || FAILED(borrowedDev.As(&dxgiDev)) || !dxgiDev
+            || FAILED(dxgiDev->GetAdapter(&borrowedAdapter)) || !borrowedAdapter) {
+            return false;
+        }
+        // 目标显示器挂载在另一张真实硬件显卡上时避免跨卡复用导致 DXGI 显存直通失效；
+        // 其余场景（同卡单显、同卡多屏或虚拟显示适配器）均直接复用单一 ID3D11Device。
+        if (preferredMonitor && !adapterOwnsMonitor(borrowedAdapter.Get(), preferredMonitor)) {
+            const auto candidates = collectMinimumPowerAdapters(preferredMonitor);
+            for (const auto& candidate : candidates) {
+                if (adapterOwnsMonitor(candidate.Get(), preferredMonitor)) {
+                    return false;
+                }
             }
         }
-        if (!device_ || !context_) {
-            device_.Reset();
-            context_.Reset();
-            if (FAILED(D3D11CreateDevice(
-                    nullptr,
-                    D3D_DRIVER_TYPE_HARDWARE,
-                    nullptr,
-                    flags,
-                    kLevels,
-                    static_cast<UINT>(std::size(kLevels)),
-                    D3D11_SDK_VERSION,
-                    &device_,
-                    &actualLevel,
-                    &context_))
-                || !device_ || !context_) {
-                return false;
+        const D3D_FEATURE_LEVEL featureLevel = borrowedDev->GetFeatureLevel();
+        const UINT stateFlags = (borrowedDev->GetCreationFlags() & D3D11_CREATE_DEVICE_SINGLETHREADED)
+            ? D3D11_1_CREATE_DEVICE_CONTEXT_STATE_SINGLETHREADED
+            : 0u;
+        ComPtr<ID3DDeviceContextState> ctxState;
+        if (FAILED(dev1->CreateDeviceContextState(
+                stateFlags,
+                &featureLevel,
+                1,
+                D3D11_SDK_VERSION,
+                __uuidof(ID3D11Device),
+                nullptr,
+                &ctxState))
+            || !ctxState) {
+            return false;
+        }
+        device_ = std::move(borrowedDev);
+        context_ = std::move(borrowedCtx);
+        context1_ = std::move(ctx1);
+        glassContextState_ = std::move(ctxState);
+        borrowedFromSharedEngine_ = true;
+        return true;
+    }
+
+    bool initialize(HMONITOR preferredMonitor) {
+        if (!tryBorrowSharedDevice(preferredMonitor)) {
+            constexpr D3D_FEATURE_LEVEL kLevels[] = {
+                D3D_FEATURE_LEVEL_11_1,
+                D3D_FEATURE_LEVEL_11_0
+            };
+            D3D_FEATURE_LEVEL actualLevel = D3D_FEATURE_LEVEL_11_0;
+            const UINT flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT | D3D11_CREATE_DEVICE_SINGLETHREADED;
+
+            const auto candidates = collectMinimumPowerAdapters(preferredMonitor);
+            for (const auto& candidate : candidates) {
+                device_.Reset();
+                context_.Reset();
+                // 显式指定 IDXGIAdapter 时 DriverType 必须为 D3D_DRIVER_TYPE_UNKNOWN。
+                if (SUCCEEDED(D3D11CreateDevice(
+                        candidate.Get(),
+                        D3D_DRIVER_TYPE_UNKNOWN,
+                        nullptr,
+                        flags,
+                        kLevels,
+                        static_cast<UINT>(std::size(kLevels)),
+                        D3D11_SDK_VERSION,
+                        &device_,
+                        &actualLevel,
+                        &context_))
+                    && device_ && context_) {
+                    break;
+                }
+            }
+            if (!device_ || !context_) {
+                device_.Reset();
+                context_.Reset();
+                if (FAILED(D3D11CreateDevice(
+                        nullptr,
+                        D3D_DRIVER_TYPE_HARDWARE,
+                        nullptr,
+                        flags,
+                        kLevels,
+                        static_cast<UINT>(std::size(kLevels)),
+                        D3D11_SDK_VERSION,
+                        &device_,
+                        &actualLevel,
+                        &context_))
+                    || !device_ || !context_) {
+                    return false;
+                }
             }
         }
 
@@ -1238,6 +1341,8 @@ private:
 
     ComPtr<ID3D11Device> device_;
     ComPtr<ID3D11DeviceContext> context_;
+    ComPtr<ID3D11DeviceContext1> context1_;
+    ComPtr<ID3DDeviceContextState> glassContextState_;
     ComPtr<IDXGIDevice3> dxgiDevice3_;
     ComPtr<IDXGIAdapter> adapter_;
     ComPtr<IDXGIFactory2> factory_;
@@ -1250,6 +1355,7 @@ private:
     ComPtr<ID3D11RasterizerState> rasterScissor_;
     ComPtr<ID3D11ShaderResourceView> fallbackSrv_;
     LUID adapterLuid_{};
+    bool borrowedFromSharedEngine_ = false;
     bool waveCompileAttempted_ = false;
 };
 
@@ -1310,6 +1416,10 @@ struct GpuLiquidGlassLayer::Impl {
     QSize seedSize;
 
     ~Impl() {
+        if (shared && !shared->isDeviceLost() && shared->context()) {
+            [[maybe_unused]] const auto scope = shared->enterContextState();
+            shared->context()->ClearState();
+        }
         teardownSeedGdi();
         teardownDuplication();
         backdropSrv.Reset();
@@ -1448,7 +1558,10 @@ struct GpuLiquidGlassLayer::Impl {
                 return failSwapChain();
             }
         } else {
-            shared->context()->OMSetRenderTargets(0, nullptr, nullptr);
+            {
+                [[maybe_unused]] const auto scope = shared->enterContextState();
+                shared->context()->OMSetRenderTargets(0, nullptr, nullptr);
+            }
             if (FAILED(swapChain->ResizeBuffers(
                     swapBufferCount,
                     static_cast<UINT>(targetW),
@@ -1635,14 +1748,17 @@ struct GpuLiquidGlassLayer::Impl {
             static_cast<UINT>(dstY + copyH),
             1u
         };
-        shared->context()->UpdateSubresource(
-            backdropMipTex.Get(),
-            0,
-            &dstBox,
-            seedBits,
-            static_cast<UINT>(seedSize.width() * 4),
-            0);
-        shared->context()->GenerateMips(backdropSrv.Get());
+        {
+            [[maybe_unused]] const auto scope = shared->enterContextState();
+            shared->context()->UpdateSubresource(
+                backdropMipTex.Get(),
+                0,
+                &dstBox,
+                seedBits,
+                static_cast<UINT>(seedSize.width() * 4),
+                0);
+            shared->context()->GenerateMips(backdropSrv.Get());
+        }
 
         backdropFullW = fullRect.width();
         backdropFullH = fullRect.height();
@@ -1877,6 +1993,7 @@ GpuLiquidGlassLayer::DirectGrabResult GpuLiquidGlassLayer::captureBackdropGpuDir
                             impl_->shared->device()->CreateTexture2D(&cd, nullptr, &impl_->desktopCacheTex);
                         }
                         if (impl_->desktopCacheTex) {
+                            [[maybe_unused]] const auto scope = impl_->shared->enterContextState();
                             impl_->shared->context()->CopyResource(impl_->desktopCacheTex.Get(), srcTex.Get());
                             impl_->hasDesktopCache = true;
                             impl_->teardownSeedGdi();
@@ -1936,16 +2053,19 @@ GpuLiquidGlassLayer::DirectGrabResult GpuLiquidGlassLayer::captureBackdropGpuDir
         static_cast<UINT>(relT + copyH),
         1u
     };
-    impl_->shared->context()->CopySubresourceRegion(
-        impl_->backdropMipTex.Get(),
-        0,
-        static_cast<UINT>(dstX),
-        static_cast<UINT>(dstY),
-        0u,
-        impl_->desktopCacheTex.Get(),
-        0,
-        &srcBox);
-    impl_->shared->context()->GenerateMips(impl_->backdropSrv.Get());
+    {
+        [[maybe_unused]] const auto scope = impl_->shared->enterContextState();
+        impl_->shared->context()->CopySubresourceRegion(
+            impl_->backdropMipTex.Get(),
+            0,
+            static_cast<UINT>(dstX),
+            static_cast<UINT>(dstY),
+            0u,
+            impl_->desktopCacheTex.Get(),
+            0,
+            &srcBox);
+        impl_->shared->context()->GenerateMips(impl_->backdropSrv.Get());
+    }
 
     impl_->backdropFullW = physicalCaptureRect.width();
     impl_->backdropFullH = physicalCaptureRect.height();
@@ -1972,14 +2092,17 @@ bool GpuLiquidGlassLayer::uploadExternalBackdrop(const QImage& image, const QRec
     if (!impl_->ensureBackdropMipTexture(w, h)) return false;
 
     D3D11_BOX dstBox{0u, 0u, 0u, static_cast<UINT>(w), static_cast<UINT>(h), 1u};
-    impl_->shared->context()->UpdateSubresource(
-        impl_->backdropMipTex.Get(),
-        0,
-        &dstBox,
-        src.constBits(),
-        static_cast<UINT>(src.bytesPerLine()),
-        0u);
-    impl_->shared->context()->GenerateMips(impl_->backdropSrv.Get());
+    {
+        [[maybe_unused]] const auto scope = impl_->shared->enterContextState();
+        impl_->shared->context()->UpdateSubresource(
+            impl_->backdropMipTex.Get(),
+            0,
+            &dstBox,
+            src.constBits(),
+            static_cast<UINT>(src.bytesPerLine()),
+            0u);
+        impl_->shared->context()->GenerateMips(impl_->backdropSrv.Get());
+    }
 
     impl_->backdropFullW = w;
     impl_->backdropFullH = h;
@@ -2014,158 +2137,161 @@ bool GpuLiquidGlassLayer::render(const GpuLiquidGlassParams& params, qreal windo
         return false;
     }
 
-    auto* ctx = impl_->shared->context();
-    const float clearColor[4] = {0.0f, 0.0f, 0.0f, 0.0f};
-    ctx->ClearRenderTargetView(impl_->rtv.Get(), clearColor);
+    {
+        [[maybe_unused]] const auto scope = impl_->shared->enterContextState();
+        auto* ctx = impl_->shared->context();
+        const float clearColor[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+        ctx->ClearRenderTargetView(impl_->rtv.Get(), clearColor);
 
-    const float dpr = std::clamp(static_cast<float>(windowDpr), 0.75f, 4.0f);
-    const float vpX = static_cast<float>(params.viewportLogicalRect.left()) * dpr;
-    const float vpY = static_cast<float>(params.viewportLogicalRect.top()) * dpr;
-    const float vpW = std::max(1.0f, static_cast<float>(params.viewportLogicalRect.width()) * dpr);
-    const float vpH = std::max(1.0f, static_cast<float>(params.viewportLogicalRect.height()) * dpr);
+        const float dpr = std::clamp(static_cast<float>(windowDpr), 0.75f, 4.0f);
+        const float vpX = static_cast<float>(params.viewportLogicalRect.left()) * dpr;
+        const float vpY = static_cast<float>(params.viewportLogicalRect.top()) * dpr;
+        const float vpW = std::max(1.0f, static_cast<float>(params.viewportLogicalRect.width()) * dpr);
+        const float vpH = std::max(1.0f, static_cast<float>(params.viewportLogicalRect.height()) * dpr);
 
-    if (params.masterOpacity <= 0.002) {
-        return impl_->presentSwapChain();
+        if (params.masterOpacity > 0.002) {
+            GpuGlassConstantBuffer cb{};
+            cb.c0_canvas_opacity[0] = std::max(2.0f, static_cast<float>(params.canvasSize.width()));
+            cb.c0_canvas_opacity[1] = std::max(2.0f, static_cast<float>(params.canvasSize.height()));
+            cb.c0_canvas_opacity[2] = std::clamp(static_cast<float>(params.masterOpacity), 0.0f, 1.0f);
+            cb.c0_canvas_opacity[3] = std::clamp(static_cast<float>(params.materialOpacity), 0.0f, 1.0f);
+
+            cb.c1_panelRect[0] = params.panelRect.x();
+            cb.c1_panelRect[1] = params.panelRect.y();
+            cb.c1_panelRect[2] = params.panelRect.z();
+            cb.c1_panelRect[3] = params.panelRect.w();
+
+            cb.c2_scene[0] = static_cast<float>(params.sceneOffset.width());
+            cb.c2_scene[1] = static_cast<float>(params.sceneOffset.height());
+            cb.c2_scene[2] = std::max(2.0f, static_cast<float>(params.sceneSize.width()));
+            cb.c2_scene[3] = std::max(2.0f, static_cast<float>(params.sceneSize.height()));
+
+            const bool useBackdrop = impl_->backdropReady && impl_->backdropSrv && impl_->backdropAllocW > 0 && impl_->backdropAllocH > 0;
+            const float allocWF = useBackdrop ? static_cast<float>(impl_->backdropAllocW) : 1.0f;
+            const float allocHF = useBackdrop ? static_cast<float>(impl_->backdropAllocH) : 1.0f;
+            cb.c3_uvScale_geom[0] = useBackdrop ? (static_cast<float>(impl_->backdropFullW) / allocWF) : 1.0f;
+            cb.c3_uvScale_geom[1] = useBackdrop ? (static_cast<float>(impl_->backdropFullH) / allocHF) : 1.0f;
+            cb.c3_uvScale_geom[2] = useBackdrop ? std::clamp(static_cast<float>(params.backdropWeight), 0.0f, 1.0f) : 0.0f;
+            cb.c3_uvScale_geom[3] = static_cast<float>(params.cornerRadius);
+
+            cb.c4_uvClamp[0] = useBackdrop ? ((static_cast<float>(impl_->backdropValidX) + 0.5f) / allocWF) : 0.0f;
+            cb.c4_uvClamp[1] = useBackdrop ? ((static_cast<float>(impl_->backdropValidY) + 0.5f) / allocHF) : 0.0f;
+            cb.c4_uvClamp[2] = useBackdrop ? ((static_cast<float>(impl_->backdropValidX + impl_->backdropValidW) - 0.5f) / allocWF) : 1.0f;
+            cb.c4_uvClamp[3] = useBackdrop ? ((static_cast<float>(impl_->backdropValidY + impl_->backdropValidH) - 0.5f) / allocHF) : 1.0f;
+
+            cb.c5_metrics[0] = static_cast<float>(params.restHeight);
+            cb.c5_metrics[1] = static_cast<float>(params.deviceRatio);
+            cb.c5_metrics[2] = static_cast<float>(params.lightMode);
+            cb.c5_metrics[3] = static_cast<float>(params.castShadow);
+
+            cb.c6_surfaceColor[0] = static_cast<float>(params.surfaceColor.redF());
+            cb.c6_surfaceColor[1] = static_cast<float>(params.surfaceColor.greenF());
+            cb.c6_surfaceColor[2] = static_cast<float>(params.surfaceColor.blueF());
+            cb.c6_surfaceColor[3] = static_cast<float>(params.accentGlow);
+
+            cb.c7_pointer_light[0] = static_cast<float>(params.pointerPos.x());
+            cb.c7_pointer_light[1] = static_cast<float>(params.pointerPos.y());
+            cb.c7_pointer_light[2] = static_cast<float>(params.lightDir.x());
+            cb.c7_pointer_light[3] = static_cast<float>(params.lightDir.y());
+
+            cb.c8_interactive[0] = static_cast<float>(params.lightMix);
+            cb.c8_interactive[1] = static_cast<float>(params.hoverLight);
+            cb.c8_interactive[2] = static_cast<float>(params.pressLight);
+            cb.c8_interactive[3] = 0.0f;
+
+            cb.c9_accentColor[0] = static_cast<float>(params.accentColor.redF());
+            cb.c9_accentColor[1] = static_cast<float>(params.accentColor.greenF());
+            cb.c9_accentColor[2] = static_cast<float>(params.accentColor.blueF());
+            cb.c9_accentColor[3] = 0.0f;
+
+            cb.c10_droplet[0] = params.dropletParams.x();
+            cb.c10_droplet[1] = params.dropletParams.y();
+            cb.c10_droplet[2] = params.dropletParams.z();
+            cb.c10_droplet[3] = params.dropletParams.w();
+
+            cb.c11_wave1[0] = params.waveParams1.x();
+            cb.c11_wave1[1] = params.waveParams1.y();
+            cb.c11_wave1[2] = params.waveParams1.z();
+            cb.c11_wave1[3] = params.waveParams1.w();
+
+            cb.c12_wave2[0] = params.waveParams2.x();
+            cb.c12_wave2[1] = params.waveParams2.y();
+            cb.c12_wave2[2] = params.waveParams2.z();
+            cb.c12_wave2[3] = params.waveParams2.w();
+
+            cb.c13_waveLattice[0] = params.waveLattice.x();
+            cb.c13_waveLattice[1] = params.waveLattice.y();
+            cb.c13_waveLattice[2] = params.waveLattice.z();
+            cb.c13_waveLattice[3] = params.waveLattice.w();
+
+            cb.c14_waveStain[0] = static_cast<float>(params.waveStainColor.redF());
+            cb.c14_waveStain[1] = static_cast<float>(params.waveStainColor.greenF());
+            cb.c14_waveStain[2] = static_cast<float>(params.waveStainColor.blueF());
+
+            cb.c15_waveHueA[0] = static_cast<float>(params.waveHueAColor.redF());
+            cb.c15_waveHueA[1] = static_cast<float>(params.waveHueAColor.greenF());
+            cb.c15_waveHueA[2] = static_cast<float>(params.waveHueAColor.blueF());
+
+            cb.c16_waveHueB[0] = static_cast<float>(params.waveHueBColor.redF());
+            cb.c16_waveHueB[1] = static_cast<float>(params.waveHueBColor.greenF());
+            cb.c16_waveHueB[2] = static_cast<float>(params.waveHueBColor.blueF());
+
+            cb.c17_waveBright[0] = static_cast<float>(params.waveBrightColor.redF());
+            cb.c17_waveBright[1] = static_cast<float>(params.waveBrightColor.greenF());
+            cb.c17_waveBright[2] = static_cast<float>(params.waveBrightColor.blueF());
+
+            cb.c18_mergeGlow[0] = params.mergeGlow.x();
+            cb.c18_mergeGlow[1] = params.mergeGlow.y();
+            cb.c18_mergeGlow[2] = params.mergeGlow.z();
+            cb.c18_mergeGlow[3] = params.mergeGlow.w();
+
+            cb.c19_waveMotion[0] = params.waveMotionParams.x();
+            cb.c19_waveMotion[1] = params.waveMotionParams.y();
+
+            D3D11_MAPPED_SUBRESOURCE mapped{};
+            if (FAILED(ctx->Map(impl_->shared->constantBuffer(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
+                if (impl_->shared->isDeviceLost()) impl_->deviceLost = true;
+                return false;
+            }
+            std::memcpy(mapped.pData, &cb, sizeof(cb));
+            ctx->Unmap(impl_->shared->constantBuffer(), 0);
+
+            const float waveEff = std::clamp(params.waveParams1.x(), 0.0f, 1.0f) * std::clamp(params.waveParams1.w(), 0.0f, 1.0f);
+            ID3D11PixelShader* ps = (waveEff > 0.002f) ? impl_->shared->ensureWavePs() : impl_->shared->classicPs();
+
+            D3D11_VIEWPORT vp{};
+            vp.TopLeftX = vpX;
+            vp.TopLeftY = vpY;
+            vp.Width = vpW;
+            vp.Height = vpH;
+            vp.MinDepth = 0.0f;
+            vp.MaxDepth = 1.0f;
+            const D3D11_RECT scissor{0, 0, impl_->swapW, impl_->swapH};
+
+            ID3D11RenderTargetView* rtvPtr = impl_->rtv.Get();
+            ID3D11Buffer* cbPtr = impl_->shared->constantBuffer();
+            ID3D11ShaderResourceView* srvPtr = useBackdrop ? impl_->backdropSrv.Get() : impl_->shared->fallbackSrv();
+            ID3D11SamplerState* sampPtr = impl_->shared->linearSampler();
+
+            ctx->OMSetRenderTargets(1, &rtvPtr, nullptr);
+            ctx->RSSetState(impl_->shared->scissorRasterState());
+            ctx->RSSetViewports(1, &vp);
+            ctx->RSSetScissorRects(1, &scissor);
+            ctx->IASetInputLayout(nullptr);
+            ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+            ctx->VSSetShader(impl_->shared->fullscreenVs(), nullptr, 0);
+            ctx->PSSetShader(ps, nullptr, 0);
+            ctx->PSSetConstantBuffers(0, 1, &cbPtr);
+            ctx->PSSetShaderResources(0, 1, &srvPtr);
+            ctx->PSSetSamplers(0, 1, &sampPtr);
+            ctx->Draw(3, 0);
+
+            ID3D11ShaderResourceView* nullSrv = nullptr;
+            ctx->PSSetShaderResources(0, 1, &nullSrv);
+            ID3D11RenderTargetView* nullRtv = nullptr;
+            ctx->OMSetRenderTargets(1, &nullRtv, nullptr);
+        }
     }
-
-    GpuGlassConstantBuffer cb{};
-    cb.c0_canvas_opacity[0] = std::max(2.0f, static_cast<float>(params.canvasSize.width()));
-    cb.c0_canvas_opacity[1] = std::max(2.0f, static_cast<float>(params.canvasSize.height()));
-    cb.c0_canvas_opacity[2] = std::clamp(static_cast<float>(params.masterOpacity), 0.0f, 1.0f);
-    cb.c0_canvas_opacity[3] = std::clamp(static_cast<float>(params.materialOpacity), 0.0f, 1.0f);
-
-    cb.c1_panelRect[0] = params.panelRect.x();
-    cb.c1_panelRect[1] = params.panelRect.y();
-    cb.c1_panelRect[2] = params.panelRect.z();
-    cb.c1_panelRect[3] = params.panelRect.w();
-
-    cb.c2_scene[0] = static_cast<float>(params.sceneOffset.width());
-    cb.c2_scene[1] = static_cast<float>(params.sceneOffset.height());
-    cb.c2_scene[2] = std::max(2.0f, static_cast<float>(params.sceneSize.width()));
-    cb.c2_scene[3] = std::max(2.0f, static_cast<float>(params.sceneSize.height()));
-
-    const bool useBackdrop = impl_->backdropReady && impl_->backdropSrv && impl_->backdropAllocW > 0 && impl_->backdropAllocH > 0;
-    const float allocWF = useBackdrop ? static_cast<float>(impl_->backdropAllocW) : 1.0f;
-    const float allocHF = useBackdrop ? static_cast<float>(impl_->backdropAllocH) : 1.0f;
-    cb.c3_uvScale_geom[0] = useBackdrop ? (static_cast<float>(impl_->backdropFullW) / allocWF) : 1.0f;
-    cb.c3_uvScale_geom[1] = useBackdrop ? (static_cast<float>(impl_->backdropFullH) / allocHF) : 1.0f;
-    cb.c3_uvScale_geom[2] = useBackdrop ? std::clamp(static_cast<float>(params.backdropWeight), 0.0f, 1.0f) : 0.0f;
-    cb.c3_uvScale_geom[3] = static_cast<float>(params.cornerRadius);
-
-    cb.c4_uvClamp[0] = useBackdrop ? ((static_cast<float>(impl_->backdropValidX) + 0.5f) / allocWF) : 0.0f;
-    cb.c4_uvClamp[1] = useBackdrop ? ((static_cast<float>(impl_->backdropValidY) + 0.5f) / allocHF) : 0.0f;
-    cb.c4_uvClamp[2] = useBackdrop ? ((static_cast<float>(impl_->backdropValidX + impl_->backdropValidW) - 0.5f) / allocWF) : 1.0f;
-    cb.c4_uvClamp[3] = useBackdrop ? ((static_cast<float>(impl_->backdropValidY + impl_->backdropValidH) - 0.5f) / allocHF) : 1.0f;
-
-    cb.c5_metrics[0] = static_cast<float>(params.restHeight);
-    cb.c5_metrics[1] = static_cast<float>(params.deviceRatio);
-    cb.c5_metrics[2] = static_cast<float>(params.lightMode);
-    cb.c5_metrics[3] = static_cast<float>(params.castShadow);
-
-    cb.c6_surfaceColor[0] = static_cast<float>(params.surfaceColor.redF());
-    cb.c6_surfaceColor[1] = static_cast<float>(params.surfaceColor.greenF());
-    cb.c6_surfaceColor[2] = static_cast<float>(params.surfaceColor.blueF());
-    cb.c6_surfaceColor[3] = static_cast<float>(params.accentGlow);
-
-    cb.c7_pointer_light[0] = static_cast<float>(params.pointerPos.x());
-    cb.c7_pointer_light[1] = static_cast<float>(params.pointerPos.y());
-    cb.c7_pointer_light[2] = static_cast<float>(params.lightDir.x());
-    cb.c7_pointer_light[3] = static_cast<float>(params.lightDir.y());
-
-    cb.c8_interactive[0] = static_cast<float>(params.lightMix);
-    cb.c8_interactive[1] = static_cast<float>(params.hoverLight);
-    cb.c8_interactive[2] = static_cast<float>(params.pressLight);
-    cb.c8_interactive[3] = 0.0f;
-
-    cb.c9_accentColor[0] = static_cast<float>(params.accentColor.redF());
-    cb.c9_accentColor[1] = static_cast<float>(params.accentColor.greenF());
-    cb.c9_accentColor[2] = static_cast<float>(params.accentColor.blueF());
-    cb.c9_accentColor[3] = 0.0f;
-
-    cb.c10_droplet[0] = params.dropletParams.x();
-    cb.c10_droplet[1] = params.dropletParams.y();
-    cb.c10_droplet[2] = params.dropletParams.z();
-    cb.c10_droplet[3] = params.dropletParams.w();
-
-    cb.c11_wave1[0] = params.waveParams1.x();
-    cb.c11_wave1[1] = params.waveParams1.y();
-    cb.c11_wave1[2] = params.waveParams1.z();
-    cb.c11_wave1[3] = params.waveParams1.w();
-
-    cb.c12_wave2[0] = params.waveParams2.x();
-    cb.c12_wave2[1] = params.waveParams2.y();
-    cb.c12_wave2[2] = params.waveParams2.z();
-    cb.c12_wave2[3] = params.waveParams2.w();
-
-    cb.c13_waveLattice[0] = params.waveLattice.x();
-    cb.c13_waveLattice[1] = params.waveLattice.y();
-    cb.c13_waveLattice[2] = params.waveLattice.z();
-    cb.c13_waveLattice[3] = params.waveLattice.w();
-
-    cb.c14_waveStain[0] = static_cast<float>(params.waveStainColor.redF());
-    cb.c14_waveStain[1] = static_cast<float>(params.waveStainColor.greenF());
-    cb.c14_waveStain[2] = static_cast<float>(params.waveStainColor.blueF());
-
-    cb.c15_waveHueA[0] = static_cast<float>(params.waveHueAColor.redF());
-    cb.c15_waveHueA[1] = static_cast<float>(params.waveHueAColor.greenF());
-    cb.c15_waveHueA[2] = static_cast<float>(params.waveHueAColor.blueF());
-
-    cb.c16_waveHueB[0] = static_cast<float>(params.waveHueBColor.redF());
-    cb.c16_waveHueB[1] = static_cast<float>(params.waveHueBColor.greenF());
-    cb.c16_waveHueB[2] = static_cast<float>(params.waveHueBColor.blueF());
-
-    cb.c17_waveBright[0] = static_cast<float>(params.waveBrightColor.redF());
-    cb.c17_waveBright[1] = static_cast<float>(params.waveBrightColor.greenF());
-    cb.c17_waveBright[2] = static_cast<float>(params.waveBrightColor.blueF());
-
-    cb.c18_mergeGlow[0] = params.mergeGlow.x();
-    cb.c18_mergeGlow[1] = params.mergeGlow.y();
-    cb.c18_mergeGlow[2] = params.mergeGlow.z();
-    cb.c18_mergeGlow[3] = params.mergeGlow.w();
-
-    cb.c19_waveMotion[0] = params.waveMotionParams.x();
-    cb.c19_waveMotion[1] = params.waveMotionParams.y();
-
-    D3D11_MAPPED_SUBRESOURCE mapped{};
-    if (FAILED(ctx->Map(impl_->shared->constantBuffer(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) {
-        if (impl_->shared->isDeviceLost()) impl_->deviceLost = true;
-        return false;
-    }
-    std::memcpy(mapped.pData, &cb, sizeof(cb));
-    ctx->Unmap(impl_->shared->constantBuffer(), 0);
-
-    const float waveEff = std::clamp(params.waveParams1.x(), 0.0f, 1.0f) * std::clamp(params.waveParams1.w(), 0.0f, 1.0f);
-    ID3D11PixelShader* ps = (waveEff > 0.002f) ? impl_->shared->ensureWavePs() : impl_->shared->classicPs();
-
-    D3D11_VIEWPORT vp{};
-    vp.TopLeftX = vpX;
-    vp.TopLeftY = vpY;
-    vp.Width = vpW;
-    vp.Height = vpH;
-    vp.MinDepth = 0.0f;
-    vp.MaxDepth = 1.0f;
-    const D3D11_RECT scissor{0, 0, impl_->swapW, impl_->swapH};
-
-    ID3D11RenderTargetView* rtvPtr = impl_->rtv.Get();
-    ID3D11Buffer* cbPtr = impl_->shared->constantBuffer();
-    ID3D11ShaderResourceView* srvPtr = useBackdrop ? impl_->backdropSrv.Get() : impl_->shared->fallbackSrv();
-    ID3D11SamplerState* sampPtr = impl_->shared->linearSampler();
-
-    ctx->OMSetRenderTargets(1, &rtvPtr, nullptr);
-    ctx->RSSetState(impl_->shared->scissorRasterState());
-    ctx->RSSetViewports(1, &vp);
-    ctx->RSSetScissorRects(1, &scissor);
-    ctx->IASetInputLayout(nullptr);
-    ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-    ctx->VSSetShader(impl_->shared->fullscreenVs(), nullptr, 0);
-    ctx->PSSetShader(ps, nullptr, 0);
-    ctx->PSSetConstantBuffers(0, 1, &cbPtr);
-    ctx->PSSetShaderResources(0, 1, &srvPtr);
-    ctx->PSSetSamplers(0, 1, &sampPtr);
-    ctx->Draw(3, 0);
-
-    ID3D11ShaderResourceView* nullSrv = nullptr;
-    ctx->PSSetShaderResources(0, 1, &nullSrv);
 
     return impl_->presentSwapChain();
 }

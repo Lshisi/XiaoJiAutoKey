@@ -464,24 +464,19 @@ struct OverlayBackdropCapture::State {
         const QRect& physicalRect,
         const QRectF& logicalRect,
         const std::vector<HWND>& validExcluded,
-        bool forceRefresh,
-        bool* outFallbackToMagnification) {
-        *outFallbackToMagnification = false;
-
+        bool forceRefresh) {
         if (!OverlayBackdropCapture::supportsWindowExcludeSelf()) {
-            *outFallbackToMagnification = true;
             return {GrabStatus::Failed, {}, logicalRect};
         }
 
         // 核验所有可见待排除窗口均已生效 WDA_EXCLUDEFROMCAPTURE，杜绝自采样镜面残影；
-        // 伴生窗刚显示尚未完成首帧交换时最多容忍 2 次轮询等待，若系统拒绝设置亲和性则自动切入 Magnification 过滤。
+        // 伴生窗刚显示尚未完成首帧交换时最多容忍 2 次轮询等待；仍未生效则返回失败，由上层降级系统圆角模糊，绝不静默加载 Magnification.dll。
         for (HWND hwnd : validExcluded) {
             if (!IsWindowVisible(hwnd)) continue;
             DWORD affinity = 0;
             if (!GetWindowDisplayAffinity(hwnd, &affinity) || (affinity & kWdaExcludeFromCapture) != kWdaExcludeFromCapture) {
                 ++gdiAffinityPendingStreak;
                 if (gdiAffinityPendingStreak >= 3) {
-                    *outFallbackToMagnification = true;
                     return {GrabStatus::Failed, {}, logicalRect};
                 }
                 return {GrabStatus::Unchanged, {}, logicalRect};
@@ -781,16 +776,8 @@ struct OverlayBackdropCapture::State {
         }
 
         if (activeBackend == CaptureBackend::GdiExcludeSelf) {
-            bool fallbackToMag = false;
-            GrabResult res = captureGdiOnce(physicalRect, logicalRect, validExcluded, forceRefresh, &fallbackToMag);
-            if (!fallbackToMag) {
-                if (magModule || magInitialized || hostHwnd || magHwnd) teardownMagnification();
-                return res;
-            }
-            // 旧版 Windows（低于 19041）或系统拒绝分层窗口 WDA_EXCLUDEFROMCAPTURE 时自动退回 Magnification 过滤后端。
-            const bool firstFallbackFrame = !hasDeliveredFrame || !magInitialized;
-            teardownGdiBuffer();
-            return captureMagnificationOnce(physicalRect, logicalRect, validExcluded, forceRefresh || firstFallbackFrame);
+            if (magModule || magInitialized || hostHwnd || magHwnd) teardownMagnification();
+            return captureGdiOnce(physicalRect, logicalRect, validExcluded, forceRefresh);
         }
 
         if (gdiMemDc || gdiDib) teardownGdiBuffer();

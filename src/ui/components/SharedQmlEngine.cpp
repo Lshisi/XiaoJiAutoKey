@@ -471,6 +471,27 @@ void SharedQmlEngine::trimGraphicsDevice() {
 #endif
 }
 
+#ifdef _WIN32
+bool SharedQmlEngine::borrowSharedD3D11(ID3D11Device** outDevice, ID3D11DeviceContext** outContext) {
+    if (!outDevice || !outContext) return false;
+    *outDevice = nullptr;
+    *outContext = nullptr;
+    auto& state = runtimeState();
+    if (state.softwareBackend) return false;
+    std::lock_guard<std::mutex> lock(state.d3dMutex);
+    if (!state.ensureSharedD3D11Locked() || !state.d3dDevice || !state.d3dContext) {
+        return false;
+    }
+    // 液态玻璃着色器编译为 vs_5_0 / ps_5_0，要求共享设备至少具备 Feature Level 11.0。
+    if (state.d3dDevice->GetFeatureLevel() < D3D_FEATURE_LEVEL_11_0) {
+        return false;
+    }
+    state.d3dDevice.CopyTo(outDevice);
+    state.d3dContext.CopyTo(outContext);
+    return *outDevice != nullptr && *outContext != nullptr;
+}
+#endif
+
 QQmlEngine* SharedQmlEngine::engine() {
     auto& state = runtimeState();
     state.ensureInitialized();

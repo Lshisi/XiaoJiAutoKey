@@ -7,6 +7,7 @@ import "OverlayDefaults.js" as Defaults
 
 ColumnLayout {
     id: settings
+    required property bool notificationsSupported
     required property var fields
     required property var themeInfo
     property string notice: ""
@@ -438,6 +439,7 @@ ColumnLayout {
                 }
 
                 Rectangle {
+                    visible: settings.notificationsSupported
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
                     color: Theme.divider
@@ -446,6 +448,7 @@ ColumnLayout {
                 }
 
                 RowLayout {
+                    visible: settings.notificationsSupported
                     Layout.fillWidth: true
                     spacing: 12
 
@@ -480,6 +483,7 @@ ColumnLayout {
                 }
 
                 Rectangle {
+                    visible: settings.notificationsSupported
                     Layout.fillWidth: true
                     Layout.preferredHeight: 1
                     color: Theme.divider
@@ -488,6 +492,7 @@ ColumnLayout {
                 }
 
                 RowLayout {
+                    visible: settings.notificationsSupported
                     Layout.fillWidth: true
                     spacing: 12
 
@@ -607,7 +612,7 @@ ColumnLayout {
                 }
 
                 RowLayout {
-                    visible: settings.fields.glassMode === Defaults.GLASS_MODE_LIQUID
+                    visible: settings.notificationsSupported && settings.fields.glassMode === Defaults.GLASS_MODE_LIQUID
                         && settings.fields.waveLightMode !== Defaults.WAVE_MODE_OFF
                     Layout.fillWidth: true
                     spacing: 10
@@ -1445,13 +1450,14 @@ ColumnLayout {
                 Layout.minimumWidth: 0
                 font.pixelSize: Theme.captionFontSize
                 color: Theme.muted
-                text: settings.fields.glassMode === Defaults.GLASS_MODE_LIQUID
+                text: !settings.notificationsSupported ? qsTr("更改实时保存 · 锁定穿透时按住 Alt 可临时交互。")
+                    : settings.fields.glassMode === Defaults.GLASS_MODE_LIQUID
                     ? qsTr("更改实时保存 · 锁定穿透按住 Alt 临时交互 · Ctrl+Shift+D 打开流光试炼台。")
                     : qsTr("更改实时保存 · 锁定穿透下按住 Alt 可临时点击通知或展开抽屉。")
             }
 
             ActionButton {
-                visible: settings.fields.glassMode === Defaults.GLASS_MODE_LIQUID
+                visible: settings.notificationsSupported && settings.fields.glassMode === Defaults.GLASS_MODE_LIQUID
                 quiet: true
                 compact: true
                 text: qsTr("流光试炼台")

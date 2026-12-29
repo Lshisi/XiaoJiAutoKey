@@ -150,7 +150,7 @@ QtObject {
         deepThemeAccent,
         islandDark,
         resolvedTextColor,
-        pluginApi.notifications
+        "notifications" in pluginApi ? pluginApi.notifications : ({})
     )
 
     readonly property string liveRateText: (appearance.fault || appearance.tone === "unready")

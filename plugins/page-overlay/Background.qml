@@ -24,6 +24,11 @@ QtObject {
         const lock = windows.find(window => window.id === "lock") || ({})
         const studio = windows.find(window => window.id === "studio") || ({})
 
+        // 旧宿主没有试炼台接口，恢复窗口状态时直接关闭残留窗口。
+        if (studio.open && typeof pluginApi.clearWaveStudioOverride !== "function") {
+            pluginApi.closeWindow("studio")
+            return
+        }
         if (!Defaults.islandVisible(options)) {
             if (studio.open) {
                 pluginApi.clearWaveStudioOverride()

@@ -14,9 +14,12 @@ Item {
     readonly property var currentSettings: Defaults.settings(pluginApi.settings)
     readonly property bool islandCurrentlyVisible: Defaults.islandVisible(currentSettings)
 
+    readonly property bool supported: typeof pluginApi.previewStudioNotification === "function"
+
+    // 旧宿主恢复窗口时不加载试炼面板，关闭操作仍可正常执行。
     function closeStudio() {
         if (pluginApi.active) {
-            pluginApi.clearWaveStudioOverride()
+            if (root.supported) pluginApi.clearWaveStudioOverride()
             pluginApi.closeWindow(windowId)
         }
     }
@@ -69,10 +72,10 @@ Item {
         pluginApi.configureWindow(windowId, { width: 468, height: targetH })
     }
 
-    Component.onCompleted: Qt.callLater(resizeToContent)
+    Component.onCompleted: Qt.callLater(root.supported ? resizeToContent : closeStudio)
     Component.onDestruction: {
         if (pluginApi && pluginApi.active) {
-            pluginApi.clearWaveStudioOverride()
+            if (root.supported) pluginApi.clearWaveStudioOverride()
         }
     }
     Keys.onEscapePressed: closeStudio()
@@ -82,12 +85,15 @@ Item {
         anchors.fill: parent
         model: root.adapter
         onPreferredHeightChanged: Qt.callLater(root.resizeToContent)
-        contentComponent: Component {
-            WaveStudioPanel {
-                pluginApi: root.pluginApi
-                islandVisible: root.islandCurrentlyVisible
-                onLayoutChanged: Qt.callLater(root.resizeToContent)
-            }
+        contentComponent: root.supported ? studioContent : null
+    }
+
+    Component {
+        id: studioContent
+        WaveStudioPanel {
+            pluginApi: root.pluginApi
+            islandVisible: root.islandCurrentlyVisible
+            onLayoutChanged: Qt.callLater(root.resizeToContent)
         }
     }
 }

@@ -14,6 +14,8 @@ Item {
 
     readonly property var currentSettings: Defaults.settings(pluginApi.settings)
     readonly property bool windowVisible: QmlWindow.Window.window !== null && QmlWindow.Window.window.visible
+    // 旧宿主仍可使用普通浮窗，只在通知接口可用时开放相关设置。
+    readonly property bool notificationsSupported: typeof pluginApi.previewStudioNotification === "function"
     property string notice: ""
     property string error: ""
 
@@ -23,8 +25,9 @@ Item {
         }
     }
 
+    // 按钮和快捷键共用入口，旧宿主不创建依赖新接口的窗口。
     function openWaveStudio() {
-        if (!pluginApi.active) return
+        if (!pluginApi.active || !notificationsSupported) return
         if (!Defaults.islandVisible(currentSettings)) {
             notice = qsTr("请先开启灵动岛浮窗显示后再打开流光试炼台。")
             Qt.callLater(resizeToContent)
@@ -123,7 +126,7 @@ Item {
     Shortcut {
         sequences: ["Ctrl+Shift+D"]
         context: Qt.WindowShortcut
-        enabled: root.pluginApi.active && root.windowVisible
+        enabled: root.notificationsSupported && root.pluginApi.active && root.windowVisible
         onActivated: root.openWaveStudio()
     }
 
@@ -139,6 +142,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.maximumHeight: implicitHeight
                     Layout.alignment: Qt.AlignTop
+                    notificationsSupported: root.notificationsSupported
                     fields: root.currentSettings
                     themeInfo: root.pluginApi.theme
                     notice: root.notice

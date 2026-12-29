@@ -8,7 +8,8 @@
 struct FactionInfo {
     QString id;           // e.g. "cangjian"
     QString name;         // e.g. "藏剑"
-    QColor primaryColor;  // main accent color
+    QColor primaryColor;  // light-mode accent color
+    QColor darkColor;     // dark-mode accent color (Mingyi FORCE_FOREGROUND_COLOR)
     QColor secondaryColor;// subtle/background accent
     QString iconPath;     // qrc path to faction icon
     QString patternPath;  // qrc path to decorative pattern (optional)
@@ -22,6 +23,7 @@ struct FactionPalette {
     QColor accentSubtle;
     QColor accentBorder;
     QColor surfaceTint;
+    QColor sidebarBackground;
     QColor titleBarBackground;
     QColor textOnAccent;
 };

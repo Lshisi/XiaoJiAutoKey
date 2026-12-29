@@ -151,7 +151,68 @@ PluginService::PluginService(AppConfig& config, QString hostDirectory, PluginCen
     model_.setPanelContextProvider([this](const QString& id) { return contextForPlugin(model_.panel(id).value("pluginId").toString()); });
     refreshTimer_.setInterval(6 * 60 * 60 * 1000);
     connect(&refreshTimer_, &QTimer::timeout, this, [this] { if (config_.automaticUpdateChecks) refreshCatalog(); });
+    settingsSaveTimer_.setSingleShot(true);
+    settingsSaveTimer_.setInterval(220);
+    connect(&settingsSaveTimer_, &QTimer::timeout, this, [this] {
+        if (shuttingDown_ || !std::exchange(pendingSettingsSave_, false)) return;
+        emit saveRequested();
+    });
+    connect(&notificationCenter_, &OverlayNotificationCenter::activationRequested, this, [this](const QString& pageId) {
+        if (shuttingDown_ || pageId.isEmpty()) return;
+        emit navigationRequested(pageId);
+    });
     connect(qApp, &QCoreApplication::aboutToQuit, this, &PluginService::beginShutdown);
+}
+
+bool PluginService::overlayConfiguredForNotifications() const {
+    if (shuttingDown_) return false;
+    const auto id = QStringLiteral("xiaoji.page.overlay");
+    const auto rec = records_.find(id);
+    if (rec == records_.end() || !rec->second.enabled || !rec->second.error.isEmpty()) return false;
+    if (suspendedRuntimes_.contains(id)) return false;
+    const auto pref = config_.plugins.find(id.toStdString());
+    if (pref != config_.plugins.end() && (pref->second.removed || pref->second.removalPendingRestart)) return false;
+
+    QVariantMap settings;
+    const auto ctx = contexts_.find(id);
+    if (ctx != contexts_.end() && ctx->second) {
+        settings = ctx->second->settings();
+    } else if (pref != config_.plugins.end() && !pref->second.settingsJson.empty()) {
+        settings = QJsonDocument::fromJson(QByteArray::fromStdString(pref->second.settingsJson)).object().toVariantMap();
+    }
+
+    if (settings.contains(QStringLiteral("takeoverToast")) && !settings.value(QStringLiteral("takeoverToast")).toBool()) {
+        return false;
+    }
+    const bool visible = settings.contains(QStringLiteral("visible")) && settings.value(QStringLiteral("visible")).metaType().id() == QMetaType::Bool
+        ? settings.value(QStringLiteral("visible")).toBool()
+        : (settings.value(QStringLiteral("showRepeat")).toBool() || settings.value(QStringLiteral("showMacro")).toBool());
+    return visible;
+}
+
+bool PluginService::overlayAcceptsNotifications() const {
+    if (!overlayConfiguredForNotifications()) return false;
+    const auto rt = runtimes_.find(QStringLiteral("xiaoji.page.overlay"));
+    return rt != runtimes_.end() && rt->second && rt->second->presentation().value(QStringLiteral("backgroundRunning")).toBool();
+}
+
+bool PluginService::postHostNotification(const QString& title,
+                                         const QString& message,
+                                         const QString& targetPageId,
+                                         const QVariantMap& options,
+                                         bool fallbackToToast) {
+    if (shuttingDown_ || systemSuspended_) return false;
+    if (overlayConfiguredForNotifications()) {
+        const QString sourceName = options.value(QStringLiteral("sourceName")).toString().trimmed().isEmpty()
+            ? tr("小叽按键")
+            : options.value(QStringLiteral("sourceName")).toString();
+        return notificationCenter_.post(QStringLiteral("host"), sourceName, title, message, targetPageId, options) != 0;
+    }
+    if (fallbackToToast) {
+        emit notificationRequested(title, message, targetPageId);
+        return true;
+    }
+    return false;
 }
 
 PluginService::~PluginService() {
@@ -195,6 +256,8 @@ void PluginService::beginShutdown() {
     if (catalogStage_) catalogStage_->requestInterruption();
     stagedInstall_ = {};
     refreshTimer_.stop();
+    notificationCenter_.clearStudioOverride();
+    notificationCenter_.clearAll();
     catalogRefreshPending_ = false;
     modelUpdatePending_ = false;
     model_.setPageVerifier({});
@@ -230,8 +293,10 @@ void PluginService::shutdownRuntimes(const QString& reason) {
         if (timer.elapsed() >= 75)
             DiagLog::Write(QStringLiteral("exit plugin[%1] destroy=%2ms").arg(instance.key()).arg(timer.elapsed()).toStdString());
     }
+    settingsSaveTimer_.stop();
     for (auto& [id, context] : contexts_) context->releaseQmlEngine();
-    if (std::exchange(shutdownWindowStateDirty_, false)) emit saveRequested();
+    const bool flushDirty = std::exchange(shutdownWindowStateDirty_, false) || std::exchange(pendingSettingsSave_, false);
+    if (flushDirty) emit saveRequested();
     for (const auto& id : canceled) cancelActivations(id, true);
     stopHealthWorker();
     pageVerificationPool_.waitForDone();
@@ -885,6 +950,10 @@ void PluginService::runManagement(const QString& providerId, const QString& requ
 
 void PluginService::stopPlugin(const QString& id, const QString& reason) {
     emit beforePluginDisabled(id);
+    if (id == QStringLiteral("xiaoji.page.overlay")) {
+        notificationCenter_.clearStudioOverride();
+        notificationCenter_.clearAll();
+    }
     const auto runtime = runtimes_.find(id);
     if (runtime != runtimes_.end()) {
         disconnect(runtime->second.get(), &PluginRuntime::changed, this, nullptr);
@@ -1030,6 +1099,8 @@ void PluginService::updateModel() {
     if (shuttingDown_) return;
     refreshDialogState();
     QVariantList installed, discover, pages, panels, builtin;
+    QStringList updatableNames;
+    QStringList updatableKeys;
     for (const auto& [id, record] : records_) {
         auto row = record.manifest.presentation();
         const auto metadata = catalogPlugin(catalog_, id);
@@ -1078,9 +1149,14 @@ void PluginService::updateModel() {
         row.insert("latestVersion", latest.value(QStringLiteral("version")).toString());
         row.insert("latestReviewed", latest.value(QStringLiteral("reviewed")).toBool());
         row.insert("notes", latest.value(QStringLiteral("notes")).toString());
-        row.insert("updateAvailable", !preference.removed && !record.pending && !preference.removalPendingRestart && metadata.value(QStringLiteral("listed")).toBool()
+        const bool hasUpdate = !preference.removed && !record.pending && !preference.removalPendingRestart && metadata.value(QStringLiteral("listed")).toBool()
             && validSha256(latest.value(QStringLiteral("contentsSha256")).toString())
-            && !latest.isEmpty() && compareVersions(latest.value(QStringLiteral("version")).toString(), record.manifest.version) > 0);
+            && !latest.isEmpty() && compareVersions(latest.value(QStringLiteral("version")).toString(), record.manifest.version) > 0;
+        row.insert("updateAvailable", hasUpdate);
+        if (hasUpdate) {
+            updatableNames.append(record.manifest.name);
+            updatableKeys.append(id + QLatin1Char('@') + latest.value(QStringLiteral("version")).toString());
+        }
         row.insert("currentDriver", QString::fromStdString(config_.activeDriverId).startsWith(id + QLatin1Char('/')));
         row.insert("backgroundEnabled", config_.plugins.at(id.toStdString()).backgroundEnabled);
         const auto runtime = runtimes_.find(id);
@@ -1142,6 +1218,25 @@ void PluginService::updateModel() {
     std::stable_sort(builtin.begin(), builtin.end(), [](const QVariant& left, const QVariant& right) { return driverOrder(left) < driverOrder(right); });
     model_.setRegistryConfigured(!config_.pluginRegistryUrl.empty() && !config_.pluginRegistryPublicKey.empty());
     model_.setSnapshot(installed, discover, pages, builtin, panels);
+
+    updatableKeys.sort();
+    const QString updateSig = updatableKeys.join(QLatin1Char(';'));
+    if (!shuttingDown_ && !updateSig.isEmpty() && updateSig != lastNotifiedPluginUpdates_) {
+        lastNotifiedPluginUpdates_ = updateSig;
+        const QString title = updatableNames.size() == 1
+            ? tr("插件更新 · %1").arg(updatableNames.front())
+            : tr("发现 %1 个插件可用更新").arg(updatableNames.size());
+        const QString message = updatableNames.size() == 1
+            ? tr("有新版本可安装，点击水滴前往插件中心查看。")
+            : tr("%1 等插件有新版本，点击前往插件中心。").arg(updatableNames.mid(0, 2).join(QStringLiteral("、")));
+        postHostNotification(title, message, QStringLiteral("plugins"), {
+            {QStringLiteral("sourceName"), tr("插件更新")},
+            {QStringLiteral("tag"), QStringLiteral("host.plugin-updates")},
+            {QStringLiteral("innerWave"), QVariantMap{{QStringLiteral("preset"), QStringLiteral("aurora")}}}
+        }, false);
+    } else if (updateSig.isEmpty()) {
+        lastNotifiedPluginUpdates_.clear();
+    }
 }
 
 void PluginService::setRuntimeState(const QVariantMap& state) {
@@ -1372,7 +1467,10 @@ PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {
     if (existing != contexts_.end()) return existing->second;
     if (!verifyRecordContents(pluginId, nullptr)) return nullptr;
     auto* context = new PluginPageContext(pluginId, found->second.manifest.permissions, this);
-    context->setNotificationBlocker([] { return ToastService::blockedReason(); });
+    context->setNotificationBlocker([this] { return overlayAcceptsNotifications() ? QString() : ToastService::blockedReason(); });
+    if (pluginId == QStringLiteral("xiaoji.page.overlay")) {
+        context->setNotificationCenter(&notificationCenter_);
+    }
     context->setDataHostDirectory(hostDirectory_);
     context->setSystemSuspended(systemSuspended_);
     if (pluginId == QStringLiteral("xiaoji.page.usage"))
@@ -1385,8 +1483,12 @@ PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {
     context->setSettings(QJsonDocument::fromJson(QByteArray::fromStdString(config_.plugins[pluginId.toStdString()].settingsJson)).object().toVariantMap());
     connect(context, &PluginPageContext::settingEdited, this, [this, pluginId, context](const QString&, const QVariant&) {
         if (shuttingDown_) return;
-        config_.plugins[pluginId.toStdString()].settingsJson = QJsonDocument::fromVariant(context->settings()).toJson(QJsonDocument::Compact).toStdString();
-        emit saveRequested();
+        const auto json = QJsonDocument::fromVariant(context->settings()).toJson(QJsonDocument::Compact).toStdString();
+        auto& stored = config_.plugins[pluginId.toStdString()].settingsJson;
+        if (stored == json) return;
+        stored = json;
+        pendingSettingsSave_ = true;
+        settingsSaveTimer_.start();
     });
     connect(context, &PluginPageContext::navigationRequested, this, [this, pluginId](const QString& page) {
         const auto record = records_.find(pluginId);
@@ -1406,13 +1508,17 @@ PluginPageContext* PluginService::contextForPlugin(const QString& pluginId) {
         emit engineRequested(macro, running);
     }, Qt::QueuedConnection);
     connect(context, &PluginPageContext::logRequested, this, [pluginId](const QString& text) { DiagLog::Write("plugin[" + pluginId.toStdString() + "] " + text.toStdString()); });
-    connect(context, &PluginPageContext::notificationRequested, this, [this, pluginId, context](const QString& title, const QString& message, const QString& pageId) {
+    connect(context, &PluginPageContext::notificationRequested, this, [this, pluginId, context](const QString& title, const QString& message, const QString& pageId, const QVariantMap& options) {
         const auto record = records_.find(pluginId);
         if (shuttingDown_ || record == records_.end() || !record->second.enabled || !record->second.error.isEmpty()
             || !contexts_.contains(pluginId) || contexts_.at(pluginId) != context) return;
-        // The toast's click target is resolved here so the host only ever navigates to this plugin's own pages.
+        // The click target is resolved here so the host only ever navigates to this plugin's own pages.
         QString target;
         if (!pageId.isEmpty() && model_.page(pageId).value("pluginId").toString() == pluginId) target = pageId;
+        if (overlayAcceptsNotifications()) {
+            notificationCenter_.post(pluginId, record->second.manifest.name, title, message, target, options);
+            return;
+        }
         emit notificationRequested(tr("%1 · %2").arg(record->second.manifest.name, title), message, target);
     });
     connect(context, &PluginPageContext::messageRequested, this, [this, pluginId, context](const QString& title, const QString& message) {

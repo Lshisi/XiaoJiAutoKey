@@ -39,6 +39,7 @@ public:
         std::function<void()> showDdUnavailableMessage;
         std::function<bool()> driverSupportsMouseMove;
         std::function<void(SoundEvent)> playSound;
+        std::function<void(const QString& macroName)> notifyMacroSwitched;
     };
 
     explicit MacroCoordinator(QObject* parent = nullptr);

@@ -3,6 +3,7 @@
 #include "AppTypes.h"
 #include "core/plugins/NativePluginDriver.h"
 #include "core/plugins/PluginManifest.h"
+#include "ui/models/OverlayNotificationCenter.h"
 #include <QHash>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
@@ -81,6 +82,13 @@ public:
     void setHostBusy(bool busy);
     void notifyDeviceChange() { deviceChangePending_ = true; }
     void setConfigWriter(std::function<bool()> writer) { configWriter_ = std::move(writer); }
+    // 宿主内部提醒统一走灵动岛通知中枢；灵动岛不可见、已停用/卸载或关闭接管时按 fallbackToToast 决定是否退回系统通知。
+    bool postHostNotification(const QString& title,
+                              const QString& message,
+                              const QString& targetPageId = {},
+                              const QVariantMap& options = {},
+                              bool fallbackToToast = false);
+    bool overlayAcceptsNotifications() const;
 
 signals:
     void inputObserversChanged();
@@ -174,6 +182,7 @@ private:
     bool cleanupRemovedFiles(const QString& id, QString* error);
     void completeRemoval(const QString& id);
     void remove(const QString& id);
+    bool overlayConfiguredForNotifications() const;
     void loadCatalogCache();
     QString catalogCachePath() const;
     void fail(const QString& message);
@@ -198,6 +207,7 @@ private:
     QPointer<QNetworkReply> catalogReply_;
     QPointer<QThread> worker_;
     QTimer refreshTimer_;
+    QTimer settingsSaveTimer_;
     QThreadPool pageVerificationPool_;
     std::shared_ptr<std::atomic<bool>> verificationCanceled_;
     quint64 reloadGeneration_ = 0;
@@ -221,6 +231,7 @@ private:
     bool shuttingDown_ = false;
     bool runtimeShutdownStarted_ = false;
     bool shutdownWindowStateDirty_ = false;
+    bool pendingSettingsSave_ = false;
     bool startupConfigDirty_ = false;
     bool modelUpdatePending_ = false;
     bool systemSuspended_ = false;
@@ -236,5 +247,7 @@ private:
     bool deviceChangePending_ = false;
     std::function<bool()> configWriter_;
     std::function<DriverRemoval(const QString&)> driverRemovalProvider_;
+    OverlayNotificationCenter notificationCenter_;
+    QString lastNotifiedPluginUpdates_;
 };
 }

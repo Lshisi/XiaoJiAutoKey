@@ -137,6 +137,18 @@ void MainWindow::initializePlugins() {
         engineHookCoordinator_.refreshState();
         refreshPluginState();
         refreshDriverStatusUi();
+        if (pluginService_ && !exitRequested_ && !systemShutdownRequested_) {
+            pluginService_->postHostNotification(
+                tr("输出驱动运行异常"),
+                message.trimmed().isEmpty() ? tr("当前驱动已断开，点击水滴前往驱动管理排查。") : message.trimmed(),
+                QStringLiteral("driver"),
+                {
+                    {QStringLiteral("sourceName"), tr("驱动告警")},
+                    {QStringLiteral("tag"), QStringLiteral("host.driver-fault")},
+                    {QStringLiteral("innerWave"), QVariantMap{{QStringLiteral("preset"), QStringLiteral("halo")}}}
+                },
+                false);
+        }
         if (providerId == QStringLiteral("xiaoji.driver.usb/default") && !exitRequested_ && !systemShutdownRequested_
             && pluginService_->available(providerId)) {
             usbHeartbeatReconnectPending_ = true;

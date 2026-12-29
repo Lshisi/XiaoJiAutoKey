@@ -9,13 +9,16 @@
 namespace {
 constexpr std::size_t kMaxUnreadItems = 20;
 
-int parseDurationValue(const QVariant& value, int fallbackMs) {
+// 先在浮点范围内限幅再取整，避免极大数值溢出。只有用户设置按半秒对齐。
+int parseDurationValue(const QVariant& value, int fallbackMs, int stepMs = 1) {
+    if (value.metaType().id() == QMetaType::Bool || value.metaType().id() == QMetaType::QString)
+        return fallbackMs;
     bool ok = false;
     const double raw = value.toDouble(&ok);
     if (!ok || !std::isfinite(raw) || raw <= 0.0) return fallbackMs;
-    return qBound(OverlayNotificationCenter::kMinDurationMs,
-                  static_cast<int>(std::llround(raw)),
-                  OverlayNotificationCenter::kMaxDurationMs);
+    const double bounded = qBound(double(OverlayNotificationCenter::kMinDurationMs), raw,
+                                  double(OverlayNotificationCenter::kMaxDurationMs));
+    return static_cast<int>(std::lround(bounded / stepMs)) * stepMs;
 }
 
 double finiteDouble(const QVariant& value, double fallback) {
@@ -275,12 +278,9 @@ void OverlayNotificationCenter::setDefaultTransientDurationMs(int durationMs) {
 }
 
 void OverlayNotificationCenter::applyOverlaySettings(const QVariantMap& settings) {
-    if (!settings.contains(QStringLiteral("transientDurationMs"))) {
-        setDefaultTransientDurationMs(kDefaultTransientDurationMs);
-        return;
-    }
+    // 与灵动岛滑块共用半秒步长，缺省或无效设置恢复默认时长。
     setDefaultTransientDurationMs(
-        parseDurationValue(settings.value(QStringLiteral("transientDurationMs")), kDefaultTransientDurationMs));
+        parseDurationValue(settings.value(QStringLiteral("transientDurationMs")), kDefaultTransientDurationMs, 500));
 }
 
 quint64 OverlayNotificationCenter::post(const QString& sourceId,

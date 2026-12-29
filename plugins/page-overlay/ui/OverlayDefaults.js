@@ -191,8 +191,9 @@ function normalizeWaveLightMode(mode) {
     return DEFAULT_WAVE_MODE
 }
 
+// 与宿主一致，非正数和非数值使用默认时长，合法设置按半秒对齐。
 function normalizeTransientDurationMs(value) {
-    const n = typeof value === "number" && Number.isFinite(value) ? value : DEFAULT_TRANSIENT_DURATION_MS
+    const n = typeof value === "number" && Number.isFinite(value) && value > 0 ? value : DEFAULT_TRANSIENT_DURATION_MS
     const clamped = Math.max(MIN_TRANSIENT_DURATION_MS, Math.min(MAX_TRANSIENT_DURATION_MS, n))
     return Math.round(clamped / TRANSIENT_DURATION_STEP_MS) * TRANSIENT_DURATION_STEP_MS
 }

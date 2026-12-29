@@ -7,21 +7,43 @@ QtObject {
     id: model
     required property QtObject pluginApi
     property bool liveWindowVisible: true
+    property bool drawerOpen: true
     property var meter: RateMeter.createMeter()
     property var rateReading: ({
-        totalCps: 0,
-        keysCps: 0,
-        macroCps: 0,
-        keysSessionActions: 0,
-        macroSessionActions: 0,
-        lifetimeConfirmedActions: 0
+        totalCps: 0
     })
     property int eqPhase: 0
     property int drawerEqPhase: 0
 
     readonly property var options: Defaults.settings(pluginApi.settings)
     readonly property bool islandOpen: Defaults.islandVisible(options)
-    readonly property bool anyRunning: pluginApi.state.repeatRunning === true || pluginApi.state.macroRunning === true
+    readonly property string stateDriver: typeof pluginApi.state.driver === "string" ? pluginApi.state.driver : ""
+    readonly property string stateDriverId: typeof pluginApi.state.driverId === "string" ? pluginApi.state.driverId : ""
+    readonly property bool stateHasDriverReady: pluginApi.state.driverReady !== undefined
+    readonly property bool stateDriverReadyRaw: pluginApi.state.driverReady === true
+    readonly property string stateDriverError: typeof pluginApi.state.driverError === "string" ? pluginApi.state.driverError : ""
+    readonly property bool stateRepeatRunning: pluginApi.state.repeatRunning === true
+    readonly property bool stateMacroRunning: pluginApi.state.macroRunning === true
+    readonly property bool stateRepeatPaused: pluginApi.state.repeatPaused === true
+    readonly property bool stateMacroPaused: pluginApi.state.macroPaused === true
+    readonly property bool stateGameGatePaused: pluginApi.state.gameGatePaused === true
+    readonly property bool stateGameGateEnabled: pluginApi.state.gameGateEnabled === true
+    readonly property bool stateGameForeground: pluginApi.state.gameForeground === true
+    readonly property var lowFreqState: ({
+        driver: stateDriver,
+        driverId: stateDriverId,
+        driverReady: stateHasDriverReady ? stateDriverReadyRaw : (stateDriverId.length > 0 || stateDriver.length > 0),
+        driverError: stateDriverError,
+        repeatRunning: stateRepeatRunning,
+        macroRunning: stateMacroRunning,
+        repeatPaused: stateRepeatPaused,
+        macroPaused: stateMacroPaused,
+        gameGatePaused: stateGameGatePaused,
+        gameGateEnabled: stateGameGateEnabled,
+        gameForeground: stateGameForeground
+    })
+    readonly property bool anyRunning: stateRepeatRunning || stateMacroRunning
+    readonly property bool hasActiveOutputRate: rateReading.totalCps >= 0.05
     readonly property bool animationsEnabled: pluginApi.theme.motionEnabled !== false
 
     // 通过 QML 强类型 color 属性承接 C++ QColor 或十六进制色值，避免向 Qt.color() 传入 QColor 对象引发运行时异常。
@@ -41,7 +63,10 @@ QtObject {
         1
     )
     readonly property bool islandDark: Defaults.resolveIslandDark(options, pluginApi.theme)
-    readonly property color resolvedTextColor: Defaults.effectiveTextHex(options, islandDark)
+    readonly property color rawFactionTextSeed: (pluginApi.theme.crispyThemeEnabled === true
+        ? (islandDark ? "#FF8793" : (pluginApi.theme.crispyBrand || "#C41230"))
+        : pluginApi.theme.accent) || "#60A5FA"
+    readonly property color resolvedTextColor: Defaults.effectiveTextHex(options, islandDark, rawFactionTextSeed)
 
     // 深色背景配亮色系语义色，浅色底/深色字配深色系语义色，保证透明背景下的清晰对比度。
     readonly property color lightEmeraldColor: "#34D399"
@@ -56,6 +81,10 @@ QtObject {
     readonly property color defaultDarkDimColor: "#64748B"
     readonly property color whiteColor: "#FFFFFF"
     readonly property color slateInkColor: "#0F172A"
+
+    function colorToHex(col) {
+        return "#" + Defaults.toHexByte(col.r * 255) + Defaults.toHexByte(col.g * 255) + Defaults.toHexByte(col.b * 255)
+    }
 
     function withAlpha(col, a) {
         return Qt.rgba(col.r, col.g, col.b, Math.max(0, Math.min(1, a)))
@@ -112,17 +141,29 @@ QtObject {
 
     readonly property var appearance: build(
         pluginApi.engineDetails,
-        pluginApi.state,
+        lowFreqState,
         options,
         pluginApi.theme,
-        rateReading,
-        eqPhase,
-        drawerEqPhase,
+        hasActiveOutputRate,
+        drawerOpen,
         brightThemeAccent,
         deepThemeAccent,
         islandDark,
-        resolvedTextColor
+        resolvedTextColor,
+        pluginApi.notifications
     )
+
+    readonly property string liveRateText: (appearance.fault || appearance.tone === "unready")
+        ? qsTr("未就绪")
+        : (appearance.anyBusy ? RateMeter.formatCps(rateReading.totalCps) : RateMeter.formatCps(0))
+    readonly property real liveEqualizerAmplitude: (appearance.showEqualizer
+        && appearance.tone !== "restricted"
+        && appearance.tone !== "waiting"
+        && hasActiveOutputRate)
+        ? (rateReading.totalCps < 5 ? 0.52 : (rateReading.totalCps <= 22 ? 0.80 : 1.0))
+        : 0
+    readonly property int liveEqPhase: (liveEqualizerAmplitude > 0 && animationsEnabled) ? eqPhase : 0
+    readonly property int liveDrawerEqPhase: animationsEnabled ? drawerEqPhase : 0
 
     function capsLine(label, caps, extra, suffix, tooltip, tone) {
         return {
@@ -164,7 +205,7 @@ QtObject {
         return capsLine(cleanLabel, visibleCaps, "", suffix, tip, tone || "normal")
     }
 
-    function repeatBlock(repeat, state, opts) {
+    function repeatBlock(repeat, state, opts, includeLines) {
         const bindings = repeat.bindings || []
         const held = repeat.holdKeys || []
         const hasPausable = bindings.some(binding => binding.mode !== 1)
@@ -181,7 +222,7 @@ QtObject {
             && (gatePaused || pausedByEngine) && !blockActive
 
         const lines = []
-        if (repeat.available) {
+        if (includeLines && repeat.available) {
             if (opts.repeatHotkey) {
                 const hk = repeat.hotkey || "[-]"
                 lines.push(capsLine(qsTr("启停"), [hk], "", "", qsTr("启停：%1").arg(hk), repeat.running ? "active" : "normal"))
@@ -240,17 +281,15 @@ QtObject {
             }
         }
         return {
-            kind: "keys",
             name: qsTr("连发"),
             statusLabel: statusLabel,
-            title: qsTr("连发：%1").arg(statusLabel),
             active: blockActive,
             paused: blockPaused,
             lines: lines
         }
     }
 
-    function macroBlock(macro, state, opts) {
+    function macroBlock(macro, state, opts, includeLines) {
         const gatePaused = state.gameGatePaused === true && (macro.running === true || state.macroRunning === true)
         const paused = (macro.running === true && macro.paused === true) || gatePaused
         const running = macro.running === true
@@ -263,7 +302,7 @@ QtObject {
         const blockPaused = macro.available === true && macro.enabled === true && running && paused
 
         const lines = []
-        if (macro.available) {
+        if (includeLines && macro.available) {
             const hasHk = opts.macroHotkey === true
             const hk = macro.hotkey || "[-]"
             const modeText = opts.macroTriggerMode ? (macro.triggerMode === 1 ? qsTr("按压") : qsTr("开关")) : ""
@@ -289,17 +328,15 @@ QtObject {
             }
         }
         return {
-            kind: "macro",
             name: qsTr("循环"),
             statusLabel: statusLabel,
-            title: qsTr("循环：%1").arg(statusLabel),
             active: blockActive,
             paused: blockPaused,
             lines: lines
         }
     }
 
-    function build(details, state, opts, themeColors, reading, phase, subPhase, lightAccent, darkAccent, isDarkSurface, primaryTextCol) {
+    function build(details, state, opts, themeColors, activeRate, includeDrawerLines, lightAccent, darkAccent, isDarkSurface, primaryTextCol, notifSnapshot) {
         const repeat = (details && details.repeat) || ({ available: false, bindings: [], holdKeys: [], independentKey: {}, pauseKeys: [] })
         const macro = (details && details.macro) || ({ available: false, pauseKeys: [] })
         const s = state || ({})
@@ -329,18 +366,16 @@ QtObject {
         const gatePaused = s.gameGatePaused === true && anyBusy
         const fgHint = gatePaused ? qsTr("非游戏窗口 · 已暂停") : ""
 
-        const rBlock = repeatBlock(repeat, s, opts)
-        const mBlock = macroBlock(macro, s, opts)
+        const rBlock = repeatBlock(repeat, s, opts, includeDrawerLines)
+        const mBlock = macroBlock(macro, s, opts, includeDrawerLines)
         const anyPausedOnly = anyBusy && !rBlock.active && !mBlock.active && (rBlock.paused || mBlock.paused || s.repeatPaused === true || s.macroPaused === true)
 
         let tone = "idle"
         let primaryText = ""
-        let rateText = RateMeter.formatCps(0)
 
         if (fault) {
             tone = "fault"
             primaryText = qsTr("%1 · 驱动未就绪").arg(factionName)
-            rateText = qsTr("未就绪")
         } else if (anyBusy) {
             if (fgHint.length) {
                 primaryText = fgHint
@@ -357,54 +392,24 @@ QtObject {
                 }
             }
             tone = (fgHint.length > 0 || anyPausedOnly) ? "restricted"
-                : reading.totalCps >= 0.05 ? "active" : "waiting"
-            rateText = RateMeter.formatCps(reading.totalCps)
+                : activeRate ? "active" : "waiting"
         } else if (backendSelected) {
             if (backendReady) {
                 const readySuffix = s.gameGateEnabled === true ? qsTr("门控就绪") : qsTr("驱动就绪")
                 tone = "ready"
                 primaryText = qsTr("%1 · %2").arg(factionName).arg(readySuffix)
-                rateText = RateMeter.formatCps(0)
             } else {
                 tone = "unready"
                 primaryText = qsTr("%1 · 驱动未就绪").arg(factionName)
-                rateText = qsTr("未就绪")
             }
         } else {
             tone = "idle"
             primaryText = qsTr("%1 · 待命").arg(factionName)
-            rateText = RateMeter.formatCps(0)
         }
 
         const showEqualizer = anyBusy && !fault
-        let equalizerAmplitude = 0
-        if (showEqualizer && tone !== "restricted" && tone !== "waiting" && reading.totalCps >= 0.05) {
-            equalizerAmplitude = reading.totalCps < 5 ? 0.52 : (reading.totalCps <= 22 ? 0.80 : 1.0)
-        }
 
-        let podRateLine = ""
-        if (fault) {
-            podRateLine = driverError
-        } else if (fgHint.length && anyBusy) {
-            podRateLine = qsTr("%1 · 速率已归零 (0.0 次/s)").arg(fgHint)
-        } else if (keysBusy && macroBusy) {
-            podRateLine = qsTr("连发 %1 · 循环 %2 · 累计 %3 次")
-                .arg(RateMeter.formatCps(reading.keysCps))
-                .arg(RateMeter.formatCps(reading.macroCps))
-                .arg(reading.keysSessionActions + reading.macroSessionActions)
-        } else if (keysBusy) {
-            podRateLine = qsTr("连发 %1 · 本轮累计 %2 次")
-                .arg(RateMeter.formatCps(reading.keysCps))
-                .arg(reading.keysSessionActions)
-        } else if (macroBusy) {
-            podRateLine = qsTr("循环 %1 · 本轮累计 %2 次")
-                .arg(RateMeter.formatCps(reading.macroCps))
-                .arg(reading.macroSessionActions)
-        } else {
-            podRateLine = qsTr("待命 · 当前 %1 · 累计 %2 次")
-                .arg(RateMeter.formatCps(0))
-                .arg(reading.lifetimeConfirmedActions)
-        }
+        const podRateLine = fault ? driverError : ""
 
         const podLedgerLine = backendSelected
             ? qsTr("输出驱动 · %1%2").arg(driverName.length ? driverName : driverId).arg(backendReady ? "" : qsTr("（未就绪）"))
@@ -413,7 +418,7 @@ QtObject {
         const blocks = []
         if (opts.showRepeat) blocks.push(rBlock)
         if (opts.showMacro) blocks.push(mBlock)
-        if (blocks.length > 0 && fgHint.length > 0) {
+        if (includeDrawerLines && blocks.length > 0 && fgHint.length > 0) {
             const first = Object.assign({}, blocks[0])
             first.lines = first.lines.concat([bannerLine(fgHint, "warning")])
             blocks[0] = first
@@ -422,8 +427,33 @@ QtObject {
         const opacity = opts.opacity
         const transparentMode = opacity === 0
         const alpha = opacity / 100
-        const hasCustomColor = opts.textColor.length === 7
+        const usesTintedText = Defaults.isCustomTextColor(opts) || Defaults.isFactionTextColor(opts)
+        const performanceMode = colors.performanceMode === true
         const liquidGlass = Defaults.effectiveLiquidGlass(opts)
+
+        const notif = notifSnapshot || ({})
+        const notificationItems = Defaults.toList(notif.items)
+        const unreadCount = Number.isFinite(notif.unreadCount) ? Math.max(0, notif.unreadCount) : notificationItems.length
+        const hasUnread = unreadCount > 0
+        const activeBanner = (notif.activeBanner && notif.activeBanner.id > 0) ? notif.activeBanner : ({})
+        const hasActiveBanner = !!(activeBanner && activeBanner.id > 0)
+        const bannerTransient = hasActiveBanner && activeBanner.transient === true
+        const studioActive = notif.studioActive === true
+        const accentHex = colorToHex(rawThemeAccent)
+        const rawWaveSource = studioActive
+            ? (notif.studioWave || ({}))
+            : (hasActiveBanner && activeBanner.innerWave ? activeBanner.innerWave : (notif.latestWave || ({})))
+        const waveConfig = Defaults.resolveWaveConfig(
+            rawWaveSource,
+            opts.waveLightMode,
+            accentHex,
+            isDarkSurface,
+            studioActive,
+            opts.waveMotionMode,
+            opts.waveFlowMode
+        )
+        // 瞬态提示（如配置切换）不留未读流光；仅当试炼台活跃、有未读通知或有可留存横幅时唤醒满铺内层流光。
+        const waveActive = waveConfig.enabled && (studioActive || hasUnread || (hasActiveBanner && !bannerTransient))
 
         // 对齐 bilalgursen/liquid-glass 的 GlassCard 中性玻璃底色（浅色 #FFFFFF，深色 #20232A），仅在驱动故障时提示红色细边。
         const glassTintColor = isLightSurface
@@ -433,10 +463,10 @@ QtObject {
         const glassAccentGlow = fault ? 0.48 : 0.0
 
         // 按灵动岛明暗玻璃底板计算对比度层级，支持跟随主程序或独立覆写明暗外观。
-        const mutedTextCol = hasCustomColor
+        const mutedTextCol = usesTintedText
             ? withAlpha(primaryTextCol, isLightSurface ? 0.78 : 0.84)
             : (isLightSurface ? defaultDarkMutedColor : withAlpha(defaultLightMutedColor, 0.88))
-        const dimTextCol = hasCustomColor
+        const dimTextCol = usesTintedText
             ? withAlpha(primaryTextCol, isLightSurface ? 0.60 : 0.68)
             : (isLightSurface ? defaultDarkDimColor : withAlpha(defaultLightDimColor, 0.78))
 
@@ -455,13 +485,18 @@ QtObject {
                 ? Qt.rgba(248 / 255, 250 / 255, 252 / 255, alpha)
                 : Qt.rgba(12 / 255, 15 / 255, 22 / 255, alpha))
 
+        const frostedMode = opts.glassMode === Defaults.GLASS_MODE_FROSTED
+        const neutralRimColor = isLightSurface
+            ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, 0.16 * Math.max(0.5, alpha))
+            : Qt.rgba(1, 1, 1, 0.20 * Math.max(0.45, Math.min(1.0, alpha * 1.35)))
         let rimColor = Qt.rgba(0, 0, 0, 0)
         if (!transparentMode) {
-            if (fault) rimColor = withAlpha(danger, 0.65)
+            // 磨砂模糊模式下始终保持中性边框，不随运行、暂停或故障状态变色。
+            if (frostedMode) rimColor = neutralRimColor
+            else if (fault) rimColor = withAlpha(danger, 0.65)
             else if (tone === "restricted" || tone === "unready") rimColor = withAlpha(warning, 0.54)
             else if (anyBusy) rimColor = withAlpha(islandAccent, 0.52)
-            else if (isLightSurface) rimColor = Qt.rgba(15 / 255, 23 / 255, 42 / 255, 0.16 * Math.max(0.5, alpha))
-            else rimColor = Qt.rgba(1, 1, 1, 0.20 * Math.max(0.45, Math.min(1.0, alpha * 1.35)))
+            else rimColor = neutralRimColor
         }
 
         const rateColor = tone === "fault" ? danger
@@ -470,12 +505,9 @@ QtObject {
             : tone === "ready" ? withAlpha(primaryTextCol, 0.92)
             : mutedTextCol
 
-        const podRateColor = tone === "fault" ? danger
-            : tone === "restricted" ? warning
-            : tone === "active" ? emerald
-            : withAlpha(primaryTextCol, 0.95)
+        const podRateColor = danger
 
-        const tintBase = isLightSurface ? slateInkColor : (hasCustomColor ? primaryTextCol : whiteColor)
+        const tintBase = isLightSurface ? slateInkColor : (usesTintedText ? primaryTextCol : whiteColor)
         const lockWellBg = opts.locked
             ? (transparentMode ? Qt.rgba(0, 0, 0, 0) : withAlpha(tintBase, 0.08 + 0.06 * alpha))
             : Qt.rgba(0, 0, 0, 0)
@@ -484,33 +516,27 @@ QtObject {
             : (transparentMode ? withAlpha(tintBase, 0.14) : withAlpha(tintBase, Math.min(0.18, 0.10 + 0.06 * alpha)))
         const lockGlyphColor = opts.locked
             ? withAlpha(primaryTextCol, 0.92)
-            : (hasCustomColor ? withAlpha(primaryTextCol, 0.66) : withAlpha(mutedTextCol, 0.85))
+            : (usesTintedText ? withAlpha(primaryTextCol, 0.66) : withAlpha(mutedTextCol, 0.85))
 
         return {
             islandVisible: Defaults.islandVisible(opts),
-            showRepeat: opts.showRepeat,
-            showMacro: opts.showMacro,
             pinnedExpanded: opts.pinnedExpanded,
             locked: opts.locked,
-            opacity: opacity,
             transparentMode: transparentMode,
             alpha: alpha,
-            glassMode: opts.glassMode,
+            performanceMode: performanceMode,
             liquidGlass: liquidGlass,
-            effectiveBlur: Defaults.effectiveBlur(opts),
+            glassFpsMode: opts.glassFpsMode,
+            gameForeground: state.gameForeground === true,
             glassTintColor: glassTintColor,
             glassRimAccent: glassRimAccent,
             glassAccentGlow: glassAccentGlow,
-            hasCustomColor: hasCustomColor,
-            themeMode: opts.themeMode,
             isDarkSurface: isDarkSurface,
             isLightSurface: isLightSurface,
-            isDarkText: isDarkText,
             needsTextHalo: needsTextHalo,
             textHaloColor: textHaloColor,
             animationsEnabled: colors.motionEnabled !== false,
             themeTransitionDuration: 240,
-            factionName: factionName,
             factionIcon: factionIcon,
             crispyTheme: crispyTheme,
             tone: tone,
@@ -521,13 +547,18 @@ QtObject {
             macroBusy: macroBusy,
             anyBusy: anyBusy,
             canStop: anyBusy,
-            compactWidth: Defaults.compactWidthFor(keysBusy, macroBusy, fault),
+            compactWidth: Defaults.compactWidthFor(keysBusy, macroBusy, fault, hasUnread),
+            waveLightMode: opts.waveLightMode,
+            accentHex: accentHex,
+            unreadCount: unreadCount,
+            hasUnread: hasUnread,
+            notificationItems: notificationItems,
+            activeBanner: activeBanner,
+            hasActiveBanner: hasActiveBanner,
+            waveActive: waveActive,
+            waveConfig: waveConfig,
             primaryText: primaryText,
-            rateText: rateText,
             showEqualizer: showEqualizer,
-            equalizerAmplitude: equalizerAmplitude,
-            eqPhase: equalizerAmplitude > 0 && colors.motionEnabled !== false ? phase : 0,
-            drawerEqPhase: colors.motionEnabled !== false ? subPhase : 0,
             podRateLine: podRateLine,
             podLedgerLine: podLedgerLine,
             blocks: blocks,
@@ -556,7 +587,7 @@ QtObject {
                     : Qt.rgba(30 / 255, 36 / 255, 52 / 255, Math.max(0.24, Math.min(0.92, alpha * 0.92)))),
             keycapBorder: isLightSurface
                 ? Qt.rgba(15 / 255, 23 / 255, 42 / 255, transparentMode ? 0.36 : 0.20)
-                : (hasCustomColor
+                : (usesTintedText
                     ? withAlpha(primaryTextCol, transparentMode ? 0.48 : 0.30)
                     : Qt.rgba(1, 1, 1, transparentMode ? 0.42 : 0.24)),
             text: primaryTextCol,

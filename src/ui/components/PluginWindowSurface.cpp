@@ -465,6 +465,7 @@ void PluginWindowSurface::releaseHiddenGraphics() {
     releaseResources();
     if (handle()) destroy();
     SharedQmlEngine::trimGraphicsDevice();
+    SharedQmlEngine::scheduleMemoryReclaim(150);
 }
 
 bool PluginWindowSurface::isGpuLiquidGlassAvailable() const {
@@ -826,7 +827,7 @@ void PluginWindowSurface::stopBackdropCapture(bool destroyWorker) {
         emit backdropChanged();
     }
     if (hadActiveCapture || destroyWorker) {
-        SharedQmlEngine::scheduleTrimCache();
+        SharedQmlEngine::scheduleMemoryReclaim();
     }
 }
 
@@ -1038,7 +1039,10 @@ void PluginWindowSurface::refreshBackdrop(bool forceRefresh, int minDesktopPollM
                 forceRefresh || rectChanged || !backdropReady_,
                 minDesktopPollMs);
             if (directRes != GpuLiquidGlassLayer::DirectGrabResult::NeedFallback) {
-                if (backdropCapture_) backdropCapture_->pause();
+                if (backdropCapture_) {
+                    backdropCapture_.reset();
+                    SharedQmlEngine::scheduleMemoryReclaim();
+                }
                 consecutiveCaptureFailures_ = 0;
                 if (directRes == GpuLiquidGlassLayer::DirectGrabResult::Updated || !backdropReady_) {
                     const bool logicalRectChanged = (backdropRect_ != logicalCaptureRect);
@@ -1065,13 +1069,24 @@ void PluginWindowSurface::refreshBackdrop(bool forceRefresh, int minDesktopPollM
         }
     }
 
+    if (!captureVisible_ && !effectiveExcludeFromCapture()) {
+        // 未开启「允许截图与录屏拍到浮窗」时严禁静默加载 Magnification.dll / D3D9，直接降级系统圆角模糊。
+        if (backdropCapture_) {
+            backdropCapture_.reset();
+            SharedQmlEngine::scheduleMemoryReclaim();
+        }
+        consecutiveCaptureFailures_ = 3;
+        handleBackdropFrame(backdropSessionGen_, false, {}, {});
+        return;
+    }
+
     const bool created = !backdropCapture_;
     if (created) {
         backdropCapture_ = std::make_unique<OverlayBackdropCapture>();
     }
-    const auto backend = effectiveExcludeFromCapture()
-        ? OverlayBackdropCapture::CaptureBackend::GdiExcludeSelf
-        : OverlayBackdropCapture::CaptureBackend::MagnificationFilter;
+    const auto backend = captureVisible_
+        ? OverlayBackdropCapture::CaptureBackend::MagnificationFilter
+        : OverlayBackdropCapture::CaptureBackend::GdiExcludeSelf;
     backdropCapture_->setCaptureBackend(backend);
     if (created || callbackSessionGen_ != backdropSessionGen_) {
         callbackSessionGen_ = backdropSessionGen_;
@@ -1322,6 +1337,9 @@ void PluginWindowSurface::configureSurface(bool blur, int radius, bool liquidGla
     blur_ = blur;
     radius_ = radius;
     const bool modeChanged = (liquidGlass_ != liquidGlass) || (captureVisible_ != captureVisible);
+#ifdef _WIN32
+    const bool captureVisibilityDisabled = captureVisible_ && !captureVisible;
+#endif
     liquidGlass_ = liquidGlass;
     captureVisible_ = captureVisible;
     if (modeChanged) {
@@ -1331,6 +1349,13 @@ void PluginWindowSurface::configureSurface(bool blur, int radius, bool liquidGla
         if (!liquidGlass_) {
             teardownGpuGlass();
         }
+#ifdef _WIN32
+        if ((!liquidGlass_ || captureVisibilityDisabled) && backdropCapture_) {
+            // 关闭液态玻璃或关闭「允许截图与录屏拍到浮窗」时立即销毁外部采集线程并卸载 Magnification.dll。
+            backdropCapture_.reset();
+            SharedQmlEngine::scheduleMemoryReclaim();
+        }
+#endif
         notifyGpuGlassActiveIfChanged();
     }
     syncDisplayAffinity();

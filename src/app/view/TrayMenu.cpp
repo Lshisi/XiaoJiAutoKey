@@ -81,7 +81,7 @@ public:
     using QQuickWindow::QQuickWindow;
 
     ~TrayPopupWindow() override {
-        SharedQmlEngine::scheduleTrimCache();
+        SharedQmlEngine::scheduleMemoryReclaim();
     }
 
 protected:

@@ -630,7 +630,8 @@ Item {
         const options = model.options
         const firstPlacement = !options.islandPlaced && (pluginApi.settings.legacyOverlayImported !== true
             || (overlayWindow.width > 0 && overlayWindow.width < Defaults.ISLAND_IDLE_WIDTH))
-        const reset = firstPlacement || (appliedResetSeq >= 0 && options.positionResetSeq !== appliedResetSeq)
+        const reset = firstPlacement || options.positionResetPending === true
+            || (appliedResetSeq >= 0 && options.positionResetSeq !== appliedResetSeq)
         const alignment = reset ? "center" : alignMode
         const morphRunning = geometryMorphing
         const desiredHeight = (targetCanvasHeight >= appliedWindowHeight || !heightMorphing)
@@ -691,7 +692,12 @@ Item {
         lastGeometrySignature = sig
         appliedWindowHeight = desiredHeight
         appliedResetSeq = options.positionResetSeq
-        if (firstPlacement) pluginApi.saveSetting("islandPlaced", true)
+        if (firstPlacement || options.positionResetPending) {
+            const ack = {}
+            if (firstPlacement) ack.islandPlaced = true
+            if (options.positionResetPending) ack.positionResetPending = false
+            pluginApi.saveSettings(ack)
+        }
     }
 
     Timer {

@@ -1412,7 +1412,7 @@ ColumnLayout {
                 hint: qsTr("将灵动岛移回屏幕工作区顶部水平居中")
                 onClicked: {
                     const nextSeq = (settings.fields.positionResetSeq || 0) + 1
-                    const updates = { positionResetSeq: nextSeq, islandPlaced: true }
+                    const updates = { positionResetSeq: nextSeq, positionResetPending: true, islandPlaced: true }
                     if (settings.fields.visible === false) updates.visible = true
                     settings.fieldsCommitted(updates, qsTr("已重置灵动岛位置到屏幕顶部水平居中。"))
                 }

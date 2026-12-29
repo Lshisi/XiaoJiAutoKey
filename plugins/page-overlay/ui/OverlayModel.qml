@@ -384,12 +384,10 @@ QtObject {
             } else if (keysBusy) {
                 primaryText = qsTr("%1 · 连发%2").arg(factionName).arg(rBlock.statusLabel)
             } else {
-                const completedLoops = Number(macro.completedLoops || 0)
-                if (completedLoops > 0 && macro.running === true) {
-                    primaryText = qsTr("%1 · 循环已完 %2 轮").arg(factionName).arg(completedLoops)
-                } else {
-                    primaryText = qsTr("%1 · 循环%2").arg(factionName).arg(mBlock.statusLabel)
-                }
+                const macroStatusLabel = macro.running === true
+                    ? mBlock.statusLabel
+                    : (s.macroPaused === true ? qsTr("已暂停") : qsTr("已开启"))
+                primaryText = qsTr("%1 · 循环%2").arg(factionName).arg(macroStatusLabel)
             }
             tone = (fgHint.length > 0 || anyPausedOnly) ? "restricted"
                 : activeRate ? "active" : "waiting"

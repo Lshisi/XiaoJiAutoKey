@@ -294,11 +294,11 @@ void PreviewController::navigate(const QString& page) {
     if (currentPage_ == page) return;
     currentPage_ = page;
     emit currentPageChanged();
-    SharedQmlEngine::scheduleTrimCache();
+    SharedQmlEngine::scheduleMemoryReclaim();
 }
 
 void PreviewController::requestTrimCache() {
-    SharedQmlEngine::scheduleTrimCache();
+    SharedQmlEngine::scheduleMemoryReclaim();
 }
 
 void PreviewController::selectPage(const QString& page) {

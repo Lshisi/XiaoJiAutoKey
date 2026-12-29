@@ -67,7 +67,7 @@ ScreenPointPicker::~ScreenPointPicker() {
     pickerComponent_ = nullptr;
     delete pickerContext_;
     pickerContext_ = nullptr;
-    SharedQmlEngine::scheduleTrimCache();
+    SharedQmlEngine::scheduleMemoryReclaim();
 }
 
 bool ScreenPointPicker::exec() {

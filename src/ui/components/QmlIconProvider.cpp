@@ -118,6 +118,11 @@ QString QmlIconProvider::inlineIconName(const QString& format, const QByteArray&
         + QString::fromLatin1(data.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
 }
 
+void QmlIconProvider::clearCache() {
+    QMutexLocker locker(&iconCacheMutex());
+    iconCache().clear();
+}
+
 QImage QmlIconProvider::requestImage(const QString& id, QSize* size, const QSize& requestedSize) {
     if (id.startsWith(QStringLiteral("windows/"))) {
         QImage image;

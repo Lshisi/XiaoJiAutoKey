@@ -2,6 +2,7 @@
 #include "FactionTheme.h"
 #include "dialogs/AppMessageDialog.h"
 #include "dialogs/ConfigConfirmDialog.h"
+#include "ui/components/SharedQmlEngine.h"
 #include "ui/models/DriverPageModel.h"
 #include "ui/models/PluginCenterModel.h"
 #include "ui/models/MacroPageModel.h"
@@ -23,6 +24,7 @@ void MainWindow::prepareForApplicationExit() {
     if (applicationExitPrepared_) return;
     applicationExitPrepared_ = true;
     exitRequested_ = true;
+    SharedQmlEngine::setWorkingSetTrimAllowed([] { return false; });
     QElapsedTimer timer;
     timer.start();
     // Hide host/plugin UI and stop polling timers first so shutdown feels instantaneous.

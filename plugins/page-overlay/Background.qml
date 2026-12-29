@@ -35,7 +35,8 @@ QtObject {
                 pluginApi.closeWindow("studio")
             }
             if (lock.open) pluginApi.closeWindow("lock")
-            if (overlay.visible) pluginApi.hideWindow("overlay")
+            if (overlay.open) pluginApi.closeWindow("overlay")
+            surfaceSignature = ""
             return
         }
 

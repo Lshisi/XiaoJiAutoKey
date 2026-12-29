@@ -143,6 +143,8 @@ struct EngineRuntimeState {
 #endif
     bool softwareBackend = false;
     bool trimQueued = false;
+    std::unique_ptr<QTimer> reclaimTimer;
+    std::function<bool()> workingSetTrimAllowed;
 
 #ifdef _WIN32
     // 按 DXGI_GPU_PREFERENCE_MINIMUM_POWER 优先选择低功耗/核显硬件适配器，
@@ -369,6 +371,11 @@ struct EngineRuntimeState {
 
     void shutdown() {
         trimQueued = false;
+        if (reclaimTimer) {
+            reclaimTimer->stop();
+            reclaimTimer.reset();
+        }
+        workingSetTrimAllowed = {};
 #ifdef _WIN32
         highRefreshRequesters.clear();
         if (highRefreshDriver) {
@@ -390,6 +397,7 @@ struct EngineRuntimeState {
             incubationController.reset();
         }
         themeBridge.clear();
+        QmlIconProvider::clearCache();
 #ifdef _WIN32
         releaseSharedGraphics();
 #endif
@@ -462,6 +470,27 @@ void SharedQmlEngine::trimGraphicsDevice() {
     runtimeState().trimGraphicsDevice();
 #endif
 }
+
+#ifdef _WIN32
+bool SharedQmlEngine::borrowSharedD3D11(ID3D11Device** outDevice, ID3D11DeviceContext** outContext) {
+    if (!outDevice || !outContext) return false;
+    *outDevice = nullptr;
+    *outContext = nullptr;
+    auto& state = runtimeState();
+    if (state.softwareBackend) return false;
+    std::lock_guard<std::mutex> lock(state.d3dMutex);
+    if (!state.ensureSharedD3D11Locked() || !state.d3dDevice || !state.d3dContext) {
+        return false;
+    }
+    // 液态玻璃着色器编译为 vs_5_0 / ps_5_0，要求共享设备至少具备 Feature Level 11.0。
+    if (state.d3dDevice->GetFeatureLevel() < D3D_FEATURE_LEVEL_11_0) {
+        return false;
+    }
+    state.d3dDevice.CopyTo(outDevice);
+    state.d3dContext.CopyTo(outContext);
+    return *outDevice != nullptr && *outContext != nullptr;
+}
+#endif
 
 QQmlEngine* SharedQmlEngine::engine() {
     auto& state = runtimeState();
@@ -541,10 +570,39 @@ void SharedQmlEngine::scheduleTrimCache() {
     }
 }
 
+void SharedQmlEngine::setWorkingSetTrimAllowed(std::function<bool()> predicate) {
+    runtimeState().workingSetTrimAllowed = std::move(predicate);
+}
+
+void SharedQmlEngine::scheduleMemoryReclaim(int delayMs) {
+    scheduleTrimCache();
+    auto& state = runtimeState();
+    auto* app = QCoreApplication::instance();
+    if (!state.engine || !app || QCoreApplication::closingDown()) return;
+    if (!state.reclaimTimer) {
+        state.reclaimTimer = std::make_unique<QTimer>();
+        state.reclaimTimer->setSingleShot(true);
+        QObject::connect(state.reclaimTimer.get(), &QTimer::timeout, app, [] {
+            auto& current = runtimeState();
+            if (!current.engine || QCoreApplication::closingDown()) return;
+            SharedQmlEngine::trimCache();
+#ifdef _WIN32
+            current.trimGraphicsDevice();
+            if (!current.workingSetTrimAllowed || current.workingSetTrimAllowed()) {
+                ::K32EmptyWorkingSet(::GetCurrentProcess());
+            }
+#endif
+        });
+    }
+    state.reclaimTimer->start(std::clamp(delayMs, 100, 5000));
+}
+
 void SharedQmlEngine::trimWorkingSet() {
+    auto& state = runtimeState();
+    if (state.reclaimTimer) state.reclaimTimer->stop();
     trimCache();
 #ifdef _WIN32
-    runtimeState().trimGraphicsDevice();
+    state.trimGraphicsDevice();
     ::K32EmptyWorkingSet(::GetCurrentProcess());
 #endif
 }

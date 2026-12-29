@@ -554,8 +554,8 @@ void PluginWindows::close(const QString& id) {
     window->removeEventFilter(this);
     window->disconnect(this);
     delete window;
-    SharedQmlEngine::scheduleTrimCache();
     if (!closing_) {
+        SharedQmlEngine::scheduleMemoryReclaim();
         updateAnchors();
         emit changed();
         emit windowClosed();
@@ -572,12 +572,14 @@ void PluginWindows::hideAll() {
 void PluginWindows::closeAll() {
     if (closing_ || (windows_.empty() && !saveTimer_.isActive() && !stateDirty_)) return;
     closing_ = true;
+    const bool hadWindows = !windows_.empty();
     while (!windows_.empty()) close(windows_.begin()->first);
     const bool dirty = stateDirty_ || saveTimer_.isActive();
     saveTimer_.stop();
     stateDirty_ = false;
     if (dirty) emit stateSaved(saved_);
     closing_ = false;
+    if (hadWindows) SharedQmlEngine::scheduleMemoryReclaim();
     emit changed();
 }
 

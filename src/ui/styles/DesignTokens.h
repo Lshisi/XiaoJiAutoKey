@@ -76,6 +76,11 @@ namespace Theme {
         return prevMode != mode || prevDark != darkModeCache();
     }
 
+    inline int& canvasWatermarkOpacityStorage() {
+        static int value = AppConfig::kDefaultCanvasWatermarkOpacity;
+        return value;
+    }
+
     inline int canvasWatermarkOpacity() {
         return canvasWatermarkOpacityStorage();
     }
@@ -221,6 +226,7 @@ namespace Spacing {
     constexpr int inputRadius   = 8;
     constexpr int dialogRadius  = 12;
     constexpr int sidebarWidth  = 120;
+    constexpr int sidebarCollapsedWidth = 52;
     constexpr int controlPanelWidth = 168;
     constexpr int titleBarHeight = 34;
     constexpr int buttonHeight  = 32;

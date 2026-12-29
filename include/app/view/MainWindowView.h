@@ -30,6 +30,7 @@ class SidebarModel;
 class MainWindowView : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString currentPage READ currentPage NOTIFY currentPageChanged)
+    Q_PROPERTY(bool sidebarCollapsed READ sidebarCollapsed NOTIFY sidebarCollapsedChanged)
     Q_PROPERTY(QVariantMap theme READ theme NOTIFY themeChanged)
     Q_PROPERTY(QVariantList factions READ factions NOTIFY themeChanged)
     Q_PROPERTY(QString version READ version CONSTANT)
@@ -64,6 +65,8 @@ public:
     void refreshRuntimeVisuals(bool dpiChanged, bool refreshThemeColors);
 
     QString currentPage() const { return currentPage_; }
+    bool sidebarCollapsed() const { return sidebarCollapsed_; }
+    void restoreSidebarCollapsed(bool collapsed);
     QVariantMap theme() const { return theme_; }
     QVariantList factions() const;
     QString version() const;
@@ -75,6 +78,8 @@ public:
     Q_INVOKABLE void requestTrimCache();
     Q_INVOKABLE void selectFaction(const QString& factionId);
     Q_INVOKABLE void selectThemeMode(int mode);
+    Q_INVOKABLE void setSidebarCollapsed(bool collapsed);
+    Q_INVOKABLE void toggleSidebarCollapsed();
     Q_INVOKABLE void startWindowMove();
     Q_INVOKABLE void minimizeWindow();
     Q_INVOKABLE void closeWindow();
@@ -92,6 +97,7 @@ public:
 
 signals:
     void currentPageChanged();
+    void sidebarCollapsedChanged(bool collapsed);
     void themeChanged();
     void titleChanged();
     void activityIconChanged();
@@ -140,6 +146,7 @@ private:
     bool activityIconActive_ = false;
     QString windowTitle_;
     QString currentPage_ = QStringLiteral("keys");
+    bool sidebarCollapsed_ = false;
     QVariantMap theme_;
     QRect savedGeometry_;
     QString savedScreenName_;

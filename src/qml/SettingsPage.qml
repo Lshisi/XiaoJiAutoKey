@@ -3,58 +3,110 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import XiaoJi.UI
 
-QuietScrollView {
+Item {
     id: root
-    autoHideScrollBar: true
     readonly property QtObject page: settingsPageModel
     readonly property var guideTargets: ({ scope: scopeSwitch })
     property bool animatedThemeHost: false
     signal themeModeRequested(int mode)
-    contentWidth: availableWidth
-    contentHeight: Math.max(pageColumn.implicitHeight, availableHeight)
+
     ButtonGroup { id: startupGroup }
     ButtonGroup { id: closeGroup }
-    ColumnLayout {
-        id: pageColumn
-        width: root.availableWidth
-        height: Math.max(implicitHeight, root.availableHeight)
-        QuietCard {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.leftMargin: Theme.pageMargin
-            Layout.rightMargin: Theme.pageMargin
-            Layout.topMargin: Theme.cardGap
-            Layout.bottomMargin: Theme.cardGap
-            implicitHeight: body.implicitHeight + topPadding + bottomPadding
-            ColumnLayout {
-                id: body
-                anchors.fill: parent
-                spacing: 10
+
+    QuietCard {
+        watermark: true
+        padding: 0
+        anchors.fill: parent
+        anchors.leftMargin: Theme.canvasLeftInset
+        anchors.rightMargin: Theme.pageMargin
+        anchors.topMargin: Theme.canvasTopInset
+        anchors.bottomMargin: Theme.canvasBottomInset
+
+        QuietScrollView {
+            id: scroll
+            anchors.fill: parent
+            anchors.margins: 1
+            autoHideScrollBar: true
+            scrollBarMargin: 3
+            contentWidth: availableWidth
+            contentHeight: Math.max(body.implicitHeight + 2 * (Theme.cardPadding - 1), availableHeight)
+
+            Item {
+                width: scroll.availableWidth
+                height: Math.max(body.implicitHeight + 2 * (Theme.cardPadding - 1), scroll.availableHeight)
+
+                ColumnLayout {
+                    id: body
+                    anchors.fill: parent
+                    anchors.margins: Theme.cardPadding - 1
+                    spacing: 10
                 QuietHeading { text: qsTr("全局设置"); pageTitle: true }
-                Rectangle {
+                Item {
+                    id: previewBox
                     Layout.fillWidth: true
-                    Layout.topMargin: 6
+                    Layout.topMargin: 4
                     Layout.bottomMargin: 6
-                    radius: 8
-                    color: Theme.crispyThemeEnabled ? Theme.sidebarBackground : Theme.surface
-                    implicitHeight: previewContent.implicitHeight + 12
+                    implicitHeight: previewContent.implicitHeight + 20
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 12
+                        color: Theme.subSurface
+                        Accessible.ignored: true
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 12
+                        gradient: Gradient {
+                            orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: Qt.alpha(Theme.accent, Theme.dark ? 0.15 : 0.08) }
+                            GradientStop { position: 0.58; color: Qt.alpha(Theme.accent, 0.0) }
+                        }
+                        border.width: 1
+                        border.color: Theme.crispyThemeEnabled
+                            ? Theme.accentBorder
+                            : Qt.alpha(Theme.accent, Theme.dark ? 0.28 : 0.18)
+                        Accessible.ignored: true
+                    }
+
+                    // 名片内右侧 100% 完整无裁切微缩门派暗纹
+                    FactionSymbol {
+                        visible: previewBox.width >= 430
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.right: parent.right
+                        anchors.rightMargin: 142
+                        width: 46
+                        height: 46
+                        enabled: false
+                        iconSource: Theme.colors.factionIcon
+                        tintColor: Theme.accent
+                        preserveColors: Theme.crispyThemeEnabled
+                        opacity: Theme.dark ? 0.13 : 0.09
+                    }
+
                     RowLayout {
                         id: previewContent
                         anchors.fill: parent
-                        anchors.leftMargin: 12
-                        anchors.rightMargin: 12
-                        anchors.topMargin: 6
-                        anchors.bottomMargin: 6
-                        spacing: 10
+                        anchors.leftMargin: 14
+                        anchors.rightMargin: 14
+                        anchors.topMargin: 10
+                        anchors.bottomMargin: 10
+                        spacing: 12
+
+                        // 零套框大尺寸门派纹章直出（完整保留藏剑周四五连击彩蛋与出餐单重看）
                         ActionButton {
                             id: factionEmblem
-                            Layout.preferredWidth: 36
-                            Layout.preferredHeight: 36
+                            readonly property bool activeHover: factionEmblem.enabled && factionEmblem.visible && emblemHover.hovered
+                            Layout.preferredWidth: 40
+                            Layout.preferredHeight: 40
                             quiet: true
-                            leftPadding: 0
-                            rightPadding: 0
-                            topPadding: 0
-                            bottomPadding: 0
+                            leftPadding: 1
+                            rightPadding: 1
+                            topPadding: 1
+                            bottomPadding: 1
+                            toolTipHovered: activeHover
+                            scale: activeHover ? 1.08 : 1.0
                             enabled: !Theme.colors.activePack && Theme.colors.factionId === "cangjian"
                                 && (!root.page.state.crispyThemeUnlocked || root.page.state.crispyThemeEnabled)
                             hint: root.page.state.crispyThemeEnabled ? qsTr("查看出餐单")
@@ -65,10 +117,26 @@ QuietScrollView {
                                 if (Theme.motionEnabled && root.page.state.thursday && !root.page.state.crispyThemeUnlocked)
                                     emblemWiggle.restart()
                             }
+                            Behavior on scale {
+                                enabled: Theme.motionEnabled && root.visible
+                                NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+                            }
+                            HoverHandler {
+                                id: emblemHover
+                                enabled: factionEmblem.enabled && factionEmblem.visible
+                            }
+                            background: Rectangle {
+                                visible: factionEmblem.visualFocus
+                                radius: Theme.buttonRadius
+                                color: "transparent"
+                                border.width: 1.5
+                                border.color: Theme.accent
+                                Accessible.ignored: true
+                            }
                             contentItem: FactionSymbol {
                                 id: emblemSymbol
                                 iconSource: Theme.colors.factionIcon
-                                tintColor: Theme.text
+                                tintColor: Theme.accent
                                 preserveColors: Theme.colors.crispyThemeEnabled
                             }
                             SequentialAnimation {
@@ -79,38 +147,67 @@ QuietScrollView {
                                 RotationAnimator { target: emblemSymbol; from: 6; to: 0; duration: 60 }
                             }
                         }
+
                         ColumnLayout {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             spacing: 3
                             RowLayout {
                                 id: themeCaption
                                 Layout.fillWidth: true
-                                spacing: 5
-                                QuietLabel { id: themeCaptionText; text: qsTr("门派主题"); color: Theme.muted }
+                                spacing: 8
+                                QuietLabel {
+                                    id: themeNameLabel
+                                    Layout.minimumWidth: 0
+                                    text: Theme.colors.themeName
+                                    font.pixelSize: 15
+                                    font.weight: Font.Bold
+                                    color: Theme.crispyThemeEnabled ? Theme.accent : Theme.text
+                                    elide: Text.ElideRight
+                                    wrapMode: Text.NoWrap
+                                }
+                                // 无外框三阶门派主题色点
+                                Row {
+                                    Layout.alignment: Qt.AlignVCenter
+                                    spacing: 4
+                                    Accessible.ignored: true
+                                    Rectangle {
+                                        width: 9
+                                        height: 9
+                                        radius: 4.5
+                                        color: Theme.accent
+                                        Accessible.ignored: true
+                                    }
+                                    Rectangle {
+                                        width: 9
+                                        height: 9
+                                        radius: 4.5
+                                        color: Theme.crispyThemeEnabled
+                                            ? Theme.accentBorder
+                                            : Qt.alpha(Theme.accent, Theme.dark ? 0.44 : 0.28)
+                                        Accessible.ignored: true
+                                    }
+                                    Rectangle {
+                                        width: 9
+                                        height: 9
+                                        radius: 4.5
+                                        color: Theme.accentSoft
+                                        Accessible.ignored: true
+                                    }
+                                }
                                 Loader {
-                                    active: Theme.crispyThemeEnabled && themeCaption.width >= themeCaptionText.implicitWidth + 23
+                                    active: Theme.crispyThemeEnabled && themeCaption.width >= themeNameLabel.implicitWidth + 68
                                     visible: active
                                     Layout.preferredWidth: 13
                                     Layout.preferredHeight: 13
                                     sourceComponent: QuietIcon { name: "drumstick"; pixelSize: 13; color: Theme.crispyGold; preserveColors: true }
-                                }
-                                Item { Layout.fillWidth: true }
-                            }
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                QuietLabel {
-                                    Layout.minimumWidth: 0
-                                    text: Theme.colors.themeName
-                                    font.weight: Theme.headingWeight
-                                    elide: Text.ElideRight
-                                    wrapMode: Text.NoWrap
                                 }
                                 ActionButton {
                                     visible: root.page.state.crispyThemeEnabled
                                     text: qsTr("查看出餐单")
                                     compact: true
                                     quiet: true
+                                    accented: true
                                     onClicked: root.page.showCrispyThemeReceipt()
                                 }
                                 QuietLabel {
@@ -121,9 +218,17 @@ QuietScrollView {
                                 }
                                 Item { Layout.fillWidth: true }
                             }
-                            Rectangle { Layout.fillWidth: true; implicitHeight: 3; radius: 1.5; color: Theme.accent }
+                            QuietLabel {
+                                Layout.fillWidth: true
+                                text: qsTr("联动侧栏焦点光条、主要操作强调色与主画布完整门派纹章。")
+                                font.pixelSize: Theme.captionFontSize
+                                color: Theme.muted
+                                elide: Text.ElideRight
+                                wrapMode: Text.NoWrap
+                            }
                         }
-                        FactionPicker { Layout.preferredWidth: 120 }
+
+                        FactionPicker { Layout.preferredWidth: 120; Layout.alignment: Qt.AlignVCenter }
                     }
                 }
                 RowLayout {
@@ -161,6 +266,69 @@ QuietScrollView {
                         onSelected: idx => {
                             if (root.animatedThemeHost) root.themeModeRequested(idx)
                             else root.page.selectThemeMode(idx)
+                        }
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 2
+                        QuietLabel {
+                            text: qsTr("画布门派水印")
+                            font.weight: Theme.headingWeight
+                            color: Theme.text
+                        }
+                        QuietLabel {
+                            Layout.fillWidth: true
+                            font.pixelSize: Theme.captionFontSize
+                            color: Theme.muted
+                            text: Theme.canvasWatermarkOpacity > 0
+                                ? qsTr("在主画布右下角显示当前门派的半透明纹章水印，调至 0% 可隐藏。")
+                                : qsTr("已隐藏主画布右下角的门派纹章水印，向右拖动可恢复显示。")
+                        }
+                    }
+                    RowLayout {
+                        Layout.preferredWidth: 236
+                        Layout.alignment: Qt.AlignVCenter
+                        spacing: 8
+                        QuietSlider {
+                            id: watermarkSlider
+                            Layout.fillWidth: true
+                            from: 0
+                            to: 35
+                            stepSize: 1
+                            Accessible.name: qsTr("画布门派水印透明度")
+                            Binding {
+                                target: watermarkSlider
+                                property: "value"
+                                value: Number(root.page.state.canvasWatermarkOpacity !== undefined
+                                    ? root.page.state.canvasWatermarkOpacity
+                                    : Theme.canvasWatermarkOpacity)
+                                when: !watermarkSlider.pressed
+                            }
+                            onMoved: {
+                                const next = Math.round(value)
+                                root.page.updateCanvasWatermarkOpacity(next, !pressed)
+                            }
+                            onPressedChanged: {
+                                if (!pressed)
+                                    root.page.updateCanvasWatermarkOpacity(Math.round(value), true)
+                            }
+                        }
+                        ActionButton {
+                            readonly property int currentPercent: Math.round(watermarkSlider.value)
+                            Layout.preferredWidth: 52
+                            compact: true
+                            leftPadding: 4
+                            rightPadding: 4
+                            text: currentPercent <= 0 ? qsTr("关闭") : qsTr("%1%").arg(currentPercent)
+                            hint: currentPercent === 8
+                                ? qsTr("当前为默认浓度（8%）")
+                                : qsTr("点击恢复默认浓度（8%）")
+                            onClicked: root.page.updateCanvasWatermarkOpacity(8, true)
                         }
                     }
                 }
@@ -304,6 +472,7 @@ QuietScrollView {
                 QuietRadio { text: qsTr("最小化到系统托盘"); ButtonGroup.group: closeGroup; checked: root.page.state.closeAction === 1; onClicked: root.page.selectCloseAction(1) }
                 QuietRadio { text: qsTr("直接退出程序"); ButtonGroup.group: closeGroup; checked: root.page.state.closeAction === 2; onClicked: root.page.selectCloseAction(2) }
                 Item { Layout.fillHeight: true }
+                }
             }
         }
     }

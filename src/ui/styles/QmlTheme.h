@@ -29,6 +29,7 @@ inline QVariantMap qmlTheme() {
     return {
         {"dark", dark},
         {"themeMode", static_cast<int>(Fluent::Theme::themeMode())},
+        {"canvasWatermarkOpacity", Fluent::Theme::canvasWatermarkOpacity()},
         {"systemDark", Fluent::Theme::systemDarkMode()},
         {"background", Fluent::Colors::workspaceBg()}, {"surface", crispy ? (dark ? QColor("#242020") : QColor("#fffdf9")) : Fluent::Colors::workspacePanel()},
         {"surfaceTint", colors.surfaceTint},
@@ -73,6 +74,7 @@ inline QVariantMap qmlTheme() {
         {"dialogRadius", Fluent::Spacing::dialogRadius},
         {"titleBarHeight", Fluent::Spacing::titleBarHeight},
         {"sidebarWidth", Fluent::Spacing::sidebarWidth},
+        {"sidebarCollapsedWidth", Fluent::Spacing::sidebarCollapsedWidth},
         {"controlPanelWidth", Fluent::Spacing::controlPanelWidth},
         {"tableHeaderHeight", Fluent::Spacing::tableHeaderH}, {"tableRowHeight", Fluent::Spacing::tableRowH},
         {"motionEnabled", qmlMotionEnabled()},

@@ -57,9 +57,9 @@ Rectangle {
             if (appView.currentPage !== "plugins") importResult.show(message)
         }
     }
-    property real bottomCornerRadius: 10
+    property real bottomCornerRadius: Theme.windowRadius
     color: Theme.surfaceTint
-    radius: 10
+    radius: Theme.windowRadius
     bottomLeftRadius: bottomCornerRadius
     bottomRightRadius: bottomCornerRadius
     readonly property bool themeCrossFading: themeTransitionFade.running
@@ -121,37 +121,54 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 0
-            Rectangle {
-                Layout.preferredWidth: Theme.sidebarWidth
-                Layout.minimumWidth: Theme.sidebarWidth
-                Layout.maximumWidth: Theme.sidebarWidth
+            Item {
+                readonly property int targetSidebarWidth: appView.sidebarCollapsed
+                    ? Theme.sidebarCollapsedWidth
+                    : Theme.sidebarWidth
+                property real animatedSidebarWidth: targetSidebarWidth
+                Layout.preferredWidth: Math.round(animatedSidebarWidth)
+                Layout.minimumWidth: Math.round(animatedSidebarWidth)
+                Layout.maximumWidth: Math.round(animatedSidebarWidth)
                 Layout.fillHeight: true
-                color: Theme.sidebarBackground
-                Behavior on color {
-                    enabled: Theme.motionEnabled && !shell.themeCrossFading
-                    ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
+
+                Behavior on animatedSidebarWidth {
+                    enabled: Theme.motionEnabled && !Theme.performanceMode && shell.visible
+                    NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
                 }
-                Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
+
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.topMargin: 12
-                    anchors.bottomMargin: 12
-                    spacing: 2
-                    FactionPicker { Layout.fillWidth: true; Layout.preferredHeight: 58; Layout.bottomMargin: 6; sidebar: true }
+                    anchors.topMargin: Theme.canvasTopInset
+                    anchors.bottomMargin: Math.max(0, Theme.canvasBottomInset - 2)
+                    spacing: 3
+                    FactionPicker {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 8
+                        Layout.rightMargin: 4
+                        Layout.preferredHeight: appView.sidebarCollapsed ? 42 : 52
+                        sidebar: true
+                        collapsed: appView.sidebarCollapsed
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 14
+                        Layout.rightMargin: 10
+                        Layout.topMargin: 1
+                        Layout.bottomMargin: 2
+                        implicitHeight: 1
+                        color: Theme.divider
+                        Accessible.ignored: true
+                    }
                     SidebarNavigation {
+                        collapsed: appView.sidebarCollapsed
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                     }
                 }
             }
-            Rectangle {
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                color: Theme.surfaceTint
-                Behavior on color {
-                    enabled: Theme.motionEnabled && !shell.themeCrossFading
-                    ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
-                }
                 Loader {
                     id: keyPageLoader
                     property bool retained: appView.currentPage === "keys"
@@ -193,23 +210,14 @@ Rectangle {
                 }
             }
         }
-        Rectangle {
+        Item {
             id: statusBar
             Layout.fillWidth: true
             implicitHeight: Theme.statusBarHeight
-            color: Theme.surfaceTint
-            radius: shell.bottomCornerRadius
-            topLeftRadius: 0
-            topRightRadius: 0
-            Behavior on color {
-                enabled: Theme.motionEnabled && !shell.themeCrossFading
-                ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
-            }
-            Rectangle { width: parent.width; height: 1; color: Theme.divider }
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
+                anchors.leftMargin: Theme.pageMargin
+                anchors.rightMargin: Theme.pageMargin
                 QuietLabel { id: versionLabel; text: qsTr("V%1").arg(appView.version); color: Theme.muted; font.pixelSize: 11 }
                 Item { Layout.fillWidth: true }
                 QuietLabel { id: authorLabel; text: qsTr("By：龙虎-闻成画"); color: Theme.muted; font.pixelSize: 11 }
@@ -217,7 +225,7 @@ Rectangle {
             Loader {
                 anchors.centerIn: parent
                 active: Theme.crispyThemeEnabled
-                    && statusBar.width / 2 - Math.max(versionLabel.width, authorLabel.width) - 14 >= 32
+                    && statusBar.width / 2 - Math.max(versionLabel.width, authorLabel.width) - Theme.pageMargin >= 32
                 visible: active
                 sourceComponent: Row {
                     spacing: 5
@@ -227,6 +235,19 @@ Rectangle {
                 }
             }
         }
+    }
+    Rectangle {
+        visible: shell.bottomCornerRadius > 0
+        anchors.fill: parent
+        radius: shell.radius
+        bottomLeftRadius: shell.bottomCornerRadius
+        bottomRightRadius: shell.bottomCornerRadius
+        color: "transparent"
+        border.width: 1
+        border.color: Theme.windowBorder
+        z: 998
+        enabled: false
+        Accessible.ignored: true
     }
     Loader {
         active: settingsPageModel.state.crispyThemeReceiptVisible

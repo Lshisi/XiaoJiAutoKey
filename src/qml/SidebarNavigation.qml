@@ -4,14 +4,18 @@ import XiaoJi.UI
 
 ListView {
     id: navigation
+    property bool collapsed: false
     property Item draggedEntry: null
     property real dragStartContentY: 0
     property real dragPointerX: 0
     property real dragPointerY: 0
     property int dropIndex: -1
     model: sidebarModel
+    topMargin: 2
+    bottomMargin: 2
     spacing: 2
     clip: true
+    flickableDirection: Flickable.VerticalFlick
     boundsBehavior: Flickable.StopAtBounds
     interactive: !draggedEntry
     onCountChanged: Qt.callLater(navigation.revealCurrentPage)
@@ -19,10 +23,13 @@ ListView {
     Loader {
         parent: navigation
         anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenterOffset: 2
         anchors.bottom: parent.bottom
         width: Math.min(100, navigation.width - 12)
         height: 104
-        active: Theme.crispyThemeEnabled && !navigation.draggedEntry
+        active: Theme.crispyThemeEnabled && !navigation.collapsed
+            && navigation.width >= Theme.sidebarWidth - 4
+            && !navigation.draggedEntry
             && navigation.height - navigation.contentHeight >= 136
         visible: active
         sourceComponent: CrispyBucketSticker {}
@@ -87,8 +94,8 @@ ListView {
         required property var model
         required property int index
         property real dragOffset: 0
-        x: 6
-        width: navigation.width - 12
+        width: navigation.width
+        collapsed: navigation.collapsed
         pageId: model.pageId
         text: model.title
         iconName: model.icon
@@ -112,6 +119,8 @@ ListView {
                 && navigation.dropIndex === entry.index
             anchors.left: parent.left
             anchors.right: parent.right
+            anchors.leftMargin: 8
+            anchors.rightMargin: 4
             y: navigation.draggedEntry && entry.index > navigation.draggedEntry.index ? entry.height : -height
             height: 2
             radius: 1

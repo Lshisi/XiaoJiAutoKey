@@ -531,6 +531,7 @@ AppConfig ConfigStore::Load() const {
             }
         }
     }
+    if (const auto collapsed = GetBoolField(*object, "sidebarCollapsed")) config.sidebarCollapsed = *collapsed;
     if (const auto url = GetStringField(*object, "pluginRegistryUrl"); url && !url->empty() && url->size() <= 2048) config.pluginRegistryUrl = *url;
     if (const auto fallback = GetStringField(*object, "pluginRegistryFallbackUrl"); fallback && fallback->size() <= 2048)
         config.pluginRegistryFallbackUrl = *fallback;
@@ -587,6 +588,8 @@ AppConfig ConfigStore::Load() const {
         else if (*themeModeStr == "dark") config.themeMode = ThemeMode::Dark;
         else config.themeMode = ThemeMode::System;
     }
+    if (const auto watermarkOpacity = GetIntField(*object, "canvasWatermarkOpacity"))
+        config.canvasWatermarkOpacity = std::clamp(*watermarkOpacity, 0, AppConfig::kMaxCanvasWatermarkOpacity);
     if (const auto enabled = GetBoolField(*object, "softwareRenderMode"))
         config.softwareRenderMode = *enabled;
     if (const auto unlocked = GetBoolField(*object, "crispyThemeUnlocked"))
@@ -792,6 +795,7 @@ bool ConfigStore::Save(
     jsonlite::Array sidebarPageOrder;
     for (const auto& id : config.sidebarPageOrder) sidebarPageOrder.emplace_back(id);
     root.emplace("sidebarPageOrder", std::move(sidebarPageOrder));
+    root.emplace("sidebarCollapsed", config.sidebarCollapsed);
     root.emplace("pluginRegistryUrl", config.pluginRegistryUrl);
     root.emplace("pluginRegistryFallbackUrl", config.pluginRegistryFallbackUrl);
     root.emplace("pluginRegistryPublicKey", config.pluginRegistryPublicKey);
@@ -821,6 +825,8 @@ bool ConfigStore::Save(
     if (config.themeMode == ThemeMode::Light) themeModeText = "light";
     else if (config.themeMode == ThemeMode::Dark) themeModeText = "dark";
     root.emplace("themeMode", std::string(themeModeText));
+    root.emplace("canvasWatermarkOpacity",
+        static_cast<double>(std::clamp(config.canvasWatermarkOpacity, 0, AppConfig::kMaxCanvasWatermarkOpacity)));
     root.emplace("softwareRenderMode", config.softwareRenderMode);
     root.emplace("crispyThemeUnlocked", config.crispyThemeUnlocked);
     root.emplace("crispyThemeEnabled", config.crispyThemeEnabled);

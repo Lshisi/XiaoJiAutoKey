@@ -16,6 +16,9 @@ public:
     void setStartupAction(StartupAction action) { setValue("startupAction", static_cast<int>(action)); }
     void setCloseAction(CloseAction action) { setValue("closeAction", static_cast<int>(action)); }
     void setThemeMode(ThemeMode mode) { setValue("themeMode", static_cast<int>(mode)); }
+    void setCanvasWatermarkOpacity(int percent) {
+        setValue("canvasWatermarkOpacity", qBound(0, percent, AppConfig::kMaxCanvasWatermarkOpacity));
+    }
     void setSoftwareRenderMode(bool value) { setValue("softwareRenderMode", value); }
     void setFaction(const QString& id);
     void setCrispyThemeState(bool unlocked, bool enabled);
@@ -33,6 +36,7 @@ public:
     Q_INVOKABLE void selectStartupAction(int value);
     Q_INVOKABLE void selectCloseAction(int value);
     Q_INVOKABLE void selectThemeMode(int value);
+    Q_INVOKABLE void updateCanvasWatermarkOpacity(int percent, bool commit = true);
     Q_INVOKABLE void activateFactionEmblem();
     Q_INVOKABLE void showCrispyThemeReceipt();
     Q_INVOKABLE void dismissCrispyThemeReceipt();
@@ -43,6 +47,7 @@ signals:
     void startupActionChanged(StartupAction action);
     void closeActionChanged(CloseAction action);
     void themeModeChanged(ThemeMode mode);
+    void canvasWatermarkOpacityChanged(int percent, bool commit);
     void softwareRenderModeToggled(bool enabled);
     void restartRequested();
     void factionChanged(const QString& id);

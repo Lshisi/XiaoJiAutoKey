@@ -153,7 +153,7 @@ zip 根目录直接包含 `plugin.json`，不包额外的顶层文件夹。规�
 | `log(message)` | 最多 2000 字符的框架日志，需 `log.write` |
 | `showMessage(title, message)` | 框架消息界面，显示插件来源；标题最多 80 字符，正文最多 2000 字符，已有插件操作时不弹出 |
 | `setTrayMenu(entries)` | 需 `ui.tray` 和运行中的后台，注册或撤下本插件的托盘子菜单。点击通过 `trayActionTriggered(id)` 返回 |
-| `notify(title, message, pageId, options)` | 需 `ui.notify`，后台运行且宿主未休眠时发送通知（前三参向后兼容）。标题限 80 字符、正文限 256 字符，宿主注明插件名称。`pageId` 可选，填本插件页面的完整路由（如 `plugin:<id>/main`），用户点击通知时打开该页；只接受本插件自己的页面。第四参 `options` 可选（`level` / `tag` / `durationMs` / `innerWave`）；灵动岛启用可见且开启接管时优先路由至灵动岛，否则自动无感回退 Windows 原生通知或托盘气泡。 |
+| `notify(title, message, pageId, options)` | 需 `ui.notify`，后台运行且宿主未休眠时发送通知（前三参向后兼容）。标题限 80 字符、正文限 256 字符，宿主注明插件名称。`pageId` 可选，填本插件页面的完整路由（如 `plugin:<id>/main`），用户点击通知时打开该页；只接受本插件自己的页面。第四参 `options` 可选（`level` / `tag` / `durationMs`（`1500–8000` ms）/ `innerWave`，完整字段见[灵动岛通知选项](plugin-runtime.md#灵动岛通知选项)）；灵动岛启用可见且开启接管时优先路由至灵动岛，否则自动无感回退 Windows 原生通知或托盘气泡。 |
 | `notificationState()` | 返回 `{available, enabled, reason, backgroundRunning}`：系统通知开关是否可用、被什么关闭（用户可读的原因）、后台是否运行中。用于设置页显示提示和“测试通知”结果；不新增权限。 |
 | `requestConfirmation(requestId, title, message)` | 框架确认界面，通过 `confirmationFinished(requestId, accepted)` 返回；操作繁忙时返回拒绝 |
 | `runtime` / `setBackgroundRunning(running)` | 本插件后台、窗口、命令与错误状态，及后台启停请求 |

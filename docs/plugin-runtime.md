@@ -30,7 +30,26 @@
 
 ## 后台生命周期
 
-运行中的后台可通过 `ui.notify` 调用 `pluginApi.notify(title, message, pageId, options)` 发送通知（前三参完全向后兼容，第四参可选支持 `level`、`tag`、`durationMs`、`innerWave` 满铺内层流光）。灵动岛已启用可见且开启接管时优先路由至灵动岛水滴横幅与抽屉通知队列；主浮窗加载失败、隐藏、插件停用、卸载或关闭接管时，新的插件通知回退到 Windows 系统通知或托盘气泡。停用、休眠及退出时停止投递。接口参数见[插件开发](plugin-development.md#qml-页面)与[灵动岛悬浮状态插件](status-overlay.md)，提醒订阅和按游戏日去重见[百晓生](../plugins/page-baixiaosheng/README.md#windows-提醒)。
+运行中的后台可通过 `ui.notify` 调用 `pluginApi.notify(title, message, pageId, options)` 发送通知（前三参完全向后兼容，第四参 `options` 详见下方[灵动岛通知选项](#灵动岛通知选项)）。灵动岛已启用可见且开启接管时优先路由至灵动岛水滴横幅与抽屉通知队列；主浮窗加载失败、隐藏、插件停用、卸载或关闭接管时，新的插件通知回退到 Windows 系统通知或托盘气泡。停用、休眠及退出时停止投递。接口参数见[插件开发](plugin-development.md#qml-页面)与[灵动岛悬浮状态插件](status-overlay.md)，提醒订阅和按游戏日去重见[百晓生](../plugins/page-baixiaosheng/README.md#windows-提醒)。
+
+### 灵动岛通知选项
+
+第四参数 `options` 为可选 JSON 对象（序列化后不超过 16 KB），全部字段由宿主 C++ 侧校验并钳制安全边界；不支持通知中枢的旧宿主或回退到系统通知时自动忽略该参数：
+
+| 字段 | 类型与范围 | 说明 |
+| --- | --- | --- |
+| `level` | `"notice"`（默认）或 `"transient"` | `notice` 进入灵动岛未读队列，带有效 `pageId` 时右侧分离液态水滴并支持点击直达；`transient` 仅展示单胶囊瞬态横幅，不进未读队列、不留未读流光且忽略 `pageId` |
+| `tag` | 1–64 位 `[A-Za-z0-9._-]` | 同插件同 `tag` 的未读通知原位替换并重新弹出横幅，避免轮询刷屏 |
+| `durationMs` | `1500`–`8000`（毫秒） | 横幅停留时间，超出边界自动钳制，缺省或非法值回退默认值：`notice` 默认 `4500` ms；`transient` 遵循用户在灵动岛设置页配置的「瞬态通知时长」（默认 `2500` ms，可调 `1.5–8` 秒）。插件显式传入有效 `durationMs` 时优先使用插件指定值 |
+| `innerWave` | 对象 | 自定义满铺内层流光外观：`preset`（`halo`/`lagoon`/`aurora`/`spark`/`frost`/`citrus`/`faction`/`custom`）、`colors`（4 个 `#RRGGBB`）、`intensity`（`0.0–1.0`）、`hueWidth`（`16–110` px）、`flow`（`0.0–2.0`）、`motion`（`drift`/`orbit`/`pulse`/`pendulum`/`ripple`）、`flowMode`（`blend`/`clockwise`/`counter`/`sweep`/`oppose`）、`textGuard`（`0.45–0.95`）、`comets`（布尔）、`innerTexture`（`none`/`pixels`/`lattice`）与 `formula`/`lattice` |
+
+```js
+// 发送一条自定义停留 4 秒的单胶囊瞬态提示（不进未读队列）
+pluginApi.notify("状态更新", "已完成刷新", "", {
+    level: "transient",
+    durationMs: 4000
+})
+```
 
 通知优先使用 Windows 原生 Toast。小叽是免安装程序，Windows 只为已登记的应用显示 Toast，所以宿主在首次发送时登记两项内容，并在程序目录变化后自动更新：
 

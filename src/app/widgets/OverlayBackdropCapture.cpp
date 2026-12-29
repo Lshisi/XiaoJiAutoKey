@@ -816,6 +816,7 @@ struct OverlayBackdropCapture::State {
             bool doPause = false;
             bool doInvalidate = false;
             bool backendChangedOnly = false;
+            CompletionCallback activeCb;
 
             for (;;) {
                 bool ready = false;
@@ -834,6 +835,8 @@ struct OverlayBackdropCapture::State {
                         backend = requestedBackend;
                         backendChangedOnly = (backend != activeBackend) && !hasPendingRequest;
                         if (hasPendingRequest) {
+                            // 取出请求时一并固定回调，避免隐藏再显示后旧帧借用新会话的代号。
+                            activeCb = completionCallback;
                             rect = pendingRect;
                             logicalRect = pendingLogicalRect;
                             excluded = pendingExcluded;
@@ -889,11 +892,11 @@ struct OverlayBackdropCapture::State {
             GrabResult result = captureOnce(backend, rect, logicalRect, excluded, forceRefresh);
             if (result.status == GrabStatus::Unchanged) continue;
 
-            CompletionCallback activeCb;
             {
                 std::lock_guard<std::mutex> lock(mutex);
                 if (stop) break;
-                activeCb = completionCallback;
+                // 采集期间已挂起或重置的窗口不再接收本帧。
+                if (pendingPause || pendingReset || pendingInvalidate) continue;
             }
             if (activeCb) {
                 activeCb(std::move(result));

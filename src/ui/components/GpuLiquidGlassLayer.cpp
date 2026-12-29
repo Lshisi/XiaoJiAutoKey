@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <optional>
 #include <vector>
 
 namespace Plugins {
@@ -1260,7 +1261,7 @@ struct GpuLiquidGlassLayer::Impl {
     bool visible = false;
     bool excludeFromCapture = false;
     bool deviceLost = false;
-    DWORD appliedAffinity = 0;
+    std::optional<DWORD> appliedAffinity = 0;
 
     ComPtr<IDCompositionTarget> dcompTarget;
     ComPtr<IDCompositionVisual> dcompVisual;
@@ -1789,6 +1790,17 @@ GpuLiquidGlassLayer::DirectGrabResult GpuLiquidGlassLayer::captureBackdropGpuDir
     bool forceRefresh,
     int minDesktopPollMs) {
     if (!isInitialized() || !impl_->excludeFromCapture || physicalCaptureRect.isEmpty()) {
+        return DirectGrabResult::NeedFallback;
+    }
+
+    // GPU 玻璃层有独立窗口，宿主防截屏成功不代表该层已被排除。
+    // 无法确认时走带窗口过滤的后备采集，避免直通和首帧 GDI 采到自身。
+    impl_->syncAffinity();
+    DWORD affinity = 0;
+    if (!GetWindowDisplayAffinity(impl_->gpuHwnd, &affinity)
+        || (affinity & kWdaExcludeFromCapture) != kWdaExcludeFromCapture) {
+        // 读回失败时状态未知，切回允许截图也必须重新设置。
+        impl_->appliedAffinity.reset();
         return DirectGrabResult::NeedFallback;
     }
 

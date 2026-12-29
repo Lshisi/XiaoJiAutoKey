@@ -11,6 +11,7 @@
 #include "dialogs/ShareImportDialog.h"
 #include "services/AgentService.h"
 #include "services/CodeIntegrityInspector.h"
+#include "ui/components/QmlIconProvider.h"
 #include "ui/components/SharedQmlEngine.h"
 #include "ui/models/DriverPageModel.h"
 #include "ui/models/KeyPageModel.h"
@@ -145,9 +146,14 @@ MainWindow::MainWindow(QObject* parent)
     });
     trayIdleTrimTimer_.setSingleShot(true);
     connect(&trayIdleTrimTimer_, &QTimer::timeout, this, &MainWindow::performTrayIdleMemoryTrim);
+    SharedQmlEngine::setWorkingSetTrimAllowed([this] {
+        return !exitRequested_ && !systemShutdownRequested_
+            && !engine_.IsToolRunning() && !macroEngine_.HasActiveMacro();
+    });
 }
 
 MainWindow::~MainWindow() {
+    SharedQmlEngine::setWorkingSetTrimAllowed([] { return false; });
     if (pluginService_) pluginService_->beginShutdown();
     unregisterUsbDeviceNotifications();
     rawInput_.unregisterWindow();
@@ -699,6 +705,7 @@ void MainWindow::performTrayIdleMemoryTrim() {
     if (pluginService_) {
         pluginService_->releaseIdlePageEngines();
     }
+    QmlIconProvider::clearCache();
     SharedQmlEngine::trimWorkingSet();
 }
 

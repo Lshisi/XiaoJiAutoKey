@@ -459,11 +459,11 @@ void MainWindowView::navigateTo(const QString& pageId) {
     if (currentPage_ == pageId) return;
     currentPage_ = pageId;
     emit currentPageChanged();
-    SharedQmlEngine::scheduleTrimCache();
+    SharedQmlEngine::scheduleMemoryReclaim();
 }
 
 void MainWindowView::requestTrimCache() {
-    SharedQmlEngine::scheduleTrimCache();
+    SharedQmlEngine::scheduleMemoryReclaim();
 }
 
 void MainWindowView::selectPage(const QString& pageId) {

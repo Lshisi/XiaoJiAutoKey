@@ -465,6 +465,7 @@ void PluginWindowSurface::releaseHiddenGraphics() {
     releaseResources();
     if (handle()) destroy();
     SharedQmlEngine::trimGraphicsDevice();
+    SharedQmlEngine::scheduleMemoryReclaim(150);
 }
 
 bool PluginWindowSurface::isGpuLiquidGlassAvailable() const {
@@ -826,7 +827,7 @@ void PluginWindowSurface::stopBackdropCapture(bool destroyWorker) {
         emit backdropChanged();
     }
     if (hadActiveCapture || destroyWorker) {
-        SharedQmlEngine::scheduleTrimCache();
+        SharedQmlEngine::scheduleMemoryReclaim();
     }
 }
 

@@ -156,7 +156,7 @@ PluginPageStack::~PluginPageStack() {
     model_.clear();
     const bool hadPages = !pages_.isEmpty();
     qDeleteAll(std::exchange(pages_, {}));
-    if (hadPages) SharedQmlEngine::scheduleTrimCache();
+    if (hadPages) SharedQmlEngine::scheduleMemoryReclaim();
 }
 
 QObject* PluginPageStack::model() const { return model_; }
@@ -189,7 +189,7 @@ void PluginPageStack::syncPages() {
     }
     showCurrent();
     enforceInactiveRetention();
-    if (removedAny) SharedQmlEngine::scheduleTrimCache();
+    if (removedAny) SharedQmlEngine::scheduleMemoryReclaim();
 }
 
 void PluginPageStack::setCurrentPage(const QString& id) {
@@ -206,7 +206,7 @@ void PluginPageStack::setCurrentPage(const QString& id) {
     }
     showCurrent();
     enforceInactiveRetention();
-    if (removedAny) SharedQmlEngine::scheduleTrimCache();
+    if (removedAny) SharedQmlEngine::scheduleMemoryReclaim();
     emit currentPageChanged();
 }
 
@@ -230,7 +230,7 @@ void PluginPageStack::prepare(const QVariantMap& descriptor, bool open) {
         const auto revoke = [this, id] {
             if (auto* removed = pages_.take(id)) {
                 delete removed;
-                SharedQmlEngine::scheduleTrimCache();
+                SharedQmlEngine::scheduleMemoryReclaim();
             }
             pageChanged(id);
         };
@@ -281,7 +281,7 @@ void PluginPageStack::enforceInactiveRetention() {
     } else {
         evictTimer_.stop();
     }
-    if (evicted) SharedQmlEngine::scheduleTrimCache();
+    if (evicted) SharedQmlEngine::scheduleMemoryReclaim();
 }
 
 void PluginPageStack::evictInactivePages() {

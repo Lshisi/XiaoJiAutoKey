@@ -70,7 +70,7 @@ QmlDialog::~QmlDialog() {
     dialogComponent_ = nullptr;
     delete dialogContext_;
     dialogContext_ = nullptr;
-    SharedQmlEngine::scheduleTrimCache();
+    SharedQmlEngine::scheduleMemoryReclaim();
 }
 
 QWindow* QmlDialog::ownerAnchorWindow() const {

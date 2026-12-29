@@ -506,7 +506,7 @@ function settings(values) {
         }
     }
     if (typeof source.tab === "number" && Number.isFinite(source.tab)) {
-        result.tab = Math.max(0, Math.min(2, Math.round(source.tab)))
+        result.tab = Math.max(0, Math.min(3, Math.round(source.tab)))
     }
     return result
 }

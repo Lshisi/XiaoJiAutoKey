@@ -134,6 +134,43 @@ QuietScrollView {
                         Layout.minimumWidth: 0
                         spacing: 2
                         QuietLabel {
+                            text: qsTr("跟随游戏角色门派")
+                            font.weight: Theme.headingWeight
+                            color: Theme.text
+                        }
+                        QuietLabel {
+                            Layout.fillWidth: true
+                            font.pixelSize: Theme.captionFontSize
+                            color: Theme.muted
+                            text: {
+                                if (root.page.state.autoSwitchFactionTheme !== true)
+                                    return qsTr("开启后，检测到剑网3当前登录角色的门派时自动切换对应门派主题。")
+                                if (root.page.state.gameClientRunning === true && root.page.state.gameRoleLoggedIn === true) {
+                                    const factionId = String(root.page.state.gameRoleFactionId || "")
+                                    const factionName = String(root.page.state.gameRoleFactionName || "")
+                                    if (factionId.length > 0 && factionName.length > 0)
+                                        return qsTr("当前角色门派为「%1」，登录或换号时自动同步主题；仍可随时手动切换。").arg(factionName)
+                                    return qsTr("当前登录角色暂无对应门派主题，保持现有主题不变。")
+                                }
+                                return qsTr("等待进入剑网3角色后自动切换至对应门派主题。")
+                            }
+                        }
+                    }
+                    QuietSwitch {
+                        Layout.alignment: Qt.AlignVCenter
+                        checked: root.page.state.autoSwitchFactionTheme === true
+                        onClicked: root.page.autoSwitchFactionThemeToggled(checked)
+                        Accessible.name: qsTr("跟随游戏角色门派")
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 2
+                        QuietLabel {
                             text: qsTr("外观模式")
                             font.weight: Theme.headingWeight
                             color: Theme.text
@@ -230,6 +267,83 @@ QuietScrollView {
                         color: Theme.muted
                         elide: Text.ElideRight
                         wrapMode: Text.NoWrap
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 12
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 2
+                        QuietLabel {
+                            text: qsTr("当前游戏角色")
+                            font.weight: Theme.headingWeight
+                            color: Theme.text
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            FactionSymbol {
+                                readonly property string iconUrl: String(root.page.state.gameRoleFactionIcon || "")
+                                visible: !root.page.state.gameRoleBusy
+                                    && root.page.state.gameClientRunning === true
+                                    && root.page.state.gameRoleLoggedIn === true
+                                    && iconUrl.length > 0
+                                Layout.preferredWidth: 15
+                                Layout.preferredHeight: 15
+                                Layout.alignment: Qt.AlignVCenter
+                                iconSource: iconUrl
+                                tintColor: Theme.dark
+                                    ? (root.page.state.gameRoleFactionDarkColor || Theme.accent)
+                                    : (root.page.state.gameRoleFactionLightColor || Theme.accent)
+                            }
+                            QuietLabel {
+                                Layout.fillWidth: true
+                                Layout.minimumWidth: 0
+                                font.pixelSize: Theme.captionFontSize
+                                color: !root.page.state.gameRoleBusy
+                                    && root.page.state.gameClientRunning === true
+                                    && root.page.state.gameRoleLoggedIn === true
+                                    && String(root.page.state.gameRoleFactionName || "").length > 0
+                                    ? Theme.bodyText
+                                    : Theme.muted
+                                elide: Text.ElideRight
+                                wrapMode: Text.NoWrap
+                                text: {
+                                    if (root.page.state.gameRoleBusy === true)
+                                        return qsTr("正在检测运行中的剑网3角色…")
+                                    if (root.page.state.gameClientRunning !== true)
+                                        return qsTr("未检测到运行中的剑网3客户端")
+                                    const role = String(root.page.state.gameRoleName || "")
+                                    const server = String(root.page.state.gameRoleServer || "")
+                                    const faction = String(root.page.state.gameRoleFactionName || "")
+                                    if (root.page.state.gameRoleLoggedIn !== true) {
+                                        if (role.length > 0 && faction.length > 0)
+                                            return qsTr("剑网3运行中 · 等待进入角色（上次记录：%1 · %2）").arg(faction).arg(role)
+                                        if (role.length > 0)
+                                            return qsTr("剑网3运行中 · 等待进入角色（上次记录：%1）").arg(role)
+                                        return qsTr("剑网3运行中 · 等待进入角色")
+                                    }
+                                    if (faction.length > 0 && server.length > 0)
+                                        return qsTr("%1 · %2 @ %3").arg(faction).arg(role).arg(server)
+                                    if (faction.length > 0)
+                                        return qsTr("%1 · %2").arg(faction).arg(role)
+                                    if (role.length > 0 && server.length > 0)
+                                        return qsTr("%1 @ %2 · 暂未识别门派").arg(role).arg(server)
+                                    if (role.length > 0)
+                                        return qsTr("%1 · 暂未识别门派").arg(role)
+                                    return qsTr("剑网3运行中 · 等待进入角色")
+                                }
+                            }
+                        }
+                    }
+                    ActionButton {
+                        Layout.alignment: Qt.AlignVCenter
+                        text: qsTr("重新检测")
+                        leadingIcon: "refresh"
+                        enabled: root.page.state.gameRoleBusy !== true
+                        onClicked: root.page.gameRoleRefreshRequested()
                     }
                 }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }

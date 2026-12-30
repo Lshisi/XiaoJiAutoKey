@@ -29,6 +29,7 @@
 #include "services/AppPaths.h"
 #include "services/CodeIntegrityInspector.h"
 #include "services/DdRuntimeService.h"
+#include "services/GameRoleService.h"
 #include "services/PluginService.h"
 #include "services/SoundService.h"
 #include "services/TouchpadCompatibility.h"
@@ -116,6 +117,8 @@ private:
     void applyGameGateSettings();
     void onGameForegroundChanged(bool gameForeground);
     void onForegroundWindowChanged(HWND foregroundWindow);
+    void syncDetectedGameRoleUi();
+    void applyDetectedRoleFactionTheme(bool forceSync = false);
 
     // 主窗口统一接收资源管理器和 QML DropArea 传入的本地插件包。
     void importDroppedPackages(const QStringList& paths);
@@ -149,6 +152,7 @@ private:
     GlobalInputHook inputHook_;
     RawInputManager rawInput_;
     ForegroundWatcher gameWatcher_;
+    GameRoleService gameRoleService_;
     DdRuntimeService ddRuntimeService_;
     XiaojiRuntimeService xiaojiRuntimeService_;
     SoundService soundService_;
@@ -194,6 +198,8 @@ private:
     bool applicationExitPrepared_ = false;
     bool systemShutdownRequested_ = false;
     bool systemShutdownSaveAttempted_ = false;
+    bool manualRoleThemeSyncPending_ = false;
+    QString lastAutoSyncedRoleKey_;
     QStringList suppressedShareTexts_;
     struct PluginStatePollCache {
         std::string activeDriverId;

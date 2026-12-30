@@ -311,6 +311,13 @@ bool MainWindow::setupUi() {
                 if (!proceed) return;
             }
             restartApplication(QString());
+        },
+        [this](bool enabled) {
+            lastAutoSyncedRoleKey_.clear();
+            if (enabled) {
+                applyDetectedRoleFactionTheme(true);
+                gameRoleService_.refreshNow(false);
+            }
         }
     });
     connect(&view_, &MainWindowView::currentPageChanged, this, [this] {
@@ -318,9 +325,29 @@ bool MainWindow::setupUi() {
         if (view_.currentPage() == "settings") {
             settingsCoordinator_.refreshAutoStart();
             QTimer::singleShot(180, this, [this] {
-                if (view_.currentPage() == "settings") settingsCoordinator_.refreshNotification();
+                if (view_.currentPage() == "settings") {
+                    settingsCoordinator_.refreshNotification();
+                    gameRoleService_.refreshNow(false);
+                }
             });
         }
+    });
+    connect(&gameRoleService_, &GameRoleService::roleChanged, this, [this](const Jx3DetectedRole&) {
+        syncDetectedGameRoleUi();
+        const bool force = manualRoleThemeSyncPending_;
+        manualRoleThemeSyncPending_ = false;
+        applyDetectedRoleFactionTheme(force);
+    });
+    connect(&gameRoleService_, &GameRoleService::manualRefreshingChanged, this, [this](bool refreshing) {
+        if (auto* page = view_.settingsPage()) page->setGameRoleBusy(refreshing);
+        if (!refreshing && manualRoleThemeSyncPending_) {
+            manualRoleThemeSyncPending_ = false;
+            applyDetectedRoleFactionTheme(true);
+        }
+    });
+    connect(view_.settingsPage(), &SettingsPageModel::gameRoleRefreshRequested, this, [this]() {
+        manualRoleThemeSyncPending_ = true;
+        gameRoleService_.refreshNow(true);
     });
     connect(view_.settingsPage(), &SettingsPageModel::crispyThemeReceiptVisibleChanged,
         this, [this, wasDialogOpen = false](bool visible) mutable {

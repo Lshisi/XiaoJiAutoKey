@@ -37,6 +37,7 @@ void MainWindow::prepareForApplicationExit() {
     usbHeartbeatTimer_.stop();
     usbDeviceRefreshTimer_.stop();
     trayIdleTrimTimer_.stop();
+    gameRoleService_.stop();
     if (pluginService_) pluginService_->hideAllWindows();
     // Let the last in-flight UI Automation call finish during plugin cleanup.
     if (inputActivityMonitor_) inputActivityMonitor_->requestStop();

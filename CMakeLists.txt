@@ -111,6 +111,7 @@ set(MOC_HEADERS
     src/ui/models/ShareImportBannerModel.h
     src/ui/models/OverlayNotificationCenter.h
     include/app/coordinators/UpdateCoordinator.h
+    include/app/services/GameRoleService.h
     include/app/services/UpdateService.h
 )
 
@@ -132,6 +133,7 @@ set(CORE_SOURCES
     src/core/DiagLog.cpp
     src/core/FactionTheme.cpp
     src/core/ForegroundWatcher.cpp
+    src/core/Jx3RoleDetector.cpp
     src/core/InputDriverRouter.cpp
     src/core/PauseModifierGate.cpp
     src/core/JsonLite.cpp
@@ -230,6 +232,7 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     include/app/services/XiaojiRuntimeService.h
     include/app/services/SoundService.h
     include/app/services/NativeFileDialog.h
+    include/app/services/GameRoleService.h
     include/app/services/UpdateService.h
     include/app/win32/NativeTrayIcon.h
     include/app/win32/Win32SystemEventHost.h
@@ -253,6 +256,7 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     include/core/ClickPositioning.h
     include/core/DiagLog.h
     include/core/ForegroundWatcher.h
+    include/core/Jx3RoleDetector.h
     include/core/ShareCodec.h
     include/core/MacroEngine.h
     include/core/MacroTiming.h
@@ -305,6 +309,7 @@ qt_add_executable(XiaoJiAutoKey MANUAL_FINALIZATION WIN32
     src/app/services/NativeFileDialog.cpp
     src/app/services/SoundService.cpp
     src/app/services/ToastService.cpp
+    src/app/services/GameRoleService.cpp
     src/app/services/UpdateService.cpp
     src/app/services/PluginService.cpp
     src/app/services/PluginNativeBackend.cpp

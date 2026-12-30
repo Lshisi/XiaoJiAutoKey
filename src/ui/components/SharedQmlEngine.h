@@ -55,8 +55,10 @@ public:
     static void setHighRefreshAnimationFps(const void* requester, int fps);
     static void trimCache();
     static void scheduleTrimCache();
-    // 窗口关闭、离屏页卸载或隐藏图形释放后合并调度：先做缓存与堆整理，防抖后再触发 DXGI 图形池回收与空闲工作集修剪。
+    // 窗口关闭、离屏页卸载或隐藏图形释放后合并调度：先做缓存与堆整理及 DXGI 图形池回收，空闲防抖后再修剪工作集。
     static void setWorkingSetTrimAllowed(std::function<bool()> predicate);
+    static void setForegroundWindowVisible(std::function<bool()> predicate);
+    static void postponeWorkingSetTrim(int idleDelayMs = 2500);
     static void scheduleMemoryReclaim(int delayMs = 500);
     static void trimWorkingSet();
     static void shutdown();

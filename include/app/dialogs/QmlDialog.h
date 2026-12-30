@@ -53,6 +53,7 @@ public:
     Q_INVOKABLE void edit(const QString& field, const QVariant& value);
     Q_INVOKABLE void startWindowMove();
     Q_INVOKABLE void startWindowResize(int edges);
+    Q_INVOKABLE void setContentIncubating(bool active);
 
 public slots:
     virtual void accept();

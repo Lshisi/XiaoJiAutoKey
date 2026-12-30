@@ -29,9 +29,33 @@ ListView {
     }
 
     function revealCurrentPage() {
-        currentIndex = sidebarModel.indexOfPage(appView.currentPage)
-        if (currentIndex >= 0)
-            positionViewAtIndex(currentIndex, ListView.Contain)
+        const idx = sidebarModel.indexOfPage(appView.currentPage)
+        if (idx >= 0) {
+            currentIndex = idx
+            positionViewAtIndex(idx, ListView.Contain)
+        }
+    }
+
+    Rectangle {
+        id: activeIndicator
+        parent: navigation.contentItem
+        readonly property Item targetItem: navigation.currentItem
+        property bool initialized: false
+        x: 6
+        y: targetItem ? Math.round(targetItem.y + (targetItem.height - height) / 2) : 0
+        width: 3
+        height: 16
+        radius: 1.5
+        z: 3
+        visible: targetItem !== null && !navigation.draggedEntry
+        color: Theme.accent
+        Accessible.ignored: true
+        Component.onCompleted: Qt.callLater(() => { activeIndicator.initialized = true })
+        Behavior on y {
+            enabled: activeIndicator.initialized && Theme.motionEnabled && !Theme.performanceMode
+                && navigation.visible && !navigation.draggedEntry
+            NumberAnimation { duration: 165; easing.type: Easing.OutCubic }
+        }
     }
 
     function updateDropIndex() {
@@ -54,7 +78,7 @@ ListView {
 
     Connections {
         target: appView
-        function onCurrentPageChanged() { Qt.callLater(navigation.revealCurrentPage) }
+        function onCurrentPageChanged() { navigation.revealCurrentPage() }
     }
 
     Connections {
@@ -93,6 +117,7 @@ ListView {
         text: model.title
         iconName: model.icon
         dragging: dragHandler.active
+        externalIndicator: true
         z: dragging ? 2 : 0
         transform: Translate {
             y: entry.dragging ? entry.dragOffset + navigation.contentY - navigation.dragStartContentY : 0

@@ -63,6 +63,7 @@ public:
     Q_INVOKABLE void setDemoData(bool enabled);
     Q_INVOKABLE void selectPage(const QString& page);
     Q_INVOKABLE void requestTrimCache();
+    Q_INVOKABLE void setPageIncubating(bool active);
     Q_INVOKABLE void selectFaction(const QString& faction);
     Q_INVOKABLE void startWindowMove();
     Q_INVOKABLE void minimizeWindow();

@@ -64,6 +64,7 @@ QmlDialog::QmlDialog(QObject* parent)
 }
 
 QmlDialog::~QmlDialog() {
+    SharedQmlEngine::setForegroundIncubation(this, false);
     delete rootItem_;
     rootItem_ = nullptr;
     delete dialogComponent_;
@@ -194,6 +195,10 @@ void QmlDialog::startWindowResize(int edges) {
     if (value(QStringLiteral("resizable")).toBool()) {
         startSystemResize(Qt::Edges(edges));
     }
+}
+
+void QmlDialog::setContentIncubating(bool active) {
+    SharedQmlEngine::setForegroundIncubation(this, active);
 }
 
 void QmlDialog::refreshVisuals() {

@@ -1298,6 +1298,12 @@ void PluginWindowSurface::handleBackdropFrame(quint64 generation, bool updated, 
         captureFailed_ = true;
         backdropReady_ = false;
         backdropRect_ = {};
+#ifdef _WIN32
+        if (gpuGlass_) {
+            // 若在 GPU 直通层存在期间连续采集失败，锁定本次会话不再反复重建 GPU 玻璃层，杜绝闪烁与重建死循环。
+            gpuInitFailed_ = true;
+        }
+#endif
         teardownGpuGlass();
         notifyGpuGlassActiveIfChanged();
         store->remove(backdropKey_);
@@ -1351,6 +1357,7 @@ void PluginWindowSurface::configureSurface(bool blur, int radius, bool liquidGla
     captureVisible_ = captureVisible;
     if (modeChanged) {
         captureFailed_ = false;
+        gpuInitFailed_ = false;
         consecutiveCaptureFailures_ = 0;
         affinityWaitStreak_ = 0;
         if (!liquidGlass_) {

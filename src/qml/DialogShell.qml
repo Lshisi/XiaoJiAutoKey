@@ -19,8 +19,46 @@ Item {
         && pageLoader.item.preferredWidth !== undefined ? pageLoader.item.preferredWidth : pageLoader.implicitWidth)
         + 2 * shell.horizontalPadding
     readonly property real preferredHeight: shell.topPadding + header.implicitHeight + Theme.cardGap
-        + pageLoader.implicitHeight + (footer.visible ? Theme.cardGap + footer.implicitHeight : 0)
+        + (pageLoader.status === Loader.Ready ? pageLoader.implicitHeight : (shell.overviewPage ? 340 : pageLoader.implicitHeight))
+        + (footer.visible ? Theme.cardGap + footer.implicitHeight : 0)
         + shell.bottomPadding
+    transformOrigin: Item.Center
+    Component.onCompleted: {
+        if (visible && Theme.motionEnabled && !Theme.performanceMode) {
+            shellEntrance.restart()
+        }
+    }
+    Component.onDestruction: {
+        if (shell.model && shell.model.setContentIncubating) {
+            shell.model.setContentIncubating(false)
+        }
+    }
+    onVisibleChanged: {
+        if (!visible) {
+            shellEntrance.stop()
+            opacity = 1
+            scale = 1
+        } else if (Theme.motionEnabled && !Theme.performanceMode) {
+            shellEntrance.restart()
+        }
+    }
+    ParallelAnimation {
+        id: shellEntrance
+        OpacityAnimator {
+            target: shell
+            from: 0
+            to: 1
+            duration: 115
+            easing.type: Easing.OutCubic
+        }
+        ScaleAnimator {
+            target: shell
+            from: 0.96
+            to: 1
+            duration: 115
+            easing.type: Easing.OutCubic
+        }
+    }
     Rectangle {
         anchors.fill: parent
         radius: Theme.dialogRadius
@@ -127,7 +165,29 @@ Item {
                         anchors.topMargin: shell.scrollEdgeInset
                         anchors.bottomMargin: shell.scrollEdgeInset
                         active: shell.overviewPage && shell.contentComponent === null
+                        asynchronous: true
                         sourceComponent: DialogKeyOverview { model: shell.model }
+                        onStatusChanged: {
+                            if (shell.model && shell.model.setContentIncubating) {
+                                shell.model.setContentIncubating(status === Loader.Loading)
+                            }
+                            if (status === Loader.Loading && Theme.motionEnabled && !Theme.performanceMode) {
+                                overviewFadeIn.stop()
+                                opacity = 0
+                            } else if (status === Loader.Ready && Theme.motionEnabled && !Theme.performanceMode) {
+                                overviewFadeIn.restart()
+                            } else if (status === Loader.Ready) {
+                                opacity = 1
+                            }
+                        }
+                        OpacityAnimator {
+                            id: overviewFadeIn
+                            target: overviewContent
+                            from: 0
+                            to: 1
+                            duration: 115
+                            easing.type: Easing.OutCubic
+                        }
                     }
                     Loader {
                         id: customContent
@@ -195,7 +255,12 @@ Item {
                     primary: modelData.primary
                     destructive: modelData.danger
                     enabled: modelData.enabled
-                    onClicked: shell.model.dispatch(modelData.id)
+                    onClicked: {
+                        const actionId = modelData.id
+                        Qt.callLater(() => {
+                            if (shell && shell.model) shell.model.dispatch(actionId)
+                        })
+                    }
                 }
             }
         }

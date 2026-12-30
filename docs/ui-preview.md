@@ -104,5 +104,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\preview-windows.ps
 
 宿主控件与导航图标使用项目自带 SVG；插件页面图标复用 SDK 示例包内的 SVG。正式程序和预览使用同一套资源与图标提供器，插件自带 SVG / PNG 的声明和着色规则见 [插件页面](plugin-development.md#qml-页面)。
 普通操作图标为 16 个逻辑像素，紧凑图标为 12；按钮点击区域保持原有尺寸。共用图标提供器按 4 MB 字节预算缓存栅格结果：小尺寸请求（短边 < 32px）按两倍尺寸绘制后平滑缩回以保留 100% 缩放下的细节，高分屏与大图标请求（短边 ≥ 32px 且不小于源尺寸）直接按目标物理尺寸一次矢量栅格化。
-主界面、弹窗、浮窗和坐标提示的字体、字号与字重由通用控件及 `Typography.qml` 统一设置；默认硬件渲染后端（Windows 核显优先共享 Direct3D 11 / macOS Metal）使用 QML 的 `QtTextRendering`（GPU 距离场平滑渲染），在全局设置开启「纯软件省显存模式」（或预览传入 `--software`）时切至 `Qt Quick Software` 与 `NativeTextRendering` + `PreferNoHinting`，预览入口沿用正式程序的默认渲染方式。
+主界面、弹窗、浮窗和坐标提示的字体、字号与字重由通用控件及 `Typography.qml` 统一设置；默认硬件渲染后端（Windows 核显优先共享 Direct3D 11 / macOS Metal）使用 QML 的 `QtTextRendering`（GPU 距离场平滑渲染，并将单张距离场字形图集上限收敛至 `2048x2048` 避免中文页面扩容占用数百 MB 显存与提交内存），在全局设置开启「纯软件省显存模式」（或预览传入 `--software`）时切至 `Qt Quick Software` 与 `NativeTextRendering` + `PreferNoHinting`，预览入口沿用正式程序的默认渲染方式。
 Mac 与 Windows 的正文字体和系统材质仍存在差异；正式按键、驱动与更新流程在 Windows 程序中运行。

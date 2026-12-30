@@ -3,6 +3,7 @@ import XiaoJi.UI
 
 Item {
     id: root
+    property string pageId: appView.currentPage
     readonly property bool activeLoading: root.visible && stack.loading
     property bool showLoadingBar: false
     property bool showLoadingHint: false
@@ -13,15 +14,47 @@ Item {
             hintDelay.restart()
         }
     }
+    onVisibleChanged: {
+        if (!visible) {
+            pluginEntrance.stop()
+            stack.opacity = 1
+            stack.y = Theme.cardGap
+        } else if (!activeLoading && Theme.motionEnabled && !Theme.performanceMode) {
+            stack.opacity = 0.72
+            stack.y = Theme.cardGap + 4
+            pluginFadeAnim.from = 0.72
+            pluginSlideAnim.from = Theme.cardGap + 4
+            pluginFadeAnim.duration = 95
+            pluginSlideAnim.duration = 95
+            pluginEntrance.restart()
+        }
+    }
     onActiveLoadingChanged: {
         if (activeLoading) {
+            pluginEntrance.stop()
             barDelay.restart()
             hintDelay.restart()
+            if (Theme.motionEnabled && !Theme.performanceMode) {
+                stack.opacity = 0
+                stack.y = Theme.cardGap + 6
+            }
         } else {
             barDelay.stop()
             hintDelay.stop()
             showLoadingBar = false
             showLoadingHint = false
+            if (root.visible && Theme.motionEnabled && !Theme.performanceMode) {
+                stack.opacity = 0
+                stack.y = Theme.cardGap + 6
+                pluginFadeAnim.from = 0
+                pluginSlideAnim.from = Theme.cardGap + 6
+                pluginFadeAnim.duration = 115
+                pluginSlideAnim.duration = 115
+                pluginEntrance.restart()
+            } else {
+                stack.opacity = 1
+                stack.y = Theme.cardGap
+            }
         }
     }
 
@@ -38,18 +71,36 @@ Item {
 
     PluginPageStack {
         id: stack
-        anchors.fill: parent
-        anchors.leftMargin: Theme.pageMargin
-        anchors.rightMargin: Theme.pageMargin
-        anchors.topMargin: Theme.cardGap
-        anchors.bottomMargin: Theme.cardGap
+        x: Theme.pageMargin
+        y: Theme.cardGap
+        width: Math.max(0, root.width - Theme.pageMargin * 2)
+        height: Math.max(0, root.height - Theme.cardGap * 2)
         model: pluginCenterModel
-        currentPage: appView.currentPage
+        currentPage: root.pageId
         onCurrentPageChanged: {
             if (root.activeLoading) {
                 root.showLoadingHint = false
                 hintDelay.restart()
             }
+        }
+    }
+    ParallelAnimation {
+        id: pluginEntrance
+        OpacityAnimator {
+            id: pluginFadeAnim
+            target: stack
+            from: 0
+            to: 1
+            duration: 115
+            easing.type: Easing.OutCubic
+        }
+        YAnimator {
+            id: pluginSlideAnim
+            target: stack
+            from: Theme.cardGap + 6
+            to: Theme.cardGap
+            duration: 115
+            easing.type: Easing.OutCubic
         }
     }
 

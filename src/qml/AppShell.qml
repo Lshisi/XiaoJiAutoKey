@@ -11,12 +11,34 @@ Rectangle {
         x: Math.round((shell.width - width) / 2)
         y: shell.height - Theme.statusBarHeight - height - 8
     }
+    property bool initialPageLocked: false
+    property string displayedPage: ""
+    readonly property bool pageSwitching: initialPageLocked && displayedPage !== appView.currentPage
+    readonly property bool anyHostPageLoading: (keyPageLoader.visible && keyPageLoader.status === Loader.Loading)
+        || (macroPageLoader.visible && macroPageLoader.status === Loader.Loading)
+        || (pageLoader.visible && pageLoader.status === Loader.Loading)
+    onAnyHostPageLoadingChanged: appView.setPageIncubating(anyHostPageLoading)
+    Component.onCompleted: {
+        const initialPage = appView.currentPage
+        displayedPage = initialPage
+        keyPageLoader.retained = (initialPage === "keys")
+        macroPageLoader.retained = (initialPage === "macro")
+        Qt.callLater(() => { shell.initialPageLocked = true })
+    }
+    Component.onDestruction: appView.setPageIncubating(false)
+    // 先让点击帧立刻绘制侧栏滑块与离场淡出，再在下一帧异步提交页面切换，彻底消除“先卡一下再出动画”。
+    Timer {
+        id: pageCommitTimer
+        interval: 22
+        repeat: false
+        onTriggered: shell.displayedPage = appView.currentPage
+    }
     Timer {
         id: keyPageUnloadTimer
         interval: 4000
         repeat: false
         onTriggered: {
-            if (appView.currentPage !== "keys") {
+            if (appView.currentPage !== "keys" && shell.displayedPage !== "keys") {
                 keyPageLoader.retained = false
                 appView.requestTrimCache()
             }
@@ -27,7 +49,7 @@ Rectangle {
         interval: 4000
         repeat: false
         onTriggered: {
-            if (appView.currentPage !== "macro") {
+            if (appView.currentPage !== "macro" && shell.displayedPage !== "macro") {
                 macroPageLoader.retained = false
                 appView.requestTrimCache()
             }
@@ -36,6 +58,12 @@ Rectangle {
     Connections {
         target: appView
         function onCurrentPageChanged() {
+            if (!shell.initialPageLocked || !Theme.motionEnabled || Theme.performanceMode) {
+                pageCommitTimer.stop()
+                shell.displayedPage = appView.currentPage
+            } else {
+                pageCommitTimer.restart()
+            }
             if (appView.currentPage === "keys") {
                 keyPageUnloadTimer.stop()
                 keyPageLoader.retained = true
@@ -47,6 +75,72 @@ Rectangle {
                 macroPageLoader.retained = true
             } else if (macroPageLoader.retained) {
                 macroPageUnloadTimer.restart()
+            }
+        }
+    }
+    component AnimatedPageLoader: Loader {
+        id: animatedLoader
+        property bool animateEntrance: Theme.motionEnabled && !Theme.performanceMode
+        x: 0
+        y: 0
+        width: parent ? parent.width : 0
+        height: parent ? parent.height : 0
+        function playEntrance(fromOpacity, fromY, durationMs) {
+            entranceAnim.stop()
+            if (!animateEntrance || !visible || status !== Loader.Ready) {
+                opacity = 1
+                y = 0
+                return
+            }
+            fadeInAnim.from = fromOpacity
+            fadeInAnim.duration = durationMs
+            slideInAnim.from = fromY
+            slideInAnim.duration = durationMs
+            opacity = fromOpacity
+            y = fromY
+            entranceAnim.restart()
+        }
+        onVisibleChanged: {
+            if (!visible) {
+                entranceAnim.stop()
+                opacity = 1
+                y = 0
+            } else if (status === Loader.Ready && shell.initialPageLocked) {
+                playEntrance(0.72, 4, 95)
+            } else if (status !== Loader.Ready && animateEntrance) {
+                opacity = 0
+                y = 6
+            }
+        }
+        onStatusChanged: {
+            if (status === Loader.Loading && visible && animateEntrance) {
+                entranceAnim.stop()
+                opacity = 0
+                y = 6
+            } else if (status === Loader.Ready && visible && shell.initialPageLocked) {
+                playEntrance(0, 6, 115)
+            } else if (status === Loader.Ready) {
+                opacity = 1
+                y = 0
+            }
+        }
+        ParallelAnimation {
+            id: entranceAnim
+            OpacityAnimator {
+                id: fadeInAnim
+                target: animatedLoader
+                from: 0
+                to: 1
+                duration: 115
+                easing.type: Easing.OutCubic
+            }
+            YAnimator {
+                id: slideInAnim
+                target: animatedLoader
+                from: 6
+                to: 0
+                duration: 115
+                easing.type: Easing.OutCubic
             }
         }
     }
@@ -100,8 +194,8 @@ Rectangle {
         if (!started) appView.selectThemeMode(mode)
     }
     readonly property Item activeHostPage: {
-        if (appView.currentPage === "keys") return keyPageLoader.status === Loader.Ready ? keyPageLoader.item : null
-        if (appView.currentPage === "macro") return macroPageLoader.status === Loader.Ready ? macroPageLoader.item : null
+        if (shell.displayedPage === "keys") return keyPageLoader.status === Loader.Ready ? keyPageLoader.item : null
+        if (shell.displayedPage === "macro") return macroPageLoader.status === Loader.Ready ? macroPageLoader.item : null
         return pageLoader.status === Loader.Ready ? pageLoader.item : null
     }
     readonly property Item workspaceDialogAnchor: {
@@ -145,34 +239,37 @@ Rectangle {
                 }
             }
             Rectangle {
+                id: pageHost
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                clip: true
                 color: Theme.surfaceTint
                 Behavior on color {
                     enabled: Theme.motionEnabled && !shell.themeCrossFading
                     ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
                 }
-                Loader {
+                AnimatedPageLoader {
                     id: keyPageLoader
-                    property bool retained: appView.currentPage === "keys"
-                    anchors.fill: parent
-                    active: retained || appView.currentPage === "keys"
-                    visible: appView.currentPage === "keys"
+                    property bool retained: false
+                    active: retained || shell.displayedPage === "keys"
+                    visible: shell.displayedPage === "keys"
+                    asynchronous: shell.initialPageLocked
                     source: "KeyPage.qml"
                 }
-                Loader {
+                AnimatedPageLoader {
                     id: macroPageLoader
-                    property bool retained: appView.currentPage === "macro"
-                    anchors.fill: parent
-                    active: retained || appView.currentPage === "macro"
-                    visible: appView.currentPage === "macro"
+                    property bool retained: false
+                    active: retained || shell.displayedPage === "macro"
+                    visible: shell.displayedPage === "macro"
+                    asynchronous: shell.initialPageLocked
                     source: "MacroPage.qml"
                 }
-                Loader {
+                AnimatedPageLoader {
                     id: pageLoader
-                    anchors.fill: parent
+                    visible: source.toString().length > 0
+                    asynchronous: shell.initialPageLocked
                     source: {
-                        switch (appView.currentPage) {
+                        switch (shell.displayedPage) {
                         case "driver": return "DriverPage.qml"
                         case "plugins": return "PluginCenterPage.qml"
                         case "settings": return "SettingsPage.qml"
@@ -189,7 +286,21 @@ Rectangle {
                 }
                 PluginPage {
                     anchors.fill: parent
-                    visible: appView.currentPage.startsWith("plugin:")
+                    pageId: shell.displayedPage
+                    visible: shell.displayedPage.startsWith("plugin:")
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    z: 2
+                    color: Theme.surfaceTint
+                    opacity: shell.pageSwitching && Theme.motionEnabled && !Theme.performanceMode ? 0.45 : 0
+                    visible: opacity > 0
+                    enabled: false
+                    Accessible.ignored: true
+                    Behavior on opacity {
+                        enabled: Theme.motionEnabled && !Theme.performanceMode
+                        NumberAnimation { duration: 60; easing.type: Easing.OutCubic }
+                    }
                 }
             }
         }

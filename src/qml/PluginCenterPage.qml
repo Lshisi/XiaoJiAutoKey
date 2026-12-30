@@ -73,9 +73,20 @@ Item {
             list.restorePending = false
         })
     }
+    property bool pendingCatalogRefresh: true
+    function refreshCatalogIfVisible() {
+        if (!root.visible || !root.pendingCatalogRefresh) return
+        root.pendingCatalogRefresh = false
+        Qt.callLater(() => {
+            if (root && root.page) root.page.dispatch("refresh")
+        })
+    }
+    onVisibleChanged: {
+        if (root.visible) root.refreshCatalogIfVisible()
+    }
     Component.onCompleted: {
         root.syncRows()
-        root.page.dispatch("refresh")
+        root.refreshCatalogIfVisible()
     }
     QuietCard {
         anchors.fill: parent

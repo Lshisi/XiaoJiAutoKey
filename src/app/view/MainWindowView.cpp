@@ -199,6 +199,7 @@ private:
 } // namespace
 
 MainWindowView::~MainWindowView() {
+    SharedQmlEngine::setForegroundIncubation(this, false);
     QmlDialog::setHostWindowProvider({});
     if (trayMenuWindow_) {
         trayMenuWindow_->close();
@@ -367,6 +368,7 @@ void MainWindowView::flushDetachedWindows() {
 }
 
 void MainWindowView::releaseWindowForTray(bool immediate) {
+    SharedQmlEngine::setForegroundIncubation(this, false);
     if (!quickWindow_) {
         if (immediate) flushDetachedWindows();
         return;
@@ -459,11 +461,15 @@ void MainWindowView::navigateTo(const QString& pageId) {
     if (currentPage_ == pageId) return;
     currentPage_ = pageId;
     emit currentPageChanged();
-    SharedQmlEngine::scheduleMemoryReclaim();
+    SharedQmlEngine::scheduleMemoryReclaim(450);
 }
 
 void MainWindowView::requestTrimCache() {
     SharedQmlEngine::scheduleMemoryReclaim();
+}
+
+void MainWindowView::setPageIncubating(bool active) {
+    SharedQmlEngine::setForegroundIncubation(this, active);
 }
 
 void MainWindowView::selectPage(const QString& pageId) {
@@ -494,7 +500,13 @@ void MainWindowView::minimizeWindow() {
 }
 
 void MainWindowView::closeWindow() {
-    if (quickWindow_) quickWindow_->close();
+    if (quickWindow_) {
+        // 避免在 TitleBar.qml 的 onClicked 信号处理栈内同步触发 QEvent::Close 与窗口销毁（Qt 6.12 会触发 qFatal）。
+        QPointer<QQuickWindow> win = quickWindow_;
+        QTimer::singleShot(0, this, [win] {
+            if (win) win->close();
+        });
+    }
 }
 
 bool MainWindowView::canAcceptDrop(const QList<QUrl>& urls, const QString& text) const {

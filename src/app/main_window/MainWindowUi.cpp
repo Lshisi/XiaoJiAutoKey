@@ -4,6 +4,7 @@
 #include "config/ActiveConfigValidator.h"
 #include "dialogs/KeyOverviewDialog.h"
 #include "dialogs/AppMessageDialog.h"
+#include "ui/components/SharedQmlEngine.h"
 #include "ui/models/ShareImportBannerModel.h"
 #include "ui/models/DriverPageModel.h"
 #include "ui/models/KeyPageModel.h"
@@ -26,6 +27,7 @@ bool MainWindow::setupUi() {
     connect(&view_, &MainWindowView::windowShown, this, &MainWindow::handleFirstWindowShown);
     connect(&view_, &MainWindowView::windowActivated, this, &MainWindow::handleWindowActivated);
     connect(&view_, &MainWindowView::windowMousePressed, this, [this]() {
+        SharedQmlEngine::postponeWorkingSetTrim(2500);
         if (captureCoordinator_.captureActive()) captureCoordinator_.cancelCapture();
     });
     connect(&view_, &MainWindowView::packagesDropped, this, &MainWindow::importDroppedPackages);
@@ -313,8 +315,12 @@ bool MainWindow::setupUi() {
     });
     connect(&view_, &MainWindowView::currentPageChanged, this, [this] {
         if (view_.currentPage() == "driver") refreshTouchpadOptions();
-        if (view_.currentPage() == "settings") settingsCoordinator_.refreshAutoStart();
-        if (view_.currentPage() == "settings") settingsCoordinator_.refreshNotification();
+        if (view_.currentPage() == "settings") {
+            settingsCoordinator_.refreshAutoStart();
+            QTimer::singleShot(180, this, [this] {
+                if (view_.currentPage() == "settings") settingsCoordinator_.refreshNotification();
+            });
+        }
     });
     connect(view_.settingsPage(), &SettingsPageModel::crispyThemeReceiptVisibleChanged,
         this, [this, wasDialogOpen = false](bool visible) mutable {
@@ -471,7 +477,7 @@ void MainWindow::handleWindowCloseRequest(QCloseEvent* event) {
         prepareForSystemShutdown();
         view_.hideTrayIcon();
         event->accept();
-        quitApplication();
+        QTimer::singleShot(0, this, &MainWindow::quitApplication);
         return;
     }
     if (exitRequested_) {
@@ -479,6 +485,11 @@ void MainWindow::handleWindowCloseRequest(QCloseEvent* event) {
         return;
     }
     closeCoordinator_.handleClose(event);
-    // 退出由主窗口决定，不能等待桌宠等独立窗口全部关闭。
-    if (event->isAccepted()) quitApplication();
+    // 退出由主窗口决定，不能等待桌宠等独立窗口全部关闭；
+    // 延后到下一次事件循环再退出，避免在 HostQuickWindow::event(QEvent::Close) 栈帧内同步销毁主窗口。
+    if (event->isAccepted()) {
+        exitRequested_ = true;
+        view_.hideTrayIcon();
+        QTimer::singleShot(0, this, &MainWindow::quitApplication);
+    }
 }

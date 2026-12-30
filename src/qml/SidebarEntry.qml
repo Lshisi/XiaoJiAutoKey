@@ -9,6 +9,7 @@ ActionButton {
     property string iconName: ""
     property bool selected: appView.currentPage === pageId
     property bool dragging: false
+    property bool externalIndicator: false
     readonly property int updateCount: pageId === "plugins" ? pluginCenterModel.state.updates : 0
     quiet: true
     leftPadding: 8
@@ -53,7 +54,7 @@ ActionButton {
         border.width: control.visualFocus ? 2 : 0
         border.color: Theme.accent
         Rectangle {
-            visible: control.selected
+            visible: control.selected && (control.dragging || !control.externalIndicator)
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             width: 3

@@ -75,12 +75,15 @@ ActionButton {
         padding: 4
         margins: 8
         enter: Transition {
-            enabled: Theme.motionEnabled
-            OpacityAnimator { from: 0.8; to: 1; duration: Theme.popupEnterDuration; easing.type: Easing.OutCubic }
+            enabled: Theme.motionEnabled && !Theme.performanceMode
+            ParallelAnimation {
+                OpacityAnimator { from: 0; to: 1; duration: Theme.popupEnterDuration; easing.type: Easing.OutCubic }
+                ScaleAnimator { from: 0.96; to: 1; duration: Theme.popupEnterDuration; easing.type: Easing.OutCubic }
+            }
         }
         exit: Transition {
-            enabled: Theme.motionEnabled
-            OpacityAnimator { from: 1; to: 0; duration: Theme.popupExitDuration }
+            enabled: Theme.motionEnabled && !Theme.performanceMode
+            OpacityAnimator { from: 1; to: 0; duration: Theme.popupExitDuration; easing.type: Easing.OutCubic }
         }
         contentItem: ListView {
             id: factionList

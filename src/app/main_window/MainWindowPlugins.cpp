@@ -25,8 +25,11 @@ void MainWindow::prepareForApplicationExit() {
     applicationExitPrepared_ = true;
     exitRequested_ = true;
     SharedQmlEngine::setWorkingSetTrimAllowed([] { return false; });
+    SharedQmlEngine::setForegroundWindowVisible([] { return false; });
     QElapsedTimer timer;
     timer.start();
+    // 退出第一时间摘除全局低级键鼠钩子，避免退出清理阶段任何阻塞影响系统鼠标与键盘响应。
+    inputHook_.stop();
     // Hide host/plugin UI and stop polling timers first so shutdown feels instantaneous.
     view_.releaseWindowForTray(true);
     view_.hideTrayIcon();

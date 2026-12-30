@@ -22,6 +22,7 @@ Item {
         sourceSize: Qt.size(
             Math.max(1, Math.ceil((symbol.width > 0 ? symbol.width : symbol.implicitWidth) * Screen.devicePixelRatio)),
             Math.max(1, Math.ceil((symbol.height > 0 ? symbol.height : symbol.implicitHeight) * Screen.devicePixelRatio)))
+        asynchronous: true
         fillMode: Image.PreserveAspectFit
         smooth: true
         onStatusChanged: { if (status === Image.Error) console.error("Faction symbol failed:", source) }

@@ -148,12 +148,18 @@ MainWindow::MainWindow(QObject* parent)
     connect(&trayIdleTrimTimer_, &QTimer::timeout, this, &MainWindow::performTrayIdleMemoryTrim);
     SharedQmlEngine::setWorkingSetTrimAllowed([this] {
         return !exitRequested_ && !systemShutdownRequested_
+            && !inputHook_.isDialogOpen()
             && !engine_.IsToolRunning() && !macroEngine_.HasActiveMacro();
+    });
+    SharedQmlEngine::setForegroundWindowVisible([this] {
+        return view_.isWindowVisible()
+            || (pluginService_ && pluginService_->hasVisibleFocusablePluginWindow());
     });
 }
 
 MainWindow::~MainWindow() {
     SharedQmlEngine::setWorkingSetTrimAllowed([] { return false; });
+    SharedQmlEngine::setForegroundWindowVisible([] { return false; });
     if (pluginService_) pluginService_->beginShutdown();
     unregisterUsbDeviceNotifications();
     rawInput_.unregisterWindow();
@@ -683,7 +689,9 @@ bool MainWindow::restartForDriverModeChange() {
         return false;
     }
 
-    quitApplication();
+    exitRequested_ = true;
+    view_.hideTrayIcon();
+    QTimer::singleShot(0, this, &MainWindow::quitApplication);
     return true;
 }
 
@@ -825,7 +833,9 @@ void MainWindow::applyStagedUpdateAndRestart(const QString& stagingDir) {
             QString::fromWCharArray(
                 L"\u65b0\u7248\u672c\u5df2\u5c31\u7eea\uff0c\u4f46\u65e0\u6cd5\u81ea\u52a8\u91cd\u542f\uff0c\u8bf7\u624b\u52a8\u6253\u5f00\u5c0f\u53fd\u6309\u952e\u3002"));
     }
-    quitApplication();
+    exitRequested_ = true;
+    view_.hideTrayIcon();
+    QTimer::singleShot(0, this, &MainWindow::quitApplication);
 }
 
 bool MainWindow::restartApplication(const QString& reasonMessage) {
@@ -850,7 +860,9 @@ bool MainWindow::restartApplication(const QString& reasonMessage) {
         return false;
     }
 
-    quitApplication();
+    exitRequested_ = true;
+    view_.hideTrayIcon();
+    QTimer::singleShot(0, this, &MainWindow::quitApplication);
     return true;
 }
 
@@ -861,6 +873,8 @@ void MainWindow::quitApplication() {
 }
 
 void MainWindow::handleFirstWindowShown() {
+    // 首次开窗与从托盘二次重开主窗后均在稳定期安排一次空闲回收，保持低工作集占用。
+    SharedQmlEngine::scheduleMemoryReclaim(600);
     if (onboardingStartupScheduled_) return;
     onboardingStartupScheduled_ = true;
     if (!pendingSelfCheckPrompt_) {

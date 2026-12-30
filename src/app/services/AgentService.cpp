@@ -123,6 +123,18 @@ jsonlite::Object Command(const char* command) {
 }
 
 bool TaskRegistered() {
+    const std::wstring treePath =
+        L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache\\Tree\\" + TaskName();
+    HKEY key = nullptr;
+    const LSTATUS rc = RegOpenKeyExW(
+        HKEY_LOCAL_MACHINE, treePath.c_str(), 0, KEY_QUERY_VALUE | KEY_WOW64_64KEY, &key);
+    if (rc == ERROR_SUCCESS) {
+        RegCloseKey(key);
+        return true;
+    }
+    if (rc == ERROR_FILE_NOT_FOUND || rc == ERROR_PATH_NOT_FOUND) {
+        return false;
+    }
     DWORD code = 1;
     return RunAndWait(L"schtasks.exe",
         L"/Query /TN \"" + TaskName() + L"\"", &code);

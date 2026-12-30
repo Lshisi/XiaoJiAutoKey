@@ -15,6 +15,7 @@
 #include <QQuickWindow>
 #include <QSGRendererInterface>
 #include <QSet>
+#include <QSurfaceFormat>
 #include <QTimer>
 #include <algorithm>
 #include <mutex>
@@ -39,9 +40,10 @@ namespace {
 class SharedIncubationController final : public QQmlIncubationController {
 public:
     SharedIncubationController() {
-        timer_.setInterval(8);
+        timer_.setInterval(16);
         QObject::connect(&timer_, &QTimer::timeout, &timer_, [this] {
-            incubateFor(foregroundRequesters_.isEmpty() ? 2 : 12);
+            // 在单线程 basic 渲染循环下严格限制每帧孵化时间片，避免饥饿渲染线程导致“先卡一下再出动画”。
+            incubateFor(foregroundRequesters_.isEmpty() ? 2 : 5);
         });
     }
 
@@ -52,7 +54,7 @@ public:
         else foregroundRequesters_.remove(requester);
         const bool isForeground = !foregroundRequesters_.isEmpty();
         if (wasForeground != isForeground) {
-            timer_.setInterval(isForeground ? 1 : 8);
+            timer_.setInterval(isForeground ? 14 : 16);
         }
     }
 
@@ -144,7 +146,9 @@ struct EngineRuntimeState {
     bool softwareBackend = false;
     bool trimQueued = false;
     std::unique_ptr<QTimer> reclaimTimer;
+    std::unique_ptr<QTimer> workingSetTimer;
     std::function<bool()> workingSetTrimAllowed;
+    std::function<bool()> foregroundWindowVisible;
 
 #ifdef _WIN32
     // 按 DXGI_GPU_PREFERENCE_MINIMUM_POWER 优先选择低功耗/核显硬件适配器，
@@ -375,7 +379,12 @@ struct EngineRuntimeState {
             reclaimTimer->stop();
             reclaimTimer.reset();
         }
+        if (workingSetTimer) {
+            workingSetTimer->stop();
+            workingSetTimer.reset();
+        }
         workingSetTrimAllowed = {};
+        foregroundWindowVisible = {};
 #ifdef _WIN32
         highRefreshRequesters.clear();
         if (highRefreshDriver) {
@@ -428,6 +437,11 @@ void SharedQmlEngine::configureGraphicsBackend(bool softwareMode) {
     if (!qEnvironmentVariableIsSet("QSG_RENDER_LOOP")) {
         qputenv("QSG_RENDER_LOOP", "basic");
     }
+    // 保持原有 QtTextRendering + HighRenderTypeQuality 距离场字体渲染完全不变，但将单张字形图集上限限制为 2048x2048（4 MB），
+    // 防止在支持 16384 纹理的 D3D11 显卡上因中文字形扩容生成单张 256 MB 巨型纹理及数百 MB 扩容拷贝峰值。
+    if (!qEnvironmentVariableIsSet("QSG_DISTANCEFIELD_MAX_TEXTURE_SIZE")) {
+        qputenv("QSG_DISTANCEFIELD_MAX_TEXTURE_SIZE", "2048");
+    }
     state.softwareBackend = softwareMode;
     if (state.softwareBackend) {
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Software);
@@ -448,6 +462,15 @@ void SharedQmlEngine::applyGraphicsDevice(QQuickWindow* window) {
     if (!window) return;
 #ifdef _WIN32
     auto& state = runtimeState();
+    // 单线程 basic 渲染循环下多个可见 QQuickWindow 若都阻塞等待各自 SwapChain 的 Present(1) VSync，
+    // 帧率会被串联拉低至 60/N FPS；Windows DWM 本身按桌面刷新率无撕裂合成，关闭窗口级阻塞 VSync 可恢复满帧。
+    if (!window->handle()) {
+        QSurfaceFormat fmt = window->format();
+        if (fmt.swapInterval() != 0) {
+            fmt.setSwapInterval(0);
+            window->setFormat(fmt);
+        }
+    }
     if (state.softwareBackend) return;
     QRhi* rhi = nullptr;
     {
@@ -574,8 +597,17 @@ void SharedQmlEngine::setWorkingSetTrimAllowed(std::function<bool()> predicate) 
     runtimeState().workingSetTrimAllowed = std::move(predicate);
 }
 
+void SharedQmlEngine::setForegroundWindowVisible(std::function<bool()> predicate) {
+    runtimeState().foregroundWindowVisible = std::move(predicate);
+}
+
+void SharedQmlEngine::postponeWorkingSetTrim(int idleDelayMs) {
+    auto& state = runtimeState();
+    if (!state.workingSetTimer || !state.workingSetTimer->isActive()) return;
+    state.workingSetTimer->start(std::clamp(idleDelayMs, 500, 10000));
+}
+
 void SharedQmlEngine::scheduleMemoryReclaim(int delayMs) {
-    scheduleTrimCache();
     auto& state = runtimeState();
     auto* app = QCoreApplication::instance();
     if (!state.engine || !app || QCoreApplication::closingDown()) return;
@@ -588,11 +620,33 @@ void SharedQmlEngine::scheduleMemoryReclaim(int delayMs) {
             SharedQmlEngine::trimCache();
 #ifdef _WIN32
             current.trimGraphicsDevice();
-            if (!current.workingSetTrimAllowed || current.workingSetTrimAllowed()) {
+            const bool canTrimWs = !current.workingSetTrimAllowed || current.workingSetTrimAllowed();
+            if (!canTrimWs) return;
+            const bool foregroundVisible = current.foregroundWindowVisible && current.foregroundWindowVisible();
+            if (!foregroundVisible) {
+                if (current.workingSetTimer) current.workingSetTimer->stop();
                 ::K32EmptyWorkingSet(::GetCurrentProcess());
+                return;
             }
+            if (!current.workingSetTimer) {
+                current.workingSetTimer = std::make_unique<QTimer>();
+                current.workingSetTimer->setSingleShot(true);
+                QObject::connect(current.workingSetTimer.get(), &QTimer::timeout, QCoreApplication::instance(), [] {
+                    auto& latest = runtimeState();
+                    if (!latest.engine || QCoreApplication::closingDown()) return;
+                    if (!latest.workingSetTrimAllowed || latest.workingSetTrimAllowed()) {
+                        ::K32EmptyWorkingSet(::GetCurrentProcess());
+                    }
+                });
+            }
+            // 前台主窗口仍可见时，等连续无交互 2.5 秒后再修剪工作集，
+            // 兼顾切页交互不触发缺页卡顿与静止后的低工作集内存占用。
+            current.workingSetTimer->start(2500);
 #endif
         });
+    }
+    if (state.workingSetTimer && state.workingSetTimer->isActive()) {
+        state.workingSetTimer->stop();
     }
     state.reclaimTimer->start(std::clamp(delayMs, 100, 5000));
 }
@@ -600,6 +654,7 @@ void SharedQmlEngine::scheduleMemoryReclaim(int delayMs) {
 void SharedQmlEngine::trimWorkingSet() {
     auto& state = runtimeState();
     if (state.reclaimTimer) state.reclaimTimer->stop();
+    if (state.workingSetTimer) state.workingSetTimer->stop();
     trimCache();
 #ifdef _WIN32
     state.trimGraphicsDevice();

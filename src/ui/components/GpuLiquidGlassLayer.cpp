@@ -19,6 +19,8 @@
 #include <cstring>
 #include <mutex>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace Plugins {
@@ -107,7 +109,9 @@ VSOut main(uint vid : SV_VertexID) {
 
 // 1:1 完整复刻 bilalgursen/liquid-glass 三维倒角折射、比例微色散、20-Tap 黄金螺旋防渗色弯折高斯磨砂、
 // 4-Tap 环境镜像、三带线性弯月面阴影、鼠标追光、水滴平滑分离回融与五层满铺 Kubai 流光（ENABLE_WAVE 宏拆分为日常极简着色器与按需流光着色器）。
-constexpr char kLiquidGlassPsHlsl[] = R"HLSL(
+// 按逻辑段拆分为多个原始字符串字面量，规避 MSVC 单个字符串字面量 16380 字节上限（C2026）。
+constexpr std::string_view kLiquidGlassPsHlslParts[] = {
+    R"HLSL(
 cbuffer GlassBuf : register(b0) {
     float4 c0_canvas_opacity;
     float4 c1_panelRect;
@@ -279,7 +283,8 @@ float3 frostedInsideBent(
     }
     return sampleBackdrop(toSceneUv(centerBentPos, panelCenter, unit), lod);
 }
-
+)HLSL",
+    R"HLSL(
 #if ENABLE_WAVE
 static const float K_BAYER8[64] = {
      0.0/64.0, 32.0/64.0,  8.0/64.0, 40.0/64.0,  2.0/64.0, 34.0/64.0, 10.0/64.0, 42.0/64.0,
@@ -515,7 +520,8 @@ void sampleInternalWaves(
     }
 }
 #endif
-
+)HLSL",
+    R"HLSL(
 struct PSIn {
     float4 pos : SV_Position;
     float2 uv  : TEXCOORD0;
@@ -686,7 +692,8 @@ float4 main(PSIn input) : SV_Target {
         effectiveCover = lerp(frostCover, max(frostCover, materialOpacity * 0.90), (1.0 - smoothstep(0.08, 0.45, bgLuma)) * 0.38);
     }
     glass = lerp(glass, surfaceColor, effectiveCover * backdropWeight);
-
+)HLSL",
+    R"HLSL(
     float3 internalCausticCol = float3(0.0, 0.0, 0.0);
 #if ENABLE_WAVE
     [branch] if (waveEff > 0.002) {
@@ -790,7 +797,8 @@ float4 main(PSIn input) : SV_Target {
         }
     }
 #endif
-
+)HLSL",
+    R"HLSL(
     float up = clamp(-dir.y, 0.0, 1.0);
     float right = clamp(dir.x, 0.0, 1.0);
     float left = clamp(-dir.x, 0.0, 1.0);
@@ -928,7 +936,21 @@ float4 main(PSIn input) : SV_Target {
     float outA = covAlpha + outsideCol.a * (1.0 - covAlpha);
     return float4(outRgb, outA) * qt_Opacity;
 }
-)HLSL";
+)HLSL",
+};
+
+std::string buildLiquidGlassPsHlslSource() {
+    size_t total = 0;
+    for (const std::string_view part : kLiquidGlassPsHlslParts) {
+        total += part.size();
+    }
+    std::string merged;
+    merged.reserve(total);
+    for (const std::string_view part : kLiquidGlassPsHlslParts) {
+        merged.append(part.data(), part.size());
+    }
+    return merged;
+}
 
 // 动态加载 System32\d3dcompiler_47.dll 编译着色器，拷贝纯 DXBC 字节码并释放 ID3DBlob 后再卸载模块。
 bool compileHlslOnce(
@@ -976,6 +998,38 @@ bool compileHlslOnce(
     }
     FreeLibrary(compilerMod);
     return ok;
+}
+
+// 进程级 DXBC 字节码缓存：避免浮窗隐藏重显或设备重建时反复加载 d3dcompiler_47.dll 在主线程阻塞编译。
+const std::vector<uint8_t>& cachedFullscreenVsBytecode() {
+    static const std::vector<uint8_t> bytecode = [] {
+        std::vector<uint8_t> out;
+        compileHlslOnce(kFullscreenVsHlsl, sizeof(kFullscreenVsHlsl) - 1, "vs_5_0", nullptr, &out);
+        return out;
+    }();
+    return bytecode;
+}
+
+const std::vector<uint8_t>& cachedClassicPsBytecode() {
+    static const std::vector<uint8_t> bytecode = [] {
+        std::vector<uint8_t> out;
+        const D3D_SHADER_MACRO macros[] = {{"ENABLE_WAVE", "0"}, {nullptr, nullptr}};
+        const std::string psSource = buildLiquidGlassPsHlslSource();
+        compileHlslOnce(psSource.data(), psSource.size(), "ps_5_0", macros, &out);
+        return out;
+    }();
+    return bytecode;
+}
+
+const std::vector<uint8_t>& cachedWavePsBytecode() {
+    static const std::vector<uint8_t> bytecode = [] {
+        std::vector<uint8_t> out;
+        const D3D_SHADER_MACRO macros[] = {{"ENABLE_WAVE", "1"}, {nullptr, nullptr}};
+        const std::string psSource = buildLiquidGlassPsHlslSource();
+        compileHlslOnce(psSource.data(), psSource.size(), "ps_5_0", macros, &out);
+        return out;
+    }();
+    return bytecode;
 }
 
 // 按 DXGI_GPU_PREFERENCE_MINIMUM_POWER（核显/低功耗优先）枚举硬件适配器，
@@ -1143,9 +1197,8 @@ public:
         if (psWave_) return psWave_.Get();
         if (waveCompileAttempted_) return psClassic_.Get();
         waveCompileAttempted_ = true;
-        const D3D_SHADER_MACRO macros[] = {{"ENABLE_WAVE", "1"}, {nullptr, nullptr}};
-        std::vector<uint8_t> bytecode;
-        if (compileHlslOnce(kLiquidGlassPsHlsl, sizeof(kLiquidGlassPsHlsl) - 1, "ps_5_0", macros, &bytecode)) {
+        const auto& bytecode = cachedWavePsBytecode();
+        if (!bytecode.empty()) {
             device_->CreatePixelShader(bytecode.data(), bytecode.size(), nullptr, &psWave_);
         }
         return psWave_ ? psWave_.Get() : psClassic_.Get();
@@ -1164,7 +1217,8 @@ public:
             }
             context_->Flush();
         }
-        if (dxgiDevice3_) {
+        // 复用 Qt Quick 共享 D3D11 设备时，显存 Trim 交由 SharedQmlEngine 统一调度，避免误驱逐主窗活跃资源或加重退出卡顿。
+        if (!borrowedFromSharedEngine_ && dxgiDevice3_) {
             dxgiDevice3_->Trim();
         }
     }
@@ -1285,11 +1339,9 @@ private:
         if (FAILED(adapter_->GetParent(IID_PPV_ARGS(&factory_))) || !factory_) return false;
         if (FAILED(DCompositionCreateDevice(dxgiDev.Get(), IID_PPV_ARGS(&dcomp_))) || !dcomp_) return false;
 
-        std::vector<uint8_t> vsBytecode;
-        const D3D_SHADER_MACRO classicMacros[] = {{"ENABLE_WAVE", "0"}, {nullptr, nullptr}};
-        std::vector<uint8_t> psBytecode;
-        if (!compileHlslOnce(kFullscreenVsHlsl, sizeof(kFullscreenVsHlsl) - 1, "vs_5_0", nullptr, &vsBytecode)
-            || !compileHlslOnce(kLiquidGlassPsHlsl, sizeof(kLiquidGlassPsHlsl) - 1, "ps_5_0", classicMacros, &psBytecode)) {
+        const auto& vsBytecode = cachedFullscreenVsBytecode();
+        const auto& psBytecode = cachedClassicPsBytecode();
+        if (vsBytecode.empty() || psBytecode.empty()) {
             return false;
         }
         if (FAILED(device_->CreateVertexShader(vsBytecode.data(), vsBytecode.size(), nullptr, &vs_))
@@ -1401,6 +1453,7 @@ struct GpuLiquidGlassLayer::Impl {
     ComPtr<IDXGIOutputDuplication> duplication;
     ComPtr<ID3D11Texture2D> desktopCacheTex;
     std::vector<MonitorBoundsEntry> cachedMonitors;
+    std::vector<uint8_t> duplMetaBuf;
     HMONITOR duplMonitor = nullptr;
     QRect duplMonitorRect;
     bool hasDesktopCache = false;
@@ -1435,10 +1488,7 @@ struct GpuLiquidGlassLayer::Impl {
             DestroyWindow(gpuHwnd);
             gpuHwnd = nullptr;
         }
-        if (shared) {
-            shared->trim();
-            shared.reset();
-        }
+        shared.reset();
     }
 
     void teardownSeedGdi() {
@@ -1457,6 +1507,8 @@ struct GpuLiquidGlassLayer::Impl {
     void teardownDuplication() {
         duplication.Reset();
         desktopCacheTex.Reset();
+        duplMetaBuf.clear();
+        duplMetaBuf.shrink_to_fit();
         duplMonitor = nullptr;
         duplMonitorRect = {};
         hasDesktopCache = false;
@@ -1792,7 +1844,9 @@ bool GpuLiquidGlassLayer::initialize(quintptr hostHwnd, bool excludeFromCapture)
     if (!impl_->shared) return false;
 
     const DWORD topmost = static_cast<DWORD>(GetWindowLongPtrW(host, GWL_EXSTYLE) & WS_EX_TOPMOST);
-    const DWORD exStyle = WS_EX_NOREDIRECTIONBITMAP | WS_EX_LAYERED | WS_EX_TRANSPARENT
+    // DirectComposition 托管窗口只使用 WS_EX_NOREDIRECTIONBITMAP；
+    // 叠加未初始化的 WS_EX_LAYERED 会导致 Win10 SetWindowDisplayAffinity 固定返回 ERROR_NOT_ENOUGH_MEMORY(8)。
+    const DWORD exStyle = WS_EX_NOREDIRECTIONBITMAP | WS_EX_TRANSPARENT
                         | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | topmost;
     impl_->gpuHwnd = CreateWindowExW(
         exStyle,
@@ -1808,6 +1862,17 @@ bool GpuLiquidGlassLayer::initialize(quintptr hostHwnd, bool excludeFromCapture)
 
     impl_->excludeFromCapture = excludeFromCapture;
     impl_->syncAffinity();
+    if (excludeFromCapture) {
+        DWORD affinity = 0;
+        if (!GetWindowDisplayAffinity(impl_->gpuHwnd, &affinity)
+            || (affinity & kWdaExcludeFromCapture) != kWdaExcludeFromCapture) {
+            DestroyWindow(impl_->gpuHwnd);
+            impl_->gpuHwnd = nullptr;
+            impl_->appliedAffinity.reset();
+            impl_->shared.reset();
+            return false;
+        }
+    }
     return true;
 }
 
@@ -1966,45 +2031,101 @@ GpuLiquidGlassLayer::DirectGrabResult GpuLiquidGlassLayer::captureBackdropGpuDir
         impl_->lastDesktopPollTimer.restart();
         if (SUCCEEDED(hr)) {
             if (desktopRes && (frameInfo.LastPresentTime.QuadPart != 0 || !impl_->hasDesktopCache)) {
-                ComPtr<ID3D11Texture2D> srcTex;
-                if (SUCCEEDED(desktopRes.As(&srcTex)) && srcTex) {
-                    D3D11_TEXTURE2D_DESC sd{};
-                    srcTex->GetDesc(&sd);
-                    if ((sd.Format == DXGI_FORMAT_B8G8R8A8_UNORM || sd.Format == DXGI_FORMAT_B8G8R8X8_UNORM)
-                        && static_cast<int>(sd.Width) == monRect.width()
-                        && static_cast<int>(sd.Height) == monRect.height()) {
-                        bool needCacheAlloc = !impl_->desktopCacheTex;
-                        if (impl_->desktopCacheTex) {
-                            D3D11_TEXTURE2D_DESC cd{};
-                            impl_->desktopCacheTex->GetDesc(&cd);
-                            needCacheAlloc = (cd.Width != sd.Width || cd.Height != sd.Height || cd.Format != sd.Format);
-                        }
-                        if (needCacheAlloc) {
-                            impl_->desktopCacheTex.Reset();
-                            D3D11_TEXTURE2D_DESC cd{};
-                            cd.Width = sd.Width;
-                            cd.Height = sd.Height;
-                            cd.MipLevels = 1;
-                            cd.ArraySize = 1;
-                            cd.Format = sd.Format;
-                            cd.SampleDesc.Count = 1;
-                            cd.Usage = D3D11_USAGE_DEFAULT;
-                            cd.BindFlags = 0;
-                            impl_->shared->device()->CreateTexture2D(&cd, nullptr, &impl_->desktopCacheTex);
-                        }
-                        if (impl_->desktopCacheTex) {
-                            [[maybe_unused]] const auto scope = impl_->shared->enterContextState();
-                            impl_->shared->context()->CopyResource(impl_->desktopCacheTex.Get(), srcTex.Get());
-                            impl_->hasDesktopCache = true;
-                            impl_->teardownSeedGdi();
-                            desktopUpdated = true;
-                        }
+                const QRect clampedLocal = clamped.translated(-monRect.topLeft());
+                bool anyDesktopChange = !impl_->hasDesktopCache;
+                bool clampedTouched = !impl_->hasDesktopCache;
+                if (impl_->hasDesktopCache) {
+                    if (frameInfo.TotalMetadataBufferSize == 0) {
+                        // 仅鼠标指针或被排除窗口自身提交引起的空元数据帧，桌面像素未变化。
+                        anyDesktopChange = false;
+                        clampedTouched = false;
                     } else {
-                        impl_->duplication->ReleaseFrame();
-                        impl_->teardownDuplication();
-                        ++impl_->duplFailureStreak;
-                        impl_->duplRetryTimer.restart();
-                        return DirectGrabResult::NeedFallback;
+                        if (impl_->duplMetaBuf.size() < frameInfo.TotalMetadataBufferSize) {
+                            impl_->duplMetaBuf.resize(frameInfo.TotalMetadataBufferSize);
+                        }
+                        UINT moveBytes = 0;
+                        UINT dirtyBytes = 0;
+                        const HRESULT moveHr = impl_->duplication->GetFrameMoveRects(
+                            static_cast<UINT>(impl_->duplMetaBuf.size()),
+                            reinterpret_cast<DXGI_OUTDUPL_MOVE_RECT*>(impl_->duplMetaBuf.data()),
+                            &moveBytes);
+                        if (SUCCEEDED(moveHr)) {
+                            const UINT moveCount = moveBytes / sizeof(DXGI_OUTDUPL_MOVE_RECT);
+                            const auto* moves = reinterpret_cast<const DXGI_OUTDUPL_MOVE_RECT*>(impl_->duplMetaBuf.data());
+                            if (moveCount > 0) anyDesktopChange = true;
+                            for (UINT i = 0; i < moveCount && !clampedTouched; ++i) {
+                                const RECT& r = moves[i].DestinationRect;
+                                if (clampedLocal.intersects(QRect(r.left, r.top, r.right - r.left, r.bottom - r.top))) {
+                                    clampedTouched = true;
+                                }
+                            }
+                            const UINT remainBytes = (moveBytes <= impl_->duplMetaBuf.size())
+                                ? static_cast<UINT>(impl_->duplMetaBuf.size() - moveBytes)
+                                : 0u;
+                            auto* dirtyPtr = reinterpret_cast<RECT*>(impl_->duplMetaBuf.data() + moveBytes);
+                            const HRESULT dirtyHr = impl_->duplication->GetFrameDirtyRects(remainBytes, dirtyPtr, &dirtyBytes);
+                            if (SUCCEEDED(dirtyHr)) {
+                                const UINT dirtyCount = dirtyBytes / sizeof(RECT);
+                                if (dirtyCount > 0) anyDesktopChange = true;
+                                for (UINT i = 0; i < dirtyCount && !clampedTouched; ++i) {
+                                    const RECT& r = dirtyPtr[i];
+                                    if (clampedLocal.intersects(QRect(r.left, r.top, r.right - r.left, r.bottom - r.top))) {
+                                        clampedTouched = true;
+                                    }
+                                }
+                            } else {
+                                anyDesktopChange = true;
+                                clampedTouched = true;
+                            }
+                        } else {
+                            anyDesktopChange = true;
+                            clampedTouched = true;
+                        }
+                    }
+                }
+
+                if (anyDesktopChange) {
+                    ComPtr<ID3D11Texture2D> srcTex;
+                    if (SUCCEEDED(desktopRes.As(&srcTex)) && srcTex) {
+                        D3D11_TEXTURE2D_DESC sd{};
+                        srcTex->GetDesc(&sd);
+                        if ((sd.Format == DXGI_FORMAT_B8G8R8A8_UNORM || sd.Format == DXGI_FORMAT_B8G8R8X8_UNORM)
+                            && static_cast<int>(sd.Width) == monRect.width()
+                            && static_cast<int>(sd.Height) == monRect.height()) {
+                            bool needCacheAlloc = !impl_->desktopCacheTex;
+                            if (impl_->desktopCacheTex) {
+                                D3D11_TEXTURE2D_DESC cd{};
+                                impl_->desktopCacheTex->GetDesc(&cd);
+                                needCacheAlloc = (cd.Width != sd.Width || cd.Height != sd.Height || cd.Format != sd.Format);
+                            }
+                            if (needCacheAlloc) {
+                                impl_->desktopCacheTex.Reset();
+                                D3D11_TEXTURE2D_DESC cd{};
+                                cd.Width = sd.Width;
+                                cd.Height = sd.Height;
+                                cd.MipLevels = 1;
+                                cd.ArraySize = 1;
+                                cd.Format = sd.Format;
+                                cd.SampleDesc.Count = 1;
+                                cd.Usage = D3D11_USAGE_DEFAULT;
+                                cd.BindFlags = 0;
+                                impl_->shared->device()->CreateTexture2D(&cd, nullptr, &impl_->desktopCacheTex);
+                                clampedTouched = true;
+                            }
+                            if (impl_->desktopCacheTex) {
+                                [[maybe_unused]] const auto scope = impl_->shared->enterContextState();
+                                impl_->shared->context()->CopyResource(impl_->desktopCacheTex.Get(), srcTex.Get());
+                                impl_->hasDesktopCache = true;
+                                impl_->teardownSeedGdi();
+                                desktopUpdated = clampedTouched;
+                            }
+                        } else {
+                            impl_->duplication->ReleaseFrame();
+                            impl_->teardownDuplication();
+                            ++impl_->duplFailureStreak;
+                            impl_->duplRetryTimer.restart();
+                            return DirectGrabResult::NeedFallback;
+                        }
                     }
                 }
             }

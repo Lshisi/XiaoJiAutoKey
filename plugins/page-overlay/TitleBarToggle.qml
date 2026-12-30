@@ -27,23 +27,23 @@ Button {
         : Qt.alpha(Theme.muted, 0.60)
     readonly property bool activeHover: toggle.enabled && toggle.visible && toggleHover.hovered
     readonly property bool animateState: Theme.motionEnabled && toggle.visible
-    readonly property color resolvedCaptionIconIdle: toggle.resolvedCaptionIconIdle !== undefined
-        ? toggle.resolvedCaptionIconIdle
+    readonly property color resolvedCaptionIconIdle: Theme.captionIconIdle !== undefined
+        ? Theme.captionIconIdle
         : (Theme.crispyThemeEnabled ? (Theme.dark ? "#cbbeb5" : "#5c5048") : (Theme.dark ? "#b4bccb" : "#4b5362"))
-    readonly property color resolvedCaptionFocusHalo: toggle.resolvedCaptionFocusHalo !== undefined
-        ? toggle.resolvedCaptionFocusHalo
+    readonly property color resolvedCaptionFocusHalo: Theme.captionFocusHalo !== undefined
+        ? Theme.captionFocusHalo
         : Qt.alpha(Theme.accent, Theme.dark ? 0.22 : 0.15)
-    readonly property color resolvedCaptionHoverShadow: toggle.resolvedCaptionHoverShadow !== undefined
-        ? toggle.resolvedCaptionHoverShadow
+    readonly property color resolvedCaptionHoverShadow: Theme.captionHoverShadow !== undefined
+        ? Theme.captionHoverShadow
         : (Theme.dark ? Qt.rgba(0, 0, 0, 0.28) : Qt.rgba(0.06, 0.09, 0.16, 0.065))
-    readonly property color resolvedCaptionHoverFill: toggle.resolvedCaptionHoverFill !== undefined
-        ? toggle.resolvedCaptionHoverFill
+    readonly property color resolvedCaptionHoverFill: Theme.captionHoverFill !== undefined
+        ? Theme.captionHoverFill
         : (Theme.crispyThemeEnabled ? (Theme.dark ? "#302727" : "#fffdf9") : (Theme.dark ? "#282c36" : "#ffffff"))
-    readonly property color resolvedCaptionPressedFill: toggle.resolvedCaptionPressedFill !== undefined
-        ? toggle.resolvedCaptionPressedFill
+    readonly property color resolvedCaptionPressedFill: Theme.captionPressedFill !== undefined
+        ? Theme.captionPressedFill
         : (Theme.crispyThemeEnabled ? Theme.accentSoft : (Theme.dark ? "#313644" : "#e3e7f0"))
-    readonly property color resolvedCaptionFocusBaseFill: toggle.resolvedCaptionFocusBaseFill !== undefined
-        ? toggle.resolvedCaptionFocusBaseFill
+    readonly property color resolvedCaptionFocusBaseFill: Theme.captionFocusBaseFill !== undefined
+        ? Theme.captionFocusBaseFill
         : (Theme.dark ? Qt.rgba(1, 1, 1, 0.045) : Qt.rgba(1, 1, 1, 0.68))
     readonly property string hintText: islandOpen
         ? qsTr("左键关闭灵动岛浮窗 · 右键打开浮窗设置")

@@ -145,6 +145,19 @@ void CheckObjectOwner(HANDLE handle) {
     if (!trusted) throw std::runtime_error("Refusing IPC object not owned by Administrators or SYSTEM.");
 }
 
+bool IsDriverEventOwnerTrusted(HANDLE handle) {
+    PSID owner = nullptr;
+    PSECURITY_DESCRIPTOR descriptor = nullptr;
+    DWORD error = GetSecurityInfo(handle, SE_KERNEL_OBJECT, OWNER_SECURITY_INFORMATION, &owner,
+        nullptr, nullptr, nullptr, &descriptor);
+    const bool trusted = error == ERROR_SUCCESS && owner &&
+        (IsWellKnownSid(owner, WinLocalServiceSid)
+            || IsWellKnownSid(owner, WinLocalSystemSid)
+            || IsWellKnownSid(owner, WinBuiltinAdministratorsSid));
+    if (descriptor) LocalFree(descriptor);
+    return trusted;
+}
+
 class OperationLock {
 public:
     OperationLock() {
@@ -586,7 +599,7 @@ constexpr ULONG NextSequence(ULONG published, ULONG delivered) {
 class XiaojiDevice {
 public:
     explicit XiaojiDevice(int index, const std::wstring& prefix = L"Global\\Xiaoji")
-        : owner_(index), input_(prefix + L"Input" + std::to_wstring(index), sizeof(SharedInput)),
+        : index_(index), owner_(index), input_(prefix + L"Input" + std::to_wstring(index), sizeof(SharedInput)),
           ack_(prefix + L"InputAck" + std::to_wstring(index), sizeof(InputAck)),
           ackEvent_(prefix + L"InputAckEvent" + std::to_wstring(index)),
           inputEvent_(prefix + L"InputEvent" + std::to_wstring(index)),
@@ -600,6 +613,22 @@ public:
         inputView_->extendedReportSize = 0;
         MemoryBarrier();
         inputView_->seqNo = 0;
+    }
+
+    // Ask the UMDF worker to recycle stale handles immediately instead of waiting
+    // through its 8 x 500 ms idle-timeout window after a prior session closed.
+    void NudgeDriver() const {
+        if (owner_.Connected()
+            && (ackView_->capabilities & (kAckDelivered | 0x02)) == (kAckDelivered | 0x02)) {
+            return;
+        }
+        const auto stopName = L"Global\\XiaojiStopEvent" + std::to_wstring(index_);
+        HANDLE raw = OpenEventW(EVENT_MODIFY_STATE | READ_CONTROL, FALSE, stopName.c_str());
+        if (!raw) return;
+        std::unique_ptr<void, decltype(&CloseHandle)> stop(raw, CloseHandle);
+        if (IsDriverEventOwnerTrusted(raw)) {
+            SetEvent(raw);
+        }
     }
 
     bool WaitForDriver(int timeoutMs, const std::function<bool(DWORD)>& stop = {}) const {
@@ -660,6 +689,7 @@ private:
         }
     }
 
+    int index_ = 0;
     OwnerPipe owner_;
     Section input_;
     Section ack_;
@@ -981,6 +1011,8 @@ Client::Client() {
     consumerRelease[0] = kConsumerReportId;
     state_->keyboard->ArmRelease({keyboardRelease, consumerRelease});
     state_->mouse->ArmRelease({std::vector<BYTE>(4, 0)});
+    state_->keyboard->NudgeDriver();
+    state_->mouse->NudgeDriver();
     state_->keyboard->WaitForDriver(10000);
     state_->mouse->WaitForDriver(10000);
 }

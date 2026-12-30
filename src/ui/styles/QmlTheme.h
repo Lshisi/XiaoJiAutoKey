@@ -31,7 +31,7 @@ inline QVariantMap qmlTheme() {
         {"themeMode", static_cast<int>(Fluent::Theme::themeMode())},
         {"canvasWatermarkOpacity", Fluent::Theme::canvasWatermarkOpacity()},
         {"systemDark", Fluent::Theme::systemDarkMode()},
-        {"background", Fluent::Colors::workspaceBg()}, {"surface", crispy ? (dark ? QColor("#242020") : QColor("#fffdf9")) : Fluent::Colors::workspacePanel()},
+        {"background", Fluent::Colors::workspaceBg()}, {"surface", Fluent::Colors::workspacePanel()},
         {"surfaceTint", colors.surfaceTint},
         {"sidebarBackground", colors.sidebarBackground},
         {"titleBarBackground", colors.titleBarBackground},

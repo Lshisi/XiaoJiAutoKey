@@ -233,13 +233,13 @@ Rectangle {
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.topMargin: Theme.canvasTopInset
-                    anchors.bottomMargin: Math.max(0, Theme.canvasBottomInset - 2)
+                    anchors.bottomMargin: Theme.canvasBottomInset
                     spacing: 3
                     FactionPicker {
                         Layout.fillWidth: true
                         Layout.leftMargin: 8
                         Layout.rightMargin: 4
-                        Layout.preferredHeight: appView.sidebarCollapsed ? 42 : 52
+                        Layout.preferredHeight: 52
                         sidebar: true
                         collapsed: appView.sidebarCollapsed
                     }
@@ -306,6 +306,27 @@ Rectangle {
                     pageId: shell.displayedPage
                     visible: shell.displayedPage.startsWith("plugin:")
                 }
+                Loader {
+                    anchors.right: parent.right
+                    anchors.bottom: parent.bottom
+                    anchors.rightMargin: Theme.pageMargin + 14
+                    anchors.bottomMargin: Theme.canvasBottomInset + 10
+                    width: 112
+                    height: 112
+                    z: 1
+                    active: Theme.canvasWatermarkOpacity > 0
+                        && pageHost.width >= width + Theme.pageMargin + 24
+                        && pageHost.height >= height + Theme.canvasTopInset + Theme.canvasBottomInset + 24
+                    visible: active
+                    sourceComponent: FactionSymbol {
+                        anchors.fill: parent
+                        enabled: false
+                        iconSource: Theme.colors.factionIcon
+                        tintColor: Theme.accent
+                        preserveColors: Theme.crispyThemeEnabled
+                        opacity: Theme.canvasWatermarkAlpha
+                    }
+                }
                 Rectangle {
                     anchors.fill: parent
                     z: 2
@@ -329,9 +350,10 @@ Rectangle {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.pageMargin
                 anchors.rightMargin: Theme.pageMargin
-                QuietLabel { id: versionLabel; text: qsTr("V%1").arg(appView.version); color: Theme.muted; font.pixelSize: 11 }
+                anchors.bottomMargin: 2
+                QuietLabel { id: versionLabel; text: qsTr("V%1").arg(appView.version); color: Theme.muted; font.pixelSize: 11; Layout.alignment: Qt.AlignVCenter }
                 Item { Layout.fillWidth: true }
-                QuietLabel { id: authorLabel; text: qsTr("By：龙虎-闻成画"); color: Theme.muted; font.pixelSize: 11 }
+                QuietLabel { id: authorLabel; text: qsTr("By：龙虎-闻成画"); color: Theme.muted; font.pixelSize: 11; Layout.alignment: Qt.AlignVCenter }
             }
             Loader {
                 anchors.centerIn: parent

@@ -40,6 +40,8 @@ ListView {
         if (idx >= 0) {
             currentIndex = idx
             positionViewAtIndex(idx, ListView.Contain)
+        } else {
+            currentIndex = -1
         }
     }
 

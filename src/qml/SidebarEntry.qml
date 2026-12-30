@@ -22,7 +22,7 @@ ActionButton {
     rightInset: 4
     topInset: 0
     bottomInset: 0
-    leftPadding: Math.round(18 + expandProgress)
+    leftPadding: 18
     rightPadding: 9
     hint: collapsed && !dragging
         ? (updateCount > 0 ? qsTr("%1（%2 个可更新）").arg(text).arg(updateCount) : text)
@@ -62,7 +62,7 @@ ActionButton {
                 color: Theme.danger
                 border.width: 1.5
                 border.color: control.selected || control.dragging
-                    ? Theme.navActiveFill
+                    ? Theme.accentSoft
                     : Theme.surfaceTint
                 Accessible.ignored: true
             }
@@ -76,7 +76,7 @@ ActionButton {
             visible: opacity > 0.005
             text: control.text
             color: control.selected
-                ? (Theme.crispyThemeEnabled ? Theme.accent : Theme.text)
+                ? Theme.accent
                 : (control.activeHover || control.down || control.visualFocus ? Theme.text : Theme.bodyText)
             font.weight: control.selected ? Theme.headingWeight : Theme.bodyWeight
             elide: Text.ElideRight
@@ -135,40 +135,13 @@ ActionButton {
             }
         }
 
-        // 选中悬浮胶囊轻柔微影（随 activeProgress 同步淡入淡出，松手不突跳）
-        Rectangle {
-            visible: opacity > 0.005
-            opacity: bgItem.activeProgress
-            x: 0
-            y: 1
-            width: bgItem.width
-            height: bgItem.height
-            radius: Theme.buttonRadius
-            color: Theme.navActiveShadow
-            Accessible.ignored: true
-        }
-
-        // 选中悬浮胶囊实底主体（固定实色 + 纯透明度过渡，彻底消除切换灰闪）
+        // 选中胶囊使用柔和门派底色（固定实色 + 纯透明度过渡，在浅白底托上层次清晰且无灰闪）
         Rectangle {
             visible: opacity > 0.005
             opacity: bgItem.activeProgress
             anchors.fill: parent
             radius: Theme.buttonRadius
-            color: Theme.crispyThemeEnabled ? Theme.accentSoft : Theme.navActiveFill
-            Accessible.ignored: true
-        }
-
-        // 选中项左侧极轻微门派光感渐染（终点使用同色 0 透明度而非黑色 transparent）
-        Rectangle {
-            visible: opacity > 0.005 && !Theme.crispyThemeEnabled
-            opacity: bgItem.activeProgress
-            anchors.fill: parent
-            radius: Theme.buttonRadius
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Qt.alpha(Theme.accent, Theme.dark ? 0.14 : 0.075) }
-                GradientStop { position: 0.42; color: Qt.alpha(Theme.accent, 0.0) }
-            }
+            color: Theme.accentSoft
             Accessible.ignored: true
         }
 

@@ -248,7 +248,7 @@ struct AppConfig {
     std::string faction = "cangjian";
     bool autoSwitchFactionTheme = false;
     ThemeMode themeMode = ThemeMode::System;
-    static constexpr int kDefaultCanvasWatermarkOpacity = 8;
+    static constexpr int kDefaultCanvasWatermarkOpacity = 5;
     static constexpr int kMaxCanvasWatermarkOpacity = 35;
     int canvasWatermarkOpacity = kDefaultCanvasWatermarkOpacity;
     // 默认关闭（Windows 优先使用核显共享 Direct3D 11 渲染）；开启后改用纯 CPU Software 省显存模式（重启生效）。

@@ -22,7 +22,7 @@ ActionButton {
             width = Math.max(width, popupMetrics.advanceWidth(qsTr("脆皮山庄")) + 62)
         return Math.min(width, 280)
     }
-    implicitHeight: sidebar ? (collapsed ? 42 : 52) : Theme.buttonHeight
+    implicitHeight: sidebar ? 52 : Theme.buttonHeight
     leftPadding: sidebar ? 0 : 11
     rightPadding: sidebar ? 0 : 10
     topPadding: sidebar ? 0 : 6
@@ -45,18 +45,17 @@ ActionButton {
 
     contentItem: Item {
         implicitWidth: root.sidebar ? (root.collapsed ? 40 : 108) : settingsRow.implicitWidth
-        implicitHeight: root.sidebar ? (root.collapsed ? 42 : 52) : settingsRow.implicitHeight
+        implicitHeight: root.sidebar ? 52 : settingsRow.implicitHeight
 
         Item {
             id: sidebarContent
             visible: root.sidebar
             anchors.fill: parent
-            readonly property int expandedEmblemSize: root.crispySidebar ? 36 : 34
-            readonly property int emblemSize: Math.round(28 + (expandedEmblemSize - 28) * root.expandProgress)
+            readonly property int emblemSize: root.crispySidebar ? 34 : 30
 
             Item {
                 id: sidebarEmblem
-                x: Math.round(6 + (root.crispySidebar ? 0 : 1) * root.expandProgress)
+                x: Math.round((40 - sidebarContent.emblemSize) / 2)
                 anchors.verticalCenter: parent.verticalCenter
                 width: sidebarContent.emblemSize
                 height: sidebarContent.emblemSize

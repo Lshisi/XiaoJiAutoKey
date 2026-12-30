@@ -25,7 +25,6 @@ Item {
         spacing: Theme.cardGap
         QuietCard {
             id: listCard
-            watermark: true
             objectName: workspace.visible ? "workspaceDialogAnchor" : ""
             Layout.fillWidth: true
             Layout.fillHeight: true

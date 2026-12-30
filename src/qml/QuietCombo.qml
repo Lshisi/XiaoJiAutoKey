@@ -40,11 +40,11 @@ ComboBox {
         radius: Theme.inputRadius
         color: !control.enabled ? Qt.alpha(Theme.field, 0.55)
             : control.down ? Theme.accentSoft
-            : control.popup.visible ? Theme.inputFocusFill
-            : control.hovered ? (Theme.dark ? Qt.lighter(Theme.field, 1.12) : Qt.darker(Theme.field, 1.03))
-            : Theme.field
+            : control.popup.visible ? Theme.surface
+            : control.hovered ? Theme.field
+            : Theme.surface
         border.color: (control.visualFocus || control.popup.visible) ? Theme.accent : Theme.border
-        border.width: control.visualFocus ? 2 : (control.popup.visible ? 1 : 0)
+        border.width: control.visualFocus ? 2 : 1
     }
     delegate: ItemDelegate {
         id: optionDelegate

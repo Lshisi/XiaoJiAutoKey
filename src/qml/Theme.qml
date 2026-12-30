@@ -5,7 +5,7 @@ QtObject {
     readonly property var colors: themeBridge.theme
     readonly property bool dark: colors.dark
     readonly property int themeMode: colors.themeMode !== undefined ? colors.themeMode : 0
-    readonly property int canvasWatermarkOpacity: colors.canvasWatermarkOpacity !== undefined ? colors.canvasWatermarkOpacity : 8
+    readonly property int canvasWatermarkOpacity: colors.canvasWatermarkOpacity !== undefined ? colors.canvasWatermarkOpacity : 5
     readonly property real canvasWatermarkAlpha: Math.max(0, Math.min(0.35, canvasWatermarkOpacity / 100.0))
     readonly property bool systemDark: colors.systemDark === true
     readonly property color background: colors.background
@@ -51,7 +51,7 @@ QtObject {
     readonly property color keyOverviewBorderHover: colors.keyOverviewBorderHover
     readonly property color keyOverviewDeckFill: crispyThemeEnabled
         ? (dark ? "#1b1717" : "#efe7db")
-        : surfaceTint
+        : (dark ? "#1b1b1b" : "#f0f2f5")
     readonly property color keyOverviewKeyFill: crispyThemeEnabled
         ? (dark ? "#282221" : "#fffdf9")
         : colors.keyOverviewFill
@@ -72,28 +72,28 @@ QtObject {
     readonly property var usageHeatmapColors: [hover, accentSubtle, accentSoft, accentBorder, accent]
     readonly property int windowRadius: 12
     readonly property int canvasLeftInset: 4
-    readonly property int canvasTopInset: 4
-    readonly property int canvasBottomInset: 10
+    readonly property int canvasTopInset: 10
+    readonly property int canvasBottomInset: 5
     readonly property color windowBorder: crispyThemeEnabled
         ? (dark ? Qt.rgba(1, 0.91, 0.84, 0.12) : Qt.rgba(0.36, 0.26, 0.18, 0.14))
         : (dark ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(0.06, 0.09, 0.16, 0.11))
     readonly property color cardBorder: crispyThemeEnabled
-        ? (dark ? Qt.rgba(1, 0.91, 0.84, 0.08) : Qt.rgba(0.36, 0.26, 0.18, 0.07))
-        : (dark ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(0.06, 0.09, 0.16, 0.045))
+        ? (dark ? Qt.rgba(1, 0.91, 0.84, 0.10) : Qt.rgba(0.36, 0.26, 0.18, 0.10))
+        : (dark ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(0.06, 0.09, 0.16, 0.08))
     readonly property color cardShadowNear: dark ? Qt.rgba(0, 0, 0, 0.22) : Qt.rgba(0.06, 0.09, 0.16, 0.042)
     readonly property color cardShadowFar: dark ? Qt.rgba(0, 0, 0, 0.11) : Qt.rgba(0.06, 0.09, 0.16, 0.022)
     readonly property color subSurface: crispyThemeEnabled
-        ? (dark ? "#2c2524" : "#faf4ea")
-        : (dark ? "#282c35" : "#f5f7fa")
+        ? (dark ? "#2c2524" : "#fcf8f2")
+        : (dark ? "#2b2b2b" : "#ffffff")
     readonly property color inputFill: crispyThemeEnabled
-        ? (dark ? "#1d1818" : "#f7f1e7")
-        : (dark ? "#1a1c22" : "#f3f5f9")
+        ? (dark ? "#231e1e" : "#ffffff")
+        : (dark ? "#2b2b2b" : "#ffffff")
     readonly property color inputFocusFill: crispyThemeEnabled
-        ? (dark ? "#282222" : "#ffffff")
-        : (dark ? "#242832" : "#ffffff")
+        ? (dark ? "#2c2525" : "#ffffff")
+        : (dark ? "#2b2b2b" : "#ffffff")
     readonly property color navActiveFill: crispyThemeEnabled
-        ? (dark ? "#2c2424" : "#fffcf7")
-        : (dark ? "#272b34" : "#ffffff")
+        ? (dark ? "#332928" : "#fffcf7")
+        : (dark ? "#2e2e2e" : "#ffffff")
     readonly property color navActiveShadow: dark ? Qt.rgba(0, 0, 0, 0.24) : Qt.rgba(0.06, 0.09, 0.16, 0.055)
     readonly property int captionRadius: 8
     readonly property color captionIconIdle: crispyThemeEnabled
@@ -101,11 +101,11 @@ QtObject {
         : (dark ? "#b4bccb" : "#4b5362")
     readonly property color captionHoverFill: crispyThemeEnabled
         ? (dark ? "#302727" : "#fffdf9")
-        : (dark ? "#282c36" : "#ffffff")
+        : (dark ? "#323232" : "#ffffff")
     readonly property color captionSurfaceHoverFill: field
     readonly property color captionPressedFill: crispyThemeEnabled
         ? accentSoft
-        : (dark ? "#313644" : "#e3e7f0")
+        : (dark ? "#3a3a3a" : "#e3e7f0")
     readonly property color captionHoverShadow: dark ? Qt.rgba(0, 0, 0, 0.28) : Qt.rgba(0.06, 0.09, 0.16, 0.065)
     readonly property color captionFocusBaseFill: dark ? Qt.rgba(1, 1, 1, 0.045) : Qt.rgba(1, 1, 1, 0.68)
     readonly property color captionFocusHalo: Qt.alpha(accent, dark ? 0.22 : 0.15)
@@ -122,9 +122,7 @@ QtObject {
         ? (dark ? "#322b29" : "#f6efe4")
         : field
     readonly property color keycapText: text
-    readonly property color tableHeaderFill: crispyThemeEnabled
-        ? accentSubtle
-        : (dark ? "#282c34" : "#f4f6fa")
+    readonly property color tableHeaderFill: accentSubtle
     readonly property int pageMargin: colors.pageMargin
     readonly property int cardGap: colors.cardGap
     readonly property int cardPadding: colors.cardPadding

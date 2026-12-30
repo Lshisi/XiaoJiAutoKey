@@ -14,7 +14,6 @@ Item {
     ButtonGroup { id: closeGroup }
 
     QuietCard {
-        watermark: true
         padding: 0
         anchors.fill: parent
         anchors.leftMargin: Theme.canvasLeftInset
@@ -362,10 +361,10 @@ Item {
                             leftPadding: 4
                             rightPadding: 4
                             text: currentPercent <= 0 ? qsTr("关闭") : qsTr("%1%").arg(currentPercent)
-                            hint: currentPercent === 8
-                                ? qsTr("当前为默认浓度（8%）")
-                                : qsTr("点击恢复默认浓度（8%）")
-                            onClicked: root.page.updateCanvasWatermarkOpacity(8, true)
+                            hint: currentPercent === 5
+                                ? qsTr("当前为默认浓度（5%）")
+                                : qsTr("点击恢复默认浓度（5%）")
+                            onClicked: root.page.updateCanvasWatermarkOpacity(5, true)
                         }
                     }
                 }

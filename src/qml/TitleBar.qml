@@ -3,12 +3,20 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import XiaoJi.UI
 
-Item {
+Rectangle {
     id: titleBar
     property bool animateColor: true
     signal themeModeRequested(int mode)
     readonly property int stripeHeight: Theme.crispyThemeEnabled ? 2 : 0
     implicitHeight: Math.max(Theme.titleBarHeight, content.implicitHeight + Math.max(2, stripeHeight))
+    color: Theme.titleBarBackground
+    radius: Theme.windowRadius
+    bottomLeftRadius: 0
+    bottomRightRadius: 0
+    Behavior on color {
+        enabled: Theme.motionEnabled && titleBar.animateColor
+        ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
+    }
     RowLayout {
         id: content
         anchors.fill: parent

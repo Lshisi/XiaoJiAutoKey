@@ -22,12 +22,11 @@ TextField {
     background: Rectangle {
         radius: Theme.inputRadius
         color: !control.enabled ? Qt.alpha(Theme.inputFill, 0.55)
-            : control.activeFocus ? Theme.inputFocusFill
-            : Theme.inputFill
+            : Theme.surface
         border.color: !control.enabled ? Theme.divider
             : control.activeFocus ? Theme.accent
-            : control.hovered ? Theme.border
-            : Theme.cardBorder
+            : control.hovered ? Theme.accentBorder
+            : Theme.border
         border.width: control.activeFocus ? 2 : 1
     }
     TextEditMenu { id: contextMenu; textControl: control; onModified: control.textEdited() }

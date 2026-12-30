@@ -41,39 +41,38 @@ QColor usableAccent(const QColor& color, bool darkMode) {
     return accent;
 }
 
-FactionInfo makeFaction(const char* id, const wchar_t* name, const QColor& lightColor, const QColor& darkColor,
+FactionInfo makeFaction(const char* id, const wchar_t* name, const QColor& color,
     const QString& iconPath = QString()) {
-    QColor secondary = lightColor;
+    QColor secondary = color;
     secondary.setAlpha(30);
-    return {QString::fromLatin1(id), QString::fromWCharArray(name), lightColor, darkColor, secondary, iconPath, QString()};
+    return {QString::fromLatin1(id), QString::fromWCharArray(name), color, usableAccent(color, true), secondary, iconPath, QString()};
 }
 
 }
 
 FactionTheme::FactionTheme() {
-    // 色相源自茗伊插件集 FORCE_FOREGROUND_COLOR (MY_!Base/src/lib/Constant.lua) 及客户端 GetKungfuSchoolColor；
-    // 深色模式还原茗伊门派染色原色，浅色模式锁定色相角校准白底可读明度，藏剑采用纯金黄调。
-    factions_.push_back(makeFaction("shaolin",     L"\u5c11\u6797",     QColor("#D68224"), QColor("#FFB25F"), ":/assets/factions/shaolin.svg"));
-    factions_.push_back(makeFaction("wanhua",      L"\u4e07\u82b1",     QColor("#8A56DB"), QColor("#C498FF"), ":/assets/factions/wanhua.svg"));
-    factions_.push_back(makeFaction("qixiu",       L"\u4e03\u79c0",     QColor("#E5538B"), QColor("#FF81B0"), ":/assets/factions/qixiu.svg"));
-    factions_.push_back(makeFaction("chunyang",    L"\u7eaf\u9633",     QColor("#0E9FA3"), QColor("#16D8D8"), ":/assets/factions/chunyang.svg"));
-    factions_.push_back(makeFaction("tiance",      L"\u5929\u7b56",     QColor("#E04C30"), QColor("#FF6F53"), ":/assets/factions/tiance.svg"));
-    factions_.push_back(makeFaction("cangjian",    L"\u85cf\u5251",     QColor("#CF9B12"), QColor("#F5CE3E"), ":/assets/factions/cangjian.svg"));
-    factions_.push_back(makeFaction("wudu",        L"\u6bd2\u7ecf",     QColor("#247CE8"), QColor("#3793FF"), ":/assets/factions/wudu.svg"));
-    factions_.push_back(makeFaction("tangmen",     L"\u5510\u95e8",     QColor("#5F9E22"), QColor("#88C940"), ":/assets/factions/tangmen.svg"));
-    factions_.push_back(makeFaction("mingjiao",    L"\u660e\u6559",     QColor("#DC3550"), QColor("#F04660"), ":/assets/factions/mingjiao.svg"));
-    factions_.push_back(makeFaction("gaibang",     L"\u4e10\u5e2e",     QColor("#B8702C"), QColor("#DA924C"), ":/assets/factions/gaibang.svg"));
-    factions_.push_back(makeFaction("cangyun",     L"\u82cd\u4e91",     QColor("#B43C00"), QColor("#FF8F50"), ":/assets/factions/cangyun.svg"));
-    factions_.push_back(makeFaction("changge",     L"\u957f\u6b4c",     QColor("#1BA66B"), QColor("#64FAB4"), ":/assets/factions/changge.svg"));
-    factions_.push_back(makeFaction("badao",       L"\u9738\u5200",     QColor("#5B5DB0"), QColor("#8789D9"), ":/assets/factions/badao.svg"));
-    factions_.push_back(makeFaction("penglai",     L"\u84ec\u83b1",     QColor("#3A8EB5"), QColor("#ABE3FA"), ":/assets/factions/penglai.svg"));
-    factions_.push_back(makeFaction("lingxuege",   L"\u51cc\u96ea\u9601", QColor("#A10922"), QColor("#FD5656"), ":/assets/factions/lingxuege.svg"));
-    factions_.push_back(makeFaction("yantianzong", L"\u884d\u5929\u5b97", QColor("#8938DE"), QColor("#B36BFF"), ":/assets/factions/yantianzong.svg"));
-    factions_.push_back(makeFaction("yaozong",     L"\u836f\u5b97",     QColor("#009181"), QColor("#00C4AE"), ":/assets/factions/yaozong.svg"));
-    factions_.push_back(makeFaction("daozong",     L"\u5200\u5b97",     QColor("#2D82C9"), QColor("#6BB7F2"), ":/assets/factions/daozong.svg"));
-    factions_.push_back(makeFaction("wanling",     L"\u4e07\u7075",     QColor("#BA9820"), QColor("#EBD773"), ":/assets/factions/wanling.svg"));
-    factions_.push_back(makeFaction("duanshi",     L"\u6bb5\u6c0f",     QColor("#527FA3"), QColor("#96B4CC"), ":/assets/factions/duanshi.svg"));
-    factions_.push_back(makeFaction("wuxiang",     L"\u65e0\u76f8\u697c", QColor("#755CC7"), QColor("#A18DE3"), ":/assets/factions/wuxiang.svg"));
+    // 浅深双态统一沿用原有低饱和古风门派色（深色通过 usableAccent 温和提亮），保持沉稳耐看。
+    factions_.push_back(makeFaction("shaolin",     L"\u5c11\u6797",     QColor(0x79, 0x6D, 0x0B), ":/assets/factions/shaolin.svg"));
+    factions_.push_back(makeFaction("wanhua",      L"\u4e07\u82b1",     QColor(0x30, 0x10, 0x45), ":/assets/factions/wanhua.svg"));
+    factions_.push_back(makeFaction("qixiu",       L"\u4e03\u79c0",     QColor(0x9F, 0x4B, 0x7F), ":/assets/factions/qixiu.svg"));
+    factions_.push_back(makeFaction("chunyang",    L"\u7eaf\u9633",     QColor(0x09, 0x59, 0x6F), ":/assets/factions/chunyang.svg"));
+    factions_.push_back(makeFaction("tiance",      L"\u5929\u7b56",     QColor(0x69, 0x11, 0x10), ":/assets/factions/tiance.svg"));
+    factions_.push_back(makeFaction("cangjian",    L"\u85cf\u5251",     QColor(0x92, 0x95, 0x1C), ":/assets/factions/cangjian.svg"));
+    factions_.push_back(makeFaction("wudu",        L"\u6bd2\u7ecf",     QColor(0x08, 0x51, 0x96), ":/assets/factions/wudu.svg"));
+    factions_.push_back(makeFaction("tangmen",     L"\u5510\u95e8",     QColor(0x4B, 0x6F, 0x29), ":/assets/factions/tangmen.svg"));
+    factions_.push_back(makeFaction("mingjiao",    L"\u660e\u6559",     QColor(0x8F, 0x50, 0x13), ":/assets/factions/mingjiao.svg"));
+    factions_.push_back(makeFaction("gaibang",     L"\u4e10\u5e2e",     QColor(0x9A, 0x64, 0x26), ":/assets/factions/gaibang.svg"));
+    factions_.push_back(makeFaction("cangyun",     L"\u82cd\u4e91",     QColor(0x99, 0x2F, 0x03), ":/assets/factions/cangyun.svg"));
+    factions_.push_back(makeFaction("changge",     L"\u957f\u6b4c",     QColor(0x1F, 0x75, 0x64), ":/assets/factions/changge.svg"));
+    factions_.push_back(makeFaction("badao",       L"\u9738\u5200",     QColor(0x30, 0x27, 0x6B), ":/assets/factions/badao.svg"));
+    factions_.push_back(makeFaction("penglai",     L"\u84ec\u83b1",     QColor(0x5D, 0x61, 0x7E), ":/assets/factions/penglai.svg"));
+    factions_.push_back(makeFaction("lingxuege",   L"\u51cc\u96ea\u9601", QColor(0xA1, 0x09, 0x22), ":/assets/factions/lingxuege.svg"));
+    factions_.push_back(makeFaction("yantianzong", L"\u884d\u5929\u5b97", QColor(0x5D, 0x2D, 0x90), ":/assets/factions/yantianzong.svg"));
+    factions_.push_back(makeFaction("yaozong",     L"\u836f\u5b97",     QColor(0x0A, 0x51, 0x57), ":/assets/factions/yaozong.svg"));
+    factions_.push_back(makeFaction("daozong",     L"\u5200\u5b97",     QColor(0x3B, 0x5E, 0x9F), ":/assets/factions/daozong.svg"));
+    factions_.push_back(makeFaction("wanling",     L"\u4e07\u7075",     QColor(0xA0, 0x87, 0x4B), ":/assets/factions/wanling.svg"));
+    factions_.push_back(makeFaction("duanshi",     L"\u6bb5\u6c0f",     QColor(0x5F, 0x9B, 0xB4), ":/assets/factions/duanshi.svg"));
+    factions_.push_back(makeFaction("wuxiang",     L"\u65e0\u76f8\u697c", QColor(0x69, 0x5F, 0xB9), ":/assets/factions/wuxiang.svg"));
 
     setCurrent(QStringLiteral("cangjian"));
 }
@@ -183,10 +182,7 @@ QColor FactionTheme::crispyAccent(bool darkMode) {
 
 // 隐藏主题有独立的整套装饰，不混入资源包颜色。
 QColor FactionTheme::primaryColor() const {
-    const bool darkMode = Fluent::Theme::isDarkMode();
-    if (crispyThemeEnabled_) return crispyAccent(false);
-    if (packAccent_.isValid()) return (darkMode && packDarkAccent_.isValid()) ? packDarkAccent_ : packAccent_;
-    return darkMode ? current().darkColor : current().primaryColor;
+    return crispyThemeEnabled_ ? crispyAccent(false) : packAccent_.isValid() ? packAccent_ : current().primaryColor;
 }
 // 普通门派沿用现有辅助色，扩展主题根据主色派生。
 QColor FactionTheme::secondaryColor() const {
@@ -197,37 +193,30 @@ QColor FactionTheme::secondaryColor() const {
 }
 FactionPalette FactionTheme::palette() const {
     const bool darkMode = Fluent::Theme::isDarkMode();
-    // 内置门派直接使用深浅色双校准色值；第三方单色主题包仍复用对比度修正逻辑。
-    QColor accent;
-    if (crispyThemeEnabled_) {
-        accent = crispyAccent(darkMode);
-    } else if (packAccent_.isValid()) {
-        accent = (darkMode && packDarkAccent_.isValid()) ? packDarkAccent_ : usableAccent(packAccent_, darkMode);
-    } else {
-        accent = darkMode ? current().darkColor : current().primaryColor;
-    }
+    const QColor base = darkMode && packDarkAccent_.isValid() ? packDarkAccent_ : primaryColor();
+    const QColor accent = crispyThemeEnabled_ ? crispyAccent(darkMode) : usableAccent(base, darkMode);
     const QColor white(0xFF, 0xFF, 0xFF);
     const QColor black(0x00, 0x00, 0x00);
-    const QColor surfaceBase = darkMode ? QColor(0x18, 0x1A, 0x1F) : QColor(0xEC, 0xEE, 0xF3);
-    const QColor cardBase = darkMode ? QColor(0x21, 0x24, 0x2B) : white;
+    const QColor surfaceBase = darkMode ? QColor(0x20, 0x20, 0x20) : QColor(0xF7, 0xF8, 0xFA);
+    const QColor cardBase = darkMode ? QColor(0x2B, 0x2B, 0x2B) : white;
     FactionPalette p;
     p.accent = accent;
     p.accentHover = darkMode ? mixColor(accent, white, 0.12) : mixColor(accent, black, 0.10);
     p.accentPressed = darkMode ? mixColor(accent, black, 0.16) : mixColor(accent, black, 0.18);
-    p.accentSoft = mixColor(cardBase, accent, darkMode ? 0.22 : 0.11, 255);
-    p.accentSubtle = mixColor(cardBase, accent, darkMode ? 0.13 : 0.06, 255);
-    p.accentBorder = mixColor(cardBase, accent, darkMode ? 0.44 : 0.28, 255);
-    // 顶栏、侧栏与窗口底托共用同一无界温润底色，仅带极轻微的门派色温呼应。
-    p.surfaceTint = mixColor(surfaceBase, accent, darkMode ? 0.024 : 0.015, 255);
+    p.accentSoft = mixColor(cardBase, accent, darkMode ? 0.30 : 0.12, 255);
+    p.accentSubtle = mixColor(cardBase, accent, darkMode ? 0.18 : 0.06, 255);
+    p.accentBorder = mixColor(cardBase, accent, darkMode ? 0.55 : 0.34, 255);
+    p.surfaceTint = mixColor(surfaceBase, accent, darkMode ? 0.045 : 0.025, 255);
     p.sidebarBackground = p.surfaceTint;
-    p.titleBarBackground = p.surfaceTint;
+    p.titleBarBackground = mixColor(darkMode ? Fluent::Colors::titleBarBg() : surfaceBase,
+        accent, darkMode ? 0.08 : 0.075, 255);
     if (crispyThemeEnabled_) {
-        p.accentSoft = darkMode ? QColor("#3e2f2b") : QColor("#f7ebd8");
-        p.accentSubtle = darkMode ? QColor("#312826") : QColor("#fcf6ed");
-        p.accentBorder = darkMode ? QColor("#9e6760") : QColor("#dcb8a6");
-        p.surfaceTint = darkMode ? QColor("#1c1818") : QColor("#f2ece2");
-        p.sidebarBackground = p.surfaceTint;
-        p.titleBarBackground = p.surfaceTint;
+        p.accentSoft = darkMode ? QColor("#42332e") : QColor("#f7ecd9");
+        p.accentSubtle = darkMode ? QColor("#342b28") : QColor("#fcf7ee");
+        p.accentBorder = darkMode ? QColor("#a66d65") : QColor("#dcb8a6");
+        p.surfaceTint = darkMode ? QColor("#242122") : QColor("#f7f5f1");
+        p.sidebarBackground = darkMode ? QColor("#2b2626") : QColor("#fffaf1");
+        p.titleBarBackground = darkMode ? QColor("#292426") : QColor("#fffdf8");
     }
     p.textOnAccent = crispyThemeEnabled_ && darkMode ? QColor(0x25, 0x24, 0x1E)
         : relativeLuminance(accent) > 0.44 ? QColor(0x18, 0x1A, 0x1F) : white;

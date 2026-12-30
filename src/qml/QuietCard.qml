@@ -6,10 +6,6 @@ Pane {
     id: control
     property bool glass: false
     property bool nested: false
-    property bool watermark: false
-    property int watermarkSize: 118
-    property int watermarkRightInset: 12
-    property int watermarkBottomInset: 8
     padding: Theme.cardPadding
     background: Item {
         id: cardBg
@@ -39,32 +35,8 @@ Pane {
             radius: cardBg.resolvedRadius
             color: control.nested ? Theme.subSurface : Theme.surface
             border.width: 1
-            border.color: Theme.cardBorder
+            border.color: control.nested ? Theme.border : Theme.cardBorder
             Accessible.ignored: true
-        }
-        Loader {
-            anchors.fill: parent
-            anchors.margins: 1
-            active: control.watermark && !control.nested && Theme.canvasWatermarkOpacity > 0
-                && cardBg.width >= control.watermarkSize + control.watermarkRightInset + 16
-                && cardBg.height >= control.watermarkSize + control.watermarkBottomInset + 16
-            visible: active
-            sourceComponent: Item {
-                enabled: false
-                Accessible.ignored: true
-                FactionSymbol {
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    anchors.rightMargin: control.watermarkRightInset
-                    anchors.bottomMargin: control.watermarkBottomInset
-                    width: control.watermarkSize
-                    height: control.watermarkSize
-                    iconSource: Theme.colors.factionIcon
-                    tintColor: Theme.accent
-                    preserveColors: Theme.crispyThemeEnabled
-                    opacity: Theme.canvasWatermarkAlpha
-                }
-            }
         }
     }
 }

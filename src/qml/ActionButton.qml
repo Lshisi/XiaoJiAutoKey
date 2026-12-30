@@ -75,12 +75,13 @@ Button {
             : control.down
                 ? Theme.accentSoft
             : control.hovered
-                ? (control.quiet ? Theme.hover : (Theme.dark ? Qt.lighter(Theme.field, 1.14) : Qt.darker(Theme.field, 1.04)))
+                ? (control.quiet ? Theme.hover : Theme.field)
             : control.quiet
                 ? "transparent"
-                : Theme.field
-        border.width: control.visualFocus ? 2 : (!control.enabled && !control.quiet ? 1 : 0)
-        border.color: control.visualFocus ? Theme.accent : Theme.divider
+                : Theme.surface
+        border.width: control.visualFocus ? 2 : (control.primary || control.destructive || control.quiet ? 0 : 1)
+        border.color: control.visualFocus ? Theme.accent
+            : (!control.enabled ? Theme.divider : (control.accented ? Theme.accentBorder : Theme.border))
     }
     QuietToolTip {
         text: control.hint

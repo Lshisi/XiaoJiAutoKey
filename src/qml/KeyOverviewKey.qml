@@ -165,10 +165,10 @@ Button {
             radius: control.capRadius
             color: control.paused
                 ? Qt.tint(Theme.keyOverviewKeyFill, Qt.alpha(Theme.warning,
-                    control.down ? 0.28 : control.activeHover ? 0.22 : (Theme.dark ? 0.18 : 0.11)))
+                    control.down ? 0.34 : control.activeHover ? 0.26 : (Theme.dark ? 0.24 : 0.16)))
                 : control.colored
                     ? Qt.tint(Theme.keyOverviewKeyFill, Qt.alpha(control.roleColor,
-                        control.down || control.usage.active ? 0.30 : control.activeHover ? 0.23 : (Theme.dark ? 0.20 : 0.12)))
+                        control.down || control.usage.active ? 0.36 : control.activeHover ? 0.28 : (Theme.dark ? 0.25 : 0.18)))
                     : control.disabledConfigured
                         ? Qt.alpha(Theme.keyOverviewKeyFill, Theme.dark ? 0.42 : 0.58)
                         : (control.down ? Theme.accentSoft : control.activeHover ? Theme.keyOverviewKeyHover : Theme.keyOverviewKeyFill)
@@ -176,9 +176,9 @@ Button {
             border.color: control.focusedOrSelected
                 ? control.focusTone
                 : control.paused
-                    ? Qt.alpha(Theme.warning, 0.78)
+                    ? Theme.warning
                     : control.colored
-                        ? Qt.alpha(control.roleColor, control.usage.active ? 0.90 : (Theme.dark ? 0.56 : 0.44))
+                        ? Qt.alpha(control.roleColor, control.usage.active ? 1.0 : (Theme.dark ? 0.80 : 0.82))
                         : control.disabledConfigured
                             ? Theme.divider
                             : control.down

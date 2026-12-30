@@ -19,9 +19,9 @@ Rectangle {
     implicitHeight: compact ? Theme.compactButtonHeight : Theme.buttonHeight
     implicitWidth: Math.max(180, segmentsRow.implicitWidth + 6)
     radius: Theme.buttonRadius
-    color: Theme.subSurface
+    color: Theme.field
     border.width: 1
-    border.color: Theme.cardBorder
+    border.color: Theme.border
 
     Item {
         id: activePill

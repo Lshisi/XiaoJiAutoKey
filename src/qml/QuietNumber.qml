@@ -42,7 +42,7 @@ SpinBox {
             : focused ? Theme.inputFocusFill
             : Theme.inputFill
         radius: Theme.inputRadius
-        border.color: !control.enabled ? Theme.divider : focused ? Theme.accent : control.hovered ? Theme.border : Theme.cardBorder
+        border.color: !control.enabled ? Theme.divider : focused ? Theme.accent : control.hovered ? Theme.accentBorder : Theme.border
         border.width: focused ? 2 : 1
     }
 }

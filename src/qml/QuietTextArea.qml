@@ -19,7 +19,7 @@ QuietScrollView {
         color: editor.activeFocus ? Theme.inputFocusFill : Theme.inputFill
         radius: Theme.inputRadius
         border.width: editor.activeFocus ? 2 : 1
-        border.color: editor.activeFocus ? Theme.accent : editor.enabled && editor.hovered ? Theme.border : Theme.cardBorder
+        border.color: editor.activeFocus ? Theme.accent : editor.enabled && editor.hovered ? Theme.accentBorder : Theme.border
     }
     TextArea {
         id: editor

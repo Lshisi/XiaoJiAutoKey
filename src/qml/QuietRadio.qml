@@ -24,7 +24,8 @@ RadioButton {
             : (control.down ? Theme.accentSoft : control.hovered ? Theme.field : Theme.inputFill)
         border.color: !control.enabled ? Theme.divider
             : control.visualFocus ? Theme.accent
-            : control.hovered ? Theme.accentBorder : Theme.border
+            : control.hovered ? Theme.accentBorder
+            : (Theme.dark ? Qt.rgba(1, 1, 1, 0.28) : "#c5ccd6")
         border.width: control.visualFocus ? 2 : (control.checked && control.enabled ? 0 : 1)
         Rectangle {
             anchors.centerIn: parent

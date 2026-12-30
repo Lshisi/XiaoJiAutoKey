@@ -8,7 +8,6 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         QuietCard {
-            watermark: true
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.leftMargin: Theme.canvasLeftInset

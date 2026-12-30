@@ -19,21 +19,35 @@ Rectangle {
     implicitHeight: compact ? Theme.compactButtonHeight : Theme.buttonHeight
     implicitWidth: Math.max(180, segmentsRow.implicitWidth + 6)
     radius: Theme.buttonRadius
-    color: Theme.hover
+    color: Theme.subSurface
     border.width: 1
-    border.color: Theme.divider
+    border.color: Theme.cardBorder
 
-    Rectangle {
+    Item {
         id: activePill
         x: control.activeButton ? (control.activeButton.x + 3) : (3 + control.clampedIndex * (control.fallbackSegWidth + 2))
         y: 3
         width: control.activeButton ? control.activeButton.width : control.fallbackSegWidth
         height: Math.max(0, control.height - 6)
-        radius: Math.max(4, Theme.buttonRadius - 2)
-        color: Theme.surface
-        border.width: 1
-        border.color: Theme.accentBorder
         Accessible.ignored: true
+
+        Rectangle {
+            x: 0
+            y: 1
+            width: activePill.width
+            height: activePill.height
+            radius: Math.max(4, Theme.buttonRadius - 2)
+            color: Theme.navActiveShadow
+            Accessible.ignored: true
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: Math.max(4, Theme.buttonRadius - 2)
+            color: Theme.surface
+            border.width: 1
+            border.color: Theme.cardBorder
+            Accessible.ignored: true
+        }
 
         Behavior on x {
             enabled: Theme.motionEnabled && control.visible && control.width > 0

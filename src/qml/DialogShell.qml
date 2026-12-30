@@ -63,7 +63,7 @@ Item {
         anchors.fill: parent
         radius: Theme.dialogRadius
         color: Theme.surface
-        border.color: Theme.border
+        border.color: Theme.windowBorder
         border.width: 1
         Accessible.ignored: true
         Behavior on color {
@@ -121,8 +121,8 @@ Item {
             }
             CaptionButton {
                 objectName: "dialogCancel"
-                Layout.preferredWidth: Theme.iconSize
                 closeAction: true
+                surfaceHosted: true
                 enabled: shell.dialogData.closeAllowed
                 onClicked: Qt.callLater(() => shell.model.dispatch("cancel"))
             }

@@ -18,12 +18,12 @@ Item {
         if (!visible) {
             pluginEntrance.stop()
             stack.opacity = 1
-            stack.y = Theme.cardGap
+            stack.y = Theme.canvasTopInset
         } else if (!activeLoading && Theme.motionEnabled && !Theme.performanceMode) {
             stack.opacity = 0.72
-            stack.y = Theme.cardGap + 4
+            stack.y = Theme.canvasTopInset + 4
             pluginFadeAnim.from = 0.72
-            pluginSlideAnim.from = Theme.cardGap + 4
+            pluginSlideAnim.from = Theme.canvasTopInset + 4
             pluginFadeAnim.duration = 95
             pluginSlideAnim.duration = 95
             pluginEntrance.restart()
@@ -36,7 +36,7 @@ Item {
             hintDelay.restart()
             if (Theme.motionEnabled && !Theme.performanceMode) {
                 stack.opacity = 0
-                stack.y = Theme.cardGap + 6
+                stack.y = Theme.canvasTopInset + 6
             }
         } else {
             barDelay.stop()
@@ -45,15 +45,15 @@ Item {
             showLoadingHint = false
             if (root.visible && Theme.motionEnabled && !Theme.performanceMode) {
                 stack.opacity = 0
-                stack.y = Theme.cardGap + 6
+                stack.y = Theme.canvasTopInset + 6
                 pluginFadeAnim.from = 0
-                pluginSlideAnim.from = Theme.cardGap + 6
+                pluginSlideAnim.from = Theme.canvasTopInset + 6
                 pluginFadeAnim.duration = 115
                 pluginSlideAnim.duration = 115
                 pluginEntrance.restart()
             } else {
                 stack.opacity = 1
-                stack.y = Theme.cardGap
+                stack.y = Theme.canvasTopInset
             }
         }
     }
@@ -71,10 +71,10 @@ Item {
 
     PluginPageStack {
         id: stack
-        x: Theme.pageMargin
-        y: Theme.cardGap
-        width: Math.max(0, root.width - Theme.pageMargin * 2)
-        height: Math.max(0, root.height - Theme.cardGap * 2)
+        x: Theme.canvasLeftInset
+        y: Theme.canvasTopInset
+        width: Math.max(0, root.width - Theme.canvasLeftInset - Theme.pageMargin)
+        height: Math.max(0, root.height - Theme.canvasTopInset - Theme.canvasBottomInset)
         model: pluginCenterModel
         currentPage: root.pageId
         onCurrentPageChanged: {
@@ -97,8 +97,8 @@ Item {
         YAnimator {
             id: pluginSlideAnim
             target: stack
-            from: Theme.cardGap + 6
-            to: Theme.cardGap
+            from: Theme.canvasTopInset + 6
+            to: Theme.canvasTopInset
             duration: 115
             easing.type: Easing.OutCubic
         }

@@ -44,10 +44,18 @@ Window {
             Layout.minimumHeight: 560
             bottomCornerRadius: 0
         }
-        Item {
+        Rectangle {
             Layout.fillWidth: true
             Layout.minimumHeight: 40
             implicitHeight: Math.max(40, previewFooterRow.implicitHeight + 8)
+            radius: Theme.windowRadius
+            topLeftRadius: 0
+            topRightRadius: 0
+            color: Theme.surfaceTint
+            Behavior on color {
+                enabled: Theme.motionEnabled
+                ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
+            }
             Rectangle {
                 anchors.top: parent.top
                 anchors.left: parent.left
@@ -91,21 +99,14 @@ Window {
         }
     }
     Rectangle {
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.topMargin: 10
-        anchors.bottom: parent.bottom
-        radius: 10
-        topLeftRadius: 0
-        topRightRadius: 0
-        color: Theme.surfaceTint
-        z: -1
+        anchors.fill: parent
+        radius: Theme.windowRadius
+        color: "transparent"
+        border.width: 1
+        border.color: Theme.windowBorder
+        z: 998
+        enabled: false
         Accessible.ignored: true
-        Behavior on color {
-            enabled: Theme.motionEnabled
-            ColorAnimation { duration: Theme.themeTransitionDuration; easing.type: Easing.OutCubic }
-        }
     }
     Loader {
         id: overviewLoader

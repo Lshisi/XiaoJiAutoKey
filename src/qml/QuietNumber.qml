@@ -23,10 +23,11 @@ SpinBox {
     palette.highlight: Theme.accent
     palette.highlightedText: Theme.accentForeground
     contentItem: TextInput {
+        id: numberInput
         text: control.textFromValue(control.value, control.locale)
         font: control.font
         renderType: Theme.textRenderType
-        color: Theme.bodyText
+        color: control.enabled ? Theme.bodyText : Theme.muted
         selectionColor: Theme.accent
         selectedTextColor: Theme.accentForeground
         horizontalAlignment: Qt.AlignHCenter
@@ -36,9 +37,12 @@ SpinBox {
         inputMethodHints: Qt.ImhDigitsOnly
     }
     background: Rectangle {
-        color: Theme.field
+        readonly property bool focused: control.visualFocus || numberInput.activeFocus
+        color: !control.enabled ? Qt.alpha(Theme.inputFill, 0.55)
+            : focused ? Theme.inputFocusFill
+            : Theme.inputFill
         radius: Theme.inputRadius
-        border.color: control.visualFocus ? Theme.accent : control.enabled && control.hovered ? Theme.accentBorder : Theme.border
-        border.width: control.visualFocus ? 2 : 1
+        border.color: !control.enabled ? Theme.divider : focused ? Theme.accent : control.hovered ? Theme.border : Theme.cardBorder
+        border.width: focused ? 2 : 1
     }
 }

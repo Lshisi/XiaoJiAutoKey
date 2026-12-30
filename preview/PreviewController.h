@@ -27,6 +27,7 @@ class PreviewController final : public QObject {
     Q_PROPERTY(QVariantMap theme READ theme NOTIFY themeChanged)
     Q_PROPERTY(bool demoData READ demoData NOTIFY demoDataChanged)
     Q_PROPERTY(QString currentPage READ currentPage NOTIFY currentPageChanged)
+    Q_PROPERTY(bool sidebarCollapsed READ sidebarCollapsed NOTIFY sidebarCollapsedChanged)
     Q_PROPERTY(QVariantList factions READ factions NOTIFY themeChanged)
     Q_PROPERTY(QString version READ version CONSTANT)
     Q_PROPERTY(QString title READ title CONSTANT)
@@ -41,6 +42,7 @@ public:
     QVariantList factions() const;
     bool demoData() const { return demoData_; }
     QString currentPage() const { return currentPage_; }
+    bool sidebarCollapsed() const { return sidebarCollapsed_; }
     QString version() const;
     QString title() const;
     QString activityIcon() const;
@@ -60,6 +62,8 @@ public:
     PreviewDialogModel* overviewDialog() { return &overviewDialog_; }
     Q_INVOKABLE void setDarkMode(bool dark);
     Q_INVOKABLE void selectThemeMode(int mode);
+    Q_INVOKABLE void setSidebarCollapsed(bool collapsed);
+    Q_INVOKABLE void toggleSidebarCollapsed();
     Q_INVOKABLE void setDemoData(bool enabled);
     Q_INVOKABLE void selectPage(const QString& page);
     Q_INVOKABLE void requestTrimCache();
@@ -76,6 +80,7 @@ signals:
     void themeChanged();
     void demoDataChanged();
     void currentPageChanged();
+    void sidebarCollapsedChanged(bool collapsed);
     void activityIconChanged();
     void pickerChanged();
 
@@ -137,6 +142,7 @@ private:
     std::unique_ptr<Plugins::PluginRuntime> overlayRuntime_;
     QPointer<QWindow> window_;
     QString currentPage_ = QStringLiteral("keys");
+    bool sidebarCollapsed_ = false;
     DriverMode driverMode_ = DriverMode::Xiaoji;
     QStringList processes_{QStringLiteral("mumu*")};
     QString previewThemeId_;

@@ -19,6 +19,7 @@ QColor resolveDetectedFactionDarkColor(const FactionT& faction) {
 SettingsPageModel::SettingsPageModel(QObject* parent) : PageModel(parent) {
     // 首次加载配置前不预选插件测试渠道。
     state_ = {{"hotkey", tr("未设置")}, {"startupAction", 1}, {"closeAction", 0}, {"themeMode", 0},
+        {"canvasWatermarkOpacity", AppConfig::kDefaultCanvasWatermarkOpacity},
         {"softwareRenderMode", SharedQmlEngine::isSoftwareBackend()}, {"activeSoftwareRenderMode", SharedQmlEngine::isSoftwareBackend()},
         {"gameGateEnabled", false}, {"gameGateProcessCount", 0},
         {"gameRoleBusy", false}, {"gameClientRunning", false}, {"gameRoleLoggedIn", false},
@@ -43,6 +44,7 @@ void SettingsPageModel::setConfig(const AppConfig& config) {
     state_.insert("startupAction", static_cast<int>(config.startupAction));
     state_.insert("closeAction", static_cast<int>(config.closeAction));
     state_.insert("themeMode", static_cast<int>(config.themeMode));
+    state_.insert("canvasWatermarkOpacity", qBound(0, config.canvasWatermarkOpacity, AppConfig::kMaxCanvasWatermarkOpacity));
     state_.insert("softwareRenderMode", config.softwareRenderMode);
     state_.insert("activeSoftwareRenderMode", SharedQmlEngine::isSoftwareBackend());
     state_.insert("gameGateEnabled", config.gameGateEnabled);
@@ -173,3 +175,6 @@ void SettingsPageModel::selectThemeMode(int value) {
     emit themeModeChanged(static_cast<ThemeMode>(value));
 }
 
+void SettingsPageModel::updateCanvasWatermarkOpacity(int percent, bool commit) {
+    emit canvasWatermarkOpacityChanged(qBound(0, percent, AppConfig::kMaxCanvasWatermarkOpacity), commit);
+}

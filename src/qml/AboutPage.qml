@@ -8,12 +8,13 @@ Item {
     ColumnLayout {
         anchors.fill: parent
         QuietCard {
+            watermark: true
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.leftMargin: Theme.pageMargin
+            Layout.leftMargin: Theme.canvasLeftInset
             Layout.rightMargin: Theme.pageMargin
-            Layout.topMargin: Theme.cardGap
-            Layout.bottomMargin: Theme.cardGap
+            Layout.topMargin: Theme.canvasTopInset
+            Layout.bottomMargin: Theme.canvasBottomInset
             implicitHeight: body.implicitHeight + topPadding + bottomPadding
             ColumnLayout {
                 id: body
@@ -21,6 +22,7 @@ Item {
                 spacing: 10
                 QuietHeading { text: qsTr("关于软件"); pageTitle: true }
                 QuietCard {
+                    nested: true
                     Layout.fillWidth: true
                     implicitHeight: info.implicitHeight + topPadding + bottomPadding
                     RowLayout {
@@ -37,6 +39,7 @@ Item {
                     }
                 }
                 QuietCard {
+                    nested: true
                     Layout.fillWidth: true
                     implicitHeight: update.implicitHeight + topPadding + bottomPadding
                     ColumnLayout {
@@ -60,6 +63,7 @@ Item {
                     }
                 }
                 QuietCard {
+                    nested: true
                     Layout.fillWidth: true
                     implicitHeight: usage.implicitHeight + topPadding + bottomPadding
                     ColumnLayout {
@@ -76,6 +80,7 @@ Item {
                     }
                 }
                 QuietCard {
+                    nested: true
                     Layout.fillWidth: true
                     implicitHeight: disclaimer.implicitHeight + topPadding + bottomPadding
                     ColumnLayout {

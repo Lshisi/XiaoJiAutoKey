@@ -4,6 +4,7 @@
 #include "dialogs/GameProcessDialog.h"
 #include "services/AutoStartService.h"
 #include "services/ToastService.h"
+#include "ui/components/SharedQmlEngine.h"
 #include "ui/models/SettingsPageModel.h"
 #include "ui/styles/DesignTokens.h"
 
@@ -35,6 +36,16 @@ void SettingsCoordinator::bind(Context context) {
         context_.page->setThemeMode(mode);
         if (context_.saveConfig) context_.saveConfig();
         if (context_.refreshFactionVisuals) context_.refreshFactionVisuals();
+    });
+    connect(context_.page, &SettingsPageModel::canvasWatermarkOpacityChanged, this, [this](int percent, bool commit) {
+        const int clamped = qBound(0, percent, AppConfig::kMaxCanvasWatermarkOpacity);
+        const bool themeUpdated = Fluent::Theme::setCanvasWatermarkOpacity(clamped);
+        context_.page->setCanvasWatermarkOpacity(clamped);
+        if (themeUpdated) SharedQmlEngine::notifyThemeChanged();
+        if (commit && context_.config->canvasWatermarkOpacity != clamped) {
+            context_.config->canvasWatermarkOpacity = clamped;
+            if (context_.saveConfig) context_.saveConfig();
+        }
     });
     connect(context_.page, &SettingsPageModel::softwareRenderModeToggled, this, [this](bool enabled) {
         if (context_.config->softwareRenderMode == enabled) return;

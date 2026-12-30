@@ -31,7 +31,7 @@ Item {
             width: 152
             margins: 8
             onClosed: menuLoader.active = false
-            background: Rectangle { color: Theme.surface; border.color: Theme.border; radius: Theme.inputRadius }
+            background: Rectangle { color: Theme.surface; border.width: 1; border.color: Theme.windowBorder; radius: Theme.inputRadius }
             QuietMenuItem { text: qsTr("剪切"); enabled: !context.textControl.readOnly && context.textControl.selectedText.length > 0; onTriggered: { context.textControl.cut(); context.modified() } }
             QuietMenuItem { text: qsTr("复制"); enabled: context.textControl.selectedText.length > 0; onTriggered: context.textControl.copy() }
             QuietMenuItem { text: qsTr("粘贴"); enabled: !context.textControl.readOnly && context.textControl.canPaste; onTriggered: { context.textControl.paste(); context.modified() } }

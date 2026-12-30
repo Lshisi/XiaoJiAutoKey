@@ -80,7 +80,16 @@ Item {
         Item {
             Layout.fillWidth: true
             implicitHeight: Theme.tableHeaderHeight
-            Rectangle { anchors.fill: parent; color: Theme.accentSubtle; Accessible.ignored: true }
+            Rectangle {
+                anchors.fill: parent
+                anchors.leftMargin: Math.max(6, table.contentLeftPadding - 6)
+                anchors.rightMargin: Math.max(6, table.contentRightPadding - 6)
+                anchors.topMargin: 1
+                anchors.bottomMargin: 1
+                radius: Theme.buttonRadius
+                color: Theme.tableHeaderFill
+                Accessible.ignored: true
+            }
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: tableColumns.contentLeftPadding
@@ -105,13 +114,13 @@ Item {
                     Layout.minimumWidth: Theme.compactIconSize
                     Layout.maximumWidth: Theme.compactIconSize
                 }
-                QuietLabel { Layout.minimumWidth: tableColumns.keyWidth; Layout.maximumWidth: tableColumns.keyWidth; text: table.macroMode ? qsTr("动作") : qsTr("按键"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted }
-                QuietLabel { Layout.minimumWidth: tableColumns.nameWidth; Layout.maximumWidth: tableColumns.nameWidth; text: qsTr("名称"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted; wrapMode: Text.NoWrap; elide: Text.ElideRight }
-                QuietLabel { visible: !table.macroMode; Layout.minimumWidth: tableColumns.modeWidth; Layout.maximumWidth: tableColumns.modeWidth; text: qsTr("模式"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted }
-                QuietLabel { visible: !table.macroMode; Layout.minimumWidth: tableColumns.priorityWidth; Layout.maximumWidth: tableColumns.priorityWidth; text: qsTr("优先"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted }
-                QuietLabel { Layout.minimumWidth: tableColumns.delayWidth; Layout.maximumWidth: tableColumns.delayWidth; text: table.macroMode ? qsTr("间隔(ms)") : qsTr("延迟"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted }
-                QuietLabel { Layout.minimumWidth: tableColumns.statusWidth; Layout.maximumWidth: tableColumns.statusWidth; text: qsTr("启用"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted }
-                QuietLabel { Layout.minimumWidth: tableColumns.actionWidth; Layout.maximumWidth: tableColumns.actionWidth; text: qsTr("操作"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted }
+                QuietLabel { Layout.minimumWidth: tableColumns.keyWidth; Layout.maximumWidth: tableColumns.keyWidth; text: table.macroMode ? qsTr("动作") : qsTr("按键"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted; font.pixelSize: Theme.captionFontSize; font.weight: Theme.headingWeight }
+                QuietLabel { Layout.minimumWidth: tableColumns.nameWidth; Layout.maximumWidth: tableColumns.nameWidth; text: qsTr("名称"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted; font.pixelSize: Theme.captionFontSize; font.weight: Theme.headingWeight; wrapMode: Text.NoWrap; elide: Text.ElideRight }
+                QuietLabel { visible: !table.macroMode; Layout.minimumWidth: tableColumns.modeWidth; Layout.maximumWidth: tableColumns.modeWidth; text: qsTr("模式"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted; font.pixelSize: Theme.captionFontSize; font.weight: Theme.headingWeight }
+                QuietLabel { visible: !table.macroMode; Layout.minimumWidth: tableColumns.priorityWidth; Layout.maximumWidth: tableColumns.priorityWidth; text: qsTr("优先"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted; font.pixelSize: Theme.captionFontSize; font.weight: Theme.headingWeight }
+                QuietLabel { Layout.minimumWidth: tableColumns.delayWidth; Layout.maximumWidth: tableColumns.delayWidth; text: table.macroMode ? qsTr("间隔(ms)") : qsTr("延迟"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted; font.pixelSize: Theme.captionFontSize; font.weight: Theme.headingWeight }
+                QuietLabel { Layout.minimumWidth: tableColumns.statusWidth; Layout.maximumWidth: tableColumns.statusWidth; text: qsTr("启用"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted; font.pixelSize: Theme.captionFontSize; font.weight: Theme.headingWeight }
+                QuietLabel { Layout.minimumWidth: tableColumns.actionWidth; Layout.maximumWidth: tableColumns.actionWidth; text: qsTr("操作"); horizontalAlignment: Text.AlignHCenter; color: Theme.muted; font.pixelSize: Theme.captionFontSize; font.weight: Theme.headingWeight }
             }
         }
         Component {
@@ -197,14 +206,21 @@ Item {
             anchors.centerIn: parent
             width: Math.min(260, Math.max(0, parent.width - 2 * Theme.cardPadding))
             spacing: 8
-            QuietIcon {
+            Rectangle {
                 Layout.alignment: Qt.AlignHCenter
-                name: Theme.crispyThemeEnabled ? "drumstick" : "keyboard"
-                pixelSize: 28
-                color: Theme.crispyThemeEnabled ? Theme.crispyGold : Theme.muted
-                preserveColors: Theme.crispyThemeEnabled
-                opacity: Theme.crispyThemeEnabled ? 1 : 0.6
-                Layout.bottomMargin: 4
+                Layout.preferredWidth: Theme.crispyThemeEnabled ? 28 : 48
+                Layout.preferredHeight: Theme.crispyThemeEnabled ? 28 : 48
+                Layout.bottomMargin: 2
+                radius: 13
+                color: Theme.crispyThemeEnabled ? "transparent" : Theme.subSurface
+                QuietIcon {
+                    anchors.centerIn: parent
+                    name: Theme.crispyThemeEnabled ? "drumstick" : "keyboard"
+                    pixelSize: Theme.crispyThemeEnabled ? 28 : 24
+                    color: Theme.crispyThemeEnabled ? Theme.crispyGold : Theme.muted
+                    preserveColors: Theme.crispyThemeEnabled
+                    opacity: Theme.crispyThemeEnabled ? 1 : 0.78
+                }
             }
             QuietLabel {
                 Layout.fillWidth: true

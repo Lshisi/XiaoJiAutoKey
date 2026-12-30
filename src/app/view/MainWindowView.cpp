@@ -491,6 +491,22 @@ void MainWindowView::selectThemeMode(int mode) {
     if (settingsPage_) settingsPage_->selectThemeMode(mode);
 }
 
+void MainWindowView::restoreSidebarCollapsed(bool collapsed) {
+    if (sidebarCollapsed_ == collapsed) return;
+    sidebarCollapsed_ = collapsed;
+    emit sidebarCollapsedChanged(sidebarCollapsed_);
+}
+
+void MainWindowView::setSidebarCollapsed(bool collapsed) {
+    if (sidebarCollapsed_ == collapsed) return;
+    sidebarCollapsed_ = collapsed;
+    emit sidebarCollapsedChanged(sidebarCollapsed_);
+}
+
+void MainWindowView::toggleSidebarCollapsed() {
+    setSidebarCollapsed(!sidebarCollapsed_);
+}
+
 void MainWindowView::startWindowMove() {
     if (quickWindow_) quickWindow_->startSystemMove();
 }

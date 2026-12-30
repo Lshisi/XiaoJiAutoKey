@@ -3,30 +3,39 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import XiaoJi.UI
 
-QuietScrollView {
+Item {
     id: root
-    autoHideScrollBar: true
     readonly property QtObject page: driverPageModel
     readonly property bool busy: page.state.busy || page.state.pluginBusy
     readonly property var guideTargets: ({ driver: driverChoice })
-    contentWidth: availableWidth
-    contentHeight: Math.max(pageColumn.implicitHeight, availableHeight)
-    ColumnLayout {
-        id: pageColumn
-        width: root.availableWidth
-        height: Math.max(implicitHeight, root.availableHeight)
-        QuietCard {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.leftMargin: Theme.pageMargin
-            Layout.rightMargin: Theme.pageMargin
-            Layout.topMargin: Theme.cardGap
-            Layout.bottomMargin: Theme.cardGap
-            implicitHeight: body.implicitHeight + topPadding + bottomPadding
-            ColumnLayout {
-                id: body
-                anchors.fill: parent
-                spacing: 10
+
+    QuietCard {
+        watermark: true
+        padding: 0
+        anchors.fill: parent
+        anchors.leftMargin: Theme.canvasLeftInset
+        anchors.rightMargin: Theme.pageMargin
+        anchors.topMargin: Theme.canvasTopInset
+        anchors.bottomMargin: Theme.canvasBottomInset
+
+        QuietScrollView {
+            id: scroll
+            anchors.fill: parent
+            anchors.margins: 1
+            autoHideScrollBar: true
+            scrollBarMargin: 3
+            contentWidth: availableWidth
+            contentHeight: Math.max(body.implicitHeight + 2 * (Theme.cardPadding - 1), availableHeight)
+
+            Item {
+                width: scroll.availableWidth
+                height: Math.max(body.implicitHeight + 2 * (Theme.cardPadding - 1), scroll.availableHeight)
+
+                ColumnLayout {
+                    id: body
+                    anchors.fill: parent
+                    anchors.margins: Theme.cardPadding - 1
+                    spacing: 10
                 QuietHeading { text: qsTr("驱动管理"); pageTitle: true }
                 QuietLabel { Layout.fillWidth: true; text: qsTr("从已启用的驱动插件中选择，状态和管理操作随当前插件显示。"); color: Theme.muted }
                 Rectangle { Layout.fillWidth: true; implicitHeight: 1; color: Theme.divider }
@@ -122,10 +131,12 @@ QuietScrollView {
                     readOnly: true
                     background: Rectangle {
                         radius: Theme.inputRadius
-                        color: Theme.field
-                        border.color: Theme.accentBorder
+                        color: Qt.alpha(Theme.inputFill, Theme.dark ? 0.72 : 0.76)
+                        border.width: 1
+                        border.color: Theme.divider
                     }
                     Accessible.name: qsTr("驱动详细状态")
+                }
                 }
             }
         }

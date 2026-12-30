@@ -12,6 +12,7 @@ QuietCard {
     background: Rectangle {
         radius: Theme.inputRadius
         color: Theme.accentSubtle
+        border.width: 1
         border.color: Theme.accentBorder
     }
     ColumnLayout {

@@ -238,12 +238,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-release.ps
 | `activeDriverId` | 实际使用的稳定提供方 ID，格式为 `插件ID/提供方ID`；旧配置按 `driverMode` 迁移 |
 | `plugins` | 各插件的启用、安装版本、待激活、回退、独立设置、后台恢复选择和窗口位置，不随按键方案分享 |
 | `sidebarPageOrder` | 左侧导航主页面与插件页面的自定义显示顺序 |
+| `sidebarCollapsed` | 左侧导航栏是否处于收起状态（默认展开） |
 | `automaticUpdateChecks` | 是否在启动后及后台定期检查主程序与插件更新，默认开启 |
 | `pluginReleaseCandidates` | 是否接收主程序和插件候选版。缺省时跟随当前构建渠道 |
 | `pluginRegistryUrl` / `pluginRegistryPublicKey` | 签名插件目录的 HTTPS 地址和可信 P-256 公钥 |
 | `pluginRegistryFallbackUrl` | 同一可信公钥下的备用目录；默认 Gitee，主源不可用时尝试，全部失败保留缓存 |
 | `faction` | 门派主题 ID |
 | `autoSwitchFactionTheme` | 是否在检测到单开剑网3登录角色门派时自动切换对应门派主题（默认关闭） |
+| `canvasWatermarkOpacity` | 主画布右下角门派纹章水印浓度百分比（0–35，默认 8，0 为隐藏） |
 | `latestKnownVersion` | 缓存当前渠道可用的主程序版本号，用于恢复更新标签。插件红点由插件中心单独计算 |
 | `dailyUsageMs` | 旧版本机每日连发运行时长备份，键为 `YYYY-MM-DD`，值为毫秒数；自动迁移至使用统计插件数据目录 |
 | `onboarding` | 本机新手引导的版本、状态、步骤及已读提示；完成或跳过后不再自动展示，不随按键方案分享 |

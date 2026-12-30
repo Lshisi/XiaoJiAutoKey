@@ -14,6 +14,7 @@ Item {
     property real dragOffset: 0
     property bool selectionActive: root.page.state.selectedStepIds.length > 0
     property bool selected: root.page.state.selectedStepIds.indexOf(root.entry.id) >= 0
+    readonly property bool rowEnabled: root.entry.enabled === true
     ListView.onPooled: {
         dragOffset = 0
         stepMenu.closePopup()
@@ -27,8 +28,14 @@ Item {
     transform: Translate { y: dragHandler.active ? root.dragOffset : 0 }
     Rectangle {
         anchors.fill: parent
-        color: dragHandler.active ? Theme.accentSoft : root.selected ? Theme.accentSoft
-            : root.enabled && rowHover.hovered ? Theme.accentSubtle : "transparent"
+        anchors.leftMargin: Math.max(6, root.columns.contentLeftPadding - 6)
+        anchors.rightMargin: Math.max(6, root.columns.contentRightPadding - 6)
+        anchors.topMargin: 1
+        anchors.bottomMargin: 1
+        radius: Theme.buttonRadius
+        color: dragHandler.active || root.selected ? Theme.accentSoft
+            : (root.enabled && rowHover.hovered ? Theme.rowHover : "transparent")
+        Accessible.ignored: true
     }
     MouseArea {
         anchors.fill: parent
@@ -39,7 +46,6 @@ Item {
             }
         }
     }
-    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.divider }
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: root.columns.contentLeftPadding
@@ -95,9 +101,23 @@ Item {
             Layout.maximumWidth: root.columns.keyWidth
             text: root.entry.keyText
             description: root.entry.positionHint
+            dimmed: !root.rowEnabled
         }
-        NameCell { Layout.minimumWidth: root.columns.nameWidth; Layout.maximumWidth: root.columns.nameWidth; name: root.entry.name }
-        QuietLabel { Layout.minimumWidth: root.columns.delayWidth; Layout.maximumWidth: root.columns.delayWidth; text: root.entry.delay.toString(); horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+        NameCell {
+            Layout.minimumWidth: root.columns.nameWidth
+            Layout.maximumWidth: root.columns.nameWidth
+            name: root.entry.name
+            color: root.entry.name.length && root.rowEnabled ? Theme.bodyText : Theme.muted
+        }
+        QuietLabel {
+            Layout.minimumWidth: root.columns.delayWidth
+            Layout.maximumWidth: root.columns.delayWidth
+            text: root.entry.delay.toString()
+            color: root.rowEnabled ? Theme.bodyText : Theme.muted
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+            wrapMode: Text.NoWrap
+        }
         WorkspaceEnabledCell {
             Layout.minimumWidth: root.columns.statusWidth
             Layout.maximumWidth: root.columns.statusWidth
@@ -127,6 +147,7 @@ Item {
                 }
                 IconButton {
                     iconName: "delete"
+                    dangerOnHover: true
                     hint: qsTr("删除步骤")
                     onClicked: root.page.deleteStepRequested(root.entry.id)
                 }

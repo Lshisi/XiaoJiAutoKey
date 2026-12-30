@@ -69,6 +69,12 @@ PreviewController::PreviewController(QObject* parent)
         emit themeChanged();
         emit pickerChanged();
     });
+    connect(&settingsPage_, &SettingsPageModel::canvasWatermarkOpacityChanged, this, [this](int percent, bool) {
+        const int clamped = qBound(0, percent, AppConfig::kMaxCanvasWatermarkOpacity);
+        const bool changed = Fluent::Theme::setCanvasWatermarkOpacity(clamped);
+        settingsPage_.setCanvasWatermarkOpacity(clamped);
+        if (changed) emit themeChanged();
+    });
     connect(&settingsPage_, &SettingsPageModel::gameGateEnabledChanged, this, [this](bool enabled) {
         settingsPage_.setGameGateEnabled(enabled);
         refreshPluginRuntimeState();
@@ -264,6 +270,16 @@ void PreviewController::selectThemeMode(int mode) {
     emit pickerChanged();
 }
 
+void PreviewController::setSidebarCollapsed(bool collapsed) {
+    if (sidebarCollapsed_ == collapsed) return;
+    sidebarCollapsed_ = collapsed;
+    emit sidebarCollapsedChanged(sidebarCollapsed_);
+}
+
+void PreviewController::toggleSidebarCollapsed() {
+    setSidebarCollapsed(!sidebarCollapsed_);
+}
+
 void PreviewController::setDemoData(bool enabled) {
     if (demoData_ == enabled) return;
     demoData_ = enabled;
@@ -294,6 +310,7 @@ void PreviewController::setDemoData(bool enabled) {
     settings.faction = FactionTheme::instance().current().id.toStdString();
     settings.autoSwitchFactionTheme = autoSwitchFactionTheme_;
     settings.themeMode = Fluent::Theme::themeMode();
+    settings.canvasWatermarkOpacity = Fluent::Theme::canvasWatermarkOpacity();
     // 切换示例数据时保持插件渠道与刚生成的示例列表一致。
     settings.pluginReleaseCandidates = settingsPage_.state().value("pluginReleaseCandidates").toBool();
     settings.crispyThemeUnlocked = settingsPage_.state().value("crispyThemeUnlocked").toBool();

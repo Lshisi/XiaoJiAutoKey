@@ -14,21 +14,25 @@ RadioButton {
     font.hintingPreference: Theme.fontHintingPreference
     hoverEnabled: true
     indicator: Rectangle {
-        implicitWidth: 14
-        implicitHeight: 14
+        implicitWidth: 16
+        implicitHeight: 16
         x: control.leftPadding
-        y: (control.height - height) / 2
-        radius: 7
-        color: !control.enabled ? Theme.hover : control.down ? Theme.accentSoft : control.hovered ? Theme.accentSubtle : Theme.field
-        border.color: !control.enabled ? Theme.border : control.checked || control.visualFocus ? Theme.accent : control.hovered ? Theme.accentBorder : Theme.border
-        border.width: control.visualFocus ? 2 : 1
+        y: Math.round((control.height - height) / 2)
+        radius: 8
+        color: !control.enabled ? Qt.alpha(Theme.inputFill, 0.55)
+            : control.checked ? (control.down ? Theme.primaryPressed : control.hovered ? Theme.primaryHover : Theme.primaryFill)
+            : (control.down ? Theme.accentSoft : control.hovered ? Theme.field : Theme.inputFill)
+        border.color: !control.enabled ? Theme.divider
+            : control.visualFocus ? Theme.accent
+            : control.hovered ? Theme.accentBorder : Theme.border
+        border.width: control.visualFocus ? 2 : (control.checked && control.enabled ? 0 : 1)
         Rectangle {
             anchors.centerIn: parent
             width: 6
             height: 6
             radius: 3
             visible: control.checked
-            color: control.enabled ? Theme.accent : Theme.muted
+            color: control.enabled ? Theme.primaryForeground : Theme.muted
         }
     }
     contentItem: QuietLabel {

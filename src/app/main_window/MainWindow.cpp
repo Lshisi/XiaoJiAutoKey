@@ -204,6 +204,7 @@ bool MainWindow::Initialize() {
 
     configCoordinator_.load();
     Fluent::Theme::setThemeMode(config_.themeMode);
+    Fluent::Theme::setCanvasWatermarkOpacity(config_.canvasWatermarkOpacity);
     view_.updateFactionVisuals();
 
     QStringList sidebarOrder;
@@ -211,9 +212,15 @@ bool MainWindow::Initialize() {
         if (id == "usage") id = "plugin:xiaoji.page.usage/main";
     for (const auto& id : config_.sidebarPageOrder) sidebarOrder.append(QString::fromStdString(id));
     view_.sidebar()->restorePageOrder(sidebarOrder);
+    view_.restoreSidebarCollapsed(config_.sidebarCollapsed);
     connect(view_.sidebar(), &SidebarModel::pageOrderChanged, this, [this] {
         config_.sidebarPageOrder.clear();
         for (const auto& id : view_.sidebar()->pageOrder()) config_.sidebarPageOrder.push_back(id.toStdString());
+        configCoordinator_.save();
+    });
+    connect(&view_, &MainWindowView::sidebarCollapsedChanged, this, [this](bool collapsed) {
+        if (config_.sidebarCollapsed == collapsed) return;
+        config_.sidebarCollapsed = collapsed;
         configCoordinator_.save();
     });
 

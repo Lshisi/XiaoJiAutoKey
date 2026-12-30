@@ -18,18 +18,20 @@ CheckBox {
         implicitHeight: 16
         x: control.leftPadding
         y: Math.round((control.height - height) / 2)
-        radius: 4
-        color: !control.enabled ? Theme.hover : control.checked
+        radius: 5
+        color: !control.enabled ? Qt.alpha(Theme.inputFill, 0.55) : control.checked
             ? (control.down ? Theme.primaryPressed : control.hovered ? Theme.primaryHover : Theme.primaryFill)
-            : control.down ? Theme.accentSoft : control.hovered ? Theme.accentSubtle : Theme.field
-        border.width: control.visualFocus ? 2 : 1
-        border.color: !control.enabled ? Theme.border : control.visualFocus ? Theme.accent : control.checked ? Theme.primaryFill : control.hovered ? Theme.accentBorder : Theme.border
+            : (control.down ? Theme.accentSoft : control.hovered ? Theme.field : Theme.inputFill)
+        border.width: control.visualFocus ? 2 : (control.checked && control.enabled ? 0 : 1)
+        border.color: !control.enabled ? Theme.divider
+            : control.visualFocus ? Theme.accent
+            : control.hovered ? Theme.accentBorder : Theme.border
         QuietIcon {
             anchors.centerIn: parent
             name: "check"
             visible: control.checked
             color: control.enabled ? Theme.primaryForeground : Theme.muted
-            pixelSize: Theme.iconGlyphSize
+            pixelSize: Theme.smallIconGlyphSize
         }
     }
     contentItem: QuietLabel {

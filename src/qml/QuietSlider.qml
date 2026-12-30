@@ -16,8 +16,13 @@ Slider {
         width: control.availableWidth
         height: 4
         radius: 2
-        color: Theme.border
-        Rectangle { width: control.visualPosition * parent.width; height: parent.height; radius: 2; color: Theme.accent }
+        color: Theme.dark ? "#2e333e" : "#dce1eb"
+        Rectangle {
+            width: control.visualPosition * parent.width
+            height: parent.height
+            radius: 2
+            color: Theme.accent
+        }
     }
     handle: Rectangle {
         x: control.leftPadding + control.visualPosition * (control.availableWidth - width)
@@ -25,8 +30,8 @@ Slider {
         implicitWidth: 18
         implicitHeight: 18
         radius: 9
-        color: control.enabled && control.pressed ? Theme.accentSoft : control.enabled && control.hovered ? Theme.accentSubtle : Theme.field
-        border.color: control.visualFocus || (control.enabled && control.pressed) ? Theme.accent : control.enabled && control.hovered ? Theme.accentBorder : Theme.border
+        color: "#ffffff"
+        border.color: control.visualFocus || (control.enabled && control.pressed) ? Theme.accent : control.enabled && control.hovered ? Theme.accentBorder : Theme.windowBorder
         border.width: control.visualFocus ? 2 : 1
     }
 }

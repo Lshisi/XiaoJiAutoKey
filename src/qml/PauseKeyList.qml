@@ -30,8 +30,8 @@ Item {
         return tags + (root.tagWidths.length - 1) * 4
             + (root.keys.length > root.tagWidths.length ? root.moreWidth + 4 : 0)
     }
-    implicitHeight: Math.max(Theme.compactIconSize, metrics.height + 4)
-    FontMetrics { id: metrics; font.family: Theme.fontFamily; font.pixelSize: Theme.bodyFontSize; font.weight: Theme.bodyWeight }
+    implicitHeight: Math.max(Theme.compactIconSize, metrics.height + 6)
+    FontMetrics { id: metrics; font.family: Theme.fontFamily; font.pixelSize: Theme.bodyFontSize; font.weight: root.keys.length > 0 ? Theme.headingWeight : Theme.bodyWeight }
     RowLayout {
         anchors.fill: parent
         spacing: 4
@@ -70,13 +70,14 @@ Item {
             Popup {
                 id: morePopup
                 y: -height - 4
-                width: 180
-                height: Math.min(moreList.contentHeight + 8, 232)
-                padding: 4
+                width: 184
+                height: Math.min(moreList.contentHeight + 10, 232)
+                padding: 5
                 margins: 8
                 contentItem: ListView {
                     id: moreList
                     clip: true
+                    spacing: 2
                     model: root.keys.slice(root.visibleCount)
                     delegate: RowLayout {
                         id: pauseEntry
@@ -90,6 +91,8 @@ Item {
                             onTriggered: { const position = root.visibleCount + pauseEntry.index; morePopup.close(); root.page.pauseKeyEditClicked(position) }
                         }
                         IconButton {
+                            compact: true
+                            dangerOnHover: true
                             iconName: "close"
                             hint: qsTr("删除暂停键 %1").arg(pauseEntry.modelData)
                             onClicked: { const position = root.visibleCount + pauseEntry.index; morePopup.close(); root.page.pauseKeyDeleteClicked(position) }
@@ -97,7 +100,7 @@ Item {
                     }
                     ScrollBar.vertical: QuietScrollBar {}
                 }
-                background: Rectangle { color: Theme.surface; radius: Theme.inputRadius; border.color: Theme.border }
+                background: Rectangle { color: Theme.surface; radius: Theme.dialogRadius; border.width: 1; border.color: Theme.windowBorder }
             }
         }
         Item { Layout.fillWidth: true }

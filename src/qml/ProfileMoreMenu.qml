@@ -17,9 +17,9 @@ IconButton {
     Popup {
         id: morePopup
         y: root.height + 4
-        width: 104
+        width: 112
         height: actions.implicitHeight + topPadding + bottomPadding
-        padding: 4
+        padding: 5
         margins: 8
         enter: Transition {
             enabled: Theme.motionEnabled
@@ -66,8 +66,9 @@ IconButton {
         }
         background: Rectangle {
             color: Theme.surface
-            radius: Theme.inputRadius
-            border.color: Theme.border
+            radius: Theme.dialogRadius
+            border.width: 1
+            border.color: Theme.windowBorder
         }
     }
 }

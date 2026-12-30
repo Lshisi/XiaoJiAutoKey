@@ -18,13 +18,14 @@ Item {
     readonly property alias dialogAnchor: listCard
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.pageMargin
+        anchors.leftMargin: Theme.canvasLeftInset
         anchors.rightMargin: Theme.pageMargin
-        anchors.topMargin: Theme.cardGap
-        anchors.bottomMargin: Theme.cardGap
+        anchors.topMargin: Theme.canvasTopInset
+        anchors.bottomMargin: Theme.canvasBottomInset
         spacing: Theme.cardGap
         QuietCard {
             id: listCard
+            watermark: true
             objectName: workspace.visible ? "workspaceDialogAnchor" : ""
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -32,11 +33,17 @@ Item {
             Layout.minimumWidth: 0
             ColumnLayout {
                 anchors.fill: parent
-                spacing: 10
+                spacing: 9
                 ProfileToolbar { id: profileToolbar; Layout.fillWidth: true; page: workspace.page; macroMode: workspace.macroMode }
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 1
+                    color: Theme.divider
+                    Accessible.ignored: true
+                }
                 RowLayout {
                     Layout.fillWidth: true
-                    Layout.topMargin: 8
+                    spacing: 6
                     QuietHeading {
                         visible: !workspace.hasSelection
                         text: workspace.macroMode ? qsTr("循环列表") : qsTr("按键列表")
@@ -50,6 +57,7 @@ Item {
                     ActionButton {
                         visible: !workspace.macroMode && keyPageModel.state.updateVersion.length > 0
                         text: qsTr("有新版本 V%1").arg(keyPageModel.state.updateVersion)
+                        compact: true
                         quiet: true
                         accented: true
                         onClicked: keyPageModel.updateBadgeClicked()
@@ -58,6 +66,7 @@ Item {
                     ActionButton {
                         visible: !workspace.hasSelection
                         text: qsTr("按键总览")
+                        leadingIcon: "keyboard"
                         compact: true
                         onClicked: workspace.page.overviewRequested()
                     }
@@ -65,7 +74,6 @@ Item {
                         visible: workspace.hasSelection
                         text: qsTr("修改参数")
                         compact: true
-                        quiet: true
                         enabled: !workspace.page.running
                         onClicked: workspace.page.batchEditRequested()
                     }
@@ -73,15 +81,15 @@ Item {
                         visible: workspace.hasSelection && workspace.macroMode
                         text: qsTr("复制")
                         compact: true
-                        quiet: true
                         enabled: !workspace.page.running
                         onClicked: workspace.page.batchDuplicateRequested()
                     }
                     ActionButton {
                         visible: workspace.hasSelection
+                        Layout.leftMargin: 2
                         text: qsTr("删除")
+                        leadingIcon: "delete"
                         compact: true
-                        quiet: true
                         enabled: !workspace.page.running
                         onClicked: workspace.page.batchDeleteRequested()
                     }
@@ -107,6 +115,7 @@ Item {
                         text: workspace.macroMode ? qsTr("添加步骤") : qsTr("添加按键")
                         leadingIcon: "add"
                         compact: true
+                        accented: true
                         enabled: !workspace.page.running
                         onClicked: Qt.callLater(() => {
                             if (workspace.macroMode) workspace.page.addStepRequested()
@@ -126,6 +135,7 @@ Item {
                     contentRightPadding: Math.max(0, listCard.rightPadding - 1)
                 }
                 MacroTimingSummary {
+                    id: timingSummary
                     visible: workspace.macroMode
                     Layout.fillWidth: true
                     page: workspace.page

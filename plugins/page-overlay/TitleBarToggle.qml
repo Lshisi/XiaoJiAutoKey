@@ -25,6 +25,26 @@ Button {
         : (islandOpen && islandBusy) ? emeraldColor
         : islandOpen ? Theme.accent
         : Qt.alpha(Theme.muted, 0.60)
+    readonly property bool activeHover: toggle.enabled && toggle.visible && toggleHover.hovered
+    readonly property bool animateState: Theme.motionEnabled && toggle.visible
+    readonly property color resolvedCaptionIconIdle: toggle.resolvedCaptionIconIdle !== undefined
+        ? toggle.resolvedCaptionIconIdle
+        : (Theme.crispyThemeEnabled ? (Theme.dark ? "#cbbeb5" : "#5c5048") : (Theme.dark ? "#b4bccb" : "#4b5362"))
+    readonly property color resolvedCaptionFocusHalo: toggle.resolvedCaptionFocusHalo !== undefined
+        ? toggle.resolvedCaptionFocusHalo
+        : Qt.alpha(Theme.accent, Theme.dark ? 0.22 : 0.15)
+    readonly property color resolvedCaptionHoverShadow: toggle.resolvedCaptionHoverShadow !== undefined
+        ? toggle.resolvedCaptionHoverShadow
+        : (Theme.dark ? Qt.rgba(0, 0, 0, 0.28) : Qt.rgba(0.06, 0.09, 0.16, 0.065))
+    readonly property color resolvedCaptionHoverFill: toggle.resolvedCaptionHoverFill !== undefined
+        ? toggle.resolvedCaptionHoverFill
+        : (Theme.crispyThemeEnabled ? (Theme.dark ? "#302727" : "#fffdf9") : (Theme.dark ? "#282c36" : "#ffffff"))
+    readonly property color resolvedCaptionPressedFill: toggle.resolvedCaptionPressedFill !== undefined
+        ? toggle.resolvedCaptionPressedFill
+        : (Theme.crispyThemeEnabled ? Theme.accentSoft : (Theme.dark ? "#313644" : "#e3e7f0"))
+    readonly property color resolvedCaptionFocusBaseFill: toggle.resolvedCaptionFocusBaseFill !== undefined
+        ? toggle.resolvedCaptionFocusBaseFill
+        : (Theme.dark ? Qt.rgba(1, 1, 1, 0.045) : Qt.rgba(1, 1, 1, 0.68))
     readonly property string hintText: islandOpen
         ? qsTr("左键关闭灵动岛浮窗 · 右键打开浮窗设置")
         : qsTr("左键开启灵动岛浮窗 · 右键打开浮窗设置")
@@ -36,10 +56,21 @@ Button {
     topPadding: 0
     bottomPadding: 0
     hoverEnabled: true
-    focusPolicy: Qt.StrongFocus
+    focusPolicy: Qt.TabFocus
+    scale: toggle.down && toggle.enabled ? 0.96 : 1.0
     Accessible.role: Accessible.CheckBox
     Accessible.name: hintText
     Accessible.checked: islandOpen
+
+    Behavior on scale {
+        enabled: toggle.animateState
+        NumberAnimation { duration: 90; easing.type: Easing.OutCubic }
+    }
+
+    HoverHandler {
+        id: toggleHover
+        enabled: toggle.enabled && toggle.visible
+    }
 
     onClicked: pluginApi.saveSetting("visible", !islandOpen)
 
@@ -52,7 +83,7 @@ Button {
     }
 
     QuietToolTip {
-        visible: toggle.hovered && toggle.hintText.length > 0
+        visible: toggle.activeHover && !toggle.down && toggle.hintText.length > 0
         text: toggle.hintText
     }
 
@@ -66,6 +97,10 @@ Button {
             radius: 3.5
             color: toggle.dotColor
             Accessible.ignored: true
+            Behavior on color {
+                enabled: toggle.animateState
+                ColorAnimation { duration: 140; easing.type: Easing.OutCubic }
+            }
         }
         QuietLabel {
             Layout.alignment: Qt.AlignVCenter
@@ -73,23 +108,71 @@ Button {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.captionFontSize
             font.weight: Theme.headingWeight
-            color: toggle.islandOpen ? Theme.text : Theme.muted
+            color: (toggle.islandOpen || toggle.activeHover || toggle.visualFocus) ? Theme.text : toggle.resolvedCaptionIconIdle
             wrapMode: Text.NoWrap
+            Behavior on color {
+                enabled: toggle.animateState
+                ColorAnimation { duration: 115; easing.type: Easing.OutCubic }
+            }
         }
     }
 
-    background: Rectangle {
-        radius: height / 2
-        color: toggle.down
-            ? Qt.alpha(Theme.accent, Theme.dark ? 0.28 : 0.22)
-            : toggle.hovered
-                ? (toggle.islandOpen ? Qt.alpha(Theme.accent, Theme.dark ? 0.24 : 0.18) : Theme.hover)
-                : (toggle.islandOpen
-                    ? Qt.alpha(Theme.accent, Theme.dark ? 0.16 : 0.12)
-                    : Qt.rgba(Theme.hover.r, Theme.hover.g, Theme.hover.b, Theme.hover.a * 0.55))
-        border.width: toggle.visualFocus ? 2 : 1
-        border.color: toggle.visualFocus
-            ? Theme.accent
-            : (toggle.islandOpen ? Qt.alpha(Theme.accent, 0.45) : Theme.border)
+    background: Item {
+        id: toggleBg
+        Rectangle {
+            id: haloRect
+            visible: opacity > 0.005
+            opacity: toggle.visualFocus ? 1 : 0
+            anchors.fill: parent
+            anchors.margins: -2
+            radius: haloRect.height / 2
+            color: "transparent"
+            border.width: 2
+            border.color: toggle.resolvedCaptionFocusHalo
+            Accessible.ignored: true
+            Behavior on opacity {
+                enabled: toggle.animateState
+                NumberAnimation { duration: 115; easing.type: Easing.OutCubic }
+            }
+        }
+        Rectangle {
+            id: shadowRect
+            visible: opacity > 0.005
+            opacity: !toggle.islandOpen && toggle.activeHover && !toggle.down ? 1 : 0
+            x: 0
+            y: 1
+            width: toggleBg.width
+            height: toggleBg.height
+            radius: shadowRect.height / 2
+            color: toggle.resolvedCaptionHoverShadow
+            Accessible.ignored: true
+            Behavior on opacity {
+                enabled: toggle.animateState
+                NumberAnimation { duration: 115; easing.type: Easing.OutCubic }
+            }
+        }
+        Rectangle {
+            id: fillRect
+            anchors.fill: parent
+            radius: fillRect.height / 2
+            color: toggle.down
+                ? (toggle.islandOpen ? Qt.tint(Theme.surfaceTint, Qt.alpha(Theme.accent, Theme.dark ? 0.30 : 0.22)) : toggle.resolvedCaptionPressedFill)
+                : toggle.activeHover
+                    ? (toggle.islandOpen ? Qt.tint(Theme.surfaceTint, Qt.alpha(Theme.accent, Theme.dark ? 0.24 : 0.16)) : toggle.resolvedCaptionHoverFill)
+                    : (toggle.islandOpen
+                        ? Qt.tint(Theme.surfaceTint, Qt.alpha(Theme.accent, Theme.dark ? 0.16 : 0.11))
+                        : (toggle.visualFocus
+                            ? Qt.tint(Theme.surfaceTint, toggle.resolvedCaptionFocusBaseFill)
+                            : Qt.tint(Theme.surfaceTint, Qt.rgba(Theme.hover.r, Theme.hover.g, Theme.hover.b, Theme.hover.a * 0.72))))
+            border.width: toggle.visualFocus ? 1.5 : (toggle.islandOpen ? 1 : 0)
+            border.color: toggle.visualFocus
+                ? Theme.accent
+                : Qt.alpha(Theme.accent, 0.34)
+            Accessible.ignored: true
+            Behavior on color {
+                enabled: toggle.animateState
+                ColorAnimation { duration: 140; easing.type: Easing.OutCubic }
+            }
+        }
     }
 }
